@@ -386,6 +386,14 @@ if (!class_exists('core\exception\moodle_exception', false)) {
     eval('namespace core\exception; class moodle_exception extends \moodle_exception {}');
 }
 
+// Stub: core\exception access refusals (moodle_exception subclasses).
+if (!class_exists('core\exception\required_capability_exception', false)) {
+    eval('namespace core\exception; class required_capability_exception extends moodle_exception {}');
+}
+if (!class_exists('core\exception\require_login_exception', false)) {
+    eval('namespace core\exception; class require_login_exception extends moodle_exception {}');
+}
+
 // Stub: has_capability() — controlled via $GLOBALS['__middag_test_has_capability']
 // (default true). Throws a moodle_exception when $GLOBALS['__middag_test_throw_has_capability']
 // is set, so CapabilitySupport's catch/trace branch is reachable.

@@ -13,12 +13,15 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime;
 
 use core\component as core_component;
+use Middag\Framework\Http\Contract\ExceptionRendererInterface;
+use Middag\Framework\Http\DefaultExceptionRenderer;
 use Middag\Framework\Kernel\Contract\KernelInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleExceptionRenderer;
 use Middag\Moodle\Http\MoodleHttpKernel;
 use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Shared\Util\Debug;
@@ -441,6 +444,26 @@ class Kernel implements KernelInterface
     }
 
     /**
+     * The renderer the container binds for errors, or the framework default.
+     *
+     * The HTTP kernel prefers an injected renderer over a bound one, so the
+     * bound renderer (when a consumer registers one) is resolved here and
+     * wrapped instead of being shadowed.
+     */
+    private function exceptionRenderer(): ExceptionRendererInterface
+    {
+        if ($this->container instanceof ContainerInterface && $this->container->has(ExceptionRendererInterface::class)) {
+            $bound = $this->container->get(ExceptionRendererInterface::class);
+
+            if ($bound instanceof ExceptionRendererInterface) {
+                return $bound;
+            }
+        }
+
+        return new DefaultExceptionRenderer();
+    }
+
+    /**
      * Header lines to hand to header(), with the replace flag of each.
      *
      * @return list<array{0: string, 1: bool}>
@@ -494,6 +517,7 @@ class Kernel implements KernelInterface
                 $this->router->getContext() ?? new RequestContext(),
                 new HttpFoundationFactory(),
                 new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
+                exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer()),
             );
 
             // 4. Register the neutral host context (MOODLE-01). Adapter helpers
