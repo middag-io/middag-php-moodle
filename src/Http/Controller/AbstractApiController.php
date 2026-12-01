@@ -12,13 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Controller;
 
-use core\session\manager;
 use Middag\Framework\Exception\MiddagAuthenticationException;
-use Middag\Moodle\Support\DbSupport;
 use Middag\Moodle\Support\LangSupport;
-use stdClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+use webservice;
 
 /**
  * Base API Controller.
@@ -215,35 +214,30 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Validate wstoken via Moodle webservice API and configure $USER.
+     * Authenticate a web service token through Moodle's own token authentication.
      *
-     * @throws MiddagAuthenticationException if token is invalid, expired, or user is inactive
+     * Delegating keeps every check Moodle makes: web services enabled, token
+     * expiry, IP restriction, the session of an embedded token, maintenance
+     * mode, the external service being enabled (and its user restrictions), a
+     * confirmed and not suspended user, and an auth method other than nologin.
+     * Moodle also sets $USER on success. Any refusal, and any unexpected
+     * failure, denies the request.
+     *
+     * @throws MiddagAuthenticationException if Moodle does not accept the token
      */
     protected function authenticateViaWstoken(string $token): void
     {
-        $tokenrecord = DbSupport::getRecord('external_tokens', ['token' => $token]);
+        try {
+            global $CFG;
 
-        if (!$tokenrecord instanceof stdClass) {
-            throw new MiddagAuthenticationException(
-                LangSupport::get('api_unauthorized'),
-            );
+            if (!class_exists('webservice', false)) {
+                require_once $CFG->dirroot . '/webservice/lib.php';
+            }
+
+            (new webservice())->authenticate_user($token);
+        } catch (Throwable $throwable) {
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'), $throwable->getCode(), previous: $throwable);
         }
-
-        if ($tokenrecord->validuntil > 0 && $tokenrecord->validuntil < time()) {
-            throw new MiddagAuthenticationException(
-                LangSupport::get('api_unauthorized'),
-            );
-        }
-
-        $user = DbSupport::getRecord('user', ['id' => $tokenrecord->userid]);
-
-        if (!$user instanceof stdClass || $user->deleted || $user->suspended) {
-            throw new MiddagAuthenticationException(
-                LangSupport::get('api_unauthorized'),
-            );
-        }
-
-        manager::set_user($user);
 
         $this->authenticatedByToken = true;
     }

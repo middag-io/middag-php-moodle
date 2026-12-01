@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Controller;
 
-use Closure;
 use Exception;
 use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Moodle\Http\Controller\AbstractApiController;
@@ -22,7 +21,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use stdClass;
+use webservice;
 
 /**
  * A web service token is authenticated by Moodle's own token authentication
@@ -41,13 +42,6 @@ use stdClass;
 final class WstokenAuthenticationTest extends TestCase
 {
     private mixed $prevDb;
-
-    public static function setUpBeforeClass(): void
-    {
-        if (!class_exists('webservice', false)) {
-            eval('class webservice { public static ?\Closure $handler = null; public function authenticate_user($token) { return (self::$handler)($token); } }');
-        }
-    }
 
     protected function setUp(): void
     {
@@ -70,31 +64,14 @@ final class WstokenAuthenticationTest extends TestCase
     {
         $GLOBALS['DB'] = $this->prevDb;
         unset($GLOBALS['__middag_test_session_user']);
-        \webservice::$handler = null;
-    }
-
-    /**
-     * @return iterable<string, array{0: string}>
-     */
-    public static function moodleRefusals(): iterable
-    {
-        yield 'web services disabled' => ['Web services are not enabled in Advanced features.'];
-        yield 'token restricted to another IP' => ['Invalid token - IP:203.0.113.9 is not supported'];
-        yield 'embedded token whose session is gone' => ['Invalid session based token - session not found or expired'];
-        yield 'site in maintenance mode' => ['sitemaintenance'];
-        yield 'token of a disabled or other external service' => ['Web service is not available (it doesn\'t exist or might be disabled)'];
-        yield 'service restricted to other users' => ['The user is not allowed for this service.'];
-        yield 'unconfirmed user' => ['usernotconfirmed'];
-        yield 'user whose auth method is nologin' => ['wsaccessusernologin'];
-        yield 'expired token' => ['Invalid token - token expired - check validuntil time for the token'];
-        yield 'suspended user' => ['wsaccessusersuspended'];
+        webservice::$handler = null;
     }
 
     #[Test]
     #[DataProvider('moodleRefusals')]
     public function tokenIsRefusedWhenMoodleRefusesIt(string $reason): void
     {
-        \webservice::$handler = static function (string $token) use ($reason): never {
+        webservice::$handler = static function (string $token) use ($reason): never {
             throw new moodle_exception($reason);
         };
 
@@ -106,10 +83,36 @@ final class WstokenAuthenticationTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{0: string}>
+     */
+    public static function moodleRefusals(): iterable
+    {
+        yield 'web services disabled' => ['Web services are not enabled in Advanced features.'];
+
+        yield 'token restricted to another IP' => ['Invalid token - IP:203.0.113.9 is not supported'];
+
+        yield 'embedded token whose session is gone' => ['Invalid session based token - session not found or expired'];
+
+        yield 'site in maintenance mode' => ['sitemaintenance'];
+
+        yield 'token of a disabled or other external service' => ["Web service is not available (it doesn't exist or might be disabled)"];
+
+        yield 'service restricted to other users' => ['The user is not allowed for this service.'];
+
+        yield 'unconfirmed user' => ['usernotconfirmed'];
+
+        yield 'user whose auth method is nologin' => ['wsaccessusernologin'];
+
+        yield 'expired token' => ['Invalid token - token expired - check validuntil time for the token'];
+
+        yield 'suspended user' => ['wsaccessusersuspended'];
+    }
+
     #[Test]
     public function unexpectedFailureOfMoodleAuthenticationDeniesTheToken(): void
     {
-        \webservice::$handler = static function (string $token): never {
+        webservice::$handler = static function (string $token): never {
             throw new Exception('database down');
         };
 
@@ -123,7 +126,7 @@ final class WstokenAuthenticationTest extends TestCase
         $user = new stdClass();
         $user->id = 42;
 
-        \webservice::$handler = static function (string $token) use ($user): array {
+        webservice::$handler = static function (string $token) use ($user): array {
             self::assertSame('tok', $token);
             $GLOBALS['__middag_test_session_user'] = $user;
 
@@ -140,7 +143,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function unknownTokenIsDenied(): void
     {
-        \webservice::$handler = static function (string $token): never {
+        webservice::$handler = static function (string $token): never {
             throw new moodle_exception('invalidtoken');
         };
 
@@ -158,7 +161,7 @@ final class WstokenAuthenticationTest extends TestCase
 
             public function exposeAuthenticatedByToken(): bool
             {
-                return $this->authenticatedByToken;
+                return (new ReflectionProperty(AbstractApiController::class, 'authenticatedByToken'))->getValue($this);
             }
         };
     }
