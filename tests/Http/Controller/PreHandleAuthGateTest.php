@@ -14,6 +14,8 @@ namespace Middag\Moodle\Tests\Http\Controller;
 
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Auth\CapabilityReference;
+use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Contract\ControllerInterface;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Http\Controller\AbstractController;
@@ -146,6 +148,28 @@ final class PreHandleAuthGateTest extends TestCase
 
         self::assertSame('denied', $this->dispatch($fixture, 'saveAndRedirect'));
         self::assertSame(0, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function requirementDefinedByClassStringIsDeniedWhenItCannotBeResolved(): void
+    {
+        $fixture = $this->fixture(granted: [], class: UnresolvableDefinitionController::class);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'save'));
+        self::assertSame(0, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function requirementDefinedByClassStringIsAuthorizedWhenItResolves(): void
+    {
+        $fixture = $this->fixture(granted: [], class: ResolvableDefinitionController::class);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'save'));
+        self::assertSame([['cap/from-definition', ContextLevel::Course, 7]], $fixture->capability->authorized);
+
+        $granted = $this->fixture(granted: ['cap/from-definition'], class: ResolvableDefinitionController::class);
+
+        self::assertSame('ok', $this->dispatch($granted, 'save'));
     }
 
     // =========================================================================
@@ -346,3 +370,37 @@ final class ClassLevelAuthController extends WriteActionController
 final class PublicAuthController extends WriteActionController {}
 
 final class NoAuthController extends WriteActionController {}
+
+#[Auth(requirements: [UnresolvableDefinition::class])]
+final class UnresolvableDefinitionController extends WriteActionController {}
+
+#[Auth(requirements: [ResolvableDefinition::class])]
+final class ResolvableDefinitionController extends WriteActionController {}
+
+final class ResolvableDefinition implements CapabilityDefinitionInterface
+{
+    public function capabilityReference(): CapabilityReference
+    {
+        return new CapabilityReference('cap/from-definition');
+    }
+
+    public function capabilityOptions(): array
+    {
+        return ['contextlevel' => 'course', 'instanceid' => 7];
+    }
+}
+
+final class UnresolvableDefinition implements CapabilityDefinitionInterface
+{
+    public function __construct(public readonly string $required) {}
+
+    public function capabilityReference(): CapabilityReference
+    {
+        return new CapabilityReference('cap/unreachable');
+    }
+
+    public function capabilityOptions(): array
+    {
+        return [];
+    }
+}
