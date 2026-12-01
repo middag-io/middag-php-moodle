@@ -1113,7 +1113,10 @@ abstract class AbstractController implements MoodleControllerInterface
 
             if ($requirement->key() === null && $definition === null) {
                 $definition = $this->resolveDefinitionClass($requirement->definitionClass);
-                $options = array_replace($definition->capabilityOptions(), $options);
+                // A class-string requirement carries no options of its own: what
+                // it holds is the declaration-level scope the kernel stamps on it.
+                // The definition is more specific, so its options win.
+                $options = array_replace($options, $definition->capabilityOptions());
             }
 
             $capability = $requirement->key() ?? $definition?->capabilityReference()->key;

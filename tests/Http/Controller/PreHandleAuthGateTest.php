@@ -103,14 +103,35 @@ final class PreHandleAuthGateTest extends TestCase
     }
 
     #[Test]
-    public function methodLevelAuthOverridesTheClassLevelOne(): void
+    public function methodLevelAndClassLevelAuthAreJoined(): void
     {
-        // The method attribute wins: it requires only the other capability.
-        $fixture = $this->fixture(granted: ['cap/method'], class: ClassLevelAuthController::class);
+        // The framework joins every #[Auth] on the action's path: the method's
+        // capability adds to the class's, it does not replace it.
+        $methodOnly = $this->fixture(granted: ['cap/method'], class: ClassLevelAuthController::class);
 
-        self::assertSame('ok', $this->dispatch($fixture, 'saveWithMethodAuth'));
-        self::assertSame(1, $fixture->controller->writes);
-        self::assertSame([['cap/method', ContextLevel::System, 0]], $fixture->capability->authorized);
+        self::assertSame('denied', $this->dispatch($methodOnly, 'saveWithMethodAuth'));
+        self::assertSame(0, $methodOnly->controller->writes);
+
+        $both = $this->fixture(granted: ['cap/method', 'cap/class'], class: ClassLevelAuthController::class);
+
+        self::assertSame('ok', $this->dispatch($both, 'saveWithMethodAuth'));
+        self::assertSame(1, $both->controller->writes);
+    }
+
+    #[Test]
+    public function classLevelAuthOfAParentControllerIsInherited(): void
+    {
+        // PHP does not inherit attributes; the framework kernel resolves the
+        // parent's class-level #[Auth] for a subclass that declares none.
+        $fixture = $this->fixture(granted: [], class: InheritingAuthController::class);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'save'));
+        self::assertSame(0, $fixture->controller->writes);
+
+        $granted = $this->fixture(granted: ['cap/class'], class: InheritingAuthController::class);
+
+        self::assertSame('ok', $this->dispatch($granted, 'save'));
+        self::assertSame(1, $granted->controller->writes);
     }
 
     #[Test]
@@ -356,7 +377,7 @@ final class PageAuthController extends WriteActionController
 }
 
 #[Auth(capabilities: ['cap/class'])]
-final class ClassLevelAuthController extends WriteActionController
+class ClassLevelAuthController extends WriteActionController
 {
     #[Auth(capabilities: ['cap/method'])]
     public function saveWithMethodAuth(): Response
@@ -369,6 +390,8 @@ final class ClassLevelAuthController extends WriteActionController
 
 #[Auth(login: false)]
 final class PublicAuthController extends WriteActionController {}
+
+final class InheritingAuthController extends ClassLevelAuthController {}
 
 final class NoAuthController extends WriteActionController {}
 
