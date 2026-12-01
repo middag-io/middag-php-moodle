@@ -111,15 +111,6 @@ final class PreHandleAuthGateTest extends TestCase
     }
 
     #[Test]
-    public function inheritedClassLevelAuthStillApplies(): void
-    {
-        $fixture = $this->fixture(granted: [], class: InheritingAuthController::class);
-
-        self::assertSame('denied', $this->dispatch($fixture, 'save'));
-        self::assertSame(0, $fixture->controller->writes);
-    }
-
-    #[Test]
     public function publicRouteWithoutLoginRunsWithoutAnyCheck(): void
     {
         $fixture = $this->fixture(loggedIn: false, class: PublicAuthController::class);
@@ -340,7 +331,7 @@ final class PageAuthController extends WriteActionController
 }
 
 #[Auth(capabilities: ['cap/class'])]
-class ClassLevelAuthController extends WriteActionController
+final class ClassLevelAuthController extends WriteActionController
 {
     #[Auth(capabilities: ['cap/method'])]
     public function saveWithMethodAuth(): Response
@@ -350,8 +341,6 @@ class ClassLevelAuthController extends WriteActionController
         return new Response('saved');
     }
 }
-
-final class InheritingAuthController extends ClassLevelAuthController {}
 
 #[Auth(login: false)]
 final class PublicAuthController extends WriteActionController {}

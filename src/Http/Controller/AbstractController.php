@@ -195,22 +195,26 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Lifecycle hook run automatically by the kernel before the action.
      *
-     * Subclasses should override it to configure auth and context centrally
-     * (flags + $this->handle()). Page controllers using lazy auth (flags
-     * configured inside the action) do not need to override it: handle() is
-     * still triggered by render() at the right moment.
+     * Applies whatever login and capabilities the route declared (the kernel
+     * forwards `#[Auth]` before calling it), then verifies CSRF. An action that
+     * writes and returns a redirect or a JSON response never reaches render(),
+     * so handle() cannot be the only place these checks run.
+     *
+     * Subclasses may override it to configure auth and context centrally
+     * (flags + $this->handle()). Flags a page action sets itself, inside the
+     * action, are still applied by handle() at render time.
+     *
+     * @throws MiddagAuthorizationException when a capability or CSRF check fails
      */
     public function preHandle(): void
     {
-        // CSRF is the one check that cannot wait for the lazy pattern: the
-        // kernel calls preHandle() before the action, while handle() only runs
-        // from render()/inertia() — and inertiaRedirect(), the return of every
-        // Inertia mutation, never reaches it. Verifying here is what makes the
-        // default-on gate actually cover POST/PUT/PATCH/DELETE routes.
-        $this->verifyCsrf();
+        // Login and capabilities first: verifyCsrf() returns early for a
+        // caller without a session, which must be refused here, not waved through.
+        $this->enforceRouteAuth();
 
-        // Login/capabilities stay lazy: page controllers configure those flags
-        // inside the action and handle() applies them at render time.
+        // CSRF cannot wait for the lazy pattern either: inertiaRedirect(), the
+        // return of every Inertia mutation, never reaches handle().
+        $this->verifyCsrf();
     }
 
     // =========================================================================
@@ -537,6 +541,22 @@ abstract class AbstractController implements MoodleControllerInterface
 
         foreach ($this->capabilities as $capability) {
             $this->capability()->authorize($capability, $contextlevel, $this->capabilityInstanceId);
+        }
+    }
+
+    /**
+     * Apply the login and capability checks the route declared, before the action.
+     *
+     * A route that declared neither (no `#[Auth]`, or `#[Auth(login: false)]`)
+     * leaves every flag unset and stays open. Any missing service surfaces as an
+     * exception: the action is denied, never run unchecked.
+     */
+    private function enforceRouteAuth(): void
+    {
+        $this->requireLogin();
+
+        if ($this->capabilities !== [] || $this->capabilityRequirements !== []) {
+            $this->checkCapabilities();
         }
     }
 
