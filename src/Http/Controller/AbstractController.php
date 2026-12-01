@@ -21,6 +21,7 @@ use Exception;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
+use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
@@ -40,11 +41,13 @@ use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
+use ReflectionClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Throwable;
 
 /**
  * Base Controller.
@@ -541,22 +544,6 @@ abstract class AbstractController implements MoodleControllerInterface
 
         foreach ($this->capabilities as $capability) {
             $this->capability()->authorize($capability, $contextlevel, $this->capabilityInstanceId);
-        }
-    }
-
-    /**
-     * Apply the login and capability checks the route declared, before the action.
-     *
-     * A route that declared neither (no `#[Auth]`, or `#[Auth(login: false)]`)
-     * leaves every flag unset and stays open. Any missing service surfaces as an
-     * exception: the action is denied, never run unchecked.
-     */
-    private function enforceRouteAuth(): void
-    {
-        $this->requireLogin();
-
-        if ($this->capabilities !== [] || $this->capabilityRequirements !== []) {
-            $this->checkCapabilities();
         }
     }
 
@@ -1077,6 +1064,22 @@ abstract class AbstractController implements MoodleControllerInterface
     }
 
     /**
+     * Apply the login and capability checks the route declared, before the action.
+     *
+     * A route that declared neither (no `#[Auth]`, or `#[Auth(login: false)]`)
+     * leaves every flag unset and stays open. Any missing service surfaces as an
+     * exception: the action is denied, never run unchecked.
+     */
+    private function enforceRouteAuth(): void
+    {
+        $this->requireLogin();
+
+        if ($this->capabilities !== [] || $this->capabilityRequirements !== []) {
+            $this->checkCapabilities();
+        }
+    }
+
+    /**
      * Read a request value from the route attributes, then the query string,
      * then the body: the lookup order of Request::get(), which Symfony 8
      * removed.
@@ -1095,22 +1098,29 @@ abstract class AbstractController implements MoodleControllerInterface
      *
      * Context level and instance ID come from the requirement's `options`
      * (`contextlevel`/`instanceid`), falling back to the class-wide values set
-     * by {@see self::setRequireCapabilities()} and finally to SYSTEM. Requirements
-     * that carry no resolvable capability key (definition-class-only, resolved by
-     * the host once host resolution lands) are skipped rather than guessed.
+     * by {@see self::setRequireCapabilities()} and finally to SYSTEM. A requirement
+     * given as a definition class is resolved first (container, then a
+     * constructor without arguments); one that cannot be resolved is denied,
+     * never skipped.
      *
      * @throws MiddagAuthorizationException
      */
     private function checkCapabilityRequirements(): void
     {
         foreach ($this->capabilityRequirements as $requirement) {
-            $capability = $requirement->key() ?? $requirement->definition?->capabilityReference()->key;
+            $definition = $requirement->definition;
+            $options = $requirement->options;
 
-            if ($capability === null) {
-                continue;
+            if ($requirement->key() === null && $definition === null) {
+                $definition = $this->resolveDefinitionClass($requirement->definitionClass);
+                $options = array_replace($definition->capabilityOptions(), $options);
             }
 
-            $options = $requirement->options;
+            $capability = $requirement->key() ?? $definition?->capabilityReference()->key;
+
+            if ($capability === null) {
+                throw $this->unresolvableRequirement();
+            }
 
             $contextlevel = ContextLevel::fromString(
                 isset($options['contextlevel']) ? (string) $options['contextlevel'] : null,
@@ -1120,6 +1130,43 @@ abstract class AbstractController implements MoodleControllerInterface
 
             $this->capability()->authorize($capability, $contextlevel, $instanceid);
         }
+    }
+
+    /**
+     * Resolve a capability definition class from the container, or by
+     * constructing it when it needs no arguments.
+     *
+     * @throws MiddagAuthorizationException when the class cannot be resolved
+     */
+    private function resolveDefinitionClass(?string $class): CapabilityDefinitionInterface
+    {
+        if ($class === null || !is_a($class, CapabilityDefinitionInterface::class, true)) {
+            throw $this->unresolvableRequirement();
+        }
+
+        $instance = null;
+
+        try {
+            if ($this->container()->has($class)) {
+                $instance = $this->container()->get($class);
+            } elseif ((new ReflectionClass($class))->isInstantiable()
+                && ((new ReflectionClass($class))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0) {
+                $instance = new $class();
+            }
+        } catch (Throwable) {
+            $instance = null;
+        }
+
+        if (!$instance instanceof CapabilityDefinitionInterface) {
+            throw $this->unresolvableRequirement();
+        }
+
+        return $instance;
+    }
+
+    private function unresolvableRequirement(): MiddagAuthorizationException
+    {
+        return new MiddagAuthorizationException(LangSupport::getString('nopermissions', 'error', 'capability'));
     }
 
     /**

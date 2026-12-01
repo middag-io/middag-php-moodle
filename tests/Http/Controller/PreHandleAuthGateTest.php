@@ -30,6 +30,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use ReflectionMethod;
 use RuntimeException;
+use stdClass;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -198,7 +199,7 @@ final class PreHandleAuthGateTest extends TestCase
     }
 
     /**
-     * @param list<string>                                     $granted
+     * @param list<string>                                         $granted
      * @param class-string<AbstractController&ControllerInterface> $class
      */
     private function fixture(
@@ -207,7 +208,7 @@ final class PreHandleAuthGateTest extends TestCase
         string $class = PageAuthController::class,
         bool $withAuthService = true,
         bool $withCapabilityService = true,
-    ): object {
+    ): stdClass {
         $auth = new class($loggedIn) implements AuthenticationInterface {
             public int $requireLoginCalls = 0;
 
@@ -390,9 +391,9 @@ final class ResolvableDefinition implements CapabilityDefinitionInterface
     }
 }
 
-final class UnresolvableDefinition implements CapabilityDefinitionInterface
+final readonly class UnresolvableDefinition implements CapabilityDefinitionInterface
 {
-    public function __construct(public readonly string $required) {}
+    public function __construct(public string $required) {}
 
     public function capabilityReference(): CapabilityReference
     {

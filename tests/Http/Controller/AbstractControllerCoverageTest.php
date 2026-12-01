@@ -19,6 +19,7 @@ use core\exception\coding_exception;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\url as moodle_url;
+use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityReference;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
@@ -331,13 +332,13 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testDefinitionClassOnlyRequirementIsSkipped(): void
+    public function testDefinitionClassOnlyRequirementIsResolvedAndAuthorized(): void
     {
         $cap = $this->makeCapability();
         $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
 
-        // A definition-class-only requirement carries no resolvable key yet
-        // (host resolution is not implemented yet); it is skipped, not guessed.
+        // A definition-class-only requirement is resolved (no-argument
+        // constructor) and authorized with the key and options it defines.
         $controller->setRequireCapabilityRequirements([
             new CapabilityRequirement(definitionClass: FakeCapabilityDefinition::class),
             new CapabilityRequirement(reference: new CapabilityReference('cap/real')),
@@ -345,7 +346,21 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->callCheckCapabilities();
 
-        self::assertSame([['cap/real', ContextLevel::System, 0]], $cap->authorized);
+        self::assertSame([['def/cap', ContextLevel::Module, 0], ['cap/real', ContextLevel::System, 0]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testDefinitionClassThatIsNotADefinitionIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            new CapabilityRequirement(definitionClass: stdClass::class),
+        ]);
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->callCheckCapabilities();
     }
 
     #[Test]
