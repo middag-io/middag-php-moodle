@@ -296,6 +296,11 @@ if (!class_exists('moodle_exception', false)) {
     // Exception's 3-arg ArgumentCountError.
     eval('class moodle_exception extends \Exception { public function __construct($errorcode = "", $module = "", $link = "", $a = null, $debuginfo = null, $previous = null) { parent::__construct((string) $errorcode, 0, $previous instanceof \Throwable ? $previous : null); } }');
 }
+// Stub: Moodle's webservice class (webservice/lib.php). Token authentication is
+// driven per test through webservice::$handler; with none set it refuses.
+if (!class_exists('webservice', false)) {
+    eval('class webservice { public static ?\Closure $handler = null; public function authenticate_user($token) { if (self::$handler === null) { throw new \moodle_exception("invalidtoken"); } return (self::$handler)($token); } }');
+}
 if (!class_exists('core\exception\coding_exception', false)) {
     eval('namespace core\exception; class coding_exception extends \moodle_exception {}');
 }

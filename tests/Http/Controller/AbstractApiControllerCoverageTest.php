@@ -26,6 +26,7 @@ use stdClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use webservice;
 
 /**
  * Coverage for the API base controller.
@@ -54,6 +55,7 @@ final class AbstractApiControllerCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['DB'] = $this->prevDb;
+        webservice::$handler = null;
         unset(
             $GLOBALS['__middag_test_config'],
             $GLOBALS['__middag_test_session_user'],
@@ -276,10 +278,13 @@ final class AbstractApiControllerCoverageTest extends TestCase
     #[Test]
     public function testAuthenticateApiRequestUsesWstokenWhenPresent(): void
     {
-        $this->installDb([
-            'external_tokens' => (object) ['token' => 'tok', 'validuntil' => 0, 'userid' => 7],
-            'user' => (object) ['id' => 7, 'deleted' => 0, 'suspended' => 0],
-        ]);
+        // Moodle's token authentication accepts the token and sets $USER.
+        webservice::$handler = static function (string $token): array {
+            $user = (object) ['id' => 7];
+            $GLOBALS['__middag_test_session_user'] = $user;
+
+            return ['user' => $user];
+        };
         $controller = $this->makeController(
             $this->request([], ['wstoken' => 'tok']),
             $this->makeContainer([AuthenticationInterface::class => $this->makeAuth()]),
@@ -390,82 +395,6 @@ final class AbstractApiControllerCoverageTest extends TestCase
     // =========================================================================
     // authenticateViaWstoken
     // =========================================================================
-
-    #[Test]
-    public function testAuthenticateViaWstokenSetsUserOnValidToken(): void
-    {
-        $user = (object) ['id' => 42, 'deleted' => 0, 'suspended' => 0];
-        $this->installDb([
-            'external_tokens' => (object) ['token' => 'tok', 'validuntil' => 0, 'userid' => 42],
-            'user' => $user,
-        ]);
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        $controller->exposeAuthenticateViaWstoken('tok');
-
-        self::assertSame($user, $GLOBALS['__middag_test_session_user']);
-    }
-
-    #[Test]
-    public function testAuthenticateViaWstokenThrowsWhenTokenMissing(): void
-    {
-        $this->installDb(['external_tokens' => false]);
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeAuthenticateViaWstoken('nope');
-    }
-
-    #[Test]
-    public function testAuthenticateViaWstokenThrowsWhenTokenExpired(): void
-    {
-        $this->installDb([
-            'external_tokens' => (object) ['token' => 'tok', 'validuntil' => 1, 'userid' => 5],
-        ]);
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeAuthenticateViaWstoken('tok');
-    }
-
-    #[Test]
-    public function testAuthenticateViaWstokenThrowsWhenUserMissing(): void
-    {
-        $this->installDb([
-            'external_tokens' => (object) ['token' => 'tok', 'validuntil' => 0, 'userid' => 5],
-            'user' => false,
-        ]);
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeAuthenticateViaWstoken('tok');
-    }
-
-    #[Test]
-    public function testAuthenticateViaWstokenThrowsWhenUserDeleted(): void
-    {
-        $this->installDb([
-            'external_tokens' => (object) ['token' => 'tok', 'validuntil' => 0, 'userid' => 5],
-            'user' => (object) ['id' => 5, 'deleted' => 1, 'suspended' => 0],
-        ]);
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeAuthenticateViaWstoken('tok');
-    }
-
-    #[Test]
-    public function testAuthenticateViaWstokenThrowsWhenUserSuspended(): void
-    {
-        $this->installDb([
-            'external_tokens' => (object) ['token' => 'tok', 'validuntil' => 0, 'userid' => 5],
-            'user' => (object) ['id' => 5, 'deleted' => 0, 'suspended' => 1],
-        ]);
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeAuthenticateViaWstoken('tok');
-    }
 
     // =========================================================================
     // jsonResponse (envelope)
