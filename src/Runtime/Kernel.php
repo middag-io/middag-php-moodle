@@ -417,16 +417,19 @@ class Kernel implements KernelInterface
      * blank page — controllers return a Response instead of echoing, so nothing
      * reaches the browser. Header emission is guarded by headers_sent() so it is
      * a no-op if Moodle already flushed output.
+     *
+     * Moodle queues its own Content-Type and session Cache-Control before the
+     * kernel runs, so the first value of each response header replaces whatever
+     * is already queued under that name; only repeated values and Set-Cookie are
+     * appended.
      */
     private static function emitResponse(ResponseInterface $response): void
     {
         if (!headers_sent()) {
             http_response_code($response->getStatusCode());
 
-            foreach ($response->getHeaders() as $name => $values) {
-                foreach ($values as $value) {
-                    header(sprintf('%s: %s', $name, $value), false);
-                }
+            foreach (self::headerEmissions($response) as [$line, $replace]) {
+                header($line, $replace);
             }
         }
 
@@ -435,6 +438,26 @@ class Kernel implements KernelInterface
         if ($body !== '') {
             echo $body;
         }
+    }
+
+    /**
+     * Header lines to hand to header(), with the replace flag of each.
+     *
+     * @return list<array{0: string, 1: bool}>
+     */
+    private static function headerEmissions(ResponseInterface $response): array
+    {
+        $emissions = [];
+
+        foreach ($response->getHeaders() as $name => $values) {
+            $appendOnly = strtolower((string) $name) === 'set-cookie';
+
+            foreach (array_values($values) as $index => $value) {
+                $emissions[] = [sprintf('%s: %s', $name, $value), !$appendOnly && $index === 0];
+            }
+        }
+
+        return $emissions;
     }
 
     /**
