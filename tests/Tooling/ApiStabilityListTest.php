@@ -71,7 +71,7 @@ final class ApiStabilityListTest extends TestCase
         $end = strpos($document, "\n## ", $start + 1);
         $section = substr($document, $start, false === $end ? null : $end - $start);
 
-        preg_match_all('/^- `(Middag\\\\Moodle\\\\[^`]+)`$/m', $section, $matches);
+        preg_match_all('/^- `(Middag\\\Moodle\\\[^`]+)`$/m', $section, $matches);
 
         $types = $matches[1];
         sort($types);

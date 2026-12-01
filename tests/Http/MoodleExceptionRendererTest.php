@@ -21,6 +21,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Test MoodleExceptionRenderer.
@@ -63,7 +65,7 @@ final class MoodleExceptionRendererTest extends TestCase
         $this->assertStringContainsString('server_error', (string) $response->getContent());
     }
 
-    private function render(\Throwable $throwable, bool $json): \Symfony\Component\HttpFoundation\Response
+    private function render(Throwable $throwable, bool $json): Response
     {
         $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer());
 

@@ -43,9 +43,9 @@ use const SQL_PARAMS_NAMED;
  */
 final readonly class MoodleSqlDialect implements SqlDialectInterface
 {
-    private const FAMILY_POSTGRES = 'postgres';
+    private const string FAMILY_POSTGRES = 'postgres';
 
-    private const FAMILY_MYSQL = 'mysql';
+    private const string FAMILY_MYSQL = 'mysql';
 
     private MysqlSqlDialect $mysql;
 

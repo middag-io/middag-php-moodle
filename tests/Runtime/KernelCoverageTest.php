@@ -570,6 +570,26 @@ final class KernelCoverageTest extends TestCase
         self::assertNull($reflection->getProperty('container')->getValue($kernel));
     }
 
+    #[Test]
+    public function responseHeadersReplaceTheQueuedOnesAndAppendOnlyRepeats(): void
+    {
+        $response = (new Psr17Factory())->createResponse(200)
+            ->withHeader('Content-Type', 'application/javascript')
+            ->withHeader('Cache-Control', ['public', 'max-age=60'])
+            ->withAddedHeader('Set-Cookie', 'a=1')
+            ->withAddedHeader('Set-Cookie', 'b=2');
+
+        $method = new ReflectionMethod(Kernel::class, 'headerEmissions');
+
+        $this->assertSame([
+            ['Content-Type: application/javascript', true],
+            ['Cache-Control: public', true],
+            ['Cache-Control: max-age=60', false],
+            ['Set-Cookie: a=1', false],
+            ['Set-Cookie: b=2', false],
+        ], $method->invoke(null, $response));
+    }
+
     // --------------------------------------------------------------------- //
     // Helpers                                                               //
     // --------------------------------------------------------------------- //
@@ -706,26 +726,6 @@ final class KernelCoverageTest extends TestCase
         $this->tempDirs[] = $dir;
 
         return $dir;
-    }
-
-    #[Test]
-    public function responseHeadersReplaceTheQueuedOnesAndAppendOnlyRepeats(): void
-    {
-        $response = (new Psr17Factory())->createResponse(200)
-            ->withHeader('Content-Type', 'application/javascript')
-            ->withHeader('Cache-Control', ['public', 'max-age=60'])
-            ->withAddedHeader('Set-Cookie', 'a=1')
-            ->withAddedHeader('Set-Cookie', 'b=2');
-
-        $method = new ReflectionMethod(Kernel::class, 'headerEmissions');
-
-        $this->assertSame([
-            ['Content-Type: application/javascript', true],
-            ['Cache-Control: public', true],
-            ['Cache-Control: max-age=60', false],
-            ['Set-Cookie: a=1', false],
-            ['Set-Cookie: b=2', false],
-        ], $method->invoke(null, $response));
     }
 
     /**
