@@ -217,17 +217,15 @@ stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
 - **On `1.x` (now):** `fix:` cuts a patch, `feat:` cuts a minor. A break ships
   as `feat:` (never `fix:`, `refactor:` or `chore:`) — never `!` or a
   `BREAKING CHANGE:` footer (release-please would cut `2.0.0` in this lib alone).
-- **From `2.0.0`:** the `middag-php-*` libs share `MAJOR.MINOR`; patch is
-  fix-only per lib; `feat:` waits for a family minor window; a break waits for
-  a family major window after a deprecation (runtime notice) in an earlier
-  minor. Family minor/major = a coordinated `Release-As: X.Y.0` in every lib.
-  The **product owner** decides every family minor and major.
+- **From `2.0.0`:** only the MAJOR version is shared across the `middag-php-*`
+  libs; MINOR and PATCH releases are per lib. The normative policy is
+  [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - **Window check:** the `pr-checks` job in `.github/workflows/pr-checks.yml`
-  runs `php-version-family-check / check` on the PR title and every non-merge commit
-  against the organization variable `PHP_LIBS_OPEN_RELEASE` (empty = closed,
-  `X.Y` = minor window, `X.0` = major window). A held PR stays open, kept
-  current by merging `main` (never rebase/force-push); re-run the check when
-  the window opens. Do not add a `Release-As:` footer outside a window.
+  runs `php-version-family-check / check` on the PR title and every non-merge
+  commit against the repository variable `PHP_LIBS_OPEN_RELEASE` (empty =
+  closed), which is opened only in the repository being cut. A held PR stays
+  open, kept current by merging `main` (never rebase/force-push). Do not add a
+  `Release-As:` footer outside a window.
 - **Consumers** require every `middag-io/*` sibling with the same `^2.N` from `2.0.0`.
 - Do not change `release-please-config.json` versioning or the sibling ranges in
   `composer.json` ahead of the cut; that is part of the coordinated `2.0.0` cut.

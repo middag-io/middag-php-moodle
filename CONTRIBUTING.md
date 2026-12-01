@@ -97,9 +97,7 @@ then update the number above.
   `BREAKING CHANGE:` footer. Every PR runs the version-family check
   `php-version-family-check / check`.
 - From `2.0.0`, only the MAJOR version is shared across the `middag-php-*`
-  libraries; MINOR and PATCH releases are per library. The version check is
-  being aligned with this rule, so its output may still reflect the previous
-  lockstep behaviour until then. The rules are in
+  libraries; MINOR and PATCH releases are per library. The rules are in
   [`API-STABILITY.md`](API-STABILITY.md#versioning) and on
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 
