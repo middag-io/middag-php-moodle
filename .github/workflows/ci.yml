@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly run on the default branch: catches new releases of the dependencies
+  # (Symfony, PHPStan, Rector) that no commit triggered.
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
 
 permissions: {}
 

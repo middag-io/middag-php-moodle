@@ -13,6 +13,9 @@ on:
       - '.github/workflows/engines.yml'
       - 'composer.json'
       - 'composer.lock'
+  # Weekly run on the default branch: catches new Moodle and engine releases.
+  schedule:
+    - cron: '41 5 * * 1'
   workflow_dispatch:
 
 permissions: {}
