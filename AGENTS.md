@@ -34,7 +34,6 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Exception/` | Adapter exceptions for configuration, transport, version and host failures; each extends the framework `MiddagInfrastructureException` (FW-010) |
 | `Filesystem/` | `MoodledataFilesystem` (framework `FilesystemInterface` → dataroot) |
 | `Form/` | `MformRenderer` (ui `FormRendererInterface` → mforms), `MformFieldMapper`, `MformElementSpec` |
-| `Hook/` | `AbstractExtendExtensions` (Moodle hook API base) |
 | `Http/` | `MoodleHttpKernel` (extends framework `HttpKernel`; applies `#[Sesskey]`), `Client/HttpClientAdapter`, `Concerns/`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
 | `Runtime/` | `Kernel` (singleton, framework `KernelInterface`), `ContainerFactory`, `MoodleBootstrap`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `Facade/AbstractFacade`, `Loader/{FacadeLoader,MoodleHookfileLoader}` |
 | `Logging/` | `MoodleLogger` (PSR-3 `AbstractLogger`), `MoodleActorResolver`, `MoodleOriginResolver` |

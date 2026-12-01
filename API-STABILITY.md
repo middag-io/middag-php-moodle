@@ -54,7 +54,7 @@ the host-bridge concretes it registers or instantiates at boot, so those are
 `Persistence\Query\SqlGenerator`, `Persistence\UpgradeHelper`,
 `Runtime\MoodleHostContext`, `Runtime\Loader\MoodleHookfileLoader`,
 `Bus\MoodleAdhocTransport`, `Mail\MoodleMailer`, `Filesystem\MoodledataFilesystem`,
-`Hook\AbstractExtendExtensions`, `Shared\Enum\TextFormat`, `Shared\Util\Debug`,
+`Shared\Enum\TextFormat`, `Shared\Util\Debug`,
 `Shared\Util\Environment`, `Settings\SettingsResolver`,
 `Support\DiBridgeSupport` (the composition root lists the services it exports
 to Moodle's DI container with `registerExport()`) and

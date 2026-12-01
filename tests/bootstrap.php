@@ -196,13 +196,6 @@ if (!class_exists('core\component', false)) {
     eval('namespace core; class component { public static function get_component_directory($component) { return $GLOBALS["__middag_test_component_dir"] ?? null; } public static function get_plugin_types() { return $GLOBALS["__middag_test_plugin_types"] ?? []; } public static function get_plugin_list($type) { return $GLOBALS["__middag_test_plugin_list"][$type] ?? []; } }');
 }
 
-// Stub: core\hook\described_hook — interface implemented by Hook\AbstractExtendExtensions.
-// moodle-stubs provide it for PHPStan only; not autoloadable at runtime. Signature
-// mirrors the stub (static snake_case accessors).
-if (!interface_exists('core\hook\described_hook', false)) {
-    eval('namespace core\hook; interface described_hook { public static function get_hook_description(): string; public static function get_hook_tags(): array; }');
-}
-
 // Stub: core_table\sql_table — parent of Table\UsersTable. Real class extends
 // flexible_table; the adapter only calls parent::__construct($uniqueid), so the
 // stand-in exposes that single constructor.
