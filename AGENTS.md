@@ -34,7 +34,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Exception/` | Adapter exceptions for configuration, transport, version and host failures; each extends the framework `MiddagInfrastructureException` (FW-010) |
 | `Filesystem/` | `MoodledataFilesystem` (framework `FilesystemInterface` → dataroot) |
 | `Form/` | `MformRenderer` (ui `FormRendererInterface` → mforms), `MformFieldMapper`, `MformElementSpec` |
-| `Http/` | `MoodleHttpKernel` (extends framework `HttpKernel`; applies `#[Sesskey]`), `Client/HttpClientAdapter`, `Concerns/`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
+| `Http/` | `MoodleHttpKernel` (extends framework `HttpKernel`; applies `#[Sesskey]`), `Client/HttpClientAdapter`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
 | `Runtime/` | `Kernel` (singleton, framework `KernelInterface`), `ContainerFactory`, `MoodleBootstrap`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `Facade/AbstractFacade`, `Loader/{FacadeLoader,MoodleHookfileLoader}` |
 | `Logging/` | `MoodleLogger` (PSR-3 `AbstractLogger`), `MoodleActorResolver`, `MoodleOriginResolver` |
 | `Mail/` | `MoodleMailer` (framework `MailerInterface` → `email_to_user`) |
@@ -43,7 +43,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Privacy/` | `PrivacyProvider` + `Contract/` (Moodle privacy API) |
 | `Security/` | `Authentication`, `Authorizer`, `Capability` (+ `Contract/`, `Enum/`, `ValueObject/`, `Attribute/Sesskey`) |
 | `Settings/` | Settings-as-code family: root keeps the mechanism (`AbstractSetting`, `Page`, `SettingsNamingPolicy`, `SettingsResolver`, `Enum/SettingType`); `Settings/Type/` holds the 22 DSL classes mirroring Moodle's `admin_setting_*` types |
-| `Shared/` | Closed vocabulary: `Concerns/`, `Enum/`, `Util/` only |
+| `Shared/` | Closed vocabulary: `Enum/`, `Util/` only |
 | `Support/` | 42 stateless Moodle API wrappers, named `*Support` + `Moodle` (static aggregator facade), `TaskDefinitionBuilder`, `CrudConventionResolver`, `CacheSupportPsr16` (PSR-16) |
 | `Translation/` | `MoodleTranslator` (framework `TranslatorInterface` → `get_string`) |
 | `WebService/` | `AbstractExternal` (Moodle external API base) |

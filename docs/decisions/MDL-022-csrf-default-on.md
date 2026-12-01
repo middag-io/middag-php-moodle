@@ -94,5 +94,5 @@ Four mechanics made "just flip the flag" insufficient:
 - The sesskey now also travels in a JS-readable cookie. It is not a new secret:
   Moodle already exposes the same value in page URLs, form fields and
   `M.cfg.sesskey`.
-- `Http/Concerns/InteractsWithAuth` (an unused legacy mixin, kept for BC) stays
-  opt-in. The canonical path is the controller base classes.
+- The unused `Http/Concerns/InteractsWithAuth` mixin is removed. The canonical
+  path is the controller base classes.
