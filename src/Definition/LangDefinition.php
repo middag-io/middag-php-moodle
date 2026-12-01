@@ -33,7 +33,7 @@ use Middag\Moodle\Definition\Contract\DefinitionInterface;
 final readonly class LangDefinition implements DefinitionInterface
 {
     /**
-     * @param string                $key        lang string identifier (e.g. 'middag_core_task_outbox_worker')
+     * @param string                $key        lang string identifier (e.g. 'task_example_worker')
      * @param array<string, string> $strings    locale => translated string; 'en' is mandatory
      *                                          (Moodle's fallback locale — a key missing in en
      *                                          is invisible to every other locale)

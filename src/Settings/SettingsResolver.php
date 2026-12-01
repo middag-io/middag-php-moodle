@@ -42,7 +42,7 @@ class SettingsResolver
      * Convention: {prefix}{extension}_{name} (MDL-011).
      *
      * @param string $name      the raw setting name declared in the typed DSL
-     * @param string $extension the extension slug (e.g. "core", "ecommerce")
+     * @param string $extension the extension slug (e.g. "core", "shop")
      *
      * @return string the canonical config key
      */

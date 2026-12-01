@@ -19,10 +19,10 @@ use Middag\Moodle\Support\HtmlWriterSupport;
  * Base class for internal UI Blocks/Widgets.
  *
  * NOTE: This is NOT a standard Moodle Block (block_base).
- * It is a reusable UI component/driver used by block_middag or middag pages.
+ * It is a reusable UI component/driver used by a block plugin or by plugin pages.
  *
- * This allows the 'local' plugin to drive content dynamically into
- * 'block_middag' without modifying the block plugin itself.
+ * This allows a 'local' plugin to drive content dynamically into a block
+ * plugin without modifying the block plugin itself.
  *
  * @internal
  */

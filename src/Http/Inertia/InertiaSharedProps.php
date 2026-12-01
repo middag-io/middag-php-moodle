@@ -88,7 +88,7 @@ class InertiaSharedProps
      *
      * Navigation items are registered by extensions during boot() via
      * $this->navigation(). The registry singleton lives in the
-     * DI container, bound by core_extension::register().
+     * DI container, bound by the composition root.
      */
     public static function buildNavigation(): NavigationTree
     {

@@ -82,6 +82,7 @@ if (!function_exists('unset_config')) {
 if (!function_exists('get_plugins_with_function')) {
     function get_plugins_with_function(string $function, string $file = 'lib.php', bool $include = true): array
     {
+        $GLOBALS['__middag_test_plugin_function_requests'][] = [$function, $file];
         $registry = $GLOBALS['__middag_test_plugin_functions'] ?? [];
 
         return $registry[$function] ?? [];

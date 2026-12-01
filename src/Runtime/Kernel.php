@@ -139,7 +139,7 @@ class Kernel implements KernelInterface
      * Register an extension that failed during boot.
      *
      * Called by loaders when a THIRD_PARTY/CUSTOM extension throws during
-     * bootstrap or boot. Native/Pro extensions are not registered here
+     * bootstrap or boot. Extensions of the native distribution are not registered here
      * because their failures propagate immediately as fatal errors.
      */
     public static function registerFailedExtension(string $slug, Throwable $exception, string $distribution): void
@@ -528,7 +528,7 @@ class Kernel implements KernelInterface
             HostContext::set(MoodleHostContext::resolve());
 
             // 5. Wire platform-agnostic Inertia runtime (framework) to Moodle host
-            //    (PD-008 C): AMD module, bundle path, URL generator, HTML bootstrap.
+            //    AMD module, bundle path, URL generator, HTML bootstrap.
             MoodleInertiaBootstrap::registerHooks($this->router);
 
             // 6. Register Inertia shared props (navigation, auth, theme, scope, flash).

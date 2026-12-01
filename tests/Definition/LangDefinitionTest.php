@@ -35,8 +35,8 @@ final class LangDefinitionTest extends TestCase
     #[Test]
     public function exposesKeyAsName(): void
     {
-        $def = new LangDefinition(key: 'middag_core_task_outbox_worker', strings: ['en' => 'Process outbox']);
-        $this->assertSame('middag_core_task_outbox_worker', $def->getName());
+        $def = new LangDefinition(key: 'task_example_worker', strings: ['en' => 'Process outbox']);
+        $this->assertSame('task_example_worker', $def->getName());
     }
 
     #[Test]

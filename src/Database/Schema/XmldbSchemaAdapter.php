@@ -145,7 +145,7 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             // Moodle implements <KEY TYPE="foreign"> and <KEY TYPE="unique"> as
             // plain indexes, so this also covers a column declared as a key by
             // the origin's install.xml — which is how a 5.0.0 site reached the
-            // scope-columns migration and stopped it (middag-php-core#449).
+            // migration that drops that column and stopped it.
             foreach ($this->indexesCovering($table_name, $column_name) as $name => $definition) {
                 $index = new xmldb_index(
                     (string) $name,
