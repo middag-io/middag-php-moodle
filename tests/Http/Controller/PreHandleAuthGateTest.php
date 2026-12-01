@@ -1,0 +1,359 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      Michael Meneses <michael@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Http\Controller;
+
+use Middag\Framework\Exception\MiddagAuthorizationException;
+use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Contract\ControllerInterface;
+use Middag\Moodle\Domain\Context\Enum\ContextLevel;
+use Middag\Moodle\Http\Controller\AbstractController;
+use Middag\Moodle\Http\MoodleHttpKernel;
+use Middag\Moodle\Security\Contract\AuthenticationInterface;
+use Middag\Moodle\Security\Contract\CapabilityInterface;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use Psr\Container\NotFoundExceptionInterface;
+use ReflectionMethod;
+use RuntimeException;
+use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
+use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\RouteCollection;
+use Throwable;
+
+/**
+ * A page action that writes and returns a redirect or JSON never reaches
+ * render(), so the login and capabilities its #[Auth] declares must be applied
+ * by preHandle(), before the action. Each test mimics the kernel: apply the
+ * route's #[Auth] flags, call preHandle(), and only then run the action.
+ *
+ * @internal
+ */
+#[CoversClass(AbstractController::class)]
+final class PreHandleAuthGateTest extends TestCase
+{
+    #[Test]
+    public function anonymousCallerNeverReachesARedirectingWriteAction(): void
+    {
+        $fixture = $this->fixture(loggedIn: false);
+
+        $outcome = $this->dispatch($fixture, 'saveAndRedirect');
+
+        self::assertSame('denied', $outcome);
+        self::assertSame(0, $fixture->controller->writes);
+        self::assertSame(1, $fixture->auth->requireLoginCalls);
+    }
+
+    #[Test]
+    public function anonymousCallerNeverReachesAJsonWriteAction(): void
+    {
+        $fixture = $this->fixture(loggedIn: false);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'saveAndJson'));
+        self::assertSame(0, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function loggedInCallerWithoutTheCapabilityIsForbiddenBeforeTheWrite(): void
+    {
+        $fixture = $this->fixture(granted: []);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'saveAndRedirect'));
+        self::assertSame(0, $fixture->controller->writes);
+        self::assertSame([['cap/manage', ContextLevel::System, 0]], $fixture->capability->authorized);
+    }
+
+    #[Test]
+    public function loggedInCallerWithTheCapabilityRunsTheWriteOnce(): void
+    {
+        $fixture = $this->fixture(granted: ['cap/manage']);
+
+        self::assertSame('ok', $this->dispatch($fixture, 'saveAndJson'));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function classLevelAuthGuardsAnActionWithoutItsOwnAttribute(): void
+    {
+        $fixture = $this->fixture(granted: [], class: ClassLevelAuthController::class);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'save'));
+        self::assertSame(0, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function methodLevelAuthOverridesTheClassLevelOne(): void
+    {
+        // The method attribute wins: it requires only the other capability.
+        $fixture = $this->fixture(granted: ['cap/method'], class: ClassLevelAuthController::class);
+
+        self::assertSame('ok', $this->dispatch($fixture, 'saveWithMethodAuth'));
+        self::assertSame(1, $fixture->controller->writes);
+        self::assertSame([['cap/method', ContextLevel::System, 0]], $fixture->capability->authorized);
+    }
+
+    #[Test]
+    public function inheritedClassLevelAuthStillApplies(): void
+    {
+        $fixture = $this->fixture(granted: [], class: InheritingAuthController::class);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'save'));
+        self::assertSame(0, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function publicRouteWithoutLoginRunsWithoutAnyCheck(): void
+    {
+        $fixture = $this->fixture(loggedIn: false, class: PublicAuthController::class);
+
+        self::assertSame('ok', $this->dispatch($fixture, 'save'));
+        self::assertSame(1, $fixture->controller->writes);
+        self::assertSame(0, $fixture->auth->requireLoginCalls);
+        self::assertSame([], $fixture->capability->authorized);
+    }
+
+    #[Test]
+    public function routeWithoutAuthAttributeStaysOpen(): void
+    {
+        $fixture = $this->fixture(loggedIn: false, class: NoAuthController::class);
+
+        self::assertSame('ok', $this->dispatch($fixture, 'save'));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function missingAuthenticationServiceFailsClosed(): void
+    {
+        $fixture = $this->fixture(withAuthService: false);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'saveAndRedirect'));
+        self::assertSame(0, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function missingCapabilityServiceFailsClosed(): void
+    {
+        $fixture = $this->fixture(withCapabilityService: false);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'saveAndRedirect'));
+        self::assertSame(0, $fixture->controller->writes);
+    }
+
+    // =========================================================================
+    // Fixtures
+    // =========================================================================
+
+    /**
+     * Mimic HttpKernel::dispatch(): route flags, preHandle(), then the action.
+     */
+    private function dispatch(object $fixture, string $action): string
+    {
+        $controller = $fixture->controller;
+        $kernel = $this->makeKernel();
+
+        try {
+            (new ReflectionMethod($kernel, 'applyRouteAuth'))->invoke($kernel, $controller, $action);
+            $controller->preHandle();
+            $controller->{$action}();
+        } catch (Throwable $throwable) {
+            self::assertInstanceOf(Throwable::class, $throwable);
+
+            return 'denied';
+        }
+
+        return 'ok';
+    }
+
+    /**
+     * @param list<string>                                     $granted
+     * @param class-string<AbstractController&ControllerInterface> $class
+     */
+    private function fixture(
+        bool $loggedIn = true,
+        array $granted = [],
+        string $class = PageAuthController::class,
+        bool $withAuthService = true,
+        bool $withCapabilityService = true,
+    ): object {
+        $auth = new class($loggedIn) implements AuthenticationInterface {
+            public int $requireLoginCalls = 0;
+
+            public function __construct(private readonly bool $loggedIn) {}
+
+            public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
+            {
+                ++$this->requireLoginCalls;
+                if (!$this->loggedIn) {
+                    throw new RuntimeException('redirect to login');
+                }
+            }
+
+            public function isLoggedIn(): bool
+            {
+                return $this->loggedIn;
+            }
+
+            public function isGuest(): bool
+            {
+                return false;
+            }
+
+            public function requireSesskey(): void {}
+
+            public function confirmSesskey(string $token): bool
+            {
+                return true;
+            }
+        };
+
+        $capability = new class($granted) implements CapabilityInterface {
+            /** @var list<array{0: string, 1: ContextLevel, 2: int}> */
+            public array $authorized = [];
+
+            /** @param list<string> $granted */
+            public function __construct(private readonly array $granted) {}
+
+            public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
+            {
+                return in_array($capability, $this->granted, true);
+            }
+
+            public function authorize(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): void
+            {
+                $this->authorized[] = [$capability, $contextlevel, $instanceid];
+                if (!$this->can($capability, $contextlevel, $instanceid, $userid)) {
+                    throw new MiddagAuthorizationException('forbidden');
+                }
+            }
+        };
+
+        $services = [];
+        if ($withAuthService) {
+            $services[AuthenticationInterface::class] = $auth;
+        }
+        if ($withCapabilityService) {
+            $services[CapabilityInterface::class] = $capability;
+        }
+
+        $controller = new $class();
+        $controller->setContainer($this->makeContainer($services));
+        $controller->setRequest(new Request(server: ['REQUEST_METHOD' => 'GET']));
+
+        return (object) ['controller' => $controller, 'auth' => $auth, 'capability' => $capability];
+    }
+
+    private function makeKernel(): MoodleHttpKernel
+    {
+        $psr17 = new Psr17Factory();
+
+        return new MoodleHttpKernel(
+            new ContainerBuilder(),
+            new RouteCollection(),
+            new RequestContext(),
+            new HttpFoundationFactory(),
+            new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $services
+     */
+    private function makeContainer(array $services): ContainerInterface
+    {
+        return new class($services) implements ContainerInterface {
+            /** @param array<string, mixed> $services */
+            public function __construct(private array $services) {}
+
+            public function get(string $id): mixed
+            {
+                if (!array_key_exists($id, $this->services)) {
+                    throw new class('not found') extends RuntimeException implements NotFoundExceptionInterface {};
+                }
+
+                return $this->services[$id];
+            }
+
+            public function has(string $id): bool
+            {
+                return array_key_exists($id, $this->services);
+            }
+        };
+    }
+}
+
+/**
+ * Page controller base for the fixtures: handle() is page setup that needs a
+ * Moodle runtime, and no action here renders, so it is a no-op.
+ */
+abstract class WriteActionController extends AbstractController
+{
+    public int $writes = 0;
+
+    public function handle(): void
+    {
+        $this->handled = true;
+    }
+
+    public function save(): Response
+    {
+        ++$this->writes;
+
+        return new Response('saved');
+    }
+}
+
+final class PageAuthController extends WriteActionController
+{
+    #[Auth(capabilities: ['cap/manage'])]
+    public function saveAndRedirect(): RedirectResponse
+    {
+        ++$this->writes;
+
+        return new RedirectResponse('/done');
+    }
+
+    #[Auth(capabilities: ['cap/manage'])]
+    public function saveAndJson(): JsonResponse
+    {
+        ++$this->writes;
+
+        return new JsonResponse(['ok' => true]);
+    }
+}
+
+#[Auth(capabilities: ['cap/class'])]
+class ClassLevelAuthController extends WriteActionController
+{
+    #[Auth(capabilities: ['cap/method'])]
+    public function saveWithMethodAuth(): Response
+    {
+        ++$this->writes;
+
+        return new Response('saved');
+    }
+}
+
+final class InheritingAuthController extends ClassLevelAuthController {}
+
+#[Auth(login: false)]
+final class PublicAuthController extends WriteActionController {}
+
+final class NoAuthController extends WriteActionController {}
