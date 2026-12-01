@@ -329,6 +329,7 @@ if (!class_exists('moodle_recordset', false)) {
 // mirror moodle-stubs.
 if (!class_exists('moodle_database', false)) {
     eval('class moodle_database {
+        public function get_dbfamily() { return "mysql"; }
         public function count_records($table, ?array $conditions = null) { return 0; }
         public function get_indexes($table) { return []; }
         public function count_records_sql($sql, ?array $params = null) { return 0; }

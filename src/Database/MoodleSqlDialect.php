@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Database;
 
+use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\MysqlSqlDialect;
+use Middag\Framework\Database\StandardSqlDialect;
 use moodle_database;
 
 use const SQL_PARAMS_NAMED;
@@ -20,23 +22,48 @@ use const SQL_PARAMS_NAMED;
 /**
  * Moodle SQL dialect helpers for raw queries built by generic repositories.
  *
- * Extends the framework {@see MysqlSqlDialect} — Moodle's baseline DB families
- * (mysqli/mariadb) share its LIMIT/OFFSET sentinel, `ON DUPLICATE KEY` upsert
- * and `FOR UPDATE` lock idioms, inherited verbatim. Only the Moodle-specific
- * name/text/IN idioms are overridden here:
+ * The Moodle-specific name/text/IN idioms live here:
  *  - `table()` wraps a logical name in braces (`middag_items` → `{middag_items}`)
  *    so Moodle's `$DB` prefixes it at execution time;
  *  - `compareText()` wraps in `sql_compare_text()` for TEXT/CLOB comparison;
  *  - `inClause()` delegates to `moodle_database::get_in_or_equal()` with named params.
+ *
+ * The LIMIT/OFFSET, upsert and row-lock idioms depend on the database family
+ * (`$DB->get_dbfamily()`), so they are chosen per call:
+ *  - `postgres`: `LIMIT ALL OFFSET n`, `ON CONFLICT (...) DO UPDATE SET col = excluded.col`
+ *    and `FOR UPDATE` / `FOR SHARE`;
+ *  - `mysql` (mysqli and mariadb): the framework {@see MysqlSqlDialect} idioms;
+ *  - any other family is not handled: {@see self::supportsUpsert()} is false and
+ *    the clauses fall back to the MySQL idioms, which the caller must not rely on.
  *
  * This is the only Moodle-specific SQL idiom layer; repositories that must emit
  * raw SQL depend on this contract, never on `$DB` directly.
  *
  * @internal
  */
-final readonly class MoodleSqlDialect extends MysqlSqlDialect
+final readonly class MoodleSqlDialect implements SqlDialectInterface
 {
-    public function __construct(private moodle_database $db) {}
+    private const FAMILY_POSTGRES = 'postgres';
+
+    private const FAMILY_MYSQL = 'mysql';
+
+    private MysqlSqlDialect $mysql;
+
+    private StandardSqlDialect $standard;
+
+    public function __construct(private moodle_database $db)
+    {
+        $this->mysql = new MysqlSqlDialect();
+        $this->standard = new StandardSqlDialect();
+    }
+
+    /**
+     * Whether the database family has an upsert idiom this dialect emits.
+     */
+    public function supportsUpsert(): bool
+    {
+        return in_array($this->family(), [self::FAMILY_POSTGRES, self::FAMILY_MYSQL], true);
+    }
 
     public function table(string $logicalName): string
     {
@@ -58,5 +85,45 @@ final readonly class MoodleSqlDialect extends MysqlSqlDialect
     public function compareText(string $column): string
     {
         return $this->db->sql_compare_text($column);
+    }
+
+    public function limitOffset(?int $limit, ?int $offset): string
+    {
+        if ($this->family() !== self::FAMILY_POSTGRES) {
+            return $this->mysql->limitOffset($limit, $offset);
+        }
+
+        $hasLimit = $limit !== null && $limit >= 0;
+        $hasOffset = $offset !== null && $offset > 0;
+
+        if (!$hasLimit && !$hasOffset) {
+            return '';
+        }
+
+        if (!$hasLimit) {
+            return ' LIMIT ALL OFFSET ' . $offset;
+        }
+
+        return $hasOffset ? ' LIMIT ' . $limit . ' OFFSET ' . $offset : ' LIMIT ' . $limit;
+    }
+
+    public function lockClause(string $mode): string
+    {
+        // FOR UPDATE / FOR SHARE are the same on PostgreSQL and the MySQL family.
+        return $this->mysql->lockClause($mode);
+    }
+
+    public function upsertClause(array $uniqueBy, array $update): string
+    {
+        if ($this->family() === self::FAMILY_POSTGRES) {
+            return $this->standard->upsertClause($uniqueBy, $update);
+        }
+
+        return $this->mysql->upsertClause($uniqueBy, $update);
+    }
+
+    private function family(): string
+    {
+        return (string) $this->db->get_dbfamily();
     }
 }
