@@ -35,8 +35,11 @@ use Throwable;
  *    browser gets Moodle's own permission page (the generic 403 of the wrapped
  *    renderer when Moodle cannot render it);
  *  - a failed login requirement answers 401 with the code `unauthenticated`
- *    for JSON, and redirects a browser to the login page, which returns it to
- *    the requested URL afterwards.
+ *    for JSON, and sends a browser to the login page, which returns it to the
+ *    requested page afterwards: a redirect for a page request, 409 with
+ *    `X-Inertia-Location` for an Inertia visit. The return URL is the one
+ *    Moodle builds for the current page (`qualified_me()`), not one taken
+ *    from the request headers.
  *
  * Everything else is passed through unchanged, so the wrapped renderer keeps
  * deciding the response for every other error.
@@ -69,7 +72,14 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
 
         if ($throwable instanceof require_login_exception) {
             if (!$isJson) {
-                SessionSupport::setWantsUrl($request->getUri());
+                SessionSupport::setWantsUrlToCurrentPage();
+
+                // An Inertia visit is an XHR: a plain redirect would load the
+                // login page inside it. 409 with X-Inertia-Location makes the
+                // client leave for the login page with a full visit.
+                if ($request->headers->has('X-Inertia')) {
+                    return new Response('', Response::HTTP_CONFLICT, ['X-Inertia-Location' => AuthSupport::loginUrl()]);
+                }
 
                 return new RedirectResponse(AuthSupport::loginUrl());
             }
