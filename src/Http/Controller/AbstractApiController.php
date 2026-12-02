@@ -25,9 +25,12 @@ use webservice;
  *
  * Forces JSON responses for all endpoints.
  * Standardizes the response envelope: { success: bool, data: mixed, message: string }.
- * Handles API authentication (web service token or session fallback)
- * automatically in preHandle(). The token and CSRF gates are final; a consumer
- * declares the external services whose tokens it accepts in
+ * The final preHandle() of the base runs configureRoute(), then
+ * {@see self::authenticateRoute()} (web service token, then the Moodle
+ * session), then the login and capability checks, then CSRF, then
+ * {@see self::completeRoute()} (page setup). The token and CSRF gates are
+ * final; a consumer configures the route in configureRoute() and declares the
+ * external services whose tokens it accepts in
  * {@see self::acceptedTokenServices()}.
  *
  * @api
@@ -416,19 +419,19 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Triggers the authentication/context pipeline if it has not run yet.
+     * Runs the page setup if it has not run yet.
      *
-     * Mirrors the render() behavior of the base controller: guarantees that
-     * preHandle() runs before any response is sent, even for endpoints that
-     * return JSON directly without going through render().
+     * Mirrors the render() behavior of the base controller for endpoints that
+     * return JSON directly: handle() resolves the context and applies the
+     * login and capability flags before the response is sent.
      */
     private function ensurePreHandled(): void
     {
         if (!$this->handled) {
-            // Calls handle() directly (not preHandle()) to avoid re-running
-            // authenticateApiRequest(). Covers controllers that override
-            // preHandle() without calling parent, ensuring the configured
-            // flags are actually applied before the response is sent.
+            // handle() and not preHandle(): the route's checks ran in the
+            // final preHandle() (configureRoute(), authenticateRoute(), the
+            // checks, completeRoute()). This covers a controller built outside
+            // a kernel route, so the flags still apply before the response.
             $this->handle();
         }
     }
