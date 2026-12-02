@@ -15,8 +15,8 @@ filesystem, translation, HTTP/Inertia — plus stateless Moodle API wrappers
 (`Support/`), host domain services and DTOs (`Domain/`), declarative plugin
 definitions (`Definition/`), and admin settings types (`Settings/`).
 
-- **Depends on** `middag-io/framework` (`^2.0.0-rc.4`) and `middag-io/ui`
-  (`^2.0.0-rc.1`; `Form/` implements the ui form contracts), on PHP 8.3 to 8.6
+- **Depends on** `middag-io/framework` (`^2.0`) and `middag-io/ui`
+  (`^2.0`; `Form/` implements the ui form contracts), on PHP 8.3 to 8.6
   (`composer.json` is the source of truth). The `1.x` line was pre-stable and is
   unsupported.
 - **Consumed by** a Moodle host plugin (any `local_*`/`mod_*`) that provides
@@ -216,7 +216,7 @@ stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
 
 - The `1.x` line was pre-stable and is unsupported: no compatibility promise, no
   backports, no security fixes. The move to `2.0.0` is a clean cut.
-- **Commits:** `fix:` cuts a patch (a release candidate until `2.0.0`). `feat:`
+- **Commits:** `fix:` cuts a patch. `feat:`
   needs this repository's `2.N` window open (or a MAJOR window); the MINOR
   itself is cut by a `Release-As: 2.N.0` commit
   ([Releases](https://docs.middag.dev/libraries/reference/versioning-and-compatibility#releases)).

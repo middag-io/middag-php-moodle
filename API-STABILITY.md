@@ -185,7 +185,7 @@ caller riding a logged-in Moodle session; a caller with no session has nothing
 to forge. A public API route (`requiresAuthentication()` returns false, such as
 a webhook receiver) has no exemption of its own: called without a session it
 passes, and called from a browser that carries a logged-in session it needs the
-token like any other route (from `2.0.0-rc.6`).
+token like any other route.
 
 **Login and capability.** `preHandle()` applies the login requirement and the
 capabilities the route declares (`#[Auth]`) before the action, and verifies CSRF
@@ -208,7 +208,7 @@ that cannot be built are denied, never skipped. A refusal is answered by
 
 This covers Moodle's own refusals and the gate's (a missing route capability, a
 wrong CSRF token, an API caller who is not logged in), which are answered the
-same way from `2.0.0-rc.6`. A route of an `AbstractApiController` always answers
+same way. A route of an `AbstractApiController` always answers
 its refusals as JSON, whatever the caller's `Accept` header, and never records a
 return URL: an Inertia visit to an API route gets JSON 401, not 409.
 
