@@ -13,12 +13,12 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Http\Inertia\InertiaManager;
+use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\MoodleHttpKernel;
 use Middag\Moodle\Runtime\ContainerFactory;
-use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Moodle\Runtime\Kernel;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;

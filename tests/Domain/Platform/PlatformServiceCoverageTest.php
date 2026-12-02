@@ -103,8 +103,8 @@ final class PlatformServiceThrowingCheckFixture
  * (static) and an injected PluginSupport. The version helpers are made
  * deterministic by driving $CFG (branch 405 -> "4.5.0") and resetting
  * VersionSupport's private static cache in setUp/tearDown; PluginSupport is a
- * mock so getPluginInfo()'s exists / not-exists branches are exercised in
- * isolation; runCheck() is covered against a real CheckSupport via check
+ * real instance driven by the plugin registry test globals so getPluginInfo()'s
+ * exists / not-exists branches are exercised; runCheck() is covered against a real CheckSupport via check
  * fixtures.
  *
  * @internal
@@ -125,6 +125,8 @@ final class PlatformServiceCoverageTest extends TestCase
             'release' => '4.5+ (Build: 20241001)',
         ];
 
+        unset($GLOBALS['__middag_test_plugin_list'], $GLOBALS['__middag_test_plugin_info']);
+
         $this->resetVersionCache();
     }
 
@@ -132,13 +134,15 @@ final class PlatformServiceCoverageTest extends TestCase
     {
         $GLOBALS['CFG'] = $this->prevCfg;
 
+        unset($GLOBALS['__middag_test_plugin_list'], $GLOBALS['__middag_test_plugin_info']);
+
         $this->resetVersionCache();
     }
 
     #[Test]
     public function testVersionDelegatesToVersionSupport(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         self::assertSame(VersionSupport::versionSemver(), $service->version());
         self::assertSame('4.5.0', $service->version());
@@ -147,7 +151,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testBranchDelegatesToVersionSupport(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         self::assertSame(405, $service->branch());
     }
@@ -155,7 +159,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testAtLeastDelegatesToVersionSupport(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         self::assertTrue($service->atLeast('4.0'));
         self::assertFalse($service->atLeast('9.0'));
@@ -164,7 +168,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testBetweenDelegatesToVersionSupport(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         self::assertTrue($service->between('4.0', '5.0'));
         self::assertFalse($service->between('4.0', '4.4'));
@@ -173,7 +177,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testSupportsDelegatesToVersionSupport(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         self::assertTrue($service->supports('feat', ['feat' => ['since' => '4.0']]));
         self::assertFalse($service->supports('missing', []));
@@ -182,7 +186,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testAssertMinPassesWhenTheVersionIsMet(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         $thrown = false;
 
@@ -198,7 +202,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testAssertMinThrowsWithACustomMessage(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('needs newer moodle');
@@ -209,12 +213,11 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testGetPluginInfoReturnsNullWhenThePluginDoesNotExist(): void
     {
-        $plugin = $this->createMock(PluginSupport::class);
-        $plugin->method('pluginExists')->with('local', 'ghost')->willReturn(false);
-        // getPluginInfo() must NOT be reached when the plugin is absent.
-        $plugin->expects(self::never())->method('getPluginInfo');
+        // No plugin info is registered: reaching getPluginInfo() would throw,
+        // so a null result proves the absent plugin short-circuits first.
+        $GLOBALS['__middag_test_plugin_list'] = ['local' => []];
 
-        $service = new PlatformService($plugin);
+        $service = new PlatformService(new PluginSupport());
 
         self::assertNull($service->getPluginInfo('local', 'ghost'));
     }
@@ -222,7 +225,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testGetPluginInfoReturnsTheDtoWhenThePluginExists(): void
     {
-        $dto = new PluginDto(
+        $expected = new PluginDto(
             type: 'local',
             name: 'middag',
             component: 'local_middag',
@@ -240,26 +243,44 @@ final class PlatformServiceCoverageTest extends TestCase
             status: 'uptodate',
         );
 
-        $plugin = $this->createMock(PluginSupport::class);
-        $plugin->method('pluginExists')->with('local', 'middag')->willReturn(true);
-        $plugin->method('getPluginInfo')->with('local', 'middag')->willReturn($dto);
+        $GLOBALS['__middag_test_plugin_list'] = ['local' => ['middag' => '/var/www/local/middag']];
+        $GLOBALS['__middag_test_plugin_info'] = ['local_middag' => new class {
+            public string $rootdir = '/var/www/local/middag';
 
-        $service = new PlatformService($plugin);
+            public string $displayname = 'MIDDAG';
 
-        self::assertSame($dto, $service->getPluginInfo('local', 'middag'));
+            public string $source = 'extension';
+
+            public int $versiondisk = 2024010100;
+
+            public int $versiondb = 2024010100;
+
+            public int $versionrequires = 2022010100;
+
+            public string $release = '1.0.0';
+
+            public function is_enabled(): bool
+            {
+                return true;
+            }
+
+            public function get_status(): string
+            {
+                return 'uptodate';
+            }
+        }];
+
+        $service = new PlatformService(new PluginSupport());
+
+        self::assertEquals($expected, $service->getPluginInfo('local', 'middag'));
     }
 
     #[Test]
     public function testPluginExistsDelegatesToPluginSupport(): void
     {
-        $plugin = $this->createMock(PluginSupport::class);
-        $plugin->method('pluginExists')
-            ->willReturnMap([
-                ['local', 'middag', true],
-                ['local', 'ghost', false],
-            ]);
+        $GLOBALS['__middag_test_plugin_list'] = ['local' => ['middag' => '/var/www/local/middag']];
 
-        $service = new PlatformService($plugin);
+        $service = new PlatformService(new PluginSupport());
 
         self::assertTrue($service->pluginExists('local', 'middag'));
         self::assertFalse($service->pluginExists('local', 'ghost'));
@@ -268,7 +289,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testRunCheckDelegatesToCheckSupport(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         $result = $service->runCheck(PlatformServiceCheckFixture::class);
 
@@ -282,7 +303,7 @@ final class PlatformServiceCoverageTest extends TestCase
     #[Test]
     public function testRunCheckReturnsNullWhenTheCheckFails(): void
     {
-        $service = new PlatformService($this->createStub(PluginSupport::class));
+        $service = new PlatformService(new PluginSupport());
 
         self::assertNull($service->runCheck(PlatformServiceThrowingCheckFixture::class));
     }
