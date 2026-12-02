@@ -140,7 +140,7 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected string $adminSection = '';
 
-    /** True when the class-wide context was given as a name that is no context level. */
+    /** True when the class-wide context was given but resolves to no context level. */
     private bool $capabilityContextUnknown = false;
 
     // =========================================================================
@@ -255,9 +255,9 @@ abstract class AbstractController implements MoodleControllerInterface
      *                                               as-is and a name string is resolved via
      *                                               {@see ContextLevel::fromString()} (so
      *                                               `#[Auth(context: 'course')]` reaches the check
-     *                                               instead of silently degrading to SYSTEM). An
-     *                                               unknown name denies every capability check
-     *                                               (never a SYSTEM fallback).
+     *                                               instead of silently degrading to SYSTEM). Only
+     *                                               null means SYSTEM: an unknown name, or any
+     *                                               other value, denies every capability check.
      */
     public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceid = 0): void
     {
@@ -267,7 +267,7 @@ abstract class AbstractController implements MoodleControllerInterface
             is_string($context) => ContextLevel::fromString($context),
             default => null,
         };
-        $this->capabilityContextUnknown = is_string($context) && !$this->capabilityContextLevel instanceof ContextLevel;
+        $this->capabilityContextUnknown = $context !== null && !$this->capabilityContextLevel instanceof ContextLevel;
         $this->capabilityInstanceId = $instanceid;
     }
 
