@@ -10,7 +10,7 @@ contracts.
 
 ## What this package is
 
-`middag-io/moodle` is the Moodle host adapter for the MIDDAG framework. It
+`middag-io/moodle` is the Moodle host adapter for `middag-io/framework`. It
 provides the Moodle-side implementations of the framework's adapter contracts —
 bootstrap, config resolution, signal dispatch, command bus, user context — plus
 Moodle API wrappers (`Support/`), entities, DTOs, settings types, and HTTP /
@@ -20,14 +20,16 @@ It binds the framework to a Moodle site. A Moodle plugin provides the
 composition root that wires it in; any `local_*` or `mod_*` plugin can play that
 role.
 
-### One MIDDAG product per site
+### One host plugin per site
 
-The plugin's component lives in one process-wide slot
+One host plugin per site; other plugins contribute through the host's
+`extend_<component>_hookfiles` callback. The host plugin's component lives in
+one process-wide slot
 (`Middag\Moodle\Config\ComponentContext`), a single-host model like the
 framework's `Middag\Framework\Kernel\HostContext`, except that here the first
 write wins and a different one throws. Moodle includes the `lib.php`
 of every plugin with a callback in use, and cron runs every plugin's tasks in
-one process, so a site runs **one plugin built on this adapter**.
+one process, so two host plugins on one site would share this slot.
 
 - The first `ComponentContext::configure()` of the process stays. The same
   component and autoload function again is a no-op.
@@ -47,9 +49,6 @@ one process, so a site runs **one plugin built on this adapter**.
   tasks then fail on every run and show the exception in the task logs.
 - `reset()` is for test isolation only; production code never calls it.
 
-A per-component registry may replace the single slot in a later minor without
-breaking the static API.
-
 ### What it does not include
 
 - No product features, business rules, or governed domain capabilities.
@@ -64,19 +63,22 @@ breaking the static API.
 | Item | Value |
 |------|-------|
 | PHP | `^8.3`: 8.3 to 8.6, within the PHP versions the Moodle version supports; `ext-json` |
-| Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges) |
-| Sibling libraries | `middag-io/framework` `^1.24` and `middag-io/ui` `^1.14` |
+| Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges): the library runs on Symfony 7.4 and 8.x; a consumer on PHP 8.3 resolves 7.4 |
+| Sibling libraries | `middag-io/framework` `^2.0.0-rc.4` and `middag-io/ui` `^2.0.0-rc.1` during the release candidates; `^2.0` from `2.0.0` |
 | Moodle | 4.5 (PHP 8.3), 5.1, 5.2 and 5.3 (PHP 8.4; PHP 8.3 expected, not installed in CI) |
 | Database engines | PostgreSQL, MySQL and MariaDB, as supported by the Moodle version; SQL Server and Oracle are outside the range |
 
-The `DbSupport` `sql*` helpers are tested against real databases: the
-[Engines workflow](.github/workflows/engines.yml) installs Moodle 4.5, 5.1, 5.2
-and 5.3 on PostgreSQL, MySQL and MariaDB and executes the SQL of every helper
+The `DbSupport` `sql*` helpers and the connection adapter are tested against
+real databases: the [Engines workflow](.github/workflows/engines.yml) installs
+Moodle 4.5, 5.1, 5.2 and 5.3 on PostgreSQL, MySQL and MariaDB, executes the SQL
+of every helper and runs the connection adapter there (rows whose first column
+repeats, an offset without a limit, `upsert()` through the framework query
+builder, and the refusal of a `delete()` without conditions)
 ([`tests/Integration/Engine`](tests/Integration/Engine)).
 
 The Moodle range follows upstream support and belongs to this adapter: adding a
-Moodle version is a minor, and dropping one whose upstream support has ended is
-not a breaking change. Moodle 5.0 is outside the range; its stubs stay in the
+Moodle version is a minor, and dropping one at the end of Moodle security
+support is not a breaking change. Moodle 5.0 is outside the range; its stubs stay in the
 PHPStan matrix while 4.5 is in range, with no support promise. The `1.x` line is
 pre-stable and unsupported; support starts at `2.0.0` (see [Versioning and
 compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility)).
@@ -95,6 +97,29 @@ This pulls `middag-io/framework` and `middag-io/ui` automatically.
 
 Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
 ([Moodle adapter reference](https://docs.middag.dev/framework/reference/adapters/moodle/)).
+
+## Wiring it into a host plugin
+
+- **Hookfile name.** `MoodleHookfileLoader` looks for `middaglib_hooks.php` in
+  the dataroot, in `local/` and in the active theme. A host that uses another
+  name for these site-level files passes it to the loader; a file under any
+  other name is skipped without a report. Files that plugins return from
+  `extend_<component>_hookfiles` are loaded by path, whatever their name.
+- **Routes.** Controllers extend the adapter's `AbstractController` or
+  `AbstractApiController`; the kernel refuses `#[Auth]` on any other
+  controller. `preHandle()` is `final`: configure a route in
+  `configureRoute()`, which runs before the login and capability checks.
+- **Refusals.** In a browser, a capability refusal shows Moodle's permission
+  page and a missing login redirects to the Moodle login page; an Inertia visit
+  that needs the login gets `409` with `X-Inertia-Location`; a logged-in caller
+  who is refused gets `403`. JSON callers get JSON errors (401, 403).
+- **Web service tokens.** The API accepts a token only on an entry point that
+  defines `NO_MOODLE_COOKIES` as true before Moodle's setup, and only for the
+  external services listed in `AbstractApiController::acceptedTokenServices()`.
+  The list is empty by default, so an API served to tokens overrides it with
+  the shortnames from its `db/services.php`.
+
+The `@api` surface and its rules are in [`API-STABILITY.md`](API-STABILITY.md).
 
 ## Documentation
 
