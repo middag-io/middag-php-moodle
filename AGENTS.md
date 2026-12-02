@@ -153,7 +153,7 @@ PHPStan resolves Moodle symbols through `michaelmeneses/moodle-stubs`.
    (the product OR a third-party plugin) supplies the container builder via
    `ContainerFactory::setBuilder()` and registers the accessor's service —
    `ContainerFactory::getInstance()` throws until then (empty seam; do NOT
-   ship a default OSS builder). A facade whose accessor is a core/premium
+   ship a default OSS builder). A facade whose accessor is a proprietary core
    service therefore requires core; one whose accessor is a service the
    plugin registers itself does not
    (`tests/Runtime/Facade/ThirdPartyFacadeResolutionTest.php` proves the
@@ -214,9 +214,9 @@ stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
 
 - The `1.x` line is pre-stable and unsupported: no compatibility promise, no
   backports, no security fixes. The move to `2.0.0` is a clean cut.
-- **On `1.x` (now):** `fix:` cuts a patch, `feat:` cuts a minor. A break ships
-  as `feat:` (never `fix:`, `refactor:` or `chore:`) — never `!` or a
-  `BREAKING CHANGE:` footer (release-please would cut `2.0.0` in this lib alone).
+- **Commits:** `fix:` cuts a patch, `feat:` cuts a minor. Until `2.0.0` a break
+  ships as `feat:` (never `fix:`, `refactor:` or `chore:`) — never `!` or a
+  `BREAKING CHANGE:` footer, which the version check refuses.
 - **From `2.0.0`:** only the MAJOR version is shared across the `middag-php-*`
   libs; MINOR and PATCH releases are per lib. The normative policy is
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
@@ -226,6 +226,5 @@ stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
   closed), which is opened only in the repository being cut. A held PR stays
   open, kept current by merging `main` (never rebase/force-push). Do not add a
   `Release-As:` footer outside a window.
-- **Consumers** require every `middag-io/*` sibling with the same `^2.N` from `2.0.0`.
-- Do not change `release-please-config.json` versioning or the sibling ranges in
-  `composer.json` ahead of the cut; that is part of the coordinated `2.0.0` cut.
+- **Consumers** require each `middag-io/*` sibling with `^2.0`: the shared
+  MAJOR is the only version constraint between the libs.
