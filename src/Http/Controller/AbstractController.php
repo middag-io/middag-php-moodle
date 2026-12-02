@@ -207,19 +207,24 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Lifecycle hook run automatically by the kernel before the action.
      *
-     * Applies whatever login and capabilities the route declared (the kernel
-     * forwards `#[Auth]` before calling it), then verifies CSRF. An action that
-     * writes and returns a redirect or a JSON response never reaches render(),
-     * so handle() cannot be the only place these checks run.
+     * The sequence is fixed: {@see self::configureRoute()} sets the flags of
+     * the route, then the request is authenticated, then the login and
+     * capabilities the route declared (the kernel forwards `#[Auth]` before
+     * calling it, and configureRoute() may add more) are applied, then CSRF is
+     * verified. An action that writes and returns a redirect or a JSON
+     * response never reaches render(), so handle() cannot be the only place
+     * these checks run.
      *
-     * Subclasses may override it to configure auth and context centrally
-     * (flags + $this->handle()). Flags a page action sets itself, inside the
-     * action, are still applied by handle() at render time.
+     * Flags a page action sets itself, inside the action, are still applied by
+     * handle() at render time.
      *
      * @throws MiddagAuthorizationException when a capability or CSRF check fails
      */
-    public function preHandle(): void
+    final public function preHandle(): void
     {
+        $this->configureRoute();
+        $this->authenticateRoute();
+
         // Login and capabilities first: verifyCsrf() returns early for a
         // caller without a session, which must be refused here, not waved through.
         $this->enforceRouteAuth();
@@ -227,6 +232,8 @@ abstract class AbstractController implements MoodleControllerInterface
         // CSRF cannot wait for the lazy pattern either: inertiaRedirect(), the
         // return of every Inertia mutation, never reaches handle().
         $this->verifyCsrf();
+
+        $this->completeRoute();
     }
 
     // =========================================================================
@@ -398,6 +405,27 @@ abstract class AbstractController implements MoodleControllerInterface
             $this->pageUrl = null;
         }
     }
+
+    /**
+     * Configure the route before its checks run: set login, capabilities,
+     * context or page flags here. The checks that follow apply them.
+     */
+    protected function configureRoute(): void {}
+
+    /**
+     * Authenticate the request before the route's checks. Page controllers
+     * rely on the Moodle session; the API base authenticates tokens here.
+     *
+     * @internal
+     */
+    protected function authenticateRoute(): void {}
+
+    /**
+     * Run after the route's checks pass, before the action.
+     *
+     * @internal
+     */
+    protected function completeRoute(): void {}
 
     /**
      * The container, or an error that says what to do about its absence.

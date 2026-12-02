@@ -58,34 +58,35 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Pre-handle hook: authenticates the API request and runs the auth pipeline.
-     *
-     * Called automatically by the kernel before the action. Runs dual auth
-     * (wstoken → session fallback) and then calls handle() to apply
-     * require_login, capability checks, and page setup.
-     *
-     * Subclasses that need extra flags (setRequireCapabilities() etc.) should
-     * override, configure the flags, and call parent::preHandle().
-     */
-    public function preHandle(): void
-    {
-        if ($this->requiresAuthentication()) {
-            $this->authenticateApiRequest();
-        }
-
-        // After authentication (so the wstoken exemption is known), before the
-        // action (so a rejected request never reaches the service layer).
-        $this->verifyCsrf();
-
-        $this->handle();
-    }
-
-    /**
      * @return bool
      */
     public function isWsRequest(): bool
     {
         return !in_array($this->extractBearerToken(), [null, '', '0'], true) || !is_null($this->request->query->get('wstoken'));
+    }
+
+    /**
+     * Authenticate the API request (web service token, then the Moodle
+     * session) before the route's checks, so the token exemption of the CSRF
+     * check is known when it runs.
+     *
+     * @internal
+     */
+    final protected function authenticateRoute(): void
+    {
+        if ($this->requiresAuthentication()) {
+            $this->authenticateApiRequest();
+        }
+    }
+
+    /**
+     * After the checks: handle() resolves the context and sets up the page.
+     *
+     * @internal
+     */
+    final protected function completeRoute(): void
+    {
+        $this->handle();
     }
 
     /**
