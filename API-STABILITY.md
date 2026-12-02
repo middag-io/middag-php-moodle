@@ -129,31 +129,110 @@ What applies in this repository:
   [release-please](https://github.com/googleapis/release-please) from
   [Conventional Commits](https://www.conventionalcommits.org/). There are no
   manual tags.
-- **On `1.x`:** `fix:` cuts a patch and `feat:` cuts a minor. A break of the
-  `@api` surface ships as `feat:`, never as `fix:`, `refactor:` or `chore:`,
-  and never with `!` or a `BREAKING CHANGE:` footer (release-please would cut
-  `2.0.0` in this lib alone, and the version-family check refuses both). The
-  1.x line is pre-stable and unsupported, and the move to `2.0.0` is a clean
-  cut.
+- **The `1.x` line** was pre-stable and is unsupported; the move to `2.0.0`
+  is a clean cut.
 - **From `2.0.0`:** the open-source `middag-php-*` libraries
   (`ui`, `framework`, `moodle`, `wordpress` and the `demo-standalone` example)
-  share the MAJOR version. MINOR and PATCH releases are per library. Each
-  library requires its siblings with `^2.N`, where `N` is the lowest MINOR it
-  needs, so Composer installs a compatible set. Require each package you import
-  with `^2.0`, or with the MINOR whose features you use. A PATCH carries fixes
-  only. A MINOR carries additive `@api` changes. A MAJOR carries breaking `@api`
-  changes, following [Deprecation](#deprecation).
-- A platform floor (the lowest PHP version or the lowest Symfony line) rises
-  only in a MAJOR. Support for a new PHP version or a new Symfony LTS line is
-  added in a MINOR.
+  share only the MAJOR version. The MINOR is per library, and so is the PATCH:
+  the maintainers open and close each repository's `2.N` release window, and a
+  `feat:` commit needs that window open (or a MAJOR window). Each library
+  requires its siblings with `^2.N`, where `N` is the lowest MINOR it needs.
+  Require each package you import with `^2.0`, or with the MINOR whose
+  features you use. A PATCH carries fixes only. A MINOR carries additive `@api`
+  changes. A MAJOR carries breaking `@api` changes, following
+  [Deprecation](#deprecation). The one normative copy of the family policy is
+  [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
+- **Support follows upstream.** A PHP version, a Symfony line or a Moodle
+  version is supported while its own project supports it, within the ranges
+  `composer.json` declares. A line that loses upstream maintenance stays
+  installable, without support and without CI; the declared range does not
+  narrow in a MINOR.
+- **A dependency floor rises only in a MINOR, never in a PATCH.** This is the
+  floor of a required library (a sibling or a third-party package). A platform
+  floor (the lowest PHP version or the lowest Symfony line) rises only in a
+  MAJOR. Support for a new PHP version or a new Symfony LTS line is added in a
+  MINOR.
+- **Symfony types in `@api` signatures** (`Request`, `Response`, the routing and
+  messenger types) are part of the contract within the declared Symfony range
+  (`^7.4 || ^8.1`).
 - The next MAJOR (`3.0`) raises the Symfony floor to the next Symfony LTS line
   once it is released, and drops the PHP versions that no longer receive
   security support.
 - The supported host versions belong to this adapter. Adding a host version is a
-  MINOR. Dropping a host version whose upstream support has ended is not a
-  breaking change and ships in a MINOR.
+  MINOR. Dropping a Moodle version happens at the end of Moodle security
+  support (the same rule as the [README](README.md#requirements)) and is not a
+  breaking change; it ships in a MINOR.
 - Releases are cut by release-please from Conventional Commits. The contributor
   rules, the version check included, are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Behaviour
+
+The `@api` signatures are not the whole promise: the controller bases also
+carry behaviour a consumer relies on. This section says which behaviour is
+supported and who guarantees it. A change to a supported behaviour follows
+[Versioning](#versioning) like a signature change.
+
+| Behaviour | Supported | Guaranteed by |
+|---|---|---|
+| CSRF (sesskey) | Yes | This adapter |
+| Login and capability gate | Yes | This adapter, with the framework's `#[Auth]` resolution |
+| Refusal responses | Yes | This adapter |
+| Shared props | Shape only | `middag-io/ui`, which publishes the schema |
+| API envelope | Yes | This adapter |
+| Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
+
+**CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
+request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
+It is on by default. A route or a class opts out with
+`#[Sesskey(require: false)]`. The token is read from the `X-CSRF-Token` header,
+then `X-XSRF-TOKEN`, then a `sesskey` or `_token` field of the payload or query.
+A missing or wrong token is refused with a 403. The check applies only to a
+caller riding a Moodle session; a caller with no session has nothing to forge.
+
+**Login and capability.** `preHandle()` applies the login requirement and the
+capabilities the route declares (`#[Auth]`) before the action, and verifies CSRF
+after them. The framework resolves the scope of each capability requirement (level
+and instance id) from the requirement, its definition or the `#[Auth]`
+declaration, then system; a scope the adapter cannot resolve, a pair taken from
+mixed sources, a level that is not a Moodle context level and a requirement
+that cannot be built are denied, never skipped. A refusal is answered by
+`MoodleExceptionRenderer` for the kind of request:
+
+- HTML: a missing capability shows Moodle's permission page (403); a caller
+  who is not logged in, or is the guest, is sent to the login page and returned
+  to the requested page afterwards. A logged-in caller refused by the login
+  check (not enrolled, a hidden course) gets the permission page.
+- Inertia visit: the login case answers 409 with `X-Inertia-Location` set to the
+  login page, so the client leaves with a full visit; a missing capability is
+  the same 403 page.
+- JSON: 401 with the code `unauthenticated` for a caller who must log in, 403
+  with the code `forbidden` for a missing capability.
+
+A consumer's own implementation of `MoodleControllerInterface` must apply the
+same gate (the kernel refuses `#[Auth]` outside the adapter base).
+
+**Shared props.** The props the adapter shares with every Inertia page (`auth`,
+`theme`, `flash`, `errors`, `csrf_token`, `locale`, `scope`, `navigation`) follow
+the `shared-props.json` schema published by `middag-io/ui`
+(`schema/shared-props.json`). The schema is the contract; the adapter
+(`InertiaSharedProps`, `@internal`) fills it from Moodle and does not promise a
+value beyond that shape. `csrf_token` is the Moodle sesskey, to send back as
+`X-CSRF-Token`.
+
+**API envelope.** `AbstractApiController` answers JSON only. A success carries
+`success: true` and the payload (a non-array value is wrapped as `data`), unless
+the payload sets `success` itself. An error from `errorResponse()` carries
+`success: false`, `message` and `error_code` (the HTTP status), plus `debug` only
+when Moodle developer debugging is on. A refusal raised by the gate is rendered
+as in the JSON case above.
+
+**Web service tokens.** A token authenticates an API request only on an entry
+point that runs without Moodle cookies (`NO_MOODLE_COOKIES`), through Moodle's own
+token authentication, and only when the token belongs to an external service the
+consumer lists in `acceptedTokenServices()`. The list is empty by default, so
+no token is accepted until the consumer declares its services (deny by default).
+A request authenticated by a token is exempt from the CSRF check; a request on a
+Moodle session is not.
 
 ## Enum evolution
 

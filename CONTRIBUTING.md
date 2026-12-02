@@ -92,12 +92,12 @@ then update the number above.
 - Keep pull requests focused. Update tests and docs alongside code.
 - Releases are cut **exclusively** by
   [release-please](https://github.com/googleapis/release-please) from commits
-  merged to `main`, never by a manual tag. On `1.x`, `fix:` cuts a patch and
-  `feat:` cuts a minor; a break ships as `feat:`, never with `!` or a
-  `BREAKING CHANGE:` footer. Every PR runs the version-family check
-  `php-version-family-check / check`.
-- From `2.0.0`, only the MAJOR version is shared across the `middag-php-*`
-  libraries; MINOR and PATCH releases are per library. The rules are in
+  merged to `main`, never by a manual tag. Every PR runs the version-family
+  check `php-version-family-check / check`.
+- Only the MAJOR version is shared across the `middag-php-*` libraries; the
+  MINOR is per library, and the maintainers open and close each repository's
+  `2.N` release window. A `feat:` commit needs that window open (or a MAJOR
+  window). The rules are in
   [`API-STABILITY.md`](API-STABILITY.md#versioning) and on
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 

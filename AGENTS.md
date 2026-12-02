@@ -15,8 +15,10 @@ filesystem, translation, HTTP/Inertia — plus stateless Moodle API wrappers
 (`Support/`), host domain services and DTOs (`Domain/`), declarative plugin
 definitions (`Definition/`), and admin settings types (`Settings/`).
 
-- **Depends on** `middag-io/framework` (`^1.20.4`) and `middag-io/ui` (`^1.10.1`;
-  `Form/` implements the ui form contracts).
+- **Depends on** `middag-io/framework` (`^2.0.0-rc.4`) and `middag-io/ui`
+  (`^2.0.0-rc.1`; `Form/` implements the ui form contracts), on PHP 8.3 to 8.6
+  (`composer.json` is the source of truth). The `1.x` line was pre-stable and is
+  unsupported.
 - **Consumed by** a Moodle host plugin (any `local_*`/`mod_*`) that provides
   its own composition root. No plugin is bundled here.
 - **Never imports non-OSS MIDDAG namespaces or product code** — enforced by
@@ -95,8 +97,8 @@ PSR ports: `Logging\MoodleLogger` (PSR-3), `Support\CacheSupportPsr16` (PSR-16).
 
 ## Guard tests (run under `composer test`)
 
-- `tests/ClassLoadabilityTest.php` — every PSR-4 symbol under `src/` (228)
-  must autoload **without a Moodle runtime**. 11 documented host-only
+- `tests/ClassLoadabilityTest.php` — every PSR-4 symbol under `src/`
+  must autoload **without a Moodle runtime**, except the documented host-only
   exclusions (classes requiring Moodle files at file scope or extending core
   classes). If you add a class that cannot load standalone, add it to the
   documented exclusion list with the reason — otherwise the test fails.
@@ -212,18 +214,21 @@ follows the `middag-php-*` version family rules on
 [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility),
 stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
 
-- The `1.x` line is pre-stable and unsupported: no compatibility promise, no
+- The `1.x` line was pre-stable and is unsupported: no compatibility promise, no
   backports, no security fixes. The move to `2.0.0` is a clean cut.
-- **Commits:** `fix:` cuts a patch, `feat:` cuts a minor. Until `2.0.0` a break
-  ships as `feat:` (never `fix:`, `refactor:` or `chore:`) — never `!` or a
-  `BREAKING CHANGE:` footer, which the version check refuses.
-- **From `2.0.0`:** only the MAJOR version is shared across the `middag-php-*`
-  libs; MINOR and PATCH releases are per lib. The normative policy is
+- **Commits:** `fix:` cuts a patch (a release candidate until `2.0.0`), `feat:`
+  cuts a minor and needs this repository's `2.N` window open (or a MAJOR
+  window). Never `!`, `BREAKING CHANGE:` or `Release-As:` outside an open
+  window: the version check refuses them.
+- **Versioning:** only the MAJOR version is shared across the `middag-php-*`
+  libs; the MINOR is per library, and the maintainers open and close each
+  repository's `2.N` window. The normative policy is
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - **Window check:** the `pr-checks` job in `.github/workflows/pr-checks.yml`
   runs `php-version-family-check / check` on the PR title and every non-merge
   commit against the repository variable `PHP_LIBS_OPEN_RELEASE` (empty =
-  closed), which is opened only in the repository being cut. A held PR stays
+  closed, `2.N` = MINOR window of this library, `X.0` = MAJOR window), which the
+  maintainers set per repository. A held PR stays
   open, kept current by merging `main` (never rebase/force-push). Do not add a
   `Release-As:` footer outside a window.
 - **Consumers** require each `middag-io/*` sibling with `^2.0`: the shared
