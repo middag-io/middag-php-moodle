@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-rc.7](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.6...v2.0.0-rc.7) (2026-12-02)
+
+
+### Bug Fixes
+
+* name the facade cache reset clearResolvedInstances, as the framework does ([faa19e1](https://github.com/middag-io/middag-php-moodle/commit/faa19e1ee59e5156517da319cf2c500185645522))
+
+
+### Documentation
+
+* add UPGRADING.md that starts at 2.0.0 ([73eb2ba](https://github.com/middag-io/middag-php-moodle/commit/73eb2ba7936e8a4ebb37258ebb7a84c54fe0abd3))
+
 ## [2.0.0-rc.6](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.5...v2.0.0-rc.6) (2026-12-02)
 
 
