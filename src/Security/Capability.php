@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Security;
 
 use core\context;
+use dml_missing_record_exception;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
@@ -31,7 +32,13 @@ class Capability implements CapabilityInterface
 {
     public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
     {
-        $context = $this->resolveContext($contextlevel, $instanceid);
+        try {
+            $context = $this->resolveContext($contextlevel, $instanceid);
+        } catch (dml_missing_record_exception) {
+            // No such course, module, category, block or user: nothing is
+            // granted on it, so the check is a refusal, not a server error.
+            return false;
+        }
 
         return CapabilitySupport::has($capability, $context, $userid) ?? false;
     }
