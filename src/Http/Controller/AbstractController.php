@@ -146,6 +146,9 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected string $adminSection = '';
 
+    /** True once preHandle() has run for this request. */
+    private bool $preHandled = false;
+
     /** True when the class-wide context was given but resolves to no context level. */
     private bool $capabilityContextUnknown = false;
 
@@ -222,6 +225,12 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     final public function preHandle(): void
     {
+        // Once per request: the kernel runs it before the action, and setForm()
+        // runs it again for a form built outside a kernel route.
+        if ($this->preHandled) {
+            return;
+        }
+
         $this->configureRoute();
         $this->authenticateRoute();
 
@@ -234,6 +243,10 @@ abstract class AbstractController implements MoodleControllerInterface
         $this->verifyCsrf();
 
         $this->completeRoute();
+
+        // Marked only once every check passed: after a refusal, a later call
+        // runs the checks again instead of skipping them.
+        $this->preHandled = true;
     }
 
     // =========================================================================
@@ -323,10 +336,10 @@ abstract class AbstractController implements MoodleControllerInterface
             throw new coding_exception('Invalid form provided. Must be an object or a class string.');
         }
 
-        // Run the pre-handle lifecycle hook (default no-op; subclasses override
-        // it to configure auth/context) before the form is built. The previous
-        // method_exists('pre_handle') guard probed a snake_case name that no
-        // longer exists, so preHandle() was never reached from here.
+        // The route's checks run before the form is built: preHandle() runs
+        // configureRoute(), authenticateRoute(), the login and capability
+        // checks, the CSRF check and completeRoute(). It runs once per request,
+        // so after the kernel ran it this call does nothing.
         $this->preHandle();
 
         $this->form = is_object($form) ? $form : new $form(null, $formparams);
