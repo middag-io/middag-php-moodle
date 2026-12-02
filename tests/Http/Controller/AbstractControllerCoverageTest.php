@@ -2042,8 +2042,8 @@ class CoverageController extends AbstractController
 }
 
 /**
- * Variant overriding the preHandle() lifecycle hook to record that setForm()
- * invoked it (setForm() now always calls preHandle() before building the form).
+ * Variant overriding the configureRoute() hook to record that setForm()
+ * invoked preHandle() (setForm() now always calls preHandle() before building the form).
  *
  * @internal
  */
@@ -2051,7 +2051,7 @@ class PreHandleCoverageController extends CoverageController
 {
     public bool $preHandleRan = false;
 
-    public function preHandle(): void
+    protected function configureRoute(): void
     {
         $this->preHandleRan = true;
     }
