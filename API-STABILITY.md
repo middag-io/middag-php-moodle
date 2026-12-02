@@ -143,7 +143,7 @@ What applies in this repository:
   [Deprecation](#deprecation). The one normative copy of the family policy is
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - These rules restate the normative [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility) and [Platform](https://docs.middag.dev/libraries/reference/platform) pages; where they differ, the hub pages win.
-- **Support follows upstream.** Symfony support follows upstream: a Symfony line is supported while Symfony maintains it. The Symfony range does not narrow within `2.x`: a Symfony 8.x minor line that Symfony no longer maintains stays installable from the range, but it is unsupported and CI does not run it. A PHP version is supported within the declared range (`^8.3`) while php.net supports it; the Moodle range follows the host rule below.
+- **Support follows upstream.** Symfony support follows upstream: a Symfony line is supported while Symfony maintains it. The Symfony range does not narrow within `2.x`: a Symfony 8.x minor line that Symfony no longer maintains stays installable from the range, but it is unsupported and CI does not run it. The Moodle range follows the host rule below.
 - **Dependency floors.** A platform floor (the lowest PHP version or the lowest Symfony line) rises only in a MAJOR. Support for a new PHP version or a new Symfony LTS line is added in a MINOR, once CI runs it. Any other dependency floor (the lowest version a library accepts of a dependency, sibling libraries included) rises only in a MINOR of that library, never in a PATCH.
 - **Symfony types in `@api` signatures** (`Request`, `Response`, the routing and
   messenger types) are part of the contract within the declared Symfony range
@@ -180,7 +180,11 @@ It is on by default. A route or a class opts out with
 `#[Sesskey(require: false)]`. The token is read from the `X-CSRF-Token` header,
 then `X-XSRF-TOKEN`, then a `sesskey` or `_token` field of the payload or query.
 A missing or wrong token is refused with a 403. The check applies only to a
-caller riding a Moodle session; a caller with no session has nothing to forge.
+caller riding a logged-in Moodle session; a caller with no session has nothing
+to forge. A public API route (`requiresAuthentication()` returns false, such as
+a webhook receiver) has no exemption of its own: called without a session it
+passes, and called from a browser that carries a logged-in session it needs the
+token like any other route (from `2.0.0-rc.6`).
 
 **Login and capability.** `preHandle()` applies the login requirement and the
 capabilities the route declares (`#[Auth]`) before the action, and verifies CSRF
@@ -200,6 +204,10 @@ that cannot be built are denied, never skipped. A refusal is answered by
   the same 403 page.
 - JSON: 401 with the code `unauthenticated` for a caller who must log in, 403
   with the code `forbidden` for a missing capability.
+
+This covers Moodle's own refusals and the gate's (a missing route capability, a
+wrong CSRF token, an API caller who is not logged in), which are answered the
+same way from `2.0.0-rc.6`.
 
 A consumer's own implementation of `MoodleControllerInterface` must apply the
 same gate (the kernel refuses `#[Auth]` outside the adapter base).

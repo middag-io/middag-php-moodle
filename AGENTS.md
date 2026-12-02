@@ -216,10 +216,12 @@ stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
 
 - The `1.x` line was pre-stable and is unsupported: no compatibility promise, no
   backports, no security fixes. The move to `2.0.0` is a clean cut.
-- **Commits:** `fix:` cuts a patch (a release candidate until `2.0.0`), `feat:`
-  cuts a minor and needs this repository's `2.N` window open (or a MAJOR
-  window). Never `!`, `BREAKING CHANGE:` or `Release-As:` outside an open
-  window: the version check refuses them.
+- **Commits:** `fix:` cuts a patch (a release candidate until `2.0.0`). `feat:`
+  needs this repository's `2.N` window open (or a MAJOR window); the MINOR
+  itself is cut by a `Release-As: 2.N.0` commit
+  ([Releases](https://docs.middag.dev/libraries/reference/versioning-and-compatibility#releases)).
+  Never `!`, `BREAKING CHANGE:` or `Release-As:` outside an open window: the
+  version check refuses them.
 - **Versioning:** only the MAJOR version is shared across the `middag-php-*`
   libs; the MINOR is per library, and the maintainers open and close each
   repository's `2.N` window. The normative policy is
