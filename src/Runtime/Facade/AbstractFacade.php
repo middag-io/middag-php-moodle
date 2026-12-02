@@ -118,7 +118,7 @@ abstract class AbstractFacade implements FacadeInterface
     /**
      * Clear all cached facade instances.
      */
-    public static function clearresolvedInstances(): void
+    public static function clearResolvedInstances(): void
     {
         static::$resolvedInstances = [];
     }

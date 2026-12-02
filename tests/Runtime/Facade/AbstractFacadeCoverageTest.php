@@ -217,7 +217,7 @@ final class AbstractFacadeCoverageTest extends TestCase
         $this->registerRoot($first);
         self::assertSame($first, $facade::getFacadeRoot());
 
-        $facade::clearresolvedInstances();
+        $facade::clearResolvedInstances();
 
         $this->registerRoot($second);
         self::assertSame($second, $facade::getFacadeRoot());
