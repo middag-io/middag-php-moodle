@@ -132,8 +132,9 @@ final class MoodleHttpKernel extends HttpKernel
     }
 
     /**
-     * @param list<string>        $names lowercase method names that stand for the action in $class
-     * @param array<string, true> $seen  classes and traits already read with these names
+     * @param ReflectionClass<object> $class
+     * @param list<string>            $names lowercase method names that stand for the action in $class
+     * @param array<string, true>     $seen  classes and traits already read with these names
      */
     private function declaresAuthIn(ReflectionClass $class, array $names, array $seen): bool
     {
