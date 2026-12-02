@@ -476,14 +476,14 @@ if (!class_exists('calendar_event', false)) {
 
 if (!class_exists('core\task\manager', false)) {
     eval('namespace core\task; class manager {
-        public static function get_scheduled_task($classname) { return $GLOBALS["__middag_test_scheduled_task"] ?? null; }
+        public static function get_scheduled_task($classname) { $GLOBALS["__middag_test_scheduled_task_calls"][] = $classname; return $GLOBALS["__middag_test_scheduled_task"] ?? null; }
         public static function get_all_scheduled_tasks() { return $GLOBALS["__middag_test_all_scheduled_tasks"] ?? []; }
-        public static function get_adhoc_tasks($classname, $failedonly = false) { return $GLOBALS["__middag_test_adhoc_tasks"] ?? []; }
-        public static function queue_adhoc_task($task, $checkforexisting = false) { return $GLOBALS["__middag_test_queue_result"] ?? 77; }
+        public static function get_adhoc_tasks($classname, $failedonly = false) { $GLOBALS["__middag_test_adhoc_tasks_calls"][] = [$classname, $failedonly]; return $GLOBALS["__middag_test_adhoc_tasks"] ?? []; }
+        public static function queue_adhoc_task($task, $checkforexisting = false) { $GLOBALS["__middag_test_queue_calls"][] = [$task, $checkforexisting]; return $GLOBALS["__middag_test_queue_result"] ?? 77; }
         public static function reschedule_or_queue_adhoc_task($task) { $GLOBALS["__middag_test_rescheduled"] = $task; }
-        public static function get_next_scheduled_task($timestart) { return $GLOBALS["__middag_test_next_scheduled"] ?? null; }
+        public static function get_next_scheduled_task($timestart) { $GLOBALS["__middag_test_next_scheduled_calls"][] = $timestart; return $GLOBALS["__middag_test_next_scheduled"] ?? null; }
         public static function get_next_adhoc_task($timestart, $checklimits = true, $classname = null) { return $GLOBALS["__middag_test_next_adhoc"] ?? null; }
-        public static function run_from_cli($task) { return $GLOBALS["__middag_test_run_from_cli"] ?? true; }
+        public static function run_from_cli($task) { $GLOBALS["__middag_test_run_from_cli_tasks"][] = $task; return $GLOBALS["__middag_test_run_from_cli"] ?? true; }
         public static function run_adhoc_from_cli($taskid) { $GLOBALS["__middag_test_ran_adhoc_cli"] = $taskid; }
         public static function configure_scheduled_task($task) { $GLOBALS["__middag_test_configured"][] = $task; }
         public static function reset_scheduled_tasks_for_component($componentname) { $GLOBALS["__middag_test_reset_component"] = $componentname; }
@@ -572,6 +572,7 @@ if (!class_exists('core\plugin_manager', false)) {
         private static $inst = null;
         public static function instance() { return self::$inst ??= new self(); }
         public function plugin_name($component) { return $GLOBALS["__middag_test_plugin_display"][$component] ?? ("Name: " . $component); }
+        public function get_plugin_info($component) { return $GLOBALS["__middag_test_plugin_info"][$component] ?? null; }
     }');
 }
 

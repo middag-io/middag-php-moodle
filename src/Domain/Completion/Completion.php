@@ -33,7 +33,7 @@ use stdClass;
  *
  * @api
  */
-class Completion extends AbstractMoodleEntity
+final class Completion extends AbstractMoodleEntity
 {
     protected int $coursemoduleid = 0;
 
@@ -110,7 +110,7 @@ class Completion extends AbstractMoodleEntity
     {
         $data = (object) $record;
 
-        $entity = new static();
+        $entity = new self();
 
         if (property_exists($data, 'id')) {
             $entity->id = (int) $data->id;

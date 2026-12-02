@@ -58,39 +58,39 @@ final class UpgradeHelperCoverageTest extends TestCase
     }
 
     #[Test]
-    public function normalizeExtensionTypesMigratesMatchingRows(): void
+    public function renameTypesMigratesMatchingRows(): void
     {
         $db = $this->createMock(moodle_database::class);
         $db->method('count_records')->willReturn(3);
         $db->expects($this->once())->method('set_field')
             ->with('mdl_items', 'type', 'new', ['type' => 'old']);
 
-        $result = UpgradeHelper::normalizeExtensionTypes($db, ['old' => 'new'], 'mdl_items');
+        $result = UpgradeHelper::renameTypes($db, ['old' => 'new'], 'mdl_items');
 
         $this->assertSame(3, $result['migrated']);
         $this->assertSame([], $result['errors']);
     }
 
     #[Test]
-    public function normalizeExtensionTypesSkipsRenameWhenNoRowsMatch(): void
+    public function renameTypesSkipsRenameWhenNoRowsMatch(): void
     {
         $db = $this->createMock(moodle_database::class);
         $db->method('count_records')->willReturn(0);
         $db->expects($this->never())->method('set_field');
 
-        $result = UpgradeHelper::normalizeExtensionTypes($db, ['old' => 'new'], 'mdl_items');
+        $result = UpgradeHelper::renameTypes($db, ['old' => 'new'], 'mdl_items');
 
         $this->assertSame(0, $result['migrated']);
         $this->assertSame([], $result['errors']);
     }
 
     #[Test]
-    public function normalizeExtensionTypesCollectsErrorsFromFailedRenames(): void
+    public function renameTypesCollectsErrorsFromFailedRenames(): void
     {
         $db = $this->createMock(moodle_database::class);
         $db->method('count_records')->willThrowException(new RuntimeException('db down'));
 
-        $result = UpgradeHelper::normalizeExtensionTypes($db, ['old' => 'new'], 'mdl_items');
+        $result = UpgradeHelper::renameTypes($db, ['old' => 'new'], 'mdl_items');
 
         $this->assertSame(0, $result['migrated']);
         $this->assertCount(1, $result['errors']);

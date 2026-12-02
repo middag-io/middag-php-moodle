@@ -25,7 +25,7 @@ use stored_file;
  *
  * @api
  */
-class MessageSupport
+final class MessageSupport
 {
     /** @var int Self conversation type. */
     public const CONVERSATION_TYPE_SELF = api::MESSAGE_CONVERSATION_TYPE_SELF;

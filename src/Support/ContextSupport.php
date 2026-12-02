@@ -30,7 +30,7 @@ use core\context\user as context_user;
  *
  * @api
  */
-class ContextSupport
+final class ContextSupport
 {
     /**
      * Retrieves the system context.

@@ -15,6 +15,7 @@ namespace Middag\Moodle\Runtime;
 use core\component as core_component;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
 use Middag\Framework\Http\DefaultExceptionRenderer;
+use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Framework\Kernel\Contract\KernelInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
@@ -60,7 +61,7 @@ use Throwable;
  *
  * @see KernelInterface
  */
-class Kernel implements KernelInterface
+class Kernel implements KernelInterface, FailedModuleRegistryInterface
 {
     /** @var null|self Singleton instance */
     private static ?self $instance = null;
@@ -85,7 +86,7 @@ class Kernel implements KernelInterface
      *
      * @var array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
      */
-    private static array $failedExtensions = [];
+    private static array $failedModules = [];
 
     /**
      * Private constructor to enforce Singleton pattern.
@@ -127,7 +128,7 @@ class Kernel implements KernelInterface
         self::$instance->runtimeInstances = [];
         self::$instance->booted = false;
 
-        self::$failedExtensions = [];
+        self::$failedModules = [];
 
         // Reset the container factory state as well
         ContainerFactory::reset();
@@ -136,15 +137,15 @@ class Kernel implements KernelInterface
     }
 
     /**
-     * Register an extension that failed during boot.
+     * Register a module that failed during boot.
      *
-     * Called by loaders when a THIRD_PARTY/CUSTOM extension throws during
-     * bootstrap or boot. Extensions of the native distribution are not registered here
+     * Called by loaders when a THIRD_PARTY/CUSTOM module throws during
+     * bootstrap or boot. Modules of the native distribution are not registered here
      * because their failures propagate immediately as fatal errors.
      */
-    public static function registerFailedExtension(string $slug, Throwable $exception, string $distribution): void
+    public static function registerFailedModule(string $slug, Throwable $exception, string $distribution): void
     {
-        self::$failedExtensions[$slug] = [
+        self::$failedModules[$slug] = [
             'exception' => $exception,
             'distribution' => $distribution,
             'message' => $exception->getMessage(),
@@ -153,13 +154,13 @@ class Kernel implements KernelInterface
     }
 
     /**
-     * Returns all extensions that failed during boot.
+     * Returns all modules that failed during boot.
      *
      * @return array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
      */
-    public static function failedExtensions(): array
+    public static function failedModules(): array
     {
-        return self::$failedExtensions;
+        return self::$failedModules;
     }
 
     /**
@@ -167,12 +168,12 @@ class Kernel implements KernelInterface
      */
     public function register(string $slug, Throwable $exception, string $distribution): void
     {
-        self::registerFailedExtension($slug, $exception, $distribution);
+        self::registerFailedModule($slug, $exception, $distribution);
     }
 
     public function has(string $slug): bool
     {
-        return array_key_exists($slug, self::$failedExtensions);
+        return array_key_exists($slug, self::$failedModules);
     }
 
     /**
@@ -180,7 +181,7 @@ class Kernel implements KernelInterface
      */
     public function all(): array
     {
-        return self::$failedExtensions;
+        return self::$failedModules;
     }
 
     /**
@@ -256,7 +257,7 @@ class Kernel implements KernelInterface
      * @param string $id       service ID
      * @param object $instance the instance to use
      */
-    public static function instance(string $id, object $instance): void
+    public static function swap(string $id, object $instance): void
     {
         if (!self::$instance instanceof self) {
             self::init();
@@ -265,19 +266,27 @@ class Kernel implements KernelInterface
     }
 
     /**
+     * True once the kernel has booted (or is booting) in this process.
+     */
+    public static function isBooted(): bool
+    {
+        return self::$instance instanceof self && self::$instance->booted;
+    }
+
+    /**
      * Dispatch the current HTTP request to the appropriate controller and emit the response.
      *
      * External plugins that delegate routing to MIDDAG pass their own base URL
      * so the UrlMatcher resolves pathInfo correctly for their entry point.
      *
-     * @param null|string $base_url Override the base URL (e.g. '/local/yourplugin/index.php').
-     *                              Null uses the default MIDDAG entry point.
+     * @param null|string $baseUrl Override the base URL (e.g. '/local/yourplugin/index.php').
+     *                             Null uses the default MIDDAG entry point.
      *
      * @throws RuntimeException
      */
-    public static function handle(?string $base_url = null): void
+    public static function handle(?string $baseUrl = null): void
     {
-        self::emitResponse(self::handleReturning($base_url));
+        self::emitResponse(self::handleReturning($baseUrl));
     }
 
     /**
@@ -289,12 +298,12 @@ class Kernel implements KernelInterface
      * buffer. A caller that already holds a PSR-7 request uses
      * {@see self::handleRequest()} instead.
      *
-     * @param null|string $base_url Override the base URL (e.g. '/local/yourplugin/index.php').
-     *                              Null uses the default MIDDAG entry point.
+     * @param null|string $baseUrl Override the base URL (e.g. '/local/yourplugin/index.php').
+     *                             Null uses the default MIDDAG entry point.
      *
      * @throws RuntimeException
      */
-    public static function handleReturning(?string $base_url = null): ResponseInterface
+    public static function handleReturning(?string $baseUrl = null): ResponseInterface
     {
         self::ensureBooted();
 
@@ -304,8 +313,8 @@ class Kernel implements KernelInterface
 
         $context = self::$instance->router->getContext();
 
-        if ($base_url !== null) {
-            $context->setBaseUrl($base_url);
+        if ($baseUrl !== null) {
+            $context->setBaseUrl($baseUrl);
         }
 
         // Build the PSR-7 ServerRequest from PHP globals and hand it to the
@@ -520,11 +529,10 @@ class Kernel implements KernelInterface
                 exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer()),
             );
 
-            // 4. Register the neutral host context (MOODLE-01). Adapter helpers
-            //    and the Inertia runtime resolve the running component's identity,
-            //    asset version, and base path through HostContext instead of
-            //    hard-coding a consumer plugin. Set before the Inertia wiring below
-            //    so it is available to any reader.
+            // 4. Store the host component context. The neutral bridge between
+            //    adapters is HostComponentContextInterface, received by
+            //    injection; HostContext is only the slot where the bootstrap
+            //    keeps it, and no helper of this adapter reads the slot.
             HostContext::set(MoodleHostContext::resolve());
 
             // 5. Wire platform-agnostic Inertia runtime (framework) to Moodle host

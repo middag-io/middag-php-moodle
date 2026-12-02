@@ -63,7 +63,7 @@ use Middag\Moodle\Shared\Enum\TextFormat;
  *
  * @api
  */
-class Grade extends AbstractMoodleEntity
+final class Grade extends AbstractMoodleEntity
 {
     protected int $itemid = 0;
 

@@ -31,7 +31,7 @@ use Middag\Moodle\Domain\Task\TaskSummaryDto;
  *
  * @api
  */
-class TaskSupport
+final class TaskSupport
 {
     /* ============================================================================
      * SCHEDULED TASKS
@@ -46,6 +46,8 @@ class TaskSupport
      */
     public function getScheduledTask(string $classname): ?ScheduledTaskDto
     {
+        // Moodle answers null or false when there is no such task.
+        /** @var null|false|scheduled_task $task */
         $task = core_task_manager::get_scheduled_task($classname);
 
         return $task ? $this->mapScheduled($task) : null;
@@ -124,6 +126,8 @@ class TaskSupport
      */
     public function nextScheduled(int $timestamp): ?ScheduledTaskDto
     {
+        // Moodle answers null or false when there is no such task.
+        /** @var null|false|scheduled_task $task */
         $task = core_task_manager::get_next_scheduled_task($timestamp);
 
         return $task ? $this->mapScheduled($task) : null;

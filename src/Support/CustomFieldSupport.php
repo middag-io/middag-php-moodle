@@ -25,7 +25,7 @@ use Throwable;
  *
  * @api
  */
-class CustomFieldSupport
+final class CustomFieldSupport
 {
     /**
      * Retrieves all custom field values for a given instance as an associative array.

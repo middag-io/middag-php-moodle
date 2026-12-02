@@ -12,9 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http;
 
+use LogicException;
+use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Contract\ControllerInterface;
 use Middag\Framework\Http\HttpKernel;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
+use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Security\Attribute\Sesskey;
 use Middag\Moodle\Support\SessionSupport;
 use ReflectionClass;
@@ -31,7 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
  * attribute has been processed, and to publish the CSRF token as a
  * JS-readable cookie.
  *
- * @internal
+ * @api
  */
 final class MoodleHttpKernel extends HttpKernel
 {
@@ -63,6 +66,31 @@ final class MoodleHttpKernel extends HttpKernel
     }
 
     /**
+     * Refuse #[Auth] on a controller that does not extend the adapter base.
+     *
+     * Only {@see AbstractController} enforces #[Auth]: its preHandle() applies
+     * the login, capability and CSRF gates. A controller that implements the
+     * contract itself, or any other controller, would receive the flags and
+     * run without the checks, so a declaration anywhere on its path (the
+     * class, the method, their ancestors and traits) is refused.
+     *
+     * @throws LogicException when a controller outside the base declares #[Auth]
+     */
+    protected function applyRouteAuth(ControllerInterface $controller, string $method): void
+    {
+        if (!$controller instanceof AbstractController && $this->declaresAuth($controller, $method)) {
+            throw new LogicException(sprintf(
+                '%s::%s declares #[Auth], but only controllers that extend %s enforce it; extend the adapter base controller.',
+                $controller::class,
+                $method,
+                AbstractController::class,
+            ));
+        }
+
+        parent::applyRouteAuth($controller, $method);
+    }
+
+    /**
      * Reads the `#[Sesskey]` attribute (method > class) and calls
      * `setRequireSesskey()` on the controller.
      *
@@ -91,5 +119,63 @@ final class MoodleHttpKernel extends HttpKernel
         }
 
         $controller->setRequireSesskey($sesskey->require);
+    }
+
+    /**
+     * Whether #[Auth] is declared on the controller class, the action method,
+     * or any of their ancestors and traits (nested traits included), following
+     * each trait alias of the action back to the method it copies.
+     */
+    private function declaresAuth(object $controller, string $method): bool
+    {
+        return $this->declaresAuthIn(new ReflectionClass($controller), [strtolower($method)], []);
+    }
+
+    /**
+     * @param ReflectionClass<object> $class
+     * @param list<string>            $names lowercase method names that stand for the action in $class
+     * @param array<string, true>     $seen  classes and traits already read with these names
+     */
+    private function declaresAuthIn(ReflectionClass $class, array $names, array $seen): bool
+    {
+        $key = strtolower($class->getName()) . '|' . implode(',', $names);
+
+        if (isset($seen[$key])) {
+            return false;
+        }
+
+        $seen[$key] = true;
+
+        if ($class->getAttributes(Auth::class) !== []) {
+            return true;
+        }
+
+        foreach ($names as $name) {
+            if ($class->hasMethod($name) && $class->getMethod($name)->getAttributes(Auth::class) !== []) {
+                return true;
+            }
+        }
+
+        $aliases = $class->getTraitAliases();
+
+        foreach ($class->getTraits() as $trait) {
+            $traitNames = $names;
+
+            foreach ($aliases as $alias => $original) {
+                [$traitName, $originalMethod] = explode('::', $original, 2);
+
+                if (in_array(strtolower($alias), $names, true) && strcasecmp($traitName, $trait->getName()) === 0) {
+                    $traitNames[] = strtolower($originalMethod);
+                }
+            }
+
+            if ($this->declaresAuthIn($trait, array_values(array_unique($traitNames)), $seen)) {
+                return true;
+            }
+        }
+
+        $parent = $class->getParentClass();
+
+        return $parent instanceof ReflectionClass && $this->declaresAuthIn($parent, $names, $seen);
     }
 }

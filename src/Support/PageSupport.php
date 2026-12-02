@@ -27,7 +27,7 @@ use function admin_externalpage_setup;
  *
  * @api
  */
-class PageSupport
+final class PageSupport
 {
     /**
      * Sets the current page context.

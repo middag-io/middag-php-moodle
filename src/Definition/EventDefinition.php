@@ -35,8 +35,8 @@ final readonly class EventDefinition implements DefinitionInterface
      *                                   the consumer supplies its own table — the adapter
      *                                   holds no product schema default
      * @param string        $description human-readable description for Moodle log
-     * @param null|string   $min_moodle  minimum Moodle version (null = no minimum)
-     * @param null|string   $max_moodle  maximum Moodle version (null = no maximum)
+     * @param null|string   $minMoodle   minimum Moodle version (null = no minimum)
+     * @param null|string   $maxMoodle   maximum Moodle version (null = no maximum)
      */
     public function __construct(
         public string $name,
@@ -44,14 +44,14 @@ final readonly class EventDefinition implements DefinitionInterface
         public EventEdulevel $edulevel = EventEdulevel::Other,
         public string $objecttable = '',
         public string $description = '',
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {}
 
     /**
      * Render as Moodle-compatible array for db/events.php observer registration.
      */
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         return [
             'crud' => $this->crud,
@@ -66,23 +66,23 @@ final readonly class EventDefinition implements DefinitionInterface
      * The frankenstyle plugin name is a single namespace segment in Moodle
      * (`\local_example\event\...`), never split on underscores.
      *
-     * @param string      $plugin_name frankenstyle plugin name (e.g. 'local_example')
-     * @param null|string $extension   extension slug
+     * @param string      $pluginName frankenstyle plugin name (e.g. 'local_example')
+     * @param null|string $extension  extension slug
      */
-    public function getEventClassname(string $plugin_name, ?string $extension = null): string
+    public function getEventClassname(string $pluginName, ?string $extension = null): string
     {
         $prefix = $extension !== null && $extension !== 'core' ? $extension . '_' : '';
 
-        return '\\' . $plugin_name . '\event\\' . $prefix . $this->name;
+        return '\\' . $pluginName . '\event\\' . $prefix . $this->name;
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

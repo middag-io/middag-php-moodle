@@ -44,7 +44,7 @@ use ReflectionClass;
  *
  * @see FacadeLoaderInterface
  */
-class FacadeLoader implements FacadeLoaderInterface
+final readonly class FacadeLoader implements FacadeLoaderInterface
 {
     private const string CACHE_AREA = 'loader';
 
@@ -67,7 +67,7 @@ class FacadeLoader implements FacadeLoaderInterface
      *                                 resolves it through {@see Kernel::hostDirectory()}
      */
     public function __construct(
-        private readonly ?string $projectRoot = null
+        private ?string $projectRoot = null
     ) {}
 
     /**

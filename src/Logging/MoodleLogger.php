@@ -41,7 +41,7 @@ use Throwable;
  *
  * @api
  */
-class MoodleLogger extends AbstractLogger
+final class MoodleLogger extends AbstractLogger
 {
     /**
      * PSR-3 level → Moodle debugging level mapping.

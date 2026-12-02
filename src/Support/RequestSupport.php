@@ -17,7 +17,7 @@ namespace Middag\Moodle\Support;
  *
  * @api
  */
-class RequestSupport
+final class RequestSupport
 {
     /**
      * Retrieves an optional parameter.

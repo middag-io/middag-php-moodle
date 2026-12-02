@@ -26,7 +26,7 @@ use Middag\Moodle\Shared\Util\Debug;
  *
  * @api
  */
-class UrlSupport
+final class UrlSupport
 {
     /**
      * Safely creates a Moodle URL object.

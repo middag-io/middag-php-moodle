@@ -31,7 +31,7 @@ use Throwable;
  *
  * @api
  */
-class LockSupport
+final class LockSupport
 {
     /**
      * Acquires a lock, executes the callback, and releases automatically.

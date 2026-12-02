@@ -26,10 +26,10 @@ use Middag\Moodle\Shared\Util\Debug;
  *
  * @api
  */
-class CacheSupport
+final class CacheSupport
 {
     /** @var string Default cache area name for this plugin. */
-    public const DEFAULT_CACHE = 'default';
+    public const string DEFAULT_CACHE = 'default';
 
     /**
      * Component name used for cache definitions.

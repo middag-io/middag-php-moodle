@@ -38,7 +38,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Group extends AbstractMoodleEntity
+final class Group extends AbstractMoodleEntity
 {
     protected int $courseid = 0;
 

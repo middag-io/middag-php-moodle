@@ -32,7 +32,7 @@ require_once $CFG->dirroot . '/cohort/lib.php';
  *
  * @api
  */
-class CohortSupport
+final class CohortSupport
 {
     /**
      * Retrieves cohorts for a given context with pagination and optional search.

@@ -30,7 +30,7 @@ use stdClass;
  *
  * @api
  */
-class CourseSupport
+final class CourseSupport
 {
     /**
      * Retrieves a course entity by its ID.
@@ -415,11 +415,11 @@ class CourseSupport
         try {
             $course = self::getCourse($courseid);
 
-            if (!$course instanceof Course || !isset($course->category)) {
+            if (!$course instanceof Course) {
                 return null;
             }
 
-            $record = $DB->get_record('course_categories', ['id' => $course->category]);
+            $record = $DB->get_record('course_categories', ['id' => $course->toRecord()->category]);
 
             return $record ? Category::fromRecord($record) : null;
         } catch (dml_exception $dmlexception) {
@@ -465,11 +465,11 @@ class CourseSupport
     {
         $course = self::getCourse($courseid);
 
-        if (!$course instanceof Course || !isset($course->format)) {
+        if (!$course instanceof Course) {
             return null;
         }
 
-        return $course->format;
+        return $course->toRecord()->format;
     }
 
     /**

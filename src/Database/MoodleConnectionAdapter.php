@@ -68,6 +68,10 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             Capability::SchemaDiff => false,
             // InnoDB / pgsql support SELECT ... FOR UPDATE / FOR SHARE.
             Capability::RowLock => true,
+            // The enum is open: a capability this adapter does not list,
+            // AffectedRows included (Moodle's DML reports no count), is not
+            // supported.
+            default => false,
         };
     }
 

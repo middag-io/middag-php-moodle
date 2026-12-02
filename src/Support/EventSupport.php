@@ -25,7 +25,7 @@ use Throwable;
  *
  * @api
  */
-class EventSupport
+final class EventSupport
 {
     private const string CACHE_AREA = 'loader';
 

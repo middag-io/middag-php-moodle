@@ -19,7 +19,7 @@ use core\output\renderable;
  *
  * @api
  */
-class OutputSupport
+final class OutputSupport
 {
     /**
      * Outputs a box.

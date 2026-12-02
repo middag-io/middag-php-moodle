@@ -24,7 +24,7 @@ use stdClass;
  *
  * @api
  */
-class EnrolSupport
+final class EnrolSupport
 {
     /**
      * Retrieves a user's enrolment record in a specific course.

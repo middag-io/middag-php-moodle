@@ -22,11 +22,12 @@ use Middag\Moodle\Support\ConfigSupport;
 /**
  * Neutral Moodle host context.
  *
- * The Kernel builds this once during boot and registers it via
- * {@see HostContext::set()} so adapter helpers (Inertia asset versioning, bundle
- * path resolution, ...) read the running plugin's identity, version, and base
- * path through the framework's neutral contract instead of hard-coding a
- * consumer plugin's component or constants.
+ * It is this adapter's {@see HostComponentContextInterface}, the neutral bridge
+ * between adapters: code that needs the running plugin's identity, version or
+ * base path receives the interface by injection instead of hard-coding a
+ * plugin's component or constants. The Kernel also stores it in
+ * {@see HostContext}, which is only the slot where the bootstrap keeps it; no
+ * helper of this adapter reads that slot.
  *
  * It is a small DTO so it stays trivially testable; {@see self::resolve()} is the
  * Moodle-native factory that reads the live environment. Sibling of

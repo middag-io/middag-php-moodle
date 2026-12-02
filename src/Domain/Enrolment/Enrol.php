@@ -84,7 +84,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Enrol extends AbstractMoodleEntity
+final class Enrol extends AbstractMoodleEntity
 {
     protected string $enrol = '';
 

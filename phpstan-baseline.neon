@@ -283,32 +283,8 @@ parameters:
 			path: src/Support/CompletionSupport.php
 
 		-
-			message: '#^Access to protected property Middag\\Moodle\\Domain\\Course\\Course\:\:\$category\.$#'
-			identifier: property.protected
-			count: 1
-			path: src/Support/CourseSupport.php
-
-		-
-			message: '#^Access to protected property Middag\\Moodle\\Domain\\Course\\Course\:\:\$format\.$#'
-			identifier: property.protected
-			count: 1
-			path: src/Support/CourseSupport.php
-
-		-
 			message: '#^Parameter \#1 \$context of function is_enrolled expects context, core\\context\\course given\.$#'
 			identifier: argument.type
-			count: 1
-			path: src/Support/CourseSupport.php
-
-		-
-			message: '#^Property Middag\\Moodle\\Domain\\Course\\Course\:\:\$category \(int\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
-			count: 1
-			path: src/Support/CourseSupport.php
-
-		-
-			message: '#^Property Middag\\Moodle\\Domain\\Course\\Course\:\:\$format \(string\) in isset\(\) is not nullable\.$#'
-			identifier: isset.property
 			count: 1
 			path: src/Support/CourseSupport.php
 

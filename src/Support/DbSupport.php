@@ -36,7 +36,7 @@ use Traversable;
  *
  * @api
  */
-class DbSupport
+final class DbSupport
 {
     /**
      * Retrieves a single database record as an object.

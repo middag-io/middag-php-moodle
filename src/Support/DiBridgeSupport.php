@@ -33,7 +33,7 @@ use Throwable;
  *
  * @api
  */
-class DiBridgeSupport
+final class DiBridgeSupport
 {
     /** @var array<string, callable> Product-supplied service ID => factory map to expose in Moodle's DI container. */
     private static array $exports = [];

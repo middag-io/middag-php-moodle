@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Domain\Task;
 
 use core\exception\moodle_exception;
+use core\task\scheduled_task;
 use Middag\Moodle\Domain\Task\ScheduledService;
 use Middag\Moodle\Domain\Task\ScheduledTaskDto;
 use Middag\Moodle\Support\TaskSupport;
@@ -23,9 +24,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * ScheduledService centralises scheduled-task business logic, delegating raw
- * lookups to TaskSupport (mocked here) and applying filtering/overdue logic on
+ * lookups to TaskSupport (a real instance over the task manager test double) and applying filtering/overdue logic on
  * ScheduledTaskDto snapshots. runNow() instantiates the class named in the DTO
- * and forwards it to TaskSupport::runScheduledFromCli(); the
+ * and forwards it to the manager through TaskSupport::runScheduledFromCli(); the
  * `middag_test_runnow_scheduled_task` fixture (tests/stubs/areas/domain2-task.php)
  * is a real scheduled_task subclass satisfying that parameter type.
  *
@@ -34,132 +35,134 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ScheduledService::class)]
 final class ScheduledServiceCoverageTest extends TestCase
 {
+    private const array GLOBAL_KEYS = [
+        '__middag_test_scheduled_task',
+        '__middag_test_scheduled_task_calls',
+        '__middag_test_all_scheduled_tasks',
+        '__middag_test_reset_component',
+        '__middag_test_next_scheduled',
+        '__middag_test_next_scheduled_calls',
+        '__middag_test_run_from_cli',
+        '__middag_test_run_from_cli_tasks',
+    ];
+
+    protected function setUp(): void
+    {
+        $this->resetGlobals();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->resetGlobals();
+    }
+
     #[Test]
     public function testListDelegatesToTaskSupport(): void
     {
-        $dto = $this->dto();
+        $GLOBALS['__middag_test_all_scheduled_tasks'] = [$this->task(['component' => 'core'])];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())->method('getScheduledTasks')->willReturn([$dto]);
+        $result = $this->service()->list();
 
-        self::assertSame([$dto], (new ScheduledService($support))->list());
+        self::assertCount(1, $result);
+        self::assertSame('\core\task\scheduled_task', $result[0]->classname);
     }
 
     #[Test]
     public function testGetReturnsTheTaskWhenFound(): void
     {
-        $dto = $this->dto();
+        $GLOBALS['__middag_test_scheduled_task'] = $this->task(['component' => 'core', 'nextruntime' => 42]);
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())
-            ->method('getScheduledTask')
-            ->with('\core\task\cron')
-            ->willReturn($dto);
+        $dto = $this->service()->get('\core\task\cron');
 
-        self::assertSame($dto, (new ScheduledService($support))->get('\core\task\cron'));
+        self::assertSame('core', $dto->component);
+        self::assertSame(42, $dto->nextruntime);
+        self::assertSame(['\core\task\cron'], $GLOBALS['__middag_test_scheduled_task_calls']);
     }
 
     #[Test]
     public function testGetThrowsWhenTheTaskDoesNotExist(): void
     {
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTask')->willReturn(null);
-
         $this->expectException(moodle_exception::class);
 
-        (new ScheduledService($support))->get('\missing');
+        $this->service()->get('\missing');
     }
 
     #[Test]
     public function testExistsIsTrueWhenTheTaskIsPresent(): void
     {
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTask')->willReturn($this->dto());
+        $GLOBALS['__middag_test_scheduled_task'] = $this->task([]);
 
-        self::assertTrue((new ScheduledService($support))->exists('\core\task\cron'));
+        self::assertTrue($this->service()->exists('\core\task\cron'));
     }
 
     #[Test]
     public function testExistsIsFalseWhenTheTaskIsAbsent(): void
     {
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTask')->willReturn(null);
-
-        self::assertFalse((new ScheduledService($support))->exists('\missing'));
+        self::assertFalse($this->service()->exists('\missing'));
     }
 
     #[Test]
     public function testResetComponentDelegatesToTaskSupport(): void
     {
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())->method('resetScheduledTasks')->with('local_example');
+        $this->service()->resetComponent('local_example');
 
-        (new ScheduledService($support))->resetComponent('local_example');
+        self::assertSame('local_example', $GLOBALS['__middag_test_reset_component']);
     }
 
     #[Test]
     public function testListByComponentFiltersOnComponent(): void
     {
-        $core = $this->dto(component: 'core');
-        $mine = $this->dto(component: 'local_example');
+        $GLOBALS['__middag_test_all_scheduled_tasks'] = [
+            $this->task(['component' => 'core']),
+            $this->task(['component' => 'local_example']),
+        ];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTasks')->willReturn([$core, $mine]);
+        $result = $this->service()->listByComponent('local_example');
 
-        $result = (new ScheduledService($support))->listByComponent('local_example');
-
-        self::assertSame([1 => $mine], $result);
+        self::assertSame([1], array_keys($result));
+        self::assertSame('local_example', $result[1]->component);
     }
 
     #[Test]
     public function testNextDelegatesToTaskSupport(): void
     {
-        $dto = $this->dto();
+        $GLOBALS['__middag_test_next_scheduled'] = $this->task(['nextruntime' => 600]);
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())->method('nextScheduled')->with(500)->willReturn($dto);
+        $dto = $this->service()->next(500);
 
-        self::assertSame($dto, (new ScheduledService($support))->next(500));
+        self::assertSame(600, $dto->nextruntime);
+        self::assertSame([500], $GLOBALS['__middag_test_next_scheduled_calls']);
     }
 
     #[Test]
     public function testNextReturnsNullWhenNoTaskIsDue(): void
     {
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('nextScheduled')->willReturn(null);
-
-        self::assertNull((new ScheduledService($support))->next(500));
+        self::assertNull($this->service()->next(500));
     }
 
     #[Test]
     public function testIsOverdueIsTrueWhenNextRunTimeIsBeforeNow(): void
     {
-        $service = new ScheduledService($this->createStub(TaskSupport::class));
-
-        self::assertTrue($service->isOverdue($this->dto(nextruntime: 100), 200));
+        self::assertTrue($this->service()->isOverdue($this->dto(nextruntime: 100), 200));
     }
 
     #[Test]
     public function testIsOverdueIsFalseWhenNextRunTimeIsAtOrAfterNow(): void
     {
-        $service = new ScheduledService($this->createStub(TaskSupport::class));
-
-        self::assertFalse($service->isOverdue($this->dto(nextruntime: 300), 200));
+        self::assertFalse($this->service()->isOverdue($this->dto(nextruntime: 300), 200));
     }
 
     #[Test]
     public function testIsOverdueDefaultsNowToCurrentTime(): void
     {
-        $service = new ScheduledService($this->createStub(TaskSupport::class));
-
         // A next run time far in the past is overdue relative to time().
-        self::assertTrue($service->isOverdue($this->dto(nextruntime: 1)));
+        self::assertTrue($this->service()->isOverdue($this->dto(nextruntime: 1)));
     }
 
     #[Test]
     public function testIsCustomizedReflectsTheDtoFlag(): void
     {
-        $service = new ScheduledService($this->createStub(TaskSupport::class));
+        $service = $this->service();
 
         self::assertTrue($service->isCustomized($this->dto(customised: true)));
         self::assertFalse($service->isCustomized($this->dto(customised: false)));
@@ -168,65 +171,87 @@ final class ScheduledServiceCoverageTest extends TestCase
     #[Test]
     public function testRunNowInstantiatesTheTaskAndDelegatesToTaskSupport(): void
     {
-        $dto = $this->dto(classname: '\middag_test_runnow_scheduled_task');
+        $GLOBALS['__middag_test_scheduled_task'] = new middag_test_runnow_scheduled_task();
+        $GLOBALS['__middag_test_run_from_cli'] = true;
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTask')->willReturn($dto);
-        $support->expects(self::once())
-            ->method('runScheduledFromCli')
-            ->with(self::isInstanceOf(middag_test_runnow_scheduled_task::class))
-            ->willReturn(true);
-
-        self::assertTrue((new ScheduledService($support))->runNow('\middag_test_runnow_scheduled_task'));
+        self::assertTrue($this->service()->runNow('\middag_test_runnow_scheduled_task'));
+        self::assertCount(1, $GLOBALS['__middag_test_run_from_cli_tasks']);
+        self::assertInstanceOf(middag_test_runnow_scheduled_task::class, $GLOBALS['__middag_test_run_from_cli_tasks'][0]);
     }
 
     #[Test]
     public function testListOverdueFiltersToOverdueTasks(): void
     {
-        $overdue = $this->dto(classname: '\overdue', nextruntime: 100);
-        $future = $this->dto(classname: '\future', nextruntime: 999);
+        $GLOBALS['__middag_test_all_scheduled_tasks'] = [
+            $this->task(['nextruntime' => 100]),
+            $this->task(['nextruntime' => 999]),
+        ];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTasks')->willReturn([$overdue, $future]);
+        $result = $this->service()->listOverdue(200);
 
-        $result = (new ScheduledService($support))->listOverdue(200);
-
-        self::assertSame([0 => $overdue], $result);
+        self::assertSame([0], array_keys($result));
+        self::assertSame(100, $result[0]->nextruntime);
     }
 
     #[Test]
     public function testListOverdueDefaultsNowToCurrentTime(): void
     {
-        $overdue = $this->dto(nextruntime: 1);
+        $GLOBALS['__middag_test_all_scheduled_tasks'] = [$this->task(['nextruntime' => 1])];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTasks')->willReturn([$overdue]);
+        $result = $this->service()->listOverdue();
 
-        self::assertSame([0 => $overdue], (new ScheduledService($support))->listOverdue());
+        self::assertSame([0], array_keys($result));
     }
 
     #[Test]
     public function testListDisabledFiltersToDisabledTasks(): void
     {
-        $on = $this->dto(classname: '\on', disabled: false);
-        $off = $this->dto(classname: '\off', disabled: true);
+        $GLOBALS['__middag_test_all_scheduled_tasks'] = [
+            $this->task(['disabled' => false]),
+            $this->task(['disabled' => true]),
+        ];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTasks')->willReturn([$on, $off]);
+        $result = $this->service()->listDisabled();
 
-        self::assertSame([1 => $off], (new ScheduledService($support))->listDisabled());
+        self::assertSame([1], array_keys($result));
+        self::assertTrue($result[1]->disabled);
     }
 
     #[Test]
     public function testListCustomizedFiltersToCustomisedTasks(): void
     {
-        $plain = $this->dto(classname: '\plain', customised: false);
-        $custom = $this->dto(classname: '\custom', customised: true);
+        $GLOBALS['__middag_test_all_scheduled_tasks'] = [
+            $this->task(['customised' => false]),
+            $this->task(['customised' => true]),
+        ];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->method('getScheduledTasks')->willReturn([$plain, $custom]);
+        $result = $this->service()->listCustomized();
 
-        self::assertSame([1 => $custom], (new ScheduledService($support))->listCustomized());
+        self::assertSame([1], array_keys($result));
+        self::assertTrue($result[1]->customised);
+    }
+
+    private function service(): ScheduledService
+    {
+        return new ScheduledService(new TaskSupport());
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function task(array $data): scheduled_task
+    {
+        $task = new scheduled_task();
+        $task->data = $data;
+
+        return $task;
+    }
+
+    private function resetGlobals(): void
+    {
+        foreach (self::GLOBAL_KEYS as $key) {
+            unset($GLOBALS[$key]);
+        }
     }
 
     private function dto(

@@ -40,8 +40,8 @@ final class EventDefinitionCoverageTest extends TestCase
         self::assertSame(EventEdulevel::Other, $event->edulevel);
         self::assertSame('', $event->objecttable);
         self::assertSame('', $event->description);
-        self::assertNull($event->min_moodle);
-        self::assertNull($event->max_moodle);
+        self::assertNull($event->minMoodle);
+        self::assertNull($event->maxMoodle);
     }
 
     #[Test]
@@ -53,8 +53,8 @@ final class EventDefinitionCoverageTest extends TestCase
             edulevel: EventEdulevel::Participating,
             objecttable: 'local_example_order',
             description: 'An order was updated',
-            min_moodle: '4.0',
-            max_moodle: '4.5',
+            minMoodle: '4.0',
+            maxMoodle: '4.5',
         );
 
         self::assertSame('order_updated', $event->name);
@@ -62,8 +62,8 @@ final class EventDefinitionCoverageTest extends TestCase
         self::assertSame(EventEdulevel::Participating, $event->edulevel);
         self::assertSame('local_example_order', $event->objecttable);
         self::assertSame('An order was updated', $event->description);
-        self::assertSame('4.0', $event->min_moodle);
-        self::assertSame('4.5', $event->max_moodle);
+        self::assertSame('4.0', $event->minMoodle);
+        self::assertSame('4.5', $event->maxMoodle);
     }
 
     #[Test]
@@ -186,7 +186,7 @@ final class EventDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinMoodle(): void
     {
-        $event = new EventDefinition(name: 'x', min_moodle: '4.0');
+        $event = new EventDefinition(name: 'x', minMoodle: '4.0');
 
         self::assertFalse($event->isCompatible('3.11'));
         self::assertTrue($event->isCompatible('4.0'));
@@ -196,7 +196,7 @@ final class EventDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMaxMoodle(): void
     {
-        $event = new EventDefinition(name: 'x', max_moodle: '4.5');
+        $event = new EventDefinition(name: 'x', maxMoodle: '4.5');
 
         self::assertFalse($event->isCompatible('4.6'));
         self::assertTrue($event->isCompatible('4.5'));
@@ -206,7 +206,7 @@ final class EventDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinAndMaxTogether(): void
     {
-        $event = new EventDefinition(name: 'x', min_moodle: '4.0', max_moodle: '4.5');
+        $event = new EventDefinition(name: 'x', minMoodle: '4.0', maxMoodle: '4.5');
 
         self::assertFalse($event->isCompatible('3.11'));
         self::assertTrue($event->isCompatible('4.0'));

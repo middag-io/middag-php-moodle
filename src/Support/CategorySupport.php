@@ -24,7 +24,7 @@ use Middag\Moodle\Shared\Util\Debug;
  *
  * @api
  */
-class CategorySupport
+final class CategorySupport
 {
     /**
      * Retrieves a category entity by its ID.

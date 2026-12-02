@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Http\Inertia\InertiaManager;
+use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
@@ -126,13 +127,13 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
 
     #[Test]
-    public function registerFailedExtensionRecordsMetadataUnderTheSlug(): void
+    public function registerFailedModuleRecordsMetadataUnderTheSlug(): void
     {
         $exception = new RuntimeException('boom');
 
-        Kernel::registerFailedExtension('local_broken', $exception, 'THIRD_PARTY');
+        Kernel::registerFailedModule('local_broken', $exception, 'THIRD_PARTY');
 
-        $registry = Kernel::failedExtensions();
+        $registry = Kernel::failedModules();
 
         self::assertArrayHasKey('local_broken', $registry);
         self::assertSame($exception, $registry['local_broken']['exception']);
@@ -158,6 +159,22 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
     // setInternalContainer + container()                                    //
     // --------------------------------------------------------------------- //
+
+    #[Test]
+    public function theKernelIsTheFailedModuleRegistry(): void
+    {
+        self::assertTrue(is_subclass_of(Kernel::class, FailedModuleRegistryInterface::class));
+    }
+
+    #[Test]
+    public function isBootedReportsWhetherTheKernelHasBooted(): void
+    {
+        self::assertFalse(Kernel::isBooted());
+
+        $this->injectKernel();
+
+        self::assertTrue(Kernel::isBooted());
+    }
 
     #[Test]
     public function containerReturnsTheContainerSetOnABootedKernel(): void
@@ -192,7 +209,7 @@ final class KernelCoverageTest extends TestCase
         $kernel = $this->injectKernel();
         $kernel->setInternalContainer($this->container([]));
 
-        Kernel::instance('svc.swapped', $service);
+        Kernel::swap('svc.swapped', $service);
 
         self::assertSame($service, Kernel::get('svc.swapped'));
     }
@@ -237,12 +254,12 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
 
     #[Test]
-    public function instanceReusesTheExistingInstanceWithoutReinitialising(): void
+    public function swapReusesTheExistingInstanceWithoutReinitialising(): void
     {
         $kernel = $this->injectKernel();
         $service = new stdClass();
 
-        Kernel::instance('svc.reuse', $service);
+        Kernel::swap('svc.reuse', $service);
 
         // Same singleton object — no re-init happened.
         self::assertSame($kernel, $this->currentInstance());
@@ -250,12 +267,12 @@ final class KernelCoverageTest extends TestCase
     }
 
     #[Test]
-    public function instanceAutoInitialisesTheKernelWhenNoneExists(): void
+    public function swapAutoInitialisesTheKernelWhenNoneExists(): void
     {
         self::assertNull($this->currentInstance());
         $service = new stdClass();
 
-        Kernel::instance('svc.autoinit', $service);
+        Kernel::swap('svc.autoinit', $service);
 
         // A booted singleton was created on demand, and the swap is resolvable.
         self::assertInstanceOf(Kernel::class, $this->currentInstance());
@@ -417,13 +434,13 @@ final class KernelCoverageTest extends TestCase
     public function shutdownClearsTheInstanceAndTheFailedExtensionRegistry(): void
     {
         $this->injectKernel();
-        Kernel::registerFailedExtension('mod_gone', new RuntimeException('x'), 'CUSTOM');
-        self::assertNotSame([], Kernel::failedExtensions());
+        Kernel::registerFailedModule('mod_gone', new RuntimeException('x'), 'CUSTOM');
+        self::assertNotSame([], Kernel::failedModules());
 
         Kernel::shutdown();
 
         self::assertNull($this->currentInstance());
-        self::assertSame([], Kernel::failedExtensions());
+        self::assertSame([], Kernel::failedModules());
     }
 
     // --------------------------------------------------------------------- //
@@ -656,9 +673,11 @@ final class KernelCoverageTest extends TestCase
 
             public function registerDefaultRoutes(): void {}
 
-            public function scanAnnotations(ContainerInterface $container, ?string $specific_class = null): void {}
+            public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
 
-            public function generateUrl(string $route, array $parameters = [], int $reference_type = 1): string
+            public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void {}
+
+            public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
             {
                 return '';
             }
@@ -743,7 +762,7 @@ final class KernelCoverageTest extends TestCase
         $factory->setStaticPropertyValue('builder', null);
         $factory->setStaticPropertyValue('resetCallbacks', []);
 
-        (new ReflectionClass(Kernel::class))->setStaticPropertyValue('failedExtensions', []);
+        (new ReflectionClass(Kernel::class))->setStaticPropertyValue('failedModules', []);
 
         HostContext::reset();
         InertiaManager::flush();

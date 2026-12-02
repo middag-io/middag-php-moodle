@@ -33,9 +33,9 @@ final readonly class EnrolmentDto
         /** Enrolment instance ID. */
         public int $enrolid,
         /** User enrolment ID. */
-        public int $user_enrolment_id,
+        public int $userEnrolmentId,
         /** Enrolment method (e.g. 'manual', 'self', 'cohort'). */
-        public string $enrol_method,
+        public string $enrolMethod,
         /** Enrolment status. */
         public EnrolmentStatus $status,
         /** Role ID assigned in this enrolment. */
@@ -89,8 +89,8 @@ final readonly class EnrolmentDto
             'userid' => $this->userid,
             'courseid' => $this->courseid,
             'enrolid' => $this->enrolid,
-            'user_enrolment_id' => $this->user_enrolment_id,
-            'enrol_method' => $this->enrol_method,
+            'user_enrolment_id' => $this->userEnrolmentId,
+            'enrol_method' => $this->enrolMethod,
             'status' => $this->status->value,
             'roleid' => $this->roleid,
             'timestart' => $this->timestart,

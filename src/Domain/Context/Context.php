@@ -31,7 +31,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Context extends AbstractMoodleEntity
+final class Context extends AbstractMoodleEntity
 {
     protected int $contextlevel = 0;
 
@@ -58,6 +58,6 @@ class Context extends AbstractMoodleEntity
      */
     public static function fromContext(moodle_context $context): static
     {
-        return static::fromRecord($context);
+        return self::fromRecord($context);
     }
 }

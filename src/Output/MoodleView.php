@@ -24,7 +24,7 @@ use navigation_node;
  *
  * @api
  */
-class MoodleView implements ViewAdapterInterface
+final class MoodleView implements ViewAdapterInterface
 {
     /**
      * {@inheritDoc}
@@ -66,12 +66,12 @@ class MoodleView implements ViewAdapterInterface
     /**
      * {@inheritDoc}
      */
-    public function renderTemplate(string $template_name, array $data = []): string
+    public function renderTemplate(string $templateName, array $data = []): string
     {
         global $OUTPUT;
 
         // template name is component/template
-        return $OUTPUT->render_from_template($template_name, $data);
+        return $OUTPUT->render_from_template($templateName, $data);
     }
 
     /**

@@ -36,15 +36,15 @@ use xmldb_table;
  *
  * @api
  */
-class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
+final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
 {
     /**
      * @param null|moodle_database $db connection used for index introspection;
      *                                 defaults to the host global $DB
      */
     public function __construct(
-        private readonly database_manager $dbman,
-        private readonly ?moodle_database $db = null,
+        private database_manager $dbman,
+        private ?moodle_database $db = null,
     ) {}
 
     public function createTable(array $descriptor): void
@@ -96,20 +96,20 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
         }
     }
 
-    public function dropTable(string $table_name): void
+    public function dropTable(string $tableName): void
     {
         try {
-            $table = new xmldb_table($table_name);
+            $table = new xmldb_table($tableName);
             $this->dbman->drop_table($table);
         } catch (Throwable $throwable) {
-            throw new MiddagPersistenceException('Failed to drop table ' . $table_name . ': ' . $throwable->getMessage(), 0, $throwable);
+            throw new MiddagPersistenceException('Failed to drop table ' . $tableName . ': ' . $throwable->getMessage(), 0, $throwable);
         }
     }
 
-    public function addColumn(string $table_name, array $column): void
+    public function addColumn(string $tableName, array $column): void
     {
         try {
-            $table = new xmldb_table($table_name);
+            $table = new xmldb_table($tableName);
             $field = new xmldb_field(
                 $column['name'],
                 $this->mapType($column['type']),
@@ -122,18 +122,18 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             $this->dbman->add_field($table, $field);
         } catch (Throwable $throwable) {
             throw new MiddagPersistenceException(
-                'Failed to add column ' . $column['name'] . ' to ' . $table_name . ': ' . $throwable->getMessage(),
+                'Failed to add column ' . $column['name'] . ' to ' . $tableName . ': ' . $throwable->getMessage(),
                 0,
                 $throwable,
             );
         }
     }
 
-    public function dropColumn(string $table_name, string $column_name): void
+    public function dropColumn(string $tableName, string $columnName): void
     {
         try {
-            $table = new xmldb_table($table_name);
-            $field = new xmldb_field($column_name);
+            $table = new xmldb_table($tableName);
+            $field = new xmldb_field($columnName);
 
             // An index still pointing at the column makes the drop impossible:
             // Moodle answers "column X cannot be modified. Dependency found
@@ -146,7 +146,7 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             // plain indexes, so this also covers a column declared as a key by
             // the origin's install.xml — which is how a 5.0.0 site reached the
             // migration that drops that column and stopped it.
-            foreach ($this->indexesCovering($table_name, $column_name) as $name => $definition) {
+            foreach ($this->indexesCovering($tableName, $columnName) as $name => $definition) {
                 $index = new xmldb_index(
                     (string) $name,
                     ($definition['unique'] ?? false) ? XMLDB_INDEX_UNIQUE : XMLDB_INDEX_NOTUNIQUE,
@@ -161,17 +161,17 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             $this->dbman->drop_field($table, $field);
         } catch (Throwable $throwable) {
             throw new MiddagPersistenceException(
-                'Failed to drop column ' . $column_name . ' from ' . $table_name . ': ' . $throwable->getMessage(),
+                'Failed to drop column ' . $columnName . ' from ' . $tableName . ': ' . $throwable->getMessage(),
                 0,
                 $throwable,
             );
         }
     }
 
-    public function addIndex(string $table_name, array $index): void
+    public function addIndex(string $tableName, array $index): void
     {
         try {
-            $table = new xmldb_table($table_name);
+            $table = new xmldb_table($tableName);
             $idx = new xmldb_index(
                 $index['name'],
                 $index['unique'] ?? false ? XMLDB_INDEX_UNIQUE : XMLDB_INDEX_NOTUNIQUE,
@@ -180,42 +180,42 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             $this->dbman->add_index($table, $idx);
         } catch (Throwable $throwable) {
             throw new MiddagPersistenceException(
-                'Failed to add index ' . $index['name'] . ' on ' . $table_name . ': ' . $throwable->getMessage(),
+                'Failed to add index ' . $index['name'] . ' on ' . $tableName . ': ' . $throwable->getMessage(),
                 0,
                 $throwable,
             );
         }
     }
 
-    public function dropIndex(string $table_name, string $index_name, array $fields = []): void
+    public function dropIndex(string $tableName, string $indexName, array $fields = []): void
     {
         try {
-            $table = new xmldb_table($table_name);
+            $table = new xmldb_table($tableName);
             // Moodle resolves the physical index via find_index_name(), which
             // matches on the field-set — the xmldb_index name is arbitrary and
             // NOT the auto-generated DB identifier. A name-only xmldb_index makes
             // find_index_name() fail, so drop_index() throws and the index
             // survives. Fall back to [$index_name] only when the caller could
             // not supply fields (single-column legacy usage).
-            $idx = new xmldb_index($index_name, XMLDB_INDEX_NOTUNIQUE, $fields !== [] ? $fields : [$index_name]);
+            $idx = new xmldb_index($indexName, XMLDB_INDEX_NOTUNIQUE, $fields !== [] ? $fields : [$indexName]);
             $this->dbman->drop_index($table, $idx);
         } catch (Throwable $throwable) {
             throw new MiddagPersistenceException(
-                'Failed to drop index ' . $index_name . ' from ' . $table_name . ': ' . $throwable->getMessage(),
+                'Failed to drop index ' . $indexName . ' from ' . $tableName . ': ' . $throwable->getMessage(),
                 0,
                 $throwable,
             );
         }
     }
 
-    public function tableExists(string $table_name): bool
+    public function tableExists(string $tableName): bool
     {
-        return $this->dbman->table_exists(new xmldb_table($table_name));
+        return $this->dbman->table_exists(new xmldb_table($tableName));
     }
 
-    public function columnExists(string $table_name, string $column_name): bool
+    public function columnExists(string $tableName, string $columnName): bool
     {
-        return $this->dbman->field_exists(new xmldb_table($table_name), new xmldb_field($column_name));
+        return $this->dbman->field_exists(new xmldb_table($tableName), new xmldb_field($columnName));
     }
 
     /**
@@ -226,17 +226,17 @@ class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
      *
      * @param list<string> $columns
      */
-    public function indexExistsOnColumns(string $table_name, array $columns): bool
+    public function indexExistsOnColumns(string $tableName, array $columns): bool
     {
-        if ($columns === [] || !$this->tableExists($table_name)) {
+        if ($columns === [] || !$this->tableExists($tableName)) {
             return false;
         }
 
         try {
-            $indexes = $this->connection()->get_indexes($table_name);
+            $indexes = $this->connection()->get_indexes($tableName);
         } catch (Throwable $throwable) {
             throw new MiddagPersistenceException(
-                'Failed to read indexes of ' . $table_name . ': ' . $throwable->getMessage(),
+                'Failed to read indexes of ' . $tableName . ': ' . $throwable->getMessage(),
                 0,
                 $throwable,
             );

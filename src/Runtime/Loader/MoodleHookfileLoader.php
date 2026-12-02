@@ -22,12 +22,14 @@ use Throwable;
  * Moodle-specific hookfile discovery.
  *
  * Hookfiles are PHP scripts loaded at boot to register signal subscriptions,
- * extend services, or otherwise inject behavior into the MIDDAG runtime
- * without packaging a full extension. Four discovery sources, in load order:
+ * extend services, or otherwise inject behavior into the host plugin's runtime
+ * without packaging a full module. One host plugin per site; other plugins
+ * contribute through the host's `extend_<component>_hookfiles` callback (source
+ * 4 below). Four discovery sources, in load order:
  *
- *   1. `$CFG->dataroot/middag_hooks.php`               — site-local overrides
- *   2. `$CFG->dirroot/local/middag_hooks.php`          — repo-wide hooks
- *   3. `$CFG->dirroot/theme/{active}/middag_hooks.php` — active theme hooks
+ *   1. `$CFG->dataroot/{hookfileName}`               — site-local overrides
+ *   2. `$CFG->dirroot/local/{hookfileName}`          — repo-wide hooks
+ *   3. `$CFG->dirroot/theme/{active}/{hookfileName}` — active theme hooks
  *   4. Plugins implementing `{plugin}_extend_{prefix}_hookfiles()` in their
  *      lib.php, where `{plugin}` is the contributing plugin's frankenstyle
  *      name and `{prefix}` is the consumer's prefix; the function returns a
@@ -46,17 +48,18 @@ use Throwable;
  */
 final class MoodleHookfileLoader extends HookfileLoader
 {
-    private const string HOOKFILE_BASENAME = 'middag_hooks.php';
-
     /**
-     * @param null|string $hookPrefix frankenstyle prefix used to derive the plugin
-     *                                extension callback name (`extend_{prefix}_hookfiles`, which
-     *                                Moodle looks up as `{plugin}_extend_{prefix}_hookfiles`);
-     *                                defaults to the configured {@see ComponentContext} when null
+     * @param null|string $hookPrefix   frankenstyle prefix used to derive the plugin
+     *                                  extension callback name (`extend_{prefix}_hookfiles`, which
+     *                                  Moodle looks up as `{plugin}_extend_{prefix}_hookfiles`);
+     *                                  defaults to the configured {@see ComponentContext} when null
+     * @param string      $hookfileName file name looked up in the dataroot, in `local/` and in the
+     *                                  active theme; the same default as the WordPress adapter
      */
     public function __construct(
         private readonly ?string $hookPrefix = null,
         LoggerInterface $logger = new NullLogger(),
+        private readonly string $hookfileName = 'middaglib_hooks.php',
     ) {
         parent::__construct($logger);
     }
@@ -71,16 +74,16 @@ final class MoodleHookfileLoader extends HookfileLoader
         $paths = [];
 
         if (isset($CFG->dataroot) && is_string($CFG->dataroot)) {
-            $this->maybeAdd($paths, $CFG->dataroot . '/' . self::HOOKFILE_BASENAME);
+            $this->maybeAdd($paths, $CFG->dataroot . '/' . $this->hookfileName);
         }
 
         if (isset($CFG->dirroot) && is_string($CFG->dirroot)) {
-            $this->maybeAdd($paths, $CFG->dirroot . '/local/' . self::HOOKFILE_BASENAME);
+            $this->maybeAdd($paths, $CFG->dirroot . '/local/' . $this->hookfileName);
 
             if (isset($CFG->theme) && is_string($CFG->theme) && $CFG->theme !== '') {
                 $this->maybeAdd(
                     $paths,
-                    $CFG->dirroot . '/theme/' . $CFG->theme . '/' . self::HOOKFILE_BASENAME,
+                    $CFG->dirroot . '/theme/' . $CFG->theme . '/' . $this->hookfileName,
                 );
             }
         }

@@ -20,7 +20,7 @@ use stdClass;
  *
  * @api
  */
-class AuthSupport
+final class AuthSupport
 {
     /**
      * Ensures that the user is logged in.

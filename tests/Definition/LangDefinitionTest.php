@@ -92,8 +92,8 @@ final class LangDefinitionTest extends TestCase
         $def = new LangDefinition(
             key: 'k',
             strings: ['en' => 'x'],
-            min_moodle: '4.5',
-            max_moodle: '5.0',
+            minMoodle: '4.5',
+            maxMoodle: '5.0',
         );
 
         $this->assertFalse($def->isCompatible('4.4'));

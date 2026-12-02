@@ -63,6 +63,19 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     }
 
     #[Test]
+    public function supportsAnswersFalseForACapabilityTheAdapterDoesNotKnow(): void
+    {
+        // The capability enum is open: a case added after this adapter was
+        // written reads as "not supported" instead of failing. AffectedRows is
+        // one the adapter does not list: Moodle's DML does not report counts.
+        foreach (Capability::cases() as $capability) {
+            $this->adapter->supports($capability);
+        }
+
+        $this->assertFalse($this->adapter->supports(Capability::AffectedRows));
+    }
+
+    #[Test]
     public function upsertIsSupportedOnPostgresAndMysqlFamiliesOnly(): void
     {
         foreach (['postgres' => true, 'mysql' => true, 'mssql' => false] as $family => $expected) {

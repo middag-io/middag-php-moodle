@@ -38,8 +38,8 @@ final class CheckDefinitionCoverageTest extends TestCase
         self::assertSame('eav_integrity', $check->name);
         self::assertSame('local_example\check\eav_integrity', $check->classname);
         self::assertSame(CheckType::Status, $check->type);
-        self::assertNull($check->min_moodle);
-        self::assertNull($check->max_moodle);
+        self::assertNull($check->minMoodle);
+        self::assertNull($check->maxMoodle);
     }
 
     #[Test]
@@ -49,15 +49,15 @@ final class CheckDefinitionCoverageTest extends TestCase
             name: 'perf_probe',
             classname: 'local_example\check\perf_probe',
             type: CheckType::Performance,
-            min_moodle: '4.0',
-            max_moodle: '5.0',
+            minMoodle: '4.0',
+            maxMoodle: '5.0',
         );
 
         self::assertSame('perf_probe', $check->name);
         self::assertSame('local_example\check\perf_probe', $check->classname);
         self::assertSame(CheckType::Performance, $check->type);
-        self::assertSame('4.0', $check->min_moodle);
-        self::assertSame('5.0', $check->max_moodle);
+        self::assertSame('4.0', $check->minMoodle);
+        self::assertSame('5.0', $check->maxMoodle);
     }
 
     #[Test]
@@ -140,7 +140,7 @@ final class CheckDefinitionCoverageTest extends TestCase
         $check = new CheckDefinition(
             name: 'eav_integrity',
             classname: 'local_example\check\eav_integrity',
-            min_moodle: '4.0',
+            minMoodle: '4.0',
         );
 
         // Below the minimum: first guard's version_compare('<') is true.
@@ -156,7 +156,7 @@ final class CheckDefinitionCoverageTest extends TestCase
         $check = new CheckDefinition(
             name: 'eav_integrity',
             classname: 'local_example\check\eav_integrity',
-            max_moodle: '4.5',
+            maxMoodle: '4.5',
         );
 
         // Above the maximum: second guard's version_compare('>') is true.
@@ -172,8 +172,8 @@ final class CheckDefinitionCoverageTest extends TestCase
         $check = new CheckDefinition(
             name: 'eav_integrity',
             classname: 'local_example\check\eav_integrity',
-            min_moodle: '4.0',
-            max_moodle: '5.0',
+            minMoodle: '4.0',
+            maxMoodle: '5.0',
         );
 
         self::assertFalse($check->isCompatible('3.9'));

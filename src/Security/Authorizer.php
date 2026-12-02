@@ -21,18 +21,18 @@ use Middag\Moodle\Security\Contract\AuthorizerInterface;
  * Implements the composed `AuthorizerInterface` by delegating to
  * `authentication` and `capability` adapters.
  *
- * @internal
+ * @api
  */
-class Authorizer implements AuthorizerInterface
+final readonly class Authorizer implements AuthorizerInterface
 {
-    private readonly Authentication $authentication;
+    private Authentication $authentication;
 
-    private readonly Capability $capability;
+    private MoodleCapabilityChecker $capability;
 
     public function __construct()
     {
         $this->authentication = new Authentication();
-        $this->capability = new Capability();
+        $this->capability = new MoodleCapabilityChecker();
     }
 
     public function requireLogin(?int $courseid = null, bool $autologinguest = true): void

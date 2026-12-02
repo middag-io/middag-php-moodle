@@ -24,8 +24,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * AdhocService builds adhoc task instances and delegates queue/list operations
- * to TaskSupport. TaskSupport is a concrete wrapper over core\task\manager, so
- * it is replaced with a mock to observe delegation without a Moodle runtime.
+ * to TaskSupport. TaskSupport is a final wrapper over core\task\manager, so a
+ * real instance is used and delegation is observed through the calls the
+ * manager test double records.
  * `middag_test_adhoc_task` (tests/stubs/support/msg-file.php) is a real
  * adhoc_task subclass used as the class-string argument to create().
  *
@@ -34,10 +35,28 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AdhocService::class)]
 final class AdhocServiceCoverageTest extends TestCase
 {
+    private const array GLOBAL_KEYS = [
+        '__middag_test_queue_calls',
+        '__middag_test_queue_result',
+        '__middag_test_rescheduled',
+        '__middag_test_adhoc_tasks',
+        '__middag_test_adhoc_tasks_calls',
+    ];
+
+    protected function setUp(): void
+    {
+        $this->resetGlobals();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->resetGlobals();
+    }
+
     #[Test]
     public function testCreateBuildsTheTaskWithCustomDataAndUserid(): void
     {
-        $service = new AdhocService($this->createStub(TaskSupport::class), $this->componentResolver());
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
         $task = $service->create('middag_test_adhoc_task', ['foo' => 'bar'], 42);
 
@@ -49,7 +68,7 @@ final class AdhocServiceCoverageTest extends TestCase
     #[Test]
     public function testCreateDefaultsToEmptyDataAndNullUserid(): void
     {
-        $service = new AdhocService($this->createStub(TaskSupport::class), $this->componentResolver());
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
         $task = $service->create('middag_test_adhoc_task');
 
@@ -78,7 +97,7 @@ final class AdhocServiceCoverageTest extends TestCase
             eval('class middag_test_plain_adhoc_task extends \core\task\adhoc_task { public function execute(): void {} public function get_name(): string { return "plain"; } }');
         }
 
-        $service = new AdhocService($this->createStub(TaskSupport::class), $this->componentResolver('local_middag'));
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver('local_middag'));
 
         $task = $service->create('middag_test_plain_adhoc_task');
 
@@ -90,15 +109,12 @@ final class AdhocServiceCoverageTest extends TestCase
     {
         $task = new middag_test_adhoc_task();
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())
-            ->method('queueAdhoc')
-            ->with($task, true)
-            ->willReturn(true);
+        $GLOBALS['__middag_test_queue_result'] = 5;
 
-        $service = new AdhocService($support, $this->componentResolver());
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
         self::assertTrue($service->queue($task, true));
+        self::assertSame([[$task, true]], $GLOBALS['__middag_test_queue_calls']);
     }
 
     #[Test]
@@ -106,15 +122,12 @@ final class AdhocServiceCoverageTest extends TestCase
     {
         $task = new middag_test_adhoc_task();
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())
-            ->method('queueAdhoc')
-            ->with($task, false)
-            ->willReturn(false);
+        $GLOBALS['__middag_test_queue_result'] = false;
 
-        $service = new AdhocService($support, $this->componentResolver());
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
         self::assertFalse($service->queue($task));
+        self::assertSame([[$task, false]], $GLOBALS['__middag_test_queue_calls']);
     }
 
     #[Test]
@@ -122,44 +135,44 @@ final class AdhocServiceCoverageTest extends TestCase
     {
         $task = new middag_test_adhoc_task();
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())
-            ->method('rescheduleOrQueue')
-            ->with($task);
-
-        $service = new AdhocService($support, $this->componentResolver());
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
         $service->rescheduleOrQueue($task);
+
+        self::assertSame($task, $GLOBALS['__middag_test_rescheduled']);
     }
 
     #[Test]
     public function testListDelegatesToTaskSupportAndReturnsTheDtos(): void
     {
-        $dto = new AdhocTaskDto('\c', 'core', null, 0, '{}', 0, false, 1);
+        $task = new middag_test_adhoc_task();
+        $task->comp = 'core';
+        $task->taskid = 1;
+        $GLOBALS['__middag_test_adhoc_tasks'] = [$task];
 
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())
-            ->method('getAdhocTasks')
-            ->with('some_class', true)
-            ->willReturn([$dto]);
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
-        $service = new AdhocService($support, $this->componentResolver());
-
-        self::assertSame([$dto], $service->list('some_class', true));
+        self::assertEquals(
+            [new AdhocTaskDto('\middag_test_adhoc_task', 'core', null, 0, '{}', 0, false, 1)],
+            $service->list('some_class', true),
+        );
+        self::assertSame([['some_class', true]], $GLOBALS['__middag_test_adhoc_tasks_calls']);
     }
 
     #[Test]
     public function testListDefaultsFailedOnlyToFalse(): void
     {
-        $support = $this->createMock(TaskSupport::class);
-        $support->expects(self::once())
-            ->method('getAdhocTasks')
-            ->with('some_class', false)
-            ->willReturn([]);
-
-        $service = new AdhocService($support, $this->componentResolver());
+        $service = new AdhocService(new TaskSupport(), $this->componentResolver());
 
         self::assertSame([], $service->list('some_class'));
+        self::assertSame([['some_class', false]], $GLOBALS['__middag_test_adhoc_tasks_calls']);
+    }
+
+    private function resetGlobals(): void
+    {
+        foreach (self::GLOBAL_KEYS as $key) {
+            unset($GLOBALS[$key]);
+        }
     }
 
     private function componentResolver(string $component = 'local_test'): ComponentNameResolverInterface

@@ -37,7 +37,7 @@ require_once $CFG->dirroot . '/user/profile/lib.php';
  * @see MDL-001 Moodle boundary consolidation
  * @see MDL-003 Support layer pattern
  */
-class UserFieldSupport
+final class UserFieldSupport
 {
     /**
      * Parameter prefix for SQL fragments to avoid collisions in caller queries.
@@ -110,11 +110,11 @@ class UserFieldSupport
      * Includes standard user fields plus all custom profile fields.
      * Profile field keys use the legacy format `profilefield_{id}`.
      *
-     * @param bool $include_email whether to include the core 'email' field
+     * @param bool $includeEmail whether to include the core 'email' field
      *
      * @return array<int|string, string> map of field identifier to label
      */
-    public static function getFieldOptions(bool $include_email = false): array
+    public static function getFieldOptions(bool $includeEmail = false): array
     {
         $fields = [
             0 => '-- ' . LangSupport::getString('none') . ' --',
@@ -132,7 +132,7 @@ class UserFieldSupport
             'address' => LangSupport::getString('address'),
         ];
 
-        if ($include_email) {
+        if ($includeEmail) {
             $fields['email'] = LangSupport::getString('email');
         }
 
@@ -276,18 +276,18 @@ class UserFieldSupport
      * The caller is responsible for overall parameter uniqueness when combining
      * multiple fragments.
      *
-     * @param int    $fieldid        profile field id matched against `uid.fieldid`
-     * @param string $comparison_sql SQL condition applied to `uid.data` (e.g. `uid.data = :upf_value`)
-     * @param array  $params         parameters for the comparison SQL (caller must use `upf_` prefix)
+     * @param int    $fieldid       profile field id matched against `uid.fieldid`
+     * @param string $comparisonSql SQL condition applied to `uid.data` (e.g. `uid.data = :upf_value`)
+     * @param array  $params        parameters for the comparison SQL (caller must use `upf_` prefix)
      *
      * @return array{sql: string, params: array} SQL fragment and bound parameters
      */
-    public static function buildUserSubquery(int $fieldid, string $comparison_sql, array $params): array
+    public static function buildUserSubquery(int $fieldid, string $comparisonSql, array $params): array
     {
         $param_prefix = self::PARAM_PREFIX;
 
         return [
-            'sql' => sprintf('SELECT uid.userid FROM {user_info_data} uid WHERE uid.fieldid = :%sfieldid AND %s', $param_prefix, $comparison_sql),
+            'sql' => sprintf('SELECT uid.userid FROM {user_info_data} uid WHERE uid.fieldid = :%sfieldid AND %s', $param_prefix, $comparisonSql),
             'params' => array_merge([$param_prefix . 'fieldid' => $fieldid], $params),
         ];
     }

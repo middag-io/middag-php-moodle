@@ -25,41 +25,41 @@ use Middag\Moodle\Definition\Contract\DefinitionInterface;
 final readonly class WebServiceDefinition implements DefinitionInterface
 {
     /**
-     * @param string   $name             human-readable service name
-     * @param string   $shortname        machine name used as the $services array key
-     * @param string[] $functions        external function names included in this service
-     * @param bool     $enabled          whether the service is enabled by default
-     * @param int      $restricted_users whether the service is restricted to specific users (0 = no, 1 = yes)
-     * @param ?string  $min_moodle       minimum Moodle version (inclusive), or null for no constraint
-     * @param ?string  $max_moodle       maximum Moodle version (inclusive), or null for no constraint
+     * @param string   $name            human-readable service name
+     * @param string   $shortname       machine name used as the $services array key
+     * @param string[] $functions       external function names included in this service
+     * @param bool     $enabled         whether the service is enabled by default
+     * @param int      $restrictedUsers whether the service is restricted to specific users (0 = no, 1 = yes)
+     * @param ?string  $minMoodle       minimum Moodle version (inclusive), or null for no constraint
+     * @param ?string  $maxMoodle       maximum Moodle version (inclusive), or null for no constraint
      */
     public function __construct(
         public string $name,
         public string $shortname,
         public array $functions,
         public bool $enabled = true,
-        public int $restricted_users = 0,
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public int $restrictedUsers = 0,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {}
 
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         return [
             'shortname' => $this->shortname,
             'enabled' => (int) $this->enabled,
-            'restrictedusers' => $this->restricted_users,
+            'restrictedusers' => $this->restrictedUsers,
             'functions' => $this->functions,
         ];
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

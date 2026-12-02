@@ -163,8 +163,8 @@ final class EnrolmentServiceCoverageTest extends TestCase
         self::assertSame(5, $dto->userid);
         self::assertSame(3, $dto->courseid);
         self::assertSame(2, $dto->enrolid);
-        self::assertSame(10, $dto->user_enrolment_id);
-        self::assertSame('manual', $dto->enrol_method);
+        self::assertSame(10, $dto->userEnrolmentId);
+        self::assertSame('manual', $dto->enrolMethod);
         self::assertSame(EnrolmentStatus::Suspended, $dto->status);
         self::assertSame(100, $dto->timestart);
     }
@@ -186,7 +186,7 @@ final class EnrolmentServiceCoverageTest extends TestCase
 
         self::assertArrayHasKey(3, $result);
         self::assertInstanceOf(EnrolmentDto::class, $result[3]);
-        self::assertSame('self', $result[3]->enrol_method);
+        self::assertSame('self', $result[3]->enrolMethod);
     }
 
     #[Test]

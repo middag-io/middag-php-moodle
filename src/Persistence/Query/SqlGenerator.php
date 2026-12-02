@@ -35,16 +35,16 @@ use Middag\Moodle\Support\DbSupport;
  *
  * @api
  */
-class SqlGenerator implements ConditionCompilerInterface
+final class SqlGenerator implements ConditionCompilerInterface
 {
     /**
      * Compile a single SQL condition based on Operator Enum.
      *
-     * @param string   $column       SQL column reference
-     * @param Operator $op           Enum Operator
-     * @param mixed    $value        Primary value
-     * @param mixed    $value2       Secondary value (for BETWEEN)
-     * @param string   $param_prefix Unique prefix for parameter names
+     * @param string   $column      SQL column reference
+     * @param Operator $op          Enum Operator
+     * @param mixed    $value       Primary value
+     * @param mixed    $value2      Secondary value (for BETWEEN)
+     * @param string   $paramPrefix Unique prefix for parameter names
      *
      * @return array{0: string, 1: array<string, mixed>} [SQL Segment, Params Array]
      *
@@ -55,7 +55,7 @@ class SqlGenerator implements ConditionCompilerInterface
         Operator $op,
         mixed $value,
         mixed $value2,
-        string $param_prefix
+        string $paramPrefix
     ): array {
         // Heuristic: Detect text columns for cross-db compatibility (Oracle/Postgres CLOBs)
         $is_text_column = str_contains($column, 'meta_value') || str_ends_with($column, 'description');
@@ -63,11 +63,11 @@ class SqlGenerator implements ConditionCompilerInterface
         // Exhaustive over Operator — PHPStan flags a missing case at build time,
         // so there is no runtime "unsupported operator" default arm to guard.
         return match ($op) {
-            Operator::Eq, Operator::Neq => $this->compileBinary($column, $op, $value, $param_prefix, $is_text_column),
-            Operator::Gt, Operator::Gte, Operator::Lt, Operator::Lte => $this->compileBinary($column, $op, $value, $param_prefix, false),
-            Operator::Like => $this->compileLike($column, $value, $param_prefix),
-            Operator::In, Operator::NotIn => $this->compileInList($column, $op, $value, $param_prefix),
-            Operator::Between => $this->compileBetween($column, $value, $value2, $param_prefix),
+            Operator::Eq, Operator::Neq => $this->compileBinary($column, $op, $value, $paramPrefix, $is_text_column),
+            Operator::Gt, Operator::Gte, Operator::Lt, Operator::Lte => $this->compileBinary($column, $op, $value, $paramPrefix, false),
+            Operator::Like => $this->compileLike($column, $value, $paramPrefix),
+            Operator::In, Operator::NotIn => $this->compileInList($column, $op, $value, $paramPrefix),
+            Operator::Between => $this->compileBetween($column, $value, $value2, $paramPrefix),
             Operator::Is, Operator::IsNot => $this->compileNullOrBool($column, $op, $value),
         };
     }

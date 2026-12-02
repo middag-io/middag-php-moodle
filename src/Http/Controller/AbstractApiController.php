@@ -25,9 +25,15 @@ use webservice;
  *
  * Forces JSON responses for all endpoints.
  * Standardizes the response envelope: { success: bool, data: mixed, message: string }.
- * Handles API authentication (wstoken or session fallback) automatically in pre_handle().
+ * The final preHandle() of the base runs configureRoute(), then
+ * {@see self::authenticateRoute()} (web service token, then the Moodle
+ * session), then the login and capability checks, then CSRF, then
+ * {@see self::completeRoute()} (page setup). The token and CSRF gates are
+ * final; a consumer configures the route in configureRoute() and declares the
+ * external services whose tokens it accepts in
+ * {@see self::acceptedTokenServices()}.
  *
- * @internal
+ * @api
  */
 abstract class AbstractApiController extends AbstractController
 {
@@ -55,34 +61,35 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Pre-handle hook: authenticates the API request and runs the auth pipeline.
-     *
-     * Called automatically by the kernel before the action. Runs dual auth
-     * (wstoken → session fallback) and then calls handle() to apply
-     * require_login, capability checks, and page setup.
-     *
-     * Subclasses that need extra flags (setRequireCapabilities() etc.) should
-     * override, configure the flags, and call parent::preHandle().
-     */
-    public function preHandle(): void
-    {
-        if ($this->requiresAuthentication()) {
-            $this->authenticateApiRequest();
-        }
-
-        // After authentication (so the wstoken exemption is known), before the
-        // action (so a rejected request never reaches the service layer).
-        $this->verifyCsrf();
-
-        $this->handle();
-    }
-
-    /**
      * @return bool
      */
     public function isWsRequest(): bool
     {
         return !in_array($this->extractBearerToken(), [null, '', '0'], true) || !is_null($this->request->query->get('wstoken'));
+    }
+
+    /**
+     * Authenticate the API request (web service token, then the Moodle
+     * session) before the route's checks, so the token exemption of the CSRF
+     * check is known when it runs.
+     *
+     * @internal
+     */
+    final protected function authenticateRoute(): void
+    {
+        if ($this->requiresAuthentication()) {
+            $this->authenticateApiRequest();
+        }
+    }
+
+    /**
+     * After the checks: handle() resolves the context and sets up the page.
+     *
+     * @internal
+     */
+    final protected function completeRoute(): void
+    {
+        $this->handle();
     }
 
     /**
@@ -107,7 +114,7 @@ abstract class AbstractApiController extends AbstractController
      * - Requests authenticated by wstoken: no session cookie is involved, so
      *   there is nothing for a third-party page to ride.
      */
-    protected function verifyCsrf(): void
+    final protected function verifyCsrf(): void
     {
         if (!$this->requiresAuthentication() || $this->authenticatedByToken) {
             return;
@@ -137,7 +144,7 @@ abstract class AbstractApiController extends AbstractController
      *
      * CSRF is not checked here: see preHandle() / verifyCsrf().
      */
-    protected function requireLogin(): void
+    final protected function requireLogin(): void
     {
         if ($this->requireLogin) {
             if (!$this->authentication()->isLoggedIn() || $this->authentication()->isGuest()) {
@@ -186,7 +193,7 @@ abstract class AbstractApiController extends AbstractController
     /**
      * Resolve token from query param or Authorization header.
      */
-    protected function resolveApiToken(): ?string
+    final protected function resolveApiToken(): ?string
     {
         $query_token = $this->request->query->get('wstoken');
         if ($query_token !== null && $query_token !== '') {
@@ -199,7 +206,7 @@ abstract class AbstractApiController extends AbstractController
     /**
      * Extract token from Authorization header.
      */
-    protected function extractBearerToken(): ?string
+    final protected function extractBearerToken(): ?string
     {
         $header = $this->request->headers->get('Authorization', '');
 
@@ -234,7 +241,7 @@ abstract class AbstractApiController extends AbstractController
      *
      * @throws MiddagAuthenticationException if Moodle does not accept the token
      */
-    protected function authenticateViaWstoken(string $token): void
+    final protected function authenticateViaWstoken(string $token): void
     {
         // A token is only a credential on an entry point that runs without
         // Moodle cookies. On the browser session, accepting it would switch
@@ -412,19 +419,19 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Triggers the authentication/context pipeline if it has not run yet.
+     * Runs the page setup if it has not run yet.
      *
-     * Mirrors the render() behavior of the base controller: guarantees that
-     * preHandle() runs before any response is sent, even for endpoints that
-     * return JSON directly without going through render().
+     * Mirrors the render() behavior of the base controller for endpoints that
+     * return JSON directly: handle() resolves the context and applies the
+     * login and capability flags before the response is sent.
      */
     private function ensurePreHandled(): void
     {
         if (!$this->handled) {
-            // Calls handle() directly (not preHandle()) to avoid re-running
-            // authenticateApiRequest(). Covers controllers that override
-            // preHandle() without calling parent, ensuring the configured
-            // flags are actually applied before the response is sent.
+            // handle() and not preHandle(): the route's checks ran in the
+            // final preHandle() (configureRoute(), authenticateRoute(), the
+            // checks, completeRoute()). This covers a controller built outside
+            // a kernel route, so the flags still apply before the response.
             $this->handle();
         }
     }

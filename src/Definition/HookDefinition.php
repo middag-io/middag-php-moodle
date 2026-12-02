@@ -24,17 +24,17 @@ use Middag\Moodle\Definition\Contract\DefinitionInterface;
 final readonly class HookDefinition implements DefinitionInterface
 {
     public function __construct(
-        public string $hook_class,
+        public string $hookClass,
         public array|string $callback,
         public int $priority = 0,
-        public ?string $min_moodle = '4.3',
-        public ?string $max_moodle = null,
+        public ?string $minMoodle = '4.3',
+        public ?string $maxMoodle = null,
     ) {}
 
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         $entry = [
-            'hook' => $this->hook_class,
+            'hook' => $this->hookClass,
             'callback' => $this->callback,
         ];
 
@@ -45,13 +45,13 @@ final readonly class HookDefinition implements DefinitionInterface
         return $entry;
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 
@@ -60,6 +60,6 @@ final readonly class HookDefinition implements DefinitionInterface
 
     public function getName(): string
     {
-        return $this->hook_class;
+        return $this->hookClass;
     }
 }

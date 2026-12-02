@@ -22,4 +22,4 @@ use Middag\Framework\Exception\MiddagInfrastructureException;
  *
  * @api
  */
-class MoodleAdapterException extends MiddagInfrastructureException {}
+final class MoodleAdapterException extends MiddagInfrastructureException {}

@@ -17,6 +17,7 @@ use core\context;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\contextlist;
+use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Privacy\PrivacyProvider;
@@ -44,7 +45,7 @@ use Symfony\Component\DependencyInjection\TaggedContainerInterface;
 #[CoversClass(PrivacyProvider::class)]
 final class PrivacyProviderCoverageTest extends TestCase
 {
-    private const string TAG = 'middag.privacy_provider';
+    private const string TAG = ComponentContext::PRIVACY_PROVIDER_TAG;
 
     private ArrayObject $log;
 

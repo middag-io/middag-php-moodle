@@ -95,27 +95,27 @@ class NotificationSupport
      * using {@see ComponentContext::name()} as component and
      * {@see defaultMessageName()} as name.
      *
-     * @param int         $userid_to    recipient user ID
-     * @param string      $subject      notification subject line
-     * @param string      $message_html HTML content (used as both full and HTML message)
-     * @param null|string $context_url  optional URL to link to
+     * @param int         $useridTo    recipient user ID
+     * @param string      $subject     notification subject line
+     * @param string      $messageHtml HTML content (used as both full and HTML message)
+     * @param null|string $contextUrl  optional URL to link to
      *
      * @return null|int message ID on success, null on failure
      */
     public static function sendSimple(
-        int $userid_to,
+        int $useridTo,
         string $subject,
-        string $message_html,
-        ?string $context_url = null,
+        string $messageHtml,
+        ?string $contextUrl = null,
     ): ?int {
         $notification = new NotificationDto(
             component: ComponentContext::name(),
             name: static::defaultMessageName(),
-            useridTo: $userid_to,
+            useridTo: $useridTo,
             subject: $subject,
-            fullMessage: $message_html,
-            fullMessageHtml: $message_html,
-            contextUrl: $context_url,
+            fullMessage: $messageHtml,
+            fullMessageHtml: $messageHtml,
+            contextUrl: $contextUrl,
         );
 
         return self::send($notification);

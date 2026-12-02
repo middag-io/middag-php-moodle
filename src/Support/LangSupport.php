@@ -23,7 +23,7 @@ use Middag\Moodle\Shared\Util\Debug;
  *
  * @api
  */
-class LangSupport
+final class LangSupport
 {
     /**
      * Retrieves a localized string.

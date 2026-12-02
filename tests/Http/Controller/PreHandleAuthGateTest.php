@@ -18,6 +18,7 @@ use Middag\Framework\Http\Auth\CapabilityReference;
 use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Contract\ControllerInterface;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
+use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Http\MoodleHttpKernel;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
@@ -197,6 +198,23 @@ final class PreHandleAuthGateTest extends TestCase
     // =========================================================================
     // Fixtures
     // =========================================================================
+
+    #[Test]
+    public function preHandleIsFinalOnBothBases(): void
+    {
+        self::assertTrue((new ReflectionMethod(AbstractController::class, 'preHandle'))->isFinal());
+        self::assertFalse((new ReflectionMethod(AbstractApiController::class, 'preHandle'))->getDeclaringClass()->getName() === AbstractApiController::class);
+    }
+
+    #[Test]
+    public function flagsSetInConfigureRouteAreEnforcedBeforeTheAction(): void
+    {
+        $fixture = $this->fixture(granted: [], class: ConfiguredRouteController::class);
+
+        self::assertSame('denied', $this->dispatch($fixture, 'save'));
+        self::assertSame(0, $fixture->controller->writes);
+        self::assertSame([['cap/configured', ContextLevel::System, 0]], $fixture->capability->authorized);
+    }
 
     /**
      * Mimic HttpKernel::dispatch(): route flags, preHandle(), then the action.
@@ -426,5 +444,17 @@ final readonly class UnresolvableDefinition implements CapabilityDefinitionInter
     public function capabilityOptions(): array
     {
         return [];
+    }
+}
+
+/**
+ * Configures its route in the configureRoute() hook instead of #[Auth].
+ */
+final class ConfiguredRouteController extends WriteActionController
+{
+    protected function configureRoute(): void
+    {
+        $this->setRequireLogin();
+        $this->setRequireCapabilities(['cap/configured']);
     }
 }

@@ -32,15 +32,15 @@ final class HookDefinitionCoverageTest extends TestCase
     public function testConstructorAppliesDefaults(): void
     {
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'local_example\hook_callbacks::extend',
         );
 
-        self::assertSame('core\hook\after_config', $def->hook_class);
+        self::assertSame('core\hook\after_config', $def->hookClass);
         self::assertSame('local_example\hook_callbacks::extend', $def->callback);
         self::assertSame(0, $def->priority);
-        self::assertSame('4.3', $def->min_moodle);
-        self::assertNull($def->max_moodle);
+        self::assertSame('4.3', $def->minMoodle);
+        self::assertNull($def->maxMoodle);
     }
 
     #[Test]
@@ -49,18 +49,18 @@ final class HookDefinitionCoverageTest extends TestCase
         $callback = ['local_example\hook_callbacks', 'extend'];
 
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: $callback,
             priority: 250,
-            min_moodle: '4.4',
-            max_moodle: '5.0',
+            minMoodle: '4.4',
+            maxMoodle: '5.0',
         );
 
-        self::assertSame('core\hook\after_config', $def->hook_class);
+        self::assertSame('core\hook\after_config', $def->hookClass);
         self::assertSame($callback, $def->callback);
         self::assertSame(250, $def->priority);
-        self::assertSame('4.4', $def->min_moodle);
-        self::assertSame('5.0', $def->max_moodle);
+        self::assertSame('4.4', $def->minMoodle);
+        self::assertSame('5.0', $def->maxMoodle);
     }
 
     #[Test]
@@ -85,7 +85,7 @@ final class HookDefinitionCoverageTest extends TestCase
         $callback = ['local_example\hook_callbacks', 'extend'];
 
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: $callback,
         );
 
@@ -105,7 +105,7 @@ final class HookDefinitionCoverageTest extends TestCase
     public function testToMoodleArrayWithStringCallback(): void
     {
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'local_example\hook_callbacks::extend',
         );
 
@@ -120,7 +120,7 @@ final class HookDefinitionCoverageTest extends TestCase
     public function testToMoodleArrayIncludesPositivePriority(): void
     {
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'cb',
             priority: 500,
         );
@@ -136,7 +136,7 @@ final class HookDefinitionCoverageTest extends TestCase
     {
         // Non-zero includes negatives — the guard is `!== 0`, not `> 0`.
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'cb',
             priority: -100,
         );
@@ -182,7 +182,7 @@ final class HookDefinitionCoverageTest extends TestCase
     public function testIsCompatibleSkipsMinCheckWhenMinMoodleNull(): void
     {
         // min_moodle null must skip the lower-bound guard entirely.
-        $def = new HookDefinition('core\hook\after_config', 'cb', min_moodle: null);
+        $def = new HookDefinition('core\hook\after_config', 'cb', minMoodle: null);
 
         self::assertTrue($def->isCompatible('1.0'));
     }
@@ -191,10 +191,10 @@ final class HookDefinitionCoverageTest extends TestCase
     public function testIsCompatibleRejectsAboveMax(): void
     {
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'cb',
-            min_moodle: null,
-            max_moodle: '4.5',
+            minMoodle: null,
+            maxMoodle: '4.5',
         );
 
         self::assertFalse($def->isCompatible('4.6'));
@@ -205,10 +205,10 @@ final class HookDefinitionCoverageTest extends TestCase
     public function testIsCompatibleWithinMinAndMaxRange(): void
     {
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'cb',
-            min_moodle: '4.3',
-            max_moodle: '5.0',
+            minMoodle: '4.3',
+            maxMoodle: '5.0',
         );
 
         self::assertTrue($def->isCompatible('4.3'));
@@ -223,9 +223,9 @@ final class HookDefinitionCoverageTest extends TestCase
     {
         // Both bounds null: unconditionally compatible (reaches the final return true).
         $def = new HookDefinition(
-            hook_class: 'core\hook\after_config',
+            hookClass: 'core\hook\after_config',
             callback: 'cb',
-            min_moodle: null,
+            minMoodle: null,
         );
 
         self::assertTrue($def->isCompatible('1.0'));

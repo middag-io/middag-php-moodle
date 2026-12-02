@@ -23,7 +23,7 @@ use stdClass;
  *
  * @api
  */
-class SessionSupport
+final class SessionSupport
 {
     /**
      * Confirms that the current sesskey is valid.

@@ -25,7 +25,7 @@ use DateTimeZone;
  *
  * @api
  */
-class TimeSupport
+final class TimeSupport
 {
     /**
      * Returns the current Unix timestamp.
