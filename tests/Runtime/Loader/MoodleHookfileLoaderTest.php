@@ -65,11 +65,11 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     public function testDiscoverFindsAllFourSourceKindsInOrder(): void
     {
-        $dataroot_hook = $this->writeHook($this->dataroot . '/middag_hooks.php');
-        $local_hook = $this->writeHook($this->dirroot . '/local/middag_hooks.php');
-        $theme_hook = $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/middag_hooks.php');
+        $dataroot_hook = $this->writeHook($this->dataroot . '/middaglib_hooks.php');
+        $local_hook = $this->writeHook($this->dirroot . '/local/middaglib_hooks.php');
+        $theme_hook = $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/middaglib_hooks.php');
 
-        $plugin_hook = $this->writeHook($this->tmpRoot . '/plugin/middag_hooks.php');
+        $plugin_hook = $this->writeHook($this->tmpRoot . '/plugin/middaglib_hooks.php');
         $GLOBALS['__middag_test_plugin_functions']['extend_local_example_hookfiles'] = [
             'local' => [
                 'partner_plugin' => static fn (): array => [$plugin_hook],
@@ -86,9 +86,21 @@ final class MoodleHookfileLoaderTest extends TestCase
         );
     }
 
+    public function testDiscoverLooksUpAHookfileNameGivenByTheHost(): void
+    {
+        $dataroot_hook = $this->writeHook($this->dataroot . '/acme_hooks.php');
+        $local_hook = $this->writeHook($this->dirroot . '/local/acme_hooks.php');
+        $theme_hook = $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/acme_hooks.php');
+        $this->writeHook($this->dataroot . '/middaglib_hooks.php');
+
+        $loader = new MoodleHookfileLoader(hookfileName: 'acme_hooks.php');
+
+        self::assertSame([$dataroot_hook, $local_hook, $theme_hook], $loader->discover());
+    }
+
     public function testDiscoverSkipsMissingOrInvalidPluginPaths(): void
     {
-        $real_hook = $this->writeHook($this->tmpRoot . '/plugin/middag_hooks.php');
+        $real_hook = $this->writeHook($this->tmpRoot . '/plugin/middaglib_hooks.php');
 
         $GLOBALS['__middag_test_plugin_functions']['extend_local_example_hookfiles'] = [
             'mod' => [
@@ -120,7 +132,7 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     public function testDiscoverDeduplicatesRepeatedPaths(): void
     {
-        $shared_hook = $this->writeHook($this->dataroot . '/middag_hooks.php');
+        $shared_hook = $this->writeHook($this->dataroot . '/middaglib_hooks.php');
 
         $GLOBALS['__middag_test_plugin_functions']['extend_local_example_hookfiles'] = [
             'local' => [
@@ -143,7 +155,7 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     public function testCustomHookPrefixChangesCallbackFunctionName(): void
     {
-        $contributed = $this->writeHook($this->tmpRoot . '/plugin/middag_hooks.php');
+        $contributed = $this->writeHook($this->tmpRoot . '/plugin/middaglib_hooks.php');
 
         $GLOBALS['__middag_test_plugin_functions']['extend_custom_brand_hookfiles'] = [
             'local' => [
@@ -157,8 +169,8 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     public function testDiscoverOmitsThemeSourceWhenThemeUnset(): void
     {
-        $local_hook = $this->writeHook($this->dirroot . '/local/middag_hooks.php');
-        $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/middag_hooks.php');
+        $local_hook = $this->writeHook($this->dirroot . '/local/middaglib_hooks.php');
+        $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/middaglib_hooks.php');
         unset($GLOBALS['CFG']->theme);
 
         $loader = new MoodleHookfileLoader();

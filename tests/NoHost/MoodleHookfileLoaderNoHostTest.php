@@ -40,7 +40,7 @@ final class MoodleHookfileLoaderNoHostTest extends TestCase
     {
         $dataroot = sys_get_temp_dir() . '/middag-nohost-' . uniqid('', false);
         mkdir($dataroot, 0o777, true);
-        $hookfile = $dataroot . '/middag_hooks.php';
+        $hookfile = $dataroot . '/middaglib_hooks.php';
         file_put_contents($hookfile, "<?php\nreturn [];\n");
 
         $GLOBALS['CFG'] = (object) ['dataroot' => $dataroot];

@@ -102,9 +102,9 @@ final class FileReferenceTest extends TestCase
     }
 
     #[Test]
-    public function middagFactoryCreatesLocalMiddagReference(): void
+    public function hostComponentFactoryScopesTheReferenceToTheRunningComponent(): void
     {
-        $ref = FileReference::middag(contextid: 42, filearea: 'uploads', itemid: 7);
+        $ref = FileReference::forHostComponent(contextid: 42, filearea: 'uploads', itemid: 7);
         $this->assertSame(42, $ref->contextid);
         $this->assertSame('local_example', $ref->component);
         $this->assertSame('uploads', $ref->filearea);
@@ -112,9 +112,9 @@ final class FileReferenceTest extends TestCase
     }
 
     #[Test]
-    public function middagFactoryWithZeroItemid(): void
+    public function hostComponentFactoryWithZeroItemid(): void
     {
-        $ref = FileReference::middag(contextid: 1, filearea: 'content', itemid: 0);
+        $ref = FileReference::forHostComponent(contextid: 1, filearea: 'content', itemid: 0);
         $this->assertSame(0, $ref->itemid);
         $this->assertSame('1:local_example:content:0', (string) $ref);
     }

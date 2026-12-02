@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Config;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -131,8 +132,9 @@ final class ComponentContextTest extends TestCase
             ComponentContext::configure('local_other');
             self::fail('A second component must not configure the process.');
         } catch (MoodleConfigurationException $moodleConfigurationException) {
-            self::assertStringContainsString('another MIDDAG product (local_acme)', $moodleConfigurationException->getMessage());
-            self::assertStringContainsString('one MIDDAG product per site', $moodleConfigurationException->getMessage());
+            self::assertStringContainsString('the host plugin local_acme', $moodleConfigurationException->getMessage());
+            self::assertStringContainsString('One host plugin per site', $moodleConfigurationException->getMessage());
+            self::assertStringNotContainsString('MIDDAG', $moodleConfigurationException->getMessage());
         }
 
         self::assertSame('local_acme', ComponentContext::name());
@@ -196,5 +198,11 @@ final class ComponentContextTest extends TestCase
         $this->expectException(MoodleConfigurationException::class);
 
         ComponentContext::baseUrlPath();
+    }
+
+    #[Test]
+    public function privacyProviderTagIsNeutral(): void
+    {
+        self::assertSame('privacy.provider', ComponentContext::PRIVACY_PROVIDER_TAG);
     }
 }
