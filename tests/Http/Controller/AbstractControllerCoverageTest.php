@@ -374,21 +374,40 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testRichRequirementsTakePrecedenceOverLegacyList(): void
+    public function testStringCapabilitiesNotCoveredByRequirementsAreCheckedToo(): void
     {
         $cap = $this->makeCapability();
         $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
 
-        // Both surfaces populated (as the kernel does): the rich list wins and
-        // the flat legacy list is not double-enforced.
-        $controller->setRequireCapabilities(['legacy/only'], 'system', 0);
+        // Both surfaces populated: each requirement is checked in its own
+        // scope, and a string capability no requirement covers is checked too,
+        // in the class-wide context.
+        $controller->setRequireCapabilities(['legacy/only', 'rich/a'], 'system', 0);
         $controller->setRequireCapabilityRequirements([
             new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'course', 'instanceid' => 4]),
         ]);
 
         $controller->callCheckCapabilities();
 
-        self::assertSame([['rich/a', ContextLevel::Course, 4]], $cap->authorized);
+        self::assertSame([['rich/a', ContextLevel::Course, 4], ['legacy/only', ContextLevel::System, 0]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testACapabilityASubclassAddsNextToForwardedRequirementsIsChecked(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        // The kernel forwarded a requirement; the subclass then adds its own
+        // capability through the string surface.
+        $controller->setRequireCapabilityRequirements([
+            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course', 5)),
+        ]);
+        $controller->setRequireCapabilities(['cap/a', 'cap/sub'], 'course', 5);
+
+        $controller->callCheckCapabilities();
+
+        self::assertSame([['cap/a', ContextLevel::Course, 5], ['cap/sub', ContextLevel::Course, 5]], $cap->authorized);
     }
 
     #[Test]
