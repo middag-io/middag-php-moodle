@@ -22,8 +22,10 @@ use Throwable;
  * Moodle-specific hookfile discovery.
  *
  * Hookfiles are PHP scripts loaded at boot to register signal subscriptions,
- * extend services, or otherwise inject behavior into the MIDDAG runtime
- * without packaging a full extension. Four discovery sources, in load order:
+ * extend services, or otherwise inject behavior into the host plugin's runtime
+ * without packaging a full module. One host plugin per site; other plugins
+ * contribute through the host's `extend_<component>_hookfiles` callback (source
+ * 4 below). Four discovery sources, in load order:
  *
  *   1. `$CFG->dataroot/{hookfileName}`               — site-local overrides
  *   2. `$CFG->dirroot/local/{hookfileName}`          — repo-wide hooks

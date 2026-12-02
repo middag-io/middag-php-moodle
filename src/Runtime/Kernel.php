@@ -529,11 +529,10 @@ class Kernel implements KernelInterface, FailedModuleRegistryInterface
                 exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer()),
             );
 
-            // 4. Register the neutral host context (MOODLE-01). Adapter helpers
-            //    and the Inertia runtime resolve the running component's identity,
-            //    asset version, and base path through HostContext instead of
-            //    hard-coding a consumer plugin. Set before the Inertia wiring below
-            //    so it is available to any reader.
+            // 4. Store the host component context. The neutral bridge between
+            //    adapters is HostComponentContextInterface, received by
+            //    injection; HostContext is only the slot where the bootstrap
+            //    keeps it, and no helper of this adapter reads the slot.
             HostContext::set(MoodleHostContext::resolve());
 
             // 5. Wire platform-agnostic Inertia runtime (framework) to Moodle host

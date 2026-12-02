@@ -26,24 +26,24 @@ use Middag\Moodle\Runtime\ContainerFactory;
  * {@see ContainerFactory::setBuilder()} seam — and every
  * adapter helper resolves the component through {@see self::name()}.
  *
- * Required-config by design: {@see self::name()} throws when the product forgot
+ * Required-config by design: {@see self::name()} throws when the host plugin forgot
  * to wire it, so a misconfiguration fails loud instead of silently scoping
  * config/cache/lang/file access to a wrong (or non-existent) component.
  *
  * Public surface: it is a documented composition-root seam, and the host glue
  * layered above this lib resolves the running component through {@see self::name()}.
  *
- * One MIDDAG product per site: this is a single process-wide slot, a single-host
- * model like {@see HostContext}, but here the first write wins and a different
- * one throws (HostContext is last-write-wins). Moodle includes the
- * {@code lib.php} of every plugin that declares a callback in use, and cron
- * runs the tasks of every plugin in one process, so two MIDDAG products on one
- * site would share this slot. The first {@see self::configure()} stays:
- * configuring the same component and autoload function again is a no-op, while
- * another component, or the same component with another autoload function,
- * throws instead of silently scoping capability checks, base URLs and
- * config/cache/lang access to the other product. A per-component registry may
- * replace this slot in a later minor without breaking the static API.
+ * One host plugin per site; other plugins contribute through the host's
+ * `extend_<component>_hookfiles` callback. This is a single process-wide slot,
+ * like {@see HostContext}, but here the first write wins and a different one
+ * throws (HostContext is last-write-wins). Moodle includes the {@code lib.php}
+ * of every plugin that declares a callback in use, and cron runs the tasks of
+ * every plugin in one process, so two host plugins on one site would share
+ * this slot. The first {@see self::configure()} stays: configuring the same
+ * component and autoload function again is a no-op, while another component,
+ * or the same component with another autoload function, throws instead of
+ * silently scoping capability checks, base URLs and config/cache/lang access
+ * to the other plugin.
  *
  * Call {@see self::configure()} first in every entry point of the plugin (page,
  * task, CLI script, upgrade step, web service function, event observer) and let
@@ -53,7 +53,7 @@ use Middag\Moodle\Runtime\ContainerFactory;
  * callback such as {@code after_config} configures the adapter, catch the
  * exception, set a local flag, log one warning and let that code skip the
  * adapter while the flag is set — the slot, and {@see self::isConfigured()},
- * belong to the other product.
+ * belong to the other plugin.
  *
  * @api
  */
