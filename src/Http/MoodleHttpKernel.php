@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
  * attribute has been processed, and to publish the CSRF token as a
  * JS-readable cookie.
  *
- * @internal
+ * @api
  */
 final class MoodleHttpKernel extends HttpKernel
 {

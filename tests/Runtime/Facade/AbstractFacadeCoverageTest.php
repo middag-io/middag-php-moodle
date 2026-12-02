@@ -227,12 +227,12 @@ final class AbstractFacadeCoverageTest extends TestCase
     public function testSwapOverridesTheRootAndRegistersItInTheKernel(): void
     {
         // Kernel::get(KernelInterface::class) must return an object exposing
-        // instance(); a recorder captures the (id, instance) override call.
+        // swap(); a recorder captures the (id, instance) override call.
         $recorder = new class {
             /** @var array<int, array{0: string, 1: object}> */
             public array $calls = [];
 
-            public function instance(string $id, object $instance): void
+            public function swap(string $id, object $instance): void
             {
                 $this->calls[] = [$id, $instance];
             }

@@ -286,6 +286,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
+- `Middag\Moodle\Http\MoodleHttpKernel`
 - `Middag\Moodle\Http\Contract\RouterInterface`
 - `Middag\Moodle\Http\Routing\PluginAwareUrlGenerator`
 

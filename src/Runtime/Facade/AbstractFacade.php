@@ -102,7 +102,7 @@ abstract class AbstractFacade implements FacadeInterface
         static::$resolvedInstances[$name] = $instance;
 
         // Override in Kernel as well
-        Kernel::get(KernelInterface::class)->instance($name, $instance);
+        Kernel::get(KernelInterface::class)->swap($name, $instance);
     }
 
     /**

@@ -256,12 +256,20 @@ class Kernel implements KernelInterface
      * @param string $id       service ID
      * @param object $instance the instance to use
      */
-    public static function instance(string $id, object $instance): void
+    public static function swap(string $id, object $instance): void
     {
         if (!self::$instance instanceof self) {
             self::init();
         }
         self::$instance->runtimeInstances[$id] = $instance;
+    }
+
+    /**
+     * True once the kernel has booted (or is booting) in this process.
+     */
+    public static function isBooted(): bool
+    {
+        return self::$instance instanceof self && self::$instance->booted;
     }
 
     /**

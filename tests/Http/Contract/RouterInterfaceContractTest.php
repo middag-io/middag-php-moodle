@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use ReflectionParameter;
 
 /**
  * The router contract matches the WordPress adapter's: a route is registered
@@ -37,8 +38,8 @@ final class RouterInterfaceContractTest extends TestCase
         $concrete = new ReflectionMethod(MoodleRouter::class, 'register');
 
         self::assertSame(
-            array_map(static fn (\ReflectionParameter $p): string => $p->getName(), $concrete->getParameters()),
-            array_map(static fn (\ReflectionParameter $p): string => $p->getName(), $contract->getParameters()),
+            array_map(static fn (ReflectionParameter $p): string => $p->getName(), $concrete->getParameters()),
+            array_map(static fn (ReflectionParameter $p): string => $p->getName(), $contract->getParameters()),
         );
     }
 }

@@ -69,4 +69,15 @@ interface RouterInterface
      * @param int                  $referenceType absolute path or absolute URL
      */
     public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string;
+
+    /**
+     * Register a route by hand.
+     *
+     * @param string                $name         unique route name
+     * @param string                $path         URL path (e.g. /users/{id})
+     * @param string                $controller   controller class name
+     * @param string                $method       method name within the controller
+     * @param array<string, string> $requirements regex requirements for parameters
+     */
+    public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void;
 }
