@@ -162,11 +162,11 @@ if (!function_exists('get_exception_info')) {
     {
         return (object) [
             'message' => $ex->getMessage(),
-            'errorcode' => 'nopermissions',
+            'errorcode' => $ex instanceof moodle_exception ? $ex->errorcode : 'generalexceptionmessage',
             'moreinfourl' => '',
             'link' => '',
             'backtrace' => null,
-            'debuginfo' => null,
+            'debuginfo' => $ex instanceof moodle_exception ? $ex->debuginfo : null,
         ];
     }
 }

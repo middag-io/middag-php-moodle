@@ -106,17 +106,19 @@ abstract class AbstractApiController extends AbstractController
     /**
      * API exemptions on top of the base gate.
      *
-     * - Public routes (`requiresAuthentication() === false`): webhook receivers
-     *   and token endpoints. They carry no Moodle session, and their real gate
-     *   is their own HMAC/shared-secret check. Note this is the hook that works:
-     *   `#[Auth(login: false)]` alone only reaches controllers implementing
-     *   PublicRouteAwareInterface.
      * - Requests authenticated by wstoken: no session cookie is involved, so
      *   there is nothing for a third-party page to ride.
+     *
+     * Public routes (`requiresAuthentication() === false`: webhook receivers and
+     * token endpoints) get no exemption of their own. Called without a Moodle
+     * session, they pass, because the base check only protects a logged-in
+     * caller; called from a browser that carries a logged-in session, they need
+     * the sesskey like any other route, because a third-party page could forge
+     * that request.
      */
     final protected function verifyCsrf(): void
     {
-        if (!$this->requiresAuthentication() || $this->authenticatedByToken) {
+        if ($this->authenticatedByToken) {
             return;
         }
 
