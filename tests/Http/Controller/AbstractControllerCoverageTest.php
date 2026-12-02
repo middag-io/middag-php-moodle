@@ -227,17 +227,58 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testSetRequireCapabilitiesStoresNullForUnknownContextName(): void
+    public function testUnknownContextNameIsDeniedInsteadOfFallingBackToSystem(): void
     {
         $cap = $this->makeCapability();
         $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
 
-        // An unknown context name resolves to null, so it falls back to SYSTEM.
-        $controller->setRequireCapabilities(['cap/y'], 'not-a-level', 0);
+        // 'courses' is not a context level. Checking at SYSTEM instead would
+        // grant the route to whoever holds the capability site-wide.
+        $controller->setRequireCapabilities(['cap/y'], 'courses', 0);
 
-        $controller->callCheckCapabilities();
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('An unknown context level was not denied.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
+    }
 
-        self::assertSame([['cap/y', ContextLevel::System, 0]], $cap->authorized);
+    #[Test]
+    public function testRequirementWithUnknownContextLevelIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'courses', 'instanceid' => 5]),
+        ]);
+
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('A requirement with an unknown context level was not denied.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
+    }
+
+    #[Test]
+    public function testRequirementInheritingAnUnknownClassWideContextIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilities(['cap/a'], 'courses', 7);
+        $controller->setRequireCapabilityRequirements([
+            new CapabilityRequirement(reference: new CapabilityReference('cap/a')),
+        ]);
+
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('A requirement inheriting an unknown context level was not denied.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
     }
 
     #[Test]
