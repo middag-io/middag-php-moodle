@@ -68,7 +68,7 @@ use TypeError;
  * (core\context\system::instance() returns a base core\context that the
  * wrapper's context_system return type rejects); the null/system fallback
  * branches are therefore asserted through that TypeError, mirroring
- * ContextSupportCoverageTest / InteractsWithPageCoverageTest.
+ * ContextSupportCoverageTest.
  *
  * @internal
  */
