@@ -134,3 +134,26 @@ foreach (['course', 'module', 'coursecat', 'user', 'block'] as $middagContextTyp
         }');
     }
 }
+
+// --- Error page and login URL (MoodleExceptionRenderer HTML branch) ---
+
+if (!function_exists('get_exception_info')) {
+    function get_exception_info($ex): stdClass
+    {
+        return (object) [
+            'message' => $ex->getMessage(),
+            'errorcode' => 'nopermissions',
+            'moreinfourl' => '',
+            'link' => '',
+            'backtrace' => null,
+            'debuginfo' => null,
+        ];
+    }
+}
+
+if (!function_exists('get_login_url')) {
+    function get_login_url(): string
+    {
+        return $GLOBALS['__middag_test_login_url'] ?? 'https://moodle.test/login/index.php';
+    }
+}

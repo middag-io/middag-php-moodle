@@ -20,6 +20,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use stdClass;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -32,6 +34,22 @@ use Throwable;
 #[CoversClass(MoodleExceptionRenderer::class)]
 final class MoodleExceptionRendererTest extends TestCase
 {
+    private mixed $prevOutput;
+
+    private mixed $prevSession;
+
+    protected function setUp(): void
+    {
+        $this->prevOutput = $GLOBALS['OUTPUT'] ?? null;
+        $this->prevSession = $GLOBALS['SESSION'] ?? null;
+    }
+
+    protected function tearDown(): void
+    {
+        $GLOBALS['OUTPUT'] = $this->prevOutput;
+        $GLOBALS['SESSION'] = $this->prevSession;
+    }
+
     #[Test]
     public function aMissingCapabilityAnswers403InsteadOfServerError(): void
     {
@@ -45,6 +63,51 @@ final class MoodleExceptionRendererTest extends TestCase
     public function aMissingCapabilityAnswers403ForBrowsersToo(): void
     {
         $this->assertSame(403, $this->render(new required_capability_exception('nopermissions'), false)->getStatusCode());
+    }
+
+    #[Test]
+    public function aBrowserWithoutTheCapabilityGetsMoodlesPermissionPage(): void
+    {
+        $GLOBALS['OUTPUT'] = new class {
+            public function fatal_error($message, $moreinfourl, $link, $backtrace, $debuginfo = null, $errorcode = ''): string
+            {
+                return '<moodle-error-page code="' . $errorcode . '">' . $message . '</moodle-error-page>';
+            }
+        };
+
+        $response = $this->render(new required_capability_exception('nopermissions'), false);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertStringContainsString('<moodle-error-page code="nopermissions">', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aBrowserGetsTheGeneric403WhenMoodleCannotRenderItsErrorPage(): void
+    {
+        $GLOBALS['OUTPUT'] = new class {
+            public function fatal_error($message, $moreinfourl, $link, $backtrace, $debuginfo = null, $errorcode = ''): string
+            {
+                throw new RuntimeException('page not set up');
+            }
+        };
+
+        $response = $this->render(new required_capability_exception('nopermissions'), false);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertStringNotContainsString('moodle-error-page', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aBrowserThatMustLogInIsRedirectedToTheLoginPage(): void
+    {
+        $GLOBALS['SESSION'] = new stdClass();
+
+        $response = $this->render(new require_login_exception('requireloginerror'), false);
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertSame('https://moodle.test/login/index.php', $response->getTargetUrl());
+        // Moodle returns the user here after the login.
+        $this->assertSame('http://localhost/x', $GLOBALS['SESSION']->wantsurl);
     }
 
     #[Test]
