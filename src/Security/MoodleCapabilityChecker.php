@@ -28,7 +28,7 @@ use Middag\Moodle\Support\ContextSupport;
  *
  * @internal
  */
-class Capability implements CapabilityInterface
+class MoodleCapabilityChecker implements CapabilityInterface
 {
     public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
     {

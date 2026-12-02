@@ -27,12 +27,12 @@ class Authorizer implements AuthorizerInterface
 {
     private readonly Authentication $authentication;
 
-    private readonly Capability $capability;
+    private readonly MoodleCapabilityChecker $capability;
 
     public function __construct()
     {
         $this->authentication = new Authentication();
-        $this->capability = new Capability();
+        $this->capability = new MoodleCapabilityChecker();
     }
 
     public function requireLogin(?int $courseid = null, bool $autologinguest = true): void

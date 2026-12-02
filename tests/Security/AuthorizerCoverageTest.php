@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
  * Line coverage for the composed Authorizer.
  *
  * `Authorizer` is a thin facade: its constructor wires the `Authentication` and
- * `Capability` adapters, and every public method forwards to one of them. The
+ * `MoodleCapabilityChecker` adapters, and every public method forwards to one of them. The
  * tests assert the observable delegation effect (recorded Moodle stub calls,
  * returned booleans, thrown authorization exception) rather than re-testing the
  * adapters, so every Authorizer line is exercised end-to-end.

@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Security;
 
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
-use Middag\Moodle\Security\Capability;
+use Middag\Moodle\Security\MoodleCapabilityChecker;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
 use TypeError;
 
 /**
- * Capability delegates permission checks to Moodle through the Support layer.
+ * MoodleCapabilityChecker delegates permission checks to Moodle through the Support layer.
  *
  * has_capability() is provided by tests/bootstrap.php and driven via
  * $GLOBALS['__middag_test_has_capability'] (default true). The namespaced
@@ -37,8 +37,8 @@ use TypeError;
  *
  * @internal
  */
-#[CoversClass(Capability::class)]
-final class CapabilityCoverageTest extends TestCase
+#[CoversClass(MoodleCapabilityChecker::class)]
+final class MoodleCapabilityCheckerCoverageTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -55,7 +55,7 @@ final class CapabilityCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = true;
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         self::assertTrue($capability->can('local/example:manage', ContextLevel::Course, 5));
     }
@@ -71,7 +71,7 @@ final class CapabilityCoverageTest extends TestCase
         $GLOBALS['__middag_test_has_capability'] = true;
         $GLOBALS['__middag_test_context_missing_ids'] = [$instanceid];
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         self::assertFalse($capability->can('local/example:manage', $level, $instanceid));
 
@@ -84,7 +84,7 @@ final class CapabilityCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = false;
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         self::assertFalse($capability->can('local/example:manage', ContextLevel::Course, 5));
     }
@@ -99,7 +99,7 @@ final class CapabilityCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = true;
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         self::assertTrue($capability->can('local/example:manage', $level, $instanceid));
     }
@@ -132,7 +132,7 @@ final class CapabilityCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = true;
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         $this->expectException(TypeError::class);
 
@@ -144,7 +144,7 @@ final class CapabilityCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = true;
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         $capability->authorize('local/example:manage', ContextLevel::Course, 5);
 
@@ -158,7 +158,7 @@ final class CapabilityCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = false;
 
-        $capability = new Capability();
+        $capability = new MoodleCapabilityChecker();
 
         $this->expectException(MiddagAuthorizationException::class);
         $this->expectExceptionMessage('Missing capability: local/example:manage');
