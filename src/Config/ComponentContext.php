@@ -14,6 +14,7 @@ namespace Middag\Moodle\Config;
 
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Exception\MoodleConfigurationException;
+use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Runtime\ContainerFactory;
 
 /**
@@ -58,6 +59,12 @@ use Middag\Moodle\Runtime\ContainerFactory;
  */
 final class ComponentContext
 {
+    /**
+     * Container tag of the services that implement the privacy provider
+     * contract, read by {@see PrivacyProvider}.
+     */
+    public const string PRIVACY_PROVIDER_TAG = 'privacy.provider';
+
     /** @var null|string The configured frankenstyle component (e.g. {@code local_example}). */
     private static ?string $componentName = null;
 
@@ -187,8 +194,9 @@ final class ComponentContext
     ): void {
         if ($currentComponent !== $componentName) {
             throw new MoodleConfigurationException(sprintf(
-                'Cannot configure the Moodle adapter for %s: another MIDDAG product (%s) already configured '
-                . 'this process; one MIDDAG product per site is supported.',
+                'Cannot configure the Moodle adapter for %s: the host plugin %s already configured it in this '
+                . 'process. One host plugin per site is supported; other plugins contribute through the '
+                . "host's extend_<component>_hookfiles callback.",
                 $componentName,
                 $currentComponent,
             ));

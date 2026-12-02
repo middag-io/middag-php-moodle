@@ -17,6 +17,7 @@ use core_privacy\local\metadata\collection;
 use core_privacy\local\metadata\provider;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\contextlist;
+use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Kernel;
@@ -32,7 +33,7 @@ use Throwable;
  *
  * @api
  */
-class PrivacyProvider implements provider, \core_privacy\local\request\plugin\provider
+final class PrivacyProvider implements provider, \core_privacy\local\request\plugin\provider
 {
     /**
      * @var array<string, array{fields: array<string, string>, summary: string}>
@@ -74,7 +75,7 @@ class PrivacyProvider implements provider, \core_privacy\local\request\plugin\pr
             $repo = Kernel::get(PrivacyRepositoryInterface::class);
             $repo->addContextsForUserid($userid, $contextlist);
 
-            foreach (static::getExtensionProviders() as $provider) {
+            foreach (self::getExtensionProviders() as $provider) {
                 $provider->addContextsForUserid($userid, $contextlist);
             }
         } catch (Throwable) {
@@ -91,7 +92,7 @@ class PrivacyProvider implements provider, \core_privacy\local\request\plugin\pr
             $repo = Kernel::get(PrivacyRepositoryInterface::class);
             $repo->exportUserData($contextlist);
 
-            foreach (static::getExtensionProviders() as $provider) {
+            foreach (self::getExtensionProviders() as $provider) {
                 $provider->exportUserData($contextlist);
             }
         } catch (Throwable) {
@@ -110,7 +111,7 @@ class PrivacyProvider implements provider, \core_privacy\local\request\plugin\pr
             // @phpstan-ignore argument.type
             $repo->deleteDataForAllUsersInContext($context);
 
-            foreach (static::getExtensionProviders() as $provider) {
+            foreach (self::getExtensionProviders() as $provider) {
                 $provider->deleteDataForAllUsersInContext($context);
             }
         } catch (Throwable) {
@@ -125,7 +126,7 @@ class PrivacyProvider implements provider, \core_privacy\local\request\plugin\pr
             $repo = Kernel::get(PrivacyRepositoryInterface::class);
             $repo->deleteDataForUser($contextlist);
 
-            foreach (static::getExtensionProviders() as $provider) {
+            foreach (self::getExtensionProviders() as $provider) {
                 $provider->deleteDataForUser($contextlist);
             }
         } catch (Throwable) {
@@ -137,11 +138,11 @@ class PrivacyProvider implements provider, \core_privacy\local\request\plugin\pr
      * Resolve extension-provided privacy implementations.
      *
      * Extensions that store personal data register implementations of
-     * PrivacyProviderInterface in the container tagged 'middag.privacy_provider'.
+     * PrivacyProviderInterface in the container tagged ComponentContext::PRIVACY_PROVIDER_TAG.
      *
      * @return PrivacyProviderInterface[]
      */
-    protected static function getExtensionProviders(): array
+    private static function getExtensionProviders(): array
     {
         try {
             $container = Kernel::container();
@@ -152,7 +153,7 @@ class PrivacyProvider implements provider, \core_privacy\local\request\plugin\pr
 
             $providers = [];
 
-            foreach (array_keys($container->findTaggedServiceIds('middag.privacy_provider')) as $id) {
+            foreach (array_keys($container->findTaggedServiceIds(ComponentContext::PRIVACY_PROVIDER_TAG)) as $id) {
                 $provider = $container->get($id);
 
                 if ($provider instanceof PrivacyProviderInterface) {
