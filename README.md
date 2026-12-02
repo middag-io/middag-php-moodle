@@ -64,7 +64,7 @@ one process, so two host plugins on one site would share this slot.
 |------|-------|
 | PHP | `^8.3`: 8.3 to 8.6, within the PHP versions the Moodle version supports; `ext-json` |
 | Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges): the library runs on Symfony 7.4 and 8.x; a consumer on PHP 8.3 resolves 7.4 |
-| Sibling libraries | `middag-io/framework` `^2.0` and `middag-io/ui` `^2.0` |
+| Sibling libraries | `middag-io/framework` `^2.0.0-rc.4` and `middag-io/ui` `^2.0.0-rc.1` during the release candidates; `^2.0` from `2.0.0` |
 | Moodle | 4.5 (PHP 8.3), 5.1, 5.2 and 5.3 (PHP 8.4; PHP 8.3 expected, not installed in CI) |
 | Database engines | PostgreSQL, MySQL and MariaDB, as supported by the Moodle version; SQL Server and Oracle are outside the range |
 
@@ -100,9 +100,11 @@ Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
 
 ## Wiring it into a host plugin
 
-- **Hookfile name.** `MoodleHookfileLoader` looks for `middaglib_hooks.php` by
-  default. A host plugin that ships its hooks under another name passes that
-  name to the loader; otherwise its hooks do not load, and nothing reports it.
+- **Hookfile name.** `MoodleHookfileLoader` looks for `middaglib_hooks.php` in
+  the dataroot, in `local/` and in the active theme. A host that uses another
+  name for these site-level files passes it to the loader; a file under any
+  other name is skipped without a report. Files that plugins return from
+  `extend_<component>_hookfiles` are loaded by path, whatever their name.
 - **Routes.** Controllers extend the adapter's `AbstractController` or
   `AbstractApiController`; the kernel refuses `#[Auth]` on any other
   controller. `preHandle()` is `final`: configure a route in
