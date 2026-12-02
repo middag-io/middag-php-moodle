@@ -227,6 +227,11 @@ abstract class AbstractApiController extends AbstractController
      */
     protected function authenticateViaWstoken(string $token): void
     {
+        // Moodle switches the session to the token owner before most of its
+        // checks, so a refusal would leave the owner logged in: keep the user
+        // the request started with and switch back to it on any refusal.
+        $previous = $GLOBALS['USER'] ?? null;
+
         try {
             global $CFG;
 
@@ -236,10 +241,23 @@ abstract class AbstractApiController extends AbstractController
 
             (new webservice())->authenticate_user($token);
         } catch (Throwable $throwable) {
+            $this->restoreSessionUser($previous);
+
             throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'), $throwable->getCode(), previous: $throwable);
         }
 
         $this->authenticatedByToken = true;
+    }
+
+    /**
+     * Switch the session back to the user the request started with.
+     *
+     * Without a user object to go back to, the session falls to an anonymous
+     * user (id 0), never to the token owner.
+     */
+    private function restoreSessionUser(mixed $previous): void
+    {
+        \core\session\manager::set_user(is_object($previous) ? $previous : (object) ['id' => 0]);
     }
 
     /**
