@@ -17,6 +17,8 @@ use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -276,8 +278,13 @@ final class AbstractApiControllerCoverageTest extends TestCase
     }
 
     #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testAuthenticateApiRequestUsesWstokenWhenPresent(): void
     {
+        // A token is only accepted without Moodle cookies.
+        define('NO_MOODLE_COOKIES', true);
+
         // Moodle's token authentication accepts the token and sets $USER.
         webservice::$handler = static function (string $token): array {
             $user = (object) ['id' => 7];

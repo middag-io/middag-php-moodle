@@ -19,6 +19,8 @@ use moodle_database;
 use moodle_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -36,9 +38,15 @@ use webservice;
  * Moodle would throw for each check, while the token table still holds a row
  * that a raw lookup would accept.
  *
+ * A token is only accepted on a request that runs without Moodle cookies
+ * (NO_MOODLE_COOKIES), which is a constant: each test runs in its own process
+ * so a test can decide whether it is defined.
+ *
  * @internal
  */
 #[CoversClass(AbstractApiController::class)]
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 final class WstokenAuthenticationTest extends TestCase
 {
     private mixed $prevDb;
@@ -75,6 +83,8 @@ final class WstokenAuthenticationTest extends TestCase
     #[DataProvider('moodleRefusals')]
     public function tokenIsRefusedWhenMoodleRefusesIt(string $reason): void
     {
+        self::cookieless();
+
         webservice::$handler = static function (string $token) use ($reason): never {
             throw new moodle_exception($reason);
         };
@@ -92,6 +102,8 @@ final class WstokenAuthenticationTest extends TestCase
     #[DataProvider('moodleRefusals')]
     public function refusedTokenRestoresTheUserMoodleSwitchedToBeforeRefusing(string $reason): void
     {
+        self::cookieless();
+
         // Moodle's authenticate_user() switches the session to the token owner
         // before most of its checks, so a refusal leaves the owner logged in
         // unless the adapter switches back.
@@ -141,6 +153,8 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function unexpectedFailureOfMoodleAuthenticationDeniesTheToken(): void
     {
+        self::cookieless();
+
         webservice::$handler = static function (string $token): never {
             throw new Exception('database down');
         };
@@ -152,6 +166,8 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function tokenAcceptedByMoodleAuthenticatesTheRequest(): void
     {
+        self::cookieless();
+
         $user = new stdClass();
         $user->id = 42;
 
@@ -172,12 +188,45 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function unknownTokenIsDenied(): void
     {
+        self::cookieless();
+
         webservice::$handler = static function (string $token): never {
             throw new moodle_exception('invalidtoken');
         };
 
         $this->expectException(MiddagAuthenticationException::class);
         $this->controller()->exposeAuthenticateViaWstoken('nope');
+    }
+
+    #[Test]
+    public function tokenOnARequestThatCarriesMoodleCookiesIsRefused(): void
+    {
+        // NO_MOODLE_COOKIES is not defined: the request runs on the browser
+        // session, where a token must not be accepted.
+        $called = false;
+        webservice::$handler = static function (string $token) use (&$called): array {
+            $called = true;
+
+            return ['user' => (object) ['id' => 42], 'token' => new stdClass(), 'service' => (object) ['shortname' => 'any']];
+        };
+
+        try {
+            $this->controller()->exposeAuthenticateViaWstoken('tok');
+            self::fail('A token was accepted on a request that carries Moodle cookies.');
+        } catch (MiddagAuthenticationException) {
+            self::assertFalse($called, 'Moodle token authentication must not run on a request with cookies.');
+            self::assertArrayNotHasKey('__middag_test_session_user', $GLOBALS);
+        }
+    }
+
+    /**
+     * Run the test as a web service entry point does: without Moodle cookies.
+     */
+    private static function cookieless(): void
+    {
+        if (!defined('NO_MOODLE_COOKIES')) {
+            define('NO_MOODLE_COOKIES', true);
+        }
     }
 
     private function controller(): object
