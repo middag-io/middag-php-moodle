@@ -477,8 +477,12 @@ abstract class AbstractController implements MoodleControllerInterface
     protected function requireLogin(): void
     {
         if ($this->requireLogin) {
+            // No redirect from inside Moodle: the refusal reaches the kernel's
+            // renderer, which answers it for the kind of request (a login
+            // redirect, an Inertia full visit, the error page or JSON).
             $this->authentication()->requireLogin(
                 $this->course?->get_id(),
+                true,
                 true,
             );
             $this->requiredLogin = true;

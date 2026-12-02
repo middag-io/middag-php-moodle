@@ -39,6 +39,15 @@ final class AuthSupport
     }
 
     /**
+     * Whether logging in could let the current caller through: true for a
+     * caller who is not logged in or is the guest user.
+     */
+    public static function canLogInToProceed(): bool
+    {
+        return !isloggedin() || isguestuser();
+    }
+
+    /**
      * The URL of the site's login page.
      */
     public static function loginUrl(): string

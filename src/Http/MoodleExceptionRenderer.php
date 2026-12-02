@@ -34,12 +34,14 @@ use Throwable;
  *  - a missing capability answers 403: JSON with the code `forbidden`, and a
  *    browser gets Moodle's own permission page (the generic 403 of the wrapped
  *    renderer when Moodle cannot render it);
- *  - a failed login requirement answers 401 with the code `unauthenticated`
- *    for JSON, and sends a browser to the login page, which returns it to the
- *    requested page afterwards: a redirect for a page request, 409 with
- *    `X-Inertia-Location` for an Inertia visit. The return URL is the one
- *    Moodle builds for the current page (`qualified_me()`), not one taken
- *    from the request headers.
+ *  - a failed login requirement, for a caller who is not logged in or is the
+ *    guest user, answers 401 with the code `unauthenticated` for JSON and
+ *    sends a browser to the login page, which returns it to the requested page
+ *    afterwards: a redirect for a page request, 409 with `X-Inertia-Location`
+ *    for an Inertia visit. The return URL is the one Moodle builds for the
+ *    current page (`qualified_me()`), not one taken from the request headers;
+ *  - a failed login requirement for a logged-in caller (not enrolled, a hidden
+ *    course, maintenance) is a refusal, answered as a missing capability.
  *
  * Everything else is passed through unchanged, so the wrapped renderer keeps
  * deciding the response for every other error.
@@ -59,18 +61,17 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         bool $isJson,
     ): Response {
         if ($throwable instanceof required_capability_exception) {
-            if (!$isJson) {
-                try {
-                    return new Response(OutputSupport::exceptionPage($throwable), Response::HTTP_FORBIDDEN);
-                } catch (Throwable) {
-                    // The page could not be set up: answer the generic 403 below.
-                }
-            }
-
-            return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, 'forbidden', 'Forbidden', $isJson);
+            return $this->forbidden($throwable, $request, $isJson);
         }
 
         if ($throwable instanceof require_login_exception) {
+            // A logged-in caller refused by the login check (not enrolled, a
+            // hidden course, maintenance) would gain nothing from the login
+            // page: answer as a refusal.
+            if (!AuthSupport::canLogInToProceed()) {
+                return $this->forbidden($throwable, $request, $isJson);
+            }
+
             if (!$isJson) {
                 SessionSupport::setWantsUrlToCurrentPage();
 
@@ -88,5 +89,22 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         }
 
         return $this->inner->render($throwable, $request, $statusCode, $errorCode, $message, $isJson);
+    }
+
+    /**
+     * 403: Moodle's own error page for a browser, the wrapped renderer's 403
+     * for JSON or when Moodle cannot render its page.
+     */
+    private function forbidden(Throwable $throwable, Request $request, bool $isJson): Response
+    {
+        if (!$isJson) {
+            try {
+                return new Response(OutputSupport::exceptionPage($throwable), Response::HTTP_FORBIDDEN);
+            } catch (Throwable) {
+                // The page could not be set up: answer the generic 403 below.
+            }
+        }
+
+        return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, 'forbidden', 'Forbidden', $isJson);
     }
 }

@@ -35,9 +35,9 @@ final readonly class Authorizer implements AuthorizerInterface
         $this->capability = new MoodleCapabilityChecker();
     }
 
-    public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
+    public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
     {
-        $this->authentication->requireLogin($courseid, $autologinguest);
+        $this->authentication->requireLogin($courseid, $autologinguest, $preventRedirect);
     }
 
     public function isLoggedIn(): bool
