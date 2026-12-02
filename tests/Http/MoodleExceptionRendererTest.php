@@ -107,7 +107,32 @@ final class MoodleExceptionRendererTest extends TestCase
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('https://moodle.test/login/index.php', $response->getTargetUrl());
         // Moodle returns the user here after the login.
-        $this->assertSame('http://localhost/x', $GLOBALS['SESSION']->wantsurl);
+        $this->assertSame('https://moodle.test/local/example/index.php/x', $GLOBALS['SESSION']->wantsurl);
+    }
+
+    #[Test]
+    public function theReturnUrlComesFromMoodleNotFromTheRequestHost(): void
+    {
+        $GLOBALS['SESSION'] = new stdClass();
+        $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer());
+        $request = Request::create('https://evil.example/x', server: ['HTTP_HOST' => 'evil.example']);
+
+        $renderer->render(new require_login_exception('requireloginerror'), $request, 500, 'server_error', 'Server Error', false);
+
+        $this->assertStringStartsWith('https://moodle.test/', $GLOBALS['SESSION']->wantsurl);
+    }
+
+    #[Test]
+    public function anInertiaVisitThatMustLogInIsSentToTheLoginPageWithAFullVisit(): void
+    {
+        $GLOBALS['SESSION'] = new stdClass();
+        $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer());
+        $request = Request::create('/x', server: ['HTTP_X_INERTIA' => 'true']);
+
+        $response = $renderer->render(new require_login_exception('requireloginerror'), $request, 500, 'server_error', 'Server Error', false);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $this->assertSame('https://moodle.test/login/index.php', $response->headers->get('X-Inertia-Location'));
     }
 
     #[Test]

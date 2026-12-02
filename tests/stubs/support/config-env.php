@@ -157,3 +157,10 @@ if (!function_exists('get_login_url')) {
         return $GLOBALS['__middag_test_login_url'] ?? 'https://moodle.test/login/index.php';
     }
 }
+
+if (!function_exists('qualified_me')) {
+    function qualified_me(): string
+    {
+        return $GLOBALS['__middag_test_qualified_me'] ?? 'https://moodle.test/local/example/index.php/x';
+    }
+}
