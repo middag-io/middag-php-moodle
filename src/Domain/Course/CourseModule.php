@@ -49,7 +49,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  * @method int         get_showdescription()                                                          Show description on course page
  * @method self        with_showdescription(int $v)
  */
-class CourseModule extends AbstractMoodleEntity
+final class CourseModule extends AbstractMoodleEntity
 {
     protected int $course = 0;
 

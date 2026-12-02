@@ -19,7 +19,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class User extends AbstractMoodleEntity
+final class User extends AbstractMoodleEntity
 {
     protected string $auth = 'manual';
 

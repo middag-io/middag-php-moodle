@@ -30,7 +30,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Role extends AbstractMoodleEntity
+final class Role extends AbstractMoodleEntity
 {
     protected string $name = '';
 

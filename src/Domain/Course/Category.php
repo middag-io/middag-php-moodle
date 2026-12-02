@@ -44,7 +44,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Category extends AbstractMoodleEntity
+final class Category extends AbstractMoodleEntity
 {
     protected string $name = '';
 

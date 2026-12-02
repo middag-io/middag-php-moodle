@@ -36,7 +36,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class RoleAssignment extends AbstractMoodleEntity
+final class RoleAssignment extends AbstractMoodleEntity
 {
     protected int $roleid = 0;
 

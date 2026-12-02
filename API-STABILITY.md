@@ -105,9 +105,9 @@ it is not runtime API of this adapter.
   wrappers and the other classes that wrap a Moodle API are `final` and not
   for extension. Their signatures may change in a MINOR when Moodle changes the
   API they wrap.
-- **Concrete classes are `final` by default.** The entities that extend
-  `Domain\AbstractMoodleEntity` are not `final`, because the base reads and
-  writes their properties, but they are not extension points either.
+- **Concrete classes are `final`.** Every concrete `@api` class that is not a
+  named extension point is `final`, the entities that extend
+  `Domain\AbstractMoodleEntity` included.
 - **Parameter names.** Parameter names of `@api` methods are part of the
   contract: callers may pass named arguments, so renaming a parameter is a
   breaking change. They are camelCase. Moodle ids keep Moodle's one-word

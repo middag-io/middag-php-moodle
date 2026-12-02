@@ -32,7 +32,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class UserEnrolment extends AbstractMoodleEntity
+final class UserEnrolment extends AbstractMoodleEntity
 {
     protected int $status = 0;
 

@@ -69,7 +69,7 @@ use stdClass;
  *
  * @api
  */
-class UserProfileField extends AbstractMoodleEntity
+final class UserProfileField extends AbstractMoodleEntity
 {
     protected string $shortname = '';
 
@@ -167,7 +167,7 @@ class UserProfileField extends AbstractMoodleEntity
     {
         $data = (object) $record;
 
-        $entity = new static();
+        $entity = new self();
 
         $scalar_map = [
             'id' => 'int',

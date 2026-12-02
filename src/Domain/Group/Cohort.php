@@ -36,7 +36,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Cohort extends AbstractMoodleEntity
+final class Cohort extends AbstractMoodleEntity
 {
     protected int $contextid = 0;
 

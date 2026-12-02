@@ -54,7 +54,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class StoredFile extends AbstractMoodleEntity
+final class StoredFile extends AbstractMoodleEntity
 {
     protected string $contenthash = '';
 

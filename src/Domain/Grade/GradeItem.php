@@ -80,7 +80,7 @@ use Middag\Moodle\Domain\Grade\Enum\GradeType;
  *
  * @api
  */
-class GradeItem extends AbstractMoodleEntity
+final class GradeItem extends AbstractMoodleEntity
 {
     protected int $courseid = 0;
 

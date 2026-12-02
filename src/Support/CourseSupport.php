@@ -415,11 +415,11 @@ final class CourseSupport
         try {
             $course = self::getCourse($courseid);
 
-            if (!$course instanceof Course || !isset($course->category)) {
+            if (!$course instanceof Course) {
                 return null;
             }
 
-            $record = $DB->get_record('course_categories', ['id' => $course->category]);
+            $record = $DB->get_record('course_categories', ['id' => $course->toRecord()->category]);
 
             return $record ? Category::fromRecord($record) : null;
         } catch (dml_exception $dmlexception) {
@@ -465,11 +465,11 @@ final class CourseSupport
     {
         $course = self::getCourse($courseid);
 
-        if (!$course instanceof Course || !isset($course->format)) {
+        if (!$course instanceof Course) {
             return null;
         }
 
-        return $course->format;
+        return $course->toRecord()->format;
     }
 
     /**

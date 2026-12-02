@@ -88,7 +88,7 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  *
  * @api
  */
-class Course extends AbstractMoodleEntity
+final class Course extends AbstractMoodleEntity
 {
     protected int $category = 0;
 
