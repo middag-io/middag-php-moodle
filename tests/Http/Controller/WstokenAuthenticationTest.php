@@ -43,9 +43,12 @@ final class WstokenAuthenticationTest extends TestCase
 {
     private mixed $prevDb;
 
+    private mixed $prevUser;
+
     protected function setUp(): void
     {
         $this->prevDb = $GLOBALS['DB'] ?? null;
+        $this->prevUser = $GLOBALS['USER'] ?? null;
         unset($GLOBALS['__middag_test_session_user']);
         $GLOBALS['DB'] = new class extends moodle_database {
             public function get_record($table, ?array $conditions = null, $fields = '*', $strictness = 0)
@@ -63,6 +66,7 @@ final class WstokenAuthenticationTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['DB'] = $this->prevDb;
+        $GLOBALS['USER'] = $this->prevUser;
         unset($GLOBALS['__middag_test_session_user']);
         webservice::$handler = null;
     }
@@ -79,7 +83,32 @@ final class WstokenAuthenticationTest extends TestCase
             $this->controller()->exposeAuthenticateViaWstoken('tok');
             self::fail('The token was accepted although Moodle refuses it: ' . $reason);
         } catch (MiddagAuthenticationException) {
-            self::assertArrayNotHasKey('__middag_test_session_user', $GLOBALS);
+            // The session never ends up as the token owner (user 42).
+            self::assertNotSame(42, $GLOBALS['__middag_test_session_user']->id ?? null);
+        }
+    }
+
+    #[Test]
+    #[DataProvider('moodleRefusals')]
+    public function refusedTokenRestoresTheUserMoodleSwitchedToBeforeRefusing(string $reason): void
+    {
+        // Moodle's authenticate_user() switches the session to the token owner
+        // before most of its checks, so a refusal leaves the owner logged in
+        // unless the adapter switches back.
+        $previous = (object) ['id' => 3];
+        $GLOBALS['USER'] = $previous;
+
+        webservice::$handler = static function (string $token) use ($reason): never {
+            \core\session\manager::set_user((object) ['id' => 42]);
+
+            throw new moodle_exception($reason);
+        };
+
+        try {
+            $this->controller()->exposeAuthenticateViaWstoken('tok');
+            self::fail('The token was accepted although Moodle refuses it: ' . $reason);
+        } catch (MiddagAuthenticationException) {
+            self::assertSame($previous, $GLOBALS['__middag_test_session_user'] ?? null);
         }
     }
 
