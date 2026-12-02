@@ -588,7 +588,9 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->callRequireLogin();
 
-        self::assertSame([[null, true]], $auth->requireLoginArgs);
+        // The controller asks Moodle not to redirect: the refusal reaches the
+        // kernel's renderer, which answers it for the kind of request.
+        self::assertSame([[null, true, true]], $auth->requireLoginArgs);
     }
 
     #[Test]
@@ -600,7 +602,7 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->callRequireLogin();
 
-        self::assertSame([[7, true]], $auth->requireLoginArgs);
+        self::assertSame([[7, true, true]], $auth->requireLoginArgs);
     }
 
     // CSRF assertions moved to CsrfGateTest — requireLogin() no longer verifies
@@ -1589,10 +1591,10 @@ final class AbstractControllerCoverageTest extends TestCase
             /** @var array<int, array{0: null|int, 1: bool}> */
             public array $requireLoginArgs = [];
 
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
+            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
             {
                 ++$this->requireLoginCalls;
-                $this->requireLoginArgs[] = [$courseid, $autologinguest];
+                $this->requireLoginArgs[] = [$courseid, $autologinguest, $preventRedirect];
             }
 
             public function isLoggedIn(): bool

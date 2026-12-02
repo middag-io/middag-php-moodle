@@ -63,6 +63,16 @@ final class AuthenticationCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testRequireLoginForwardsPreventRedirect(): void
+    {
+        $auth = new Authentication();
+
+        $auth->requireLogin(5, true, true);
+
+        self::assertSame([5, true, null, true, true], $GLOBALS['__middag_test_require_login']);
+    }
+
+    #[Test]
     public function testRequireLoginUsesInterfaceDefaultsWhenCalledBare(): void
     {
         $auth = new Authentication();

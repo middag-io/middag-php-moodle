@@ -253,7 +253,7 @@ final class PreHandleAuthGateTest extends TestCase
 
             public function __construct(private readonly bool $loggedIn) {}
 
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
+            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
             {
                 ++$this->requireLoginCalls;
                 if (!$this->loggedIn) {

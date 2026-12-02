@@ -42,12 +42,16 @@ final class MoodleExceptionRendererTest extends TestCase
     {
         $this->prevOutput = $GLOBALS['OUTPUT'] ?? null;
         $this->prevSession = $GLOBALS['SESSION'] ?? null;
+        // A login refusal sends to the login page only a caller who is not
+        // logged in; each test says which caller it is.
+        $GLOBALS['__middag_test_isloggedin'] = false;
     }
 
     protected function tearDown(): void
     {
         $GLOBALS['OUTPUT'] = $this->prevOutput;
         $GLOBALS['SESSION'] = $this->prevSession;
+        unset($GLOBALS['__middag_test_isloggedin'], $GLOBALS['__middag_test_isguest']);
     }
 
     #[Test]
@@ -108,6 +112,39 @@ final class MoodleExceptionRendererTest extends TestCase
         $this->assertSame('https://moodle.test/login/index.php', $response->getTargetUrl());
         // Moodle returns the user here after the login.
         $this->assertSame('https://moodle.test/local/example/index.php/x', $GLOBALS['SESSION']->wantsurl);
+    }
+
+    #[Test]
+    public function aLoggedInBrowserRefusedByTheLoginCheckGetsTheErrorPageNotTheLoginPage(): void
+    {
+        // Logged in, but not enrolled, or the course is hidden: logging in
+        // again would not help.
+        $GLOBALS['__middag_test_isloggedin'] = true;
+        $GLOBALS['SESSION'] = new stdClass();
+        $GLOBALS['OUTPUT'] = new class {
+            public function fatal_error($message, $moreinfourl, $link, $backtrace, $debuginfo = null, $errorcode = ''): string
+            {
+                return '<moodle-error-page code="' . $errorcode . '">' . $message . '</moodle-error-page>';
+            }
+        };
+
+        $response = $this->render(new require_login_exception('requireloginerror'), false);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertStringContainsString('<moodle-error-page', (string) $response->getContent());
+        $this->assertObjectNotHasProperty('wantsurl', $GLOBALS['SESSION']);
+    }
+
+    #[Test]
+    public function aGuestBrowserRefusedByTheLoginCheckIsSentToTheLoginPage(): void
+    {
+        $GLOBALS['__middag_test_isloggedin'] = true;
+        $GLOBALS['__middag_test_isguest'] = true;
+        $GLOBALS['SESSION'] = new stdClass();
+
+        $response = $this->render(new require_login_exception('requireloginerror'), false);
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
     }
 
     #[Test]

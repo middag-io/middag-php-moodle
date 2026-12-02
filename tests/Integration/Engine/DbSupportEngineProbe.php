@@ -207,7 +207,8 @@ final class DbSupportEngineProbe
                 global $DB;
 
                 QueryBuilder::on($this->adapter(), self::TABLE)->upsert([
-                    ['id' => 1, 'firstname' => 'Ana', 'lastname' => 'Silva', 'num' => 99],
+                    // lastname is not in the update list: the stored value must stay.
+                    ['id' => 1, 'firstname' => 'Ana', 'lastname' => 'Changed', 'num' => 99],
                     ['id' => 6, 'firstname' => 'Dee', 'lastname' => 'Moss', 'num' => 4],
                 ], 'id', ['num']);
 
