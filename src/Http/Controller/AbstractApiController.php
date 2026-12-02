@@ -14,11 +14,11 @@ namespace Middag\Moodle\Http\Controller;
 
 use core\session\manager;
 use Middag\Framework\Exception\MiddagAuthenticationException;
-use Middag\Moodle\Support\DbSupport;
 use Middag\Moodle\Support\LangSupport;
-use stdClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+use webservice;
 
 /**
  * Base API Controller.
@@ -215,37 +215,89 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Validate wstoken via Moodle webservice API and configure $USER.
+     * Authenticate a web service token through Moodle's own token authentication.
      *
-     * @throws MiddagAuthenticationException if token is invalid, expired, or user is inactive
+     * Delegating keeps every check Moodle makes: web services enabled, token
+     * expiry, IP restriction, the session of an embedded token, maintenance
+     * mode, the external service being enabled (and its user restrictions), a
+     * confirmed and not suspended user, and an auth method other than nologin.
+     * Moodle also sets $USER on success. Any refusal, and any unexpected
+     * failure, denies the request and switches the session back to the user
+     * the request started with.
+     *
+     * A token is only accepted on an entry point that defines
+     * NO_MOODLE_COOKIES as true, so it never authenticates a request that
+     * runs on a browser session.
+     *
+     * The token must also belong to an external service the consumer declared
+     * in {@see self::acceptedTokenServices()}; none is declared by default.
+     *
+     * @throws MiddagAuthenticationException if Moodle does not accept the token
      */
     protected function authenticateViaWstoken(string $token): void
     {
-        $tokenrecord = DbSupport::getRecord('external_tokens', ['token' => $token]);
-
-        if (!$tokenrecord instanceof stdClass) {
-            throw new MiddagAuthenticationException(
-                LangSupport::get('api_unauthorized'),
-            );
+        // A token is only a credential on an entry point that runs without
+        // Moodle cookies. On the browser session, accepting it would switch
+        // that session to the token owner.
+        if (!$this->runsWithoutMoodleCookies()) {
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
         }
 
-        if ($tokenrecord->validuntil > 0 && $tokenrecord->validuntil < time()) {
-            throw new MiddagAuthenticationException(
-                LangSupport::get('api_unauthorized'),
-            );
+        // Deny by default: with no external service declared, no token is a
+        // credential for this API.
+        $services = $this->acceptedTokenServices();
+
+        if ($services === []) {
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
         }
 
-        $user = DbSupport::getRecord('user', ['id' => $tokenrecord->userid]);
+        // Moodle switches the session to the token owner before most of its
+        // checks, so a refusal would leave the owner logged in: keep the user
+        // the request started with and switch back to it on any refusal.
+        $previous = $GLOBALS['USER'] ?? null;
 
-        if (!$user instanceof stdClass || $user->deleted || $user->suspended) {
-            throw new MiddagAuthenticationException(
-                LangSupport::get('api_unauthorized'),
-            );
+        try {
+            global $CFG;
+
+            if (!class_exists('webservice', false)) {
+                require_once $CFG->dirroot . '/webservice/lib.php';
+            }
+
+            $result = (new webservice())->authenticate_user($token);
+        } catch (Throwable $throwable) {
+            $this->restoreSessionUser($previous);
+
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'), $throwable->getCode(), previous: $throwable);
         }
 
-        manager::set_user($user);
+        // A token Moodle accepts may belong to any enabled external service
+        // (the mobile app's, for one): only the services the consumer declared
+        // reach this API.
+        $service = $result['service'] ?? null;
+        $shortname = is_object($service) ? ($service->shortname ?? null) : null;
+
+        if (!is_string($shortname) || $shortname === '' || !in_array($shortname, $services, true)) {
+            $this->restoreSessionUser($previous);
+
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+        }
 
         $this->authenticatedByToken = true;
+    }
+
+    /**
+     * The shortnames of the external services whose tokens this API accepts.
+     *
+     * Deny by default: with none declared, no web service token is accepted.
+     * A consumer that exposes its API to tokens overrides this with the
+     * shortnames of its own external services (`db/services.php`). A service
+     * without a shortname can never match. The comparison is exact.
+     *
+     * @return list<string>
+     */
+    protected function acceptedTokenServices(): array
+    {
+        return [];
     }
 
     /**
@@ -337,6 +389,26 @@ abstract class AbstractApiController extends AbstractController
     protected function forbidden(string $message = 'Access denied'): JsonResponse
     {
         return $this->errorResponse($message, Response::HTTP_FORBIDDEN);
+    }
+
+    /**
+     * True when the entry point declared NO_MOODLE_COOKIES as true before
+     * Moodle's setup, as Moodle's own web service servers do.
+     */
+    private function runsWithoutMoodleCookies(): bool
+    {
+        return (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false) === true;
+    }
+
+    /**
+     * Switch the session back to the user the request started with.
+     *
+     * Without a user object to go back to, the session falls to an anonymous
+     * user (id 0), never to the token owner.
+     */
+    private function restoreSessionUser(mixed $previous): void
+    {
+        manager::set_user(is_object($previous) ? $previous : (object) ['id' => 0]);
     }
 
     /**

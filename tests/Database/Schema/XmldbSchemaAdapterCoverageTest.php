@@ -173,7 +173,7 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     public function dropColumnDropsTheIndexesCoveringItFirst(): void
     {
         // Moodle refuses to drop a column an index still points at; a <KEY
-        // TYPE="foreign"> is one of those indexes (middag-php-core#449).
+        // TYPE="foreign"> is one of those indexes.
         $db = $this->createMock(moodle_database::class);
         $db->method('get_indexes')->willReturn([
             'mdl_midditem_con_ix' => ['unique' => false, 'columns' => ['contextid']],

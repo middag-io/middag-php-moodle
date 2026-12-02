@@ -15,6 +15,7 @@ namespace Middag\Moodle\Database;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
+use Middag\Framework\Exception\MiddagPersistenceException;
 use moodle_database;
 use Throwable;
 
@@ -58,8 +59,11 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             Capability::JsonWhere => true,
             // No portable RETURNING across Moodle's supported engines.
             Capability::Returning => false,
-            // INSERT ... ON DUPLICATE KEY UPDATE (mysqli/mariadb family).
-            Capability::Upsert => true,
+            // ON CONFLICT (postgres) / ON DUPLICATE KEY UPDATE (mysql family): only
+            // for the database families the dialect emits an idiom for.
+            Capability::Upsert => $this->dialect instanceof MoodleSqlDialect
+                ? $this->dialect->supportsUpsert()
+                : true,
             // Moodle owns schema lifecycle via XMLDB/database_manager; no diffing here.
             Capability::SchemaDiff => false,
             // InnoDB / pgsql support SELECT ... FOR UPDATE / FOR SHARE.
@@ -91,9 +95,20 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function fetchAll(string $sql, array $params = []): array
     {
-        $records = $this->db->get_records_sql($sql, $params === [] ? null : $params);
+        // get_records_sql() keys rows by the first selected column and overwrites
+        // duplicates, so read through a recordset and keep every row.
+        $recordset = $this->db->get_recordset_sql($sql, $params === [] ? null : $params);
+        $rows = [];
 
-        return array_values(array_map(static fn ($row): array => (array) $row, $records));
+        try {
+            foreach ($recordset as $row) {
+                $rows[] = (array) $row;
+            }
+        } finally {
+            $recordset->close();
+        }
+
+        return $rows;
     }
 
     public function transaction(callable $work): mixed
@@ -124,6 +139,12 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function delete(string $table, array $conditions): void
     {
+        if ($conditions === []) {
+            // delete_records() with an empty array compiles to DELETE without WHERE
+            // and wipes the table; refuse it, as the framework's own adapter does.
+            throw new MiddagPersistenceException('SQL delete failed: refusing to delete all rows (empty conditions).');
+        }
+
         $this->db->delete_records($this->logical($table), $conditions);
     }
 

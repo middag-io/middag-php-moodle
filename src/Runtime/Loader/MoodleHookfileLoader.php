@@ -28,8 +28,11 @@ use Throwable;
  *   1. `$CFG->dataroot/middag_hooks.php`               — site-local overrides
  *   2. `$CFG->dirroot/local/middag_hooks.php`          — repo-wide hooks
  *   3. `$CFG->dirroot/theme/{active}/middag_hooks.php` — active theme hooks
- *   4. Plugins implementing `{prefix}_extend_hookfiles()` in their lib.php
- *      and returning a list of absolute paths.
+ *   4. Plugins implementing `{plugin}_extend_{prefix}_hookfiles()` in their
+ *      lib.php, where `{plugin}` is the contributing plugin's frankenstyle
+ *      name and `{prefix}` is the consumer's prefix; the function returns a
+ *      list of absolute paths. For the prefix `local_example`, the plugin
+ *      `local_other` implements `local_other_extend_local_example_hookfiles()`.
  *
  * Source order matters: later sources can override behavior registered by
  * earlier ones because the bus reflects last-wins semantics for re-registered
@@ -47,7 +50,8 @@ final class MoodleHookfileLoader extends HookfileLoader
 
     /**
      * @param null|string $hookPrefix frankenstyle prefix used to derive the plugin
-     *                                extension callback name (`{prefix}_extend_hookfiles`);
+     *                                extension callback name (`extend_{prefix}_hookfiles`, which
+     *                                Moodle looks up as `{plugin}_extend_{prefix}_hookfiles`);
      *                                defaults to the configured {@see ComponentContext} when null
      */
     public function __construct(

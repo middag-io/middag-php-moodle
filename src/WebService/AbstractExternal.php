@@ -15,7 +15,7 @@ namespace Middag\Moodle\WebService;
 use core_external\external_api;
 
 /**
- * Base class for MIDDAG web service implementations (PD-024 C).
+ * Base class for MIDDAG web service implementations.
  *
  * Plugin nominal external classes (registered in `db/services.php`) extend
  * this abstract. Migration of `{component}\external` concrete methods is

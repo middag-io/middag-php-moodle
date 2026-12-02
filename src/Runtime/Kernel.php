@@ -13,12 +13,15 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime;
 
 use core\component as core_component;
+use Middag\Framework\Http\Contract\ExceptionRendererInterface;
+use Middag\Framework\Http\DefaultExceptionRenderer;
 use Middag\Framework\Kernel\Contract\KernelInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleExceptionRenderer;
 use Middag\Moodle\Http\MoodleHttpKernel;
 use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Shared\Util\Debug;
@@ -136,7 +139,7 @@ class Kernel implements KernelInterface
      * Register an extension that failed during boot.
      *
      * Called by loaders when a THIRD_PARTY/CUSTOM extension throws during
-     * bootstrap or boot. Native/Pro extensions are not registered here
+     * bootstrap or boot. Extensions of the native distribution are not registered here
      * because their failures propagate immediately as fatal errors.
      */
     public static function registerFailedExtension(string $slug, Throwable $exception, string $distribution): void
@@ -417,16 +420,19 @@ class Kernel implements KernelInterface
      * blank page — controllers return a Response instead of echoing, so nothing
      * reaches the browser. Header emission is guarded by headers_sent() so it is
      * a no-op if Moodle already flushed output.
+     *
+     * Moodle queues its own Content-Type and session Cache-Control before the
+     * kernel runs, so the first value of each response header replaces whatever
+     * is already queued under that name; only repeated values and Set-Cookie are
+     * appended.
      */
     private static function emitResponse(ResponseInterface $response): void
     {
         if (!headers_sent()) {
             http_response_code($response->getStatusCode());
 
-            foreach ($response->getHeaders() as $name => $values) {
-                foreach ($values as $value) {
-                    header(sprintf('%s: %s', $name, $value), false);
-                }
+            foreach (self::headerEmissions($response) as [$line, $replace]) {
+                header($line, $replace);
             }
         }
 
@@ -435,6 +441,46 @@ class Kernel implements KernelInterface
         if ($body !== '') {
             echo $body;
         }
+    }
+
+    /**
+     * The renderer the container binds for errors, or the framework default.
+     *
+     * The HTTP kernel prefers an injected renderer over a bound one, so the
+     * bound renderer (when a consumer registers one) is resolved here and
+     * wrapped instead of being shadowed.
+     */
+    private function exceptionRenderer(): ExceptionRendererInterface
+    {
+        if ($this->container instanceof ContainerInterface && $this->container->has(ExceptionRendererInterface::class)) {
+            $bound = $this->container->get(ExceptionRendererInterface::class);
+
+            if ($bound instanceof ExceptionRendererInterface) {
+                return $bound;
+            }
+        }
+
+        return new DefaultExceptionRenderer();
+    }
+
+    /**
+     * Header lines to hand to header(), with the replace flag of each.
+     *
+     * @return list<array{0: string, 1: bool}>
+     */
+    private static function headerEmissions(ResponseInterface $response): array
+    {
+        $emissions = [];
+
+        foreach ($response->getHeaders() as $name => $values) {
+            $appendOnly = strtolower((string) $name) === 'set-cookie';
+
+            foreach (array_values($values) as $index => $value) {
+                $emissions[] = [sprintf('%s: %s', $name, $value), !$appendOnly && $index === 0];
+            }
+        }
+
+        return $emissions;
     }
 
     /**
@@ -471,6 +517,7 @@ class Kernel implements KernelInterface
                 $this->router->getContext() ?? new RequestContext(),
                 new HttpFoundationFactory(),
                 new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
+                exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer()),
             );
 
             // 4. Register the neutral host context (MOODLE-01). Adapter helpers
@@ -481,7 +528,7 @@ class Kernel implements KernelInterface
             HostContext::set(MoodleHostContext::resolve());
 
             // 5. Wire platform-agnostic Inertia runtime (framework) to Moodle host
-            //    (PD-008 C): AMD module, bundle path, URL generator, HTML bootstrap.
+            //    AMD module, bundle path, URL generator, HTML bootstrap.
             MoodleInertiaBootstrap::registerHooks($this->router);
 
             // 6. Register Inertia shared props (navigation, auth, theme, scope, flash).

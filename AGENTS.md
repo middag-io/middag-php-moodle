@@ -34,8 +34,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Exception/` | Adapter exceptions for configuration, transport, version and host failures; each extends the framework `MiddagInfrastructureException` (FW-010) |
 | `Filesystem/` | `MoodledataFilesystem` (framework `FilesystemInterface` → dataroot) |
 | `Form/` | `MformRenderer` (ui `FormRendererInterface` → mforms), `MformFieldMapper`, `MformElementSpec` |
-| `Hook/` | `AbstractExtendExtensions` (Moodle hook API base) |
-| `Http/` | `MoodleHttpKernel` (extends framework `HttpKernel`; applies `#[Sesskey]`), `Client/HttpClientAdapter`, `Concerns/`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
+| `Http/` | `MoodleHttpKernel` (extends framework `HttpKernel`; applies `#[Sesskey]`), `Client/HttpClientAdapter`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
 | `Runtime/` | `Kernel` (singleton, framework `KernelInterface`), `ContainerFactory`, `MoodleBootstrap`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `Facade/AbstractFacade`, `Loader/{FacadeLoader,MoodleHookfileLoader}` |
 | `Logging/` | `MoodleLogger` (PSR-3 `AbstractLogger`), `MoodleActorResolver`, `MoodleOriginResolver` |
 | `Mail/` | `MoodleMailer` (framework `MailerInterface` → `email_to_user`) |
@@ -44,7 +43,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Privacy/` | `PrivacyProvider` + `Contract/` (Moodle privacy API) |
 | `Security/` | `Authentication`, `Authorizer`, `Capability` (+ `Contract/`, `Enum/`, `ValueObject/`, `Attribute/Sesskey`) |
 | `Settings/` | Settings-as-code family: root keeps the mechanism (`AbstractSetting`, `Page`, `SettingsNamingPolicy`, `SettingsResolver`, `Enum/SettingType`); `Settings/Type/` holds the 22 DSL classes mirroring Moodle's `admin_setting_*` types |
-| `Shared/` | Closed vocabulary: `Concerns/`, `Enum/`, `Util/` only |
+| `Shared/` | Closed vocabulary: `Enum/`, `Util/` only |
 | `Support/` | 42 stateless Moodle API wrappers, named `*Support` + `Moodle` (static aggregator facade), `TaskDefinitionBuilder`, `CrudConventionResolver`, `CacheSupportPsr16` (PSR-16) |
 | `Translation/` | `MoodleTranslator` (framework `TranslatorInterface` → `get_string`) |
 | `WebService/` | `AbstractExternal` (Moodle external API base) |
@@ -154,7 +153,7 @@ PHPStan resolves Moodle symbols through `michaelmeneses/moodle-stubs`.
    (the product OR a third-party plugin) supplies the container builder via
    `ContainerFactory::setBuilder()` and registers the accessor's service —
    `ContainerFactory::getInstance()` throws until then (empty seam; do NOT
-   ship a default OSS builder). A facade whose accessor is a core/premium
+   ship a default OSS builder). A facade whose accessor is a proprietary core
    service therefore requires core; one whose accessor is a service the
    plugin registers itself does not
    (`tests/Runtime/Facade/ThirdPartyFacadeResolutionTest.php` proves the
@@ -215,20 +214,17 @@ stated for this lib in [`API-STABILITY.md`](API-STABILITY.md#versioning).
 
 - The `1.x` line is pre-stable and unsupported: no compatibility promise, no
   backports, no security fixes. The move to `2.0.0` is a clean cut.
-- **On `1.x` (now):** `fix:` cuts a patch, `feat:` cuts a minor. A break ships
-  as `feat:` (never `fix:`, `refactor:` or `chore:`) — never `!` or a
-  `BREAKING CHANGE:` footer (release-please would cut `2.0.0` in this lib alone).
-- **From `2.0.0`:** the `middag-php-*` libs share `MAJOR.MINOR`; patch is
-  fix-only per lib; `feat:` waits for a family minor window; a break waits for
-  a family major window after a deprecation (runtime notice) in an earlier
-  minor. Family minor/major = a coordinated `Release-As: X.Y.0` in every lib.
-  The **product owner** decides every family minor and major.
+- **Commits:** `fix:` cuts a patch, `feat:` cuts a minor. Until `2.0.0` a break
+  ships as `feat:` (never `fix:`, `refactor:` or `chore:`) — never `!` or a
+  `BREAKING CHANGE:` footer, which the version check refuses.
+- **From `2.0.0`:** only the MAJOR version is shared across the `middag-php-*`
+  libs; MINOR and PATCH releases are per lib. The normative policy is
+  [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - **Window check:** the `pr-checks` job in `.github/workflows/pr-checks.yml`
-  runs `php-version-family-check / check` on the PR title and every non-merge commit
-  against the organization variable `PHP_LIBS_OPEN_RELEASE` (empty = closed,
-  `X.Y` = minor window, `X.0` = major window). A held PR stays open, kept
-  current by merging `main` (never rebase/force-push); re-run the check when
-  the window opens. Do not add a `Release-As:` footer outside a window.
-- **Consumers** require every `middag-io/*` sibling with the same `^2.N` from `2.0.0`.
-- Do not change `release-please-config.json` versioning or the sibling ranges in
-  `composer.json` ahead of the cut; that is part of the coordinated `2.0.0` cut.
+  runs `php-version-family-check / check` on the PR title and every non-merge
+  commit against the repository variable `PHP_LIBS_OPEN_RELEASE` (empty =
+  closed), which is opened only in the repository being cut. A held PR stays
+  open, kept current by merging `main` (never rebase/force-push). Do not add a
+  `Release-As:` footer outside a window.
+- **Consumers** require each `middag-io/*` sibling with `^2.0`: the shared
+  MAJOR is the only version constraint between the libs.

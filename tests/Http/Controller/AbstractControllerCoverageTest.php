@@ -19,6 +19,7 @@ use core\exception\coding_exception;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\url as moodle_url;
+use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityReference;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
@@ -67,7 +68,7 @@ use TypeError;
  * (core\context\system::instance() returns a base core\context that the
  * wrapper's context_system return type rejects); the null/system fallback
  * branches are therefore asserted through that TypeError, mirroring
- * ContextSupportCoverageTest / InteractsWithPageCoverageTest.
+ * ContextSupportCoverageTest.
  *
  * @internal
  */
@@ -226,17 +227,76 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testSetRequireCapabilitiesStoresNullForUnknownContextName(): void
+    public function testUnknownContextNameIsDeniedInsteadOfFallingBackToSystem(): void
     {
         $cap = $this->makeCapability();
         $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
 
-        // An unknown context name resolves to null, so it falls back to SYSTEM.
-        $controller->setRequireCapabilities(['cap/y'], 'not-a-level', 0);
+        // 'courses' is not a context level. Checking at SYSTEM instead would
+        // grant the route to whoever holds the capability site-wide.
+        $controller->setRequireCapabilities(['cap/y'], 'courses', 0);
 
-        $controller->callCheckCapabilities();
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('An unknown context level was not denied.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
+    }
 
-        self::assertSame([['cap/y', ContextLevel::System, 0]], $cap->authorized);
+    #[Test]
+    public function testRequirementWithUnknownContextLevelIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'courses', 'instanceid' => 5]),
+        ]);
+
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('A requirement with an unknown context level was not denied.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
+    }
+
+    #[Test]
+    public function testRequirementInheritingAnUnknownClassWideContextIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilities(['cap/a'], 'courses', 7);
+        $controller->setRequireCapabilityRequirements([
+            new CapabilityRequirement(reference: new CapabilityReference('cap/a')),
+        ]);
+
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('A requirement inheriting an unknown context level was not denied.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
+    }
+
+    #[Test]
+    public function testContextThatIsNeitherANameNorALevelIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        // Moodle's CONTEXT_COURSE constant (50) is not a context name nor a
+        // ContextLevel: only null means the system context.
+        $controller->setRequireCapabilities(['cap/y'], 50, 5);
+
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('A context given as an integer was checked at system level.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
     }
 
     #[Test]
@@ -331,13 +391,13 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testDefinitionClassOnlyRequirementIsSkipped(): void
+    public function testDefinitionClassOnlyRequirementIsResolvedAndAuthorized(): void
     {
         $cap = $this->makeCapability();
         $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
 
-        // A definition-class-only requirement carries no resolvable key yet
-        // (host resolution is not implemented yet); it is skipped, not guessed.
+        // A definition-class-only requirement is resolved (no-argument
+        // constructor) and authorized with the key and options it defines.
         $controller->setRequireCapabilityRequirements([
             new CapabilityRequirement(definitionClass: FakeCapabilityDefinition::class),
             new CapabilityRequirement(reference: new CapabilityReference('cap/real')),
@@ -345,7 +405,21 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->callCheckCapabilities();
 
-        self::assertSame([['cap/real', ContextLevel::System, 0]], $cap->authorized);
+        self::assertSame([['def/cap', ContextLevel::Module, 0], ['cap/real', ContextLevel::System, 0]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testDefinitionClassThatIsNotADefinitionIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            new CapabilityRequirement(definitionClass: stdClass::class),
+        ]);
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->callCheckCapabilities();
     }
 
     #[Test]

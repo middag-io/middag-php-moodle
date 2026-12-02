@@ -53,7 +53,7 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['CFG'], $GLOBALS['__middag_test_plugin_functions']);
+        unset($GLOBALS['CFG'], $GLOBALS['__middag_test_plugin_functions'], $GLOBALS['__middag_test_plugin_function_requests']);
         $this->deleteDir($this->tmpRoot);
     }
 
@@ -130,6 +130,15 @@ final class MoodleHookfileLoaderTest extends TestCase
 
         $loader = new MoodleHookfileLoader();
         self::assertSame([$shared_hook], $loader->discover());
+    }
+
+    public function testDiscoverLooksUpTheExtendFunctionByPrefixAndFile(): void
+    {
+        (new MoodleHookfileLoader())->discover();
+
+        self::assertContains(['extend_local_example_hookfiles', 'lib.php'], $GLOBALS['__middag_test_plugin_function_requests']);
+        // Moodle prepends the plugin name, so a plugin implements
+        // local_other_extend_local_example_hookfiles().
     }
 
     public function testCustomHookPrefixChangesCallbackFunctionName(): void

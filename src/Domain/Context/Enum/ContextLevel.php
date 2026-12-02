@@ -42,9 +42,10 @@ enum ContextLevel: int
      * Resolve a context-level name to its enum case (case-insensitive).
      *
      * Accepts the short name (`course`) or the Moodle constant spelling
-     * (`CONTEXT_COURSE`); unknown or empty names return null so callers keep
-     * their own default (typically SYSTEM). This is what lets `#[Auth]`'s
-     * string `context` reach the authorization check instead of being dropped.
+     * (`CONTEXT_COURSE`); a null, unknown or empty name returns null. The
+     * controllers treat null from a null name as SYSTEM and null from any other
+     * name as a refusal. This is what lets `#[Auth]`'s string `context` reach
+     * the authorization check instead of being dropped.
      */
     public static function fromString(?string $name): ?self
     {

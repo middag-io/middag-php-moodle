@@ -54,7 +54,7 @@ the host-bridge concretes it registers or instantiates at boot, so those are
 `Persistence\Query\SqlGenerator`, `Persistence\UpgradeHelper`,
 `Runtime\MoodleHostContext`, `Runtime\Loader\MoodleHookfileLoader`,
 `Bus\MoodleAdhocTransport`, `Mail\MoodleMailer`, `Filesystem\MoodledataFilesystem`,
-`Hook\AbstractExtendExtensions`, `Shared\Enum\TextFormat`, `Shared\Util\Debug`,
+`Shared\Enum\TextFormat`, `Shared\Util\Debug`,
 `Shared\Util\Environment`, `Settings\SettingsResolver`,
 `Support\DiBridgeSupport` (the composition root lists the services it exports
 to Moodle's DI container with `registerExport()`) and
@@ -160,6 +160,273 @@ next MAJOR ships, the last MINOR of the previous MAJOR receives critical and
 high severity security fixes only, from an `N.x` branch opened at the cut, for 6
 months or until the end of life of the PHP or host version that motivated the
 new MAJOR, whichever comes first. Releases before `2.0.0` are unsupported.
+
+## The public surface
+
+Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityListTest.php` fails when this list and the tags in `src/` differ.
+
+### Bus
+
+- `Middag\Moodle\Bus\MoodleAdhocTransport`
+- `Middag\Moodle\Bus\MoodleHostEventBridge`
+- `Middag\Moodle\Bus\MoodleUserContext`
+
+### Config
+
+- `Middag\Moodle\Config\ComponentContext`
+
+### Database
+
+- `Middag\Moodle\Database\Schema\XmldbSchemaAdapter`
+
+### Definition
+
+- `Middag\Moodle\Definition\CacheDefinition`
+- `Middag\Moodle\Definition\CapabilityDefinition`
+- `Middag\Moodle\Definition\CheckDefinition`
+- `Middag\Moodle\Definition\Contract\DefinitionInterface`
+- `Middag\Moodle\Definition\EventDefinition`
+- `Middag\Moodle\Definition\FileAreaDefinition`
+- `Middag\Moodle\Definition\HookDefinition`
+- `Middag\Moodle\Definition\LangDefinition`
+- `Middag\Moodle\Definition\MessageDefinition`
+- `Middag\Moodle\Definition\ServiceDefinition`
+- `Middag\Moodle\Definition\WebServiceDefinition`
+
+### Domain
+
+- `Middag\Moodle\Domain\AbstractMoodleEntity`
+- `Middag\Moodle\Domain\Backup\Contract\BackupStepsProviderInterface`
+- `Middag\Moodle\Domain\Calendar\CalendarEventDto`
+- `Middag\Moodle\Domain\Completion\Completion`
+- `Middag\Moodle\Domain\Completion\CompletionCriteriaDto`
+- `Middag\Moodle\Domain\Completion\CompletionProgressDto`
+- `Middag\Moodle\Domain\Completion\CourseCompletion`
+- `Middag\Moodle\Domain\Completion\Enum\CompletionState`
+- `Middag\Moodle\Domain\Completion\Enum\CompletionTracking`
+- `Middag\Moodle\Domain\Context\Context`
+- `Middag\Moodle\Domain\Context\Enum\ContextLevel`
+- `Middag\Moodle\Domain\Course\Category`
+- `Middag\Moodle\Domain\Course\Course`
+- `Middag\Moodle\Domain\Course\CourseDto`
+- `Middag\Moodle\Domain\Course\CourseModule`
+- `Middag\Moodle\Domain\Course\Enum\CourseVisibility`
+- `Middag\Moodle\Domain\CustomField\CustomFieldValueDto`
+- `Middag\Moodle\Domain\Enrolment\Contract\EnrolmentServiceInterface`
+- `Middag\Moodle\Domain\Enrolment\Enrol`
+- `Middag\Moodle\Domain\Enrolment\EnrolmentDto`
+- `Middag\Moodle\Domain\Enrolment\Enum\EnrolmentStatus`
+- `Middag\Moodle\Domain\Enrolment\UserEnrolment`
+- `Middag\Moodle\Domain\Event\Attribute\MoodleEvent`
+- `Middag\Moodle\Domain\Event\Enum\EventEdulevel`
+- `Middag\Moodle\Domain\Event\EventDto`
+- `Middag\Moodle\Domain\File\Contract\FileAreaHandlerInterface`
+- `Middag\Moodle\Domain\File\Contract\FileServiceInterface`
+- `Middag\Moodle\Domain\File\FileReference`
+- `Middag\Moodle\Domain\File\StoredFile`
+- `Middag\Moodle\Domain\Grade\Enum\GradeDisplayType`
+- `Middag\Moodle\Domain\Grade\Enum\GradeType`
+- `Middag\Moodle\Domain\Grade\Grade`
+- `Middag\Moodle\Domain\Grade\GradeDto`
+- `Middag\Moodle\Domain\Grade\GradeItem`
+- `Middag\Moodle\Domain\Group\Cohort`
+- `Middag\Moodle\Domain\Group\CohortMemberDto`
+- `Middag\Moodle\Domain\Group\Contract\GroupServiceInterface`
+- `Middag\Moodle\Domain\Group\Enum\GroupMode`
+- `Middag\Moodle\Domain\Group\Group`
+- `Middag\Moodle\Domain\Group\GroupMemberDto`
+- `Middag\Moodle\Domain\Message\Contract\MessageServiceInterface`
+- `Middag\Moodle\Domain\Message\Enum\MessageOutputType`
+- `Middag\Moodle\Domain\Message\Enum\MessagePermission`
+- `Middag\Moodle\Domain\Message\NotificationDto`
+- `Middag\Moodle\Domain\Platform\CheckResultDto`
+- `Middag\Moodle\Domain\Platform\Contract\PlatformServiceInterface`
+- `Middag\Moodle\Domain\Platform\Enum\CacheMode`
+- `Middag\Moodle\Domain\Platform\Enum\CheckResultStatus`
+- `Middag\Moodle\Domain\Platform\Enum\CheckType`
+- `Middag\Moodle\Domain\Platform\Frankenstyle`
+- `Middag\Moodle\Domain\Platform\MoodleVersion`
+- `Middag\Moodle\Domain\Platform\PluginDto`
+- `Middag\Moodle\Domain\Platform\SiteInfoDto`
+- `Middag\Moodle\Domain\Role\Enum\RoleArchetype`
+- `Middag\Moodle\Domain\Role\Role`
+- `Middag\Moodle\Domain\Role\RoleAssignment`
+- `Middag\Moodle\Domain\Task\AdhocTaskDto`
+- `Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface`
+- `Middag\Moodle\Domain\Task\Contract\ScheduledServiceInterface`
+- `Middag\Moodle\Domain\Task\Enum\TaskRunState`
+- `Middag\Moodle\Domain\Task\RunningTaskDto`
+- `Middag\Moodle\Domain\Task\ScheduledTaskDto`
+- `Middag\Moodle\Domain\Task\TaskSummaryDto`
+- `Middag\Moodle\Domain\User\Contract\UserServiceInterface`
+- `Middag\Moodle\Domain\User\Enum\UserVisibility`
+- `Middag\Moodle\Domain\User\User`
+- `Middag\Moodle\Domain\User\UserDto`
+- `Middag\Moodle\Domain\User\UserProfileField`
+- `Middag\Moodle\Domain\User\UserProfileFieldDataDto`
+
+### Exception
+
+- `Middag\Moodle\Exception\EmailNotSentException`
+- `Middag\Moodle\Exception\MoodleAdapterException`
+- `Middag\Moodle\Exception\MoodleConfigurationException`
+- `Middag\Moodle\Exception\MoodleTransportException`
+- `Middag\Moodle\Exception\MoodleVersionException`
+
+### Filesystem
+
+- `Middag\Moodle\Filesystem\MoodledataFilesystem`
+
+### Form
+
+- `Middag\Moodle\Form\DraftFileValueMapper`
+
+### Http
+
+- `Middag\Moodle\Http\Contract\MoodleControllerInterface`
+- `Middag\Moodle\Http\Contract\RouterInterface`
+- `Middag\Moodle\Http\Routing\PluginAwareUrlGenerator`
+
+### Logging
+
+- `Middag\Moodle\Logging\MoodleActorResolver`
+- `Middag\Moodle\Logging\MoodleLogger`
+- `Middag\Moodle\Logging\MoodleOriginResolver`
+
+### Mail
+
+- `Middag\Moodle\Mail\MoodleMailer`
+
+### Output
+
+- `Middag\Moodle\Output\Contract\ViewAdapterInterface`
+- `Middag\Moodle\Output\MoodleRenderer`
+- `Middag\Moodle\Output\MoodleView`
+- `Middag\Moodle\Output\Table\UsersFilterset`
+- `Middag\Moodle\Output\Table\UsersTable`
+
+### Persistence
+
+- `Middag\Moodle\Persistence\Query\SqlGenerator`
+- `Middag\Moodle\Persistence\UpgradeHelper`
+- `Middag\Moodle\Persistence\VersionTracker`
+
+### Privacy
+
+- `Middag\Moodle\Privacy\Contract\PrivacyProviderInterface`
+- `Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface`
+- `Middag\Moodle\Privacy\PrivacyProvider`
+
+### Runtime
+
+- `Middag\Moodle\Runtime\ContainerFactory`
+- `Middag\Moodle\Runtime\Kernel`
+- `Middag\Moodle\Runtime\Loader\FacadeLoader`
+- `Middag\Moodle\Runtime\Loader\MoodleHookfileLoader`
+- `Middag\Moodle\Runtime\MoodleComponentNameResolver`
+- `Middag\Moodle\Runtime\MoodleHostContext`
+
+### Security
+
+- `Middag\Moodle\Security\Attribute\Sesskey`
+- `Middag\Moodle\Security\Contract\AuthenticationInterface`
+- `Middag\Moodle\Security\Contract\AuthorizerInterface`
+- `Middag\Moodle\Security\Contract\CapabilityInterface`
+- `Middag\Moodle\Security\Enum\CapabilityRisk`
+- `Middag\Moodle\Security\Enum\CapabilityType`
+- `Middag\Moodle\Security\ValueObject\Capability`
+- `Middag\Moodle\Security\ValueObject\Sesskey`
+
+### Settings
+
+- `Middag\Moodle\Settings\AbstractSetting`
+- `Middag\Moodle\Settings\Enum\SettingType`
+- `Middag\Moodle\Settings\Page`
+- `Middag\Moodle\Settings\SettingsNamingPolicy`
+- `Middag\Moodle\Settings\SettingsResolver`
+- `Middag\Moodle\Settings\Type\Autocomplete`
+- `Middag\Moodle\Settings\Type\Checkbox`
+- `Middag\Moodle\Settings\Type\Colourpicker`
+- `Middag\Moodle\Settings\Type\Description`
+- `Middag\Moodle\Settings\Type\Directory`
+- `Middag\Moodle\Settings\Type\Duration`
+- `Middag\Moodle\Settings\Type\EncryptedPassword`
+- `Middag\Moodle\Settings\Type\Executable`
+- `Middag\Moodle\Settings\Type\Filepath`
+- `Middag\Moodle\Settings\Type\Heading`
+- `Middag\Moodle\Settings\Type\Htmleditor`
+- `Middag\Moodle\Settings\Type\Iplist`
+- `Middag\Moodle\Settings\Type\Link`
+- `Middag\Moodle\Settings\Type\Multicheckbox`
+- `Middag\Moodle\Settings\Type\Multiselect`
+- `Middag\Moodle\Settings\Type\Password`
+- `Middag\Moodle\Settings\Type\Portlist`
+- `Middag\Moodle\Settings\Type\Select`
+- `Middag\Moodle\Settings\Type\Storedfile`
+- `Middag\Moodle\Settings\Type\Text`
+- `Middag\Moodle\Settings\Type\Textarea`
+- `Middag\Moodle\Settings\Type\Time`
+
+### Shared
+
+- `Middag\Moodle\Shared\Enum\TextFormat`
+- `Middag\Moodle\Shared\Util\Debug`
+- `Middag\Moodle\Shared\Util\Environment`
+
+### Support
+
+- `Middag\Moodle\Support\AuthSupport`
+- `Middag\Moodle\Support\CacheSupport`
+- `Middag\Moodle\Support\CacheSupportPsr16`
+- `Middag\Moodle\Support\CalendarSupport`
+- `Middag\Moodle\Support\CapabilitySupport`
+- `Middag\Moodle\Support\CategorySupport`
+- `Middag\Moodle\Support\CheckSupport`
+- `Middag\Moodle\Support\CohortSupport`
+- `Middag\Moodle\Support\CompetencySupport`
+- `Middag\Moodle\Support\CompletionSupport`
+- `Middag\Moodle\Support\ConfigSupport`
+- `Middag\Moodle\Support\ContextSupport`
+- `Middag\Moodle\Support\CourseSupport`
+- `Middag\Moodle\Support\CronSupport`
+- `Middag\Moodle\Support\CustomFieldSupport`
+- `Middag\Moodle\Support\DbSupport`
+- `Middag\Moodle\Support\DiBridgeSupport`
+- `Middag\Moodle\Support\EnrolSupport`
+- `Middag\Moodle\Support\EventSupport`
+- `Middag\Moodle\Support\FileSupport`
+- `Middag\Moodle\Support\GradeSupport`
+- `Middag\Moodle\Support\GroupSupport`
+- `Middag\Moodle\Support\HtmlWriterSupport`
+- `Middag\Moodle\Support\LangSupport`
+- `Middag\Moodle\Support\LockSupport`
+- `Middag\Moodle\Support\MessageSupport`
+- `Middag\Moodle\Support\Moodle`
+- `Middag\Moodle\Support\NotificationSupport`
+- `Middag\Moodle\Support\OutputSupport`
+- `Middag\Moodle\Support\PageSupport`
+- `Middag\Moodle\Support\PluginSupport`
+- `Middag\Moodle\Support\PreferenceSupport`
+- `Middag\Moodle\Support\RequestSupport`
+- `Middag\Moodle\Support\RoleSupport`
+- `Middag\Moodle\Support\RouterBridgeSupport`
+- `Middag\Moodle\Support\SessionSupport`
+- `Middag\Moodle\Support\SettingsSupport`
+- `Middag\Moodle\Support\TaskSupport`
+- `Middag\Moodle\Support\ThemeSupport`
+- `Middag\Moodle\Support\TimeSupport`
+- `Middag\Moodle\Support\UrlSupport`
+- `Middag\Moodle\Support\UserFieldSupport`
+- `Middag\Moodle\Support\UserSupport`
+- `Middag\Moodle\Support\VersionSupport`
+
+### Translation
+
+- `Middag\Moodle\Translation\MoodleTranslator`
+
+### WebService
+
+- `Middag\Moodle\WebService\AbstractExternal`
 
 ## The contracts this adapter fulfils
 

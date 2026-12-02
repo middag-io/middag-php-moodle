@@ -42,12 +42,12 @@ final class CapabilityCoverageTest extends TestCase
 {
     protected function setUp(): void
     {
-        unset($GLOBALS['__middag_test_has_capability'], $GLOBALS['__middag_test_throw_has_capability']);
+        unset($GLOBALS['__middag_test_has_capability'], $GLOBALS['__middag_test_throw_has_capability'], $GLOBALS['__middag_test_context_missing_ids']);
     }
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['__middag_test_has_capability'], $GLOBALS['__middag_test_throw_has_capability']);
+        unset($GLOBALS['__middag_test_has_capability'], $GLOBALS['__middag_test_throw_has_capability'], $GLOBALS['__middag_test_context_missing_ids']);
     }
 
     #[Test]
@@ -58,6 +58,25 @@ final class CapabilityCoverageTest extends TestCase
         $capability = new Capability();
 
         self::assertTrue($capability->can('local/example:manage', ContextLevel::Course, 5));
+    }
+
+    /**
+     * A context that does not exist (a course, module or category id with no
+     * row) is a refusal, never a server error.
+     */
+    #[Test]
+    #[DataProvider('nonSystemContextLevels')]
+    public function testMissingContextIsDeniedNotAServerError(ContextLevel $level, int $instanceid): void
+    {
+        $GLOBALS['__middag_test_has_capability'] = true;
+        $GLOBALS['__middag_test_context_missing_ids'] = [$instanceid];
+
+        $capability = new Capability();
+
+        self::assertFalse($capability->can('local/example:manage', $level, $instanceid));
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $capability->authorize('local/example:manage', $level, $instanceid);
     }
 
     #[Test]

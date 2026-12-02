@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests;
 
 use FilesystemIterator;
 use Middag\Moodle\Form\MformRenderer;
-use Middag\Moodle\Hook\AbstractExtendExtensions;
 use Middag\Moodle\Output\MoodleRenderer;
 use Middag\Moodle\Output\Table\UsersFilterset;
 use Middag\Moodle\Output\Table\UsersTable;
@@ -53,7 +52,6 @@ final class ClassLoadabilityTest extends TestCase
      */
     private const array REQUIRES_MOODLE_HOST = [
         MformRenderer::class => 'require_once $CFG->libdir/formslib.php at file scope',
-        AbstractExtendExtensions::class => 'implements core\hook\described_hook',
         MoodleRenderer::class => 'extends core\output\plugin_renderer_base',
         Widget::class => 'implements core\output\renderable',
         PrivacyProvider::class => 'implements core_privacy\local\metadata\provider',

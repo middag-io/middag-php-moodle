@@ -24,7 +24,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 /**
  * Wires the platform-agnostic Inertia runtime (framework) into the Moodle host.
  *
- * Called once during Kernel boot (PD-008 C). Registers:
+ * Called once during Kernel boot. Registers:
  *  - Compiled bundle path → {@see InertiaVersionManager::setBundlePath()}
  *  - URL generator closure → {@see InertiaAdapter::setUrlGenerator()}
  *  - HTML bootstrap closure → {@see InertiaFactory::setHtmlBootstrap()}

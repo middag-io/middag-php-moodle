@@ -25,7 +25,8 @@ use Middag\Moodle\Domain\Context\Enum\ContextLevel;
  * The base contract types `setRequireCapabilities()` with `string $context`
  * to remain platform-agnostic. This Moodle bridge widens it to `mixed` so the
  * concrete controller can accept a {@see ContextLevel} (LSP-safe widening on a
- * parameter); non-ContextLevel values fall back to SYSTEM.
+ * parameter). Only null means SYSTEM; any other value that does not resolve to
+ * a level (an unknown name, an integer) denies the capability check.
  *
  * It also opts in to {@see CapabilityRequirementAwareInterface}: the adapter
  * honours a distinct context level (and instance ID) per requirement, resolved
@@ -46,10 +47,11 @@ interface MoodleControllerInterface extends CapabilityRequirementAwareInterface,
 
     /**
      * Widens the base `string $context` to also accept a Moodle {@see ContextLevel}
-     * (and the `null` default); non-ContextLevel values fall back to SYSTEM.
+     * (and the `null` default). Only null means SYSTEM; any other value that does
+     * not resolve to a level denies the capability check.
      *
      * @param array<int, string>       $capabilities required capability names
-     * @param null|ContextLevel|string $context      Moodle context level; null/non-ContextLevel falls back to SYSTEM
+     * @param null|ContextLevel|string $context      Moodle context level; null means SYSTEM, a value that resolves to no level denies
      */
     public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceid = 0): void;
 }

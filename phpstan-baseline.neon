@@ -169,30 +169,6 @@ parameters:
 			path: src/Form/MformRenderer.php
 
 		-
-			message: '#^Trait Middag\\Moodle\\Http\\Concerns\\InteractsWithAuth is used zero times and is not analysed\.$#'
-			identifier: trait.unused
-			count: 1
-			path: src/Http/Concerns/InteractsWithAuth.php
-
-		-
-			message: '#^Trait Middag\\Moodle\\Http\\Concerns\\InteractsWithForms is used zero times and is not analysed\.$#'
-			identifier: trait.unused
-			count: 1
-			path: src/Http/Concerns/InteractsWithForms.php
-
-		-
-			message: '#^Trait Middag\\Moodle\\Http\\Concerns\\InteractsWithPage is used zero times and is not analysed\.$#'
-			identifier: trait.unused
-			count: 1
-			path: src/Http/Concerns/InteractsWithPage.php
-
-		-
-			message: '#^Trait Middag\\Moodle\\Http\\Concerns\\UrlGenerator is used zero times and is not analysed\.$#'
-			identifier: trait.unused
-			count: 1
-			path: src/Http/Concerns/UrlGenerator.php
-
-		-
 			message: '#^Call to function is_object\(\) with object will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -257,12 +233,6 @@ parameters:
 			identifier: function.alreadyNarrowedType
 			count: 1
 			path: src/Runtime/Loader/MoodleHookfileLoader.php
-
-		-
-			message: '#^Trait Middag\\Moodle\\Shared\\Concerns\\HasUrl is used zero times and is not analysed\.$#'
-			identifier: trait.unused
-			count: 1
-			path: src/Shared/Concerns/HasUrl.php
 
 		-
 			message: '#^Right side of && is always true\.$#'

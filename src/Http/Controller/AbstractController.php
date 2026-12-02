@@ -21,6 +21,7 @@ use Exception;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
+use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
@@ -40,11 +41,13 @@ use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
+use ReflectionClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Throwable;
 
 /**
  * Base Controller.
@@ -137,6 +140,9 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected string $adminSection = '';
 
+    /** True when the class-wide context was given but resolves to no context level. */
+    private bool $capabilityContextUnknown = false;
+
     // =========================================================================
     // Container & Request
     // =========================================================================
@@ -195,22 +201,26 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Lifecycle hook run automatically by the kernel before the action.
      *
-     * Subclasses should override it to configure auth and context centrally
-     * (flags + $this->handle()). Page controllers using lazy auth (flags
-     * configured inside the action) do not need to override it: handle() is
-     * still triggered by render() at the right moment.
+     * Applies whatever login and capabilities the route declared (the kernel
+     * forwards `#[Auth]` before calling it), then verifies CSRF. An action that
+     * writes and returns a redirect or a JSON response never reaches render(),
+     * so handle() cannot be the only place these checks run.
+     *
+     * Subclasses may override it to configure auth and context centrally
+     * (flags + $this->handle()). Flags a page action sets itself, inside the
+     * action, are still applied by handle() at render time.
+     *
+     * @throws MiddagAuthorizationException when a capability or CSRF check fails
      */
     public function preHandle(): void
     {
-        // CSRF is the one check that cannot wait for the lazy pattern: the
-        // kernel calls preHandle() before the action, while handle() only runs
-        // from render()/inertia() — and inertiaRedirect(), the return of every
-        // Inertia mutation, never reaches it. Verifying here is what makes the
-        // default-on gate actually cover POST/PUT/PATCH/DELETE routes.
-        $this->verifyCsrf();
+        // Login and capabilities first: verifyCsrf() returns early for a
+        // caller without a session, which must be refused here, not waved through.
+        $this->enforceRouteAuth();
 
-        // Login/capabilities stay lazy: page controllers configure those flags
-        // inside the action and handle() applies them at render time.
+        // CSRF cannot wait for the lazy pattern either: inertiaRedirect(), the
+        // return of every Inertia mutation, never reaches handle().
+        $this->verifyCsrf();
     }
 
     // =========================================================================
@@ -245,8 +255,9 @@ abstract class AbstractController implements MoodleControllerInterface
      *                                               as-is and a name string is resolved via
      *                                               {@see ContextLevel::fromString()} (so
      *                                               `#[Auth(context: 'course')]` reaches the check
-     *                                               instead of silently degrading to SYSTEM). An
-     *                                               unknown name resolves to null → SYSTEM default.
+     *                                               instead of silently degrading to SYSTEM). Only
+     *                                               null means SYSTEM: an unknown name, or any
+     *                                               other value, denies every capability check.
      */
     public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceid = 0): void
     {
@@ -256,6 +267,7 @@ abstract class AbstractController implements MoodleControllerInterface
             is_string($context) => ContextLevel::fromString($context),
             default => null,
         };
+        $this->capabilityContextUnknown = $context !== null && !$this->capabilityContextLevel instanceof ContextLevel;
         $this->capabilityInstanceId = $instanceid;
     }
 
@@ -531,6 +543,10 @@ abstract class AbstractController implements MoodleControllerInterface
             $this->checkCapabilityRequirements();
 
             return;
+        }
+
+        if ($this->capabilityContextUnknown) {
+            throw $this->unresolvableRequirement();
         }
 
         $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
@@ -1057,6 +1073,22 @@ abstract class AbstractController implements MoodleControllerInterface
     }
 
     /**
+     * Apply the login and capability checks the route declared, before the action.
+     *
+     * A route that declared neither (no `#[Auth]`, or `#[Auth(login: false)]`)
+     * leaves every flag unset and stays open. Any missing service surfaces as an
+     * exception: the action is denied, never run unchecked.
+     */
+    private function enforceRouteAuth(): void
+    {
+        $this->requireLogin();
+
+        if ($this->capabilities !== [] || $this->capabilityRequirements !== []) {
+            $this->checkCapabilities();
+        }
+    }
+
+    /**
      * Read a request value from the route attributes, then the query string,
      * then the body: the lookup order of Request::get(), which Symfony 8
      * removed.
@@ -1075,31 +1107,86 @@ abstract class AbstractController implements MoodleControllerInterface
      *
      * Context level and instance ID come from the requirement's `options`
      * (`contextlevel`/`instanceid`), falling back to the class-wide values set
-     * by {@see self::setRequireCapabilities()} and finally to SYSTEM. Requirements
-     * that carry no resolvable capability key (definition-class-only, resolved by
-     * the host once host resolution lands) are skipped rather than guessed.
+     * by {@see self::setRequireCapabilities()} and finally to SYSTEM. A requirement
+     * given as a definition class is resolved first (container, then a
+     * constructor without arguments); one that cannot be resolved is denied,
+     * never skipped.
      *
      * @throws MiddagAuthorizationException
      */
     private function checkCapabilityRequirements(): void
     {
         foreach ($this->capabilityRequirements as $requirement) {
-            $capability = $requirement->key() ?? $requirement->definition?->capabilityReference()->key;
-
-            if ($capability === null) {
-                continue;
-            }
-
+            $definition = $requirement->definition;
             $options = $requirement->options;
 
-            $contextlevel = ContextLevel::fromString(
-                isset($options['contextlevel']) ? (string) $options['contextlevel'] : null,
-            ) ?? $this->capabilityContextLevel ?? ContextLevel::System;
+            if ($requirement->key() === null && $definition === null) {
+                $definition = $this->resolveDefinitionClass($requirement->definitionClass);
+                // A class-string requirement carries no options of its own: what
+                // it holds is the declaration-level scope the kernel stamps on it.
+                // The definition is more specific, so its options win.
+                $options = array_replace($options, $definition->capabilityOptions());
+            }
+
+            $capability = $requirement->key() ?? $definition?->capabilityReference()->key;
+
+            if ($capability === null) {
+                throw $this->unresolvableRequirement();
+            }
+
+            // An unknown level, given here or inherited from the class-wide
+            // context, is denied: checking at SYSTEM instead would grant the
+            // route to whoever holds the capability site-wide.
+            if (isset($options['contextlevel'])) {
+                $contextlevel = ContextLevel::fromString((string) $options['contextlevel'])
+                    ?? throw $this->unresolvableRequirement();
+            } elseif ($this->capabilityContextUnknown) {
+                throw $this->unresolvableRequirement();
+            } else {
+                $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
+            }
 
             $instanceid = isset($options['instanceid']) ? (int) $options['instanceid'] : $this->capabilityInstanceId;
 
             $this->capability()->authorize($capability, $contextlevel, $instanceid);
         }
+    }
+
+    /**
+     * Resolve a capability definition class from the container, or by
+     * constructing it when it needs no arguments.
+     *
+     * @throws MiddagAuthorizationException when the class cannot be resolved
+     */
+    private function resolveDefinitionClass(?string $class): CapabilityDefinitionInterface
+    {
+        if ($class === null || !is_a($class, CapabilityDefinitionInterface::class, true)) {
+            throw $this->unresolvableRequirement();
+        }
+
+        $instance = null;
+
+        try {
+            if ($this->container()->has($class)) {
+                $instance = $this->container()->get($class);
+            } elseif ((new ReflectionClass($class))->isInstantiable()
+                && ((new ReflectionClass($class))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0) {
+                $instance = new $class();
+            }
+        } catch (Throwable) {
+            $instance = null;
+        }
+
+        if (!$instance instanceof CapabilityDefinitionInterface) {
+            throw $this->unresolvableRequirement();
+        }
+
+        return $instance;
+    }
+
+    private function unresolvableRequirement(): MiddagAuthorizationException
+    {
+        return new MiddagAuthorizationException(LangSupport::getString('nopermissions', 'error', 'capability'));
     }
 
     /**

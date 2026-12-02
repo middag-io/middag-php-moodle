@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Database;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
+use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Database\MoodleSqlDialect;
 use moodle_database;
@@ -55,10 +56,21 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
         $this->assertTrue($this->adapter->supports(Capability::Transactions));
         $this->assertTrue($this->adapter->supports(Capability::Streaming));
         $this->assertTrue($this->adapter->supports(Capability::JsonWhere));
-        $this->assertTrue($this->adapter->supports(Capability::Upsert));
+        $this->assertFalse($this->adapter->supports(Capability::Upsert)); // family not stubbed on the mock
         $this->assertTrue($this->adapter->supports(Capability::RowLock));
         $this->assertFalse($this->adapter->supports(Capability::Returning));
         $this->assertFalse($this->adapter->supports(Capability::SchemaDiff));
+    }
+
+    #[Test]
+    public function upsertIsSupportedOnPostgresAndMysqlFamiliesOnly(): void
+    {
+        foreach (['postgres' => true, 'mysql' => true, 'mssql' => false] as $family => $expected) {
+            $db = $this->createMock(moodle_database::class);
+            $db->method('get_dbfamily')->willReturn($family);
+
+            $this->assertSame($expected, (new MoodleConnectionAdapter($db))->supports(Capability::Upsert), $family);
+        }
     }
 
     #[Test]
@@ -109,11 +121,13 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     }
 
     #[Test]
-    public function fetchAllConvertsAndReindexesRows(): void
+    public function fetchAllKeepsRowsThatShareTheFirstColumn(): void
     {
-        $this->db->method('get_records_sql')->willReturn([5 => (object) ['id' => 5], 9 => (object) ['id' => 9]]);
+        $recordset = new moodle_recordset([(object) ['k' => 1, 'v' => 'a'], (object) ['k' => 1, 'v' => 'b']]);
+        $this->db->method('get_recordset_sql')->willReturn($recordset);
 
-        $this->assertSame([['id' => 5], ['id' => 9]], $this->adapter->fetchAll('SELECT ...'));
+        $this->assertSame([['k' => 1, 'v' => 'a'], ['k' => 1, 'v' => 'b']], $this->adapter->fetchAll('SELECT ...'));
+        $this->assertTrue($recordset->closed);
     }
 
     #[Test]
@@ -159,6 +173,16 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
         $this->db->expects($this->once())->method('update_record')->with('items', $this->isInstanceOf(stdClass::class));
 
         $this->adapter->update('{items}', ['id' => 1, 'name' => 'x']);
+    }
+
+    #[Test]
+    public function deleteRefusesEmptyConditions(): void
+    {
+        $this->db->expects($this->never())->method('delete_records');
+
+        $this->expectException(MiddagPersistenceException::class);
+
+        $this->adapter->delete('{items}', []);
     }
 
     #[Test]

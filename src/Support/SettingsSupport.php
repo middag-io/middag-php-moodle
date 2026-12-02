@@ -32,7 +32,7 @@ use ReflectionEnum;
  * Usage:
  *   settings_support::get(core_config::debugmode)          // read
  *   settings_support::set(core_config::debugmode, '2')     // write
- *   settings_support::get(ecommerce_config::sendfromwoo)   // cross-extension
+ *   settings_support::get(shop_config::sendnotice)   // cross-extension
  *
  * @api
  */

@@ -21,10 +21,10 @@ use Throwable;
 /**
  * OSS boot seam for the DI container.
  *
- * The full premium container wiring (synthetic services, persistence-scope
- * stacks, signal/hook registration) lives in a non-OSS MIDDAG product layer,
+ * The full container wiring (synthetic services, persistence-scope
+ * stacks, signal/hook registration) lives in a downstream non-OSS package,
  * outside this OSS adapter. This adapter ships only the OSS boot entry the
- * {@see Kernel} calls; the product composition registers the real builder via
+ * {@see Kernel} calls; the downstream composition registers the real builder via
  * {@see self::setBuilder()} (e.g. the host plugin wires its own factory's
  * getInstance() during its bootstrap). Keeping the seam here lets the Apache
  * adapter remain free of any non-OSS MIDDAG dependency while still exposing a

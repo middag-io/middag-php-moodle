@@ -41,6 +41,12 @@ if (!class_exists('dml_exception', false)) {
     eval('class dml_exception extends \moodle_exception {}');
 }
 
+// Thrown by Moodle when a MUST_EXIST lookup finds no row, e.g. the context of
+// a course, module or category that does not exist.
+if (!class_exists('dml_missing_record_exception', false)) {
+    eval('class dml_missing_record_exception extends \dml_exception {}');
+}
+
 // --- Course functions (CourseSupport) ---
 // get_course() returns $GLOBALS['__middag_test_course'] (default false), or
 // throws a caller-supplied Throwable placed in $GLOBALS['__middag_test_get_course_throw']

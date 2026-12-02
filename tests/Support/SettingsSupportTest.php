@@ -23,14 +23,14 @@ enum core_config: string
     case DebugMode = 'debugmode';
 }
 
-enum ecommerce_config: string
+enum shop_config: string
 {
-    case SendFromWoo = 'sendfromwoo';
+    case SendNotice = 'sendnotice';
 }
 
-enum EcommerceConfig: string
+enum ShopConfig: string
 {
-    case SendFromWoo = 'sendfromwoo';
+    case SendNotice = 'sendnotice';
 }
 
 enum FrameworkConfig: string
@@ -70,17 +70,17 @@ final class SettingsSupportTest extends TestCase
     #[Test]
     public function testGetResolvesCrossExtensionSlug(): void
     {
-        $GLOBALS['__middag_test_config']['mdglib_ecommerce_sendfromwoo'] = '1';
+        $GLOBALS['__middag_test_config']['mdglib_shop_sendnotice'] = '1';
 
-        self::assertSame('1', SettingsSupport::get(ecommerce_config::SendFromWoo));
+        self::assertSame('1', SettingsSupport::get(shop_config::SendNotice));
     }
 
     #[Test]
     public function testGetNormalisesPascalCaseEnumToSnakeCaseSlug(): void
     {
-        $GLOBALS['__middag_test_config']['mdglib_ecommerce_sendfromwoo'] = '1';
+        $GLOBALS['__middag_test_config']['mdglib_shop_sendnotice'] = '1';
 
-        self::assertSame('1', SettingsSupport::get(EcommerceConfig::SendFromWoo));
+        self::assertSame('1', SettingsSupport::get(ShopConfig::SendNotice));
     }
 
     #[Test]

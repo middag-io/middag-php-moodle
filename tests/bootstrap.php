@@ -82,6 +82,7 @@ if (!function_exists('unset_config')) {
 if (!function_exists('get_plugins_with_function')) {
     function get_plugins_with_function(string $function, string $file = 'lib.php', bool $include = true): array
     {
+        $GLOBALS['__middag_test_plugin_function_requests'][] = [$function, $file];
         $registry = $GLOBALS['__middag_test_plugin_functions'] ?? [];
 
         return $registry[$function] ?? [];
@@ -196,13 +197,6 @@ if (!class_exists('core\component', false)) {
     eval('namespace core; class component { public static function get_component_directory($component) { return $GLOBALS["__middag_test_component_dir"] ?? null; } public static function get_plugin_types() { return $GLOBALS["__middag_test_plugin_types"] ?? []; } public static function get_plugin_list($type) { return $GLOBALS["__middag_test_plugin_list"][$type] ?? []; } }');
 }
 
-// Stub: core\hook\described_hook — interface implemented by Hook\AbstractExtendExtensions.
-// moodle-stubs provide it for PHPStan only; not autoloadable at runtime. Signature
-// mirrors the stub (static snake_case accessors).
-if (!interface_exists('core\hook\described_hook', false)) {
-    eval('namespace core\hook; interface described_hook { public static function get_hook_description(): string; public static function get_hook_tags(): array; }');
-}
-
 // Stub: core_table\sql_table — parent of Table\UsersTable. Real class extends
 // flexible_table; the adapter only calls parent::__construct($uniqueid), so the
 // stand-in exposes that single constructor.
@@ -302,6 +296,11 @@ if (!class_exists('moodle_exception', false)) {
     // Exception's 3-arg ArgumentCountError.
     eval('class moodle_exception extends \Exception { public function __construct($errorcode = "", $module = "", $link = "", $a = null, $debuginfo = null, $previous = null) { parent::__construct((string) $errorcode, 0, $previous instanceof \Throwable ? $previous : null); } }');
 }
+// Stub: Moodle's webservice class (webservice/lib.php). Token authentication is
+// driven per test through webservice::$handler; with none set it refuses.
+if (!class_exists('webservice', false)) {
+    eval('class webservice { public static ?\Closure $handler = null; public function authenticate_user($token) { if (self::$handler === null) { throw new \moodle_exception("invalidtoken"); } return (self::$handler)($token); } }');
+}
 if (!class_exists('core\exception\coding_exception', false)) {
     eval('namespace core\exception; class coding_exception extends \moodle_exception {}');
 }
@@ -329,6 +328,7 @@ if (!class_exists('moodle_recordset', false)) {
 // mirror moodle-stubs.
 if (!class_exists('moodle_database', false)) {
     eval('class moodle_database {
+        public function get_dbfamily() { return "mysql"; }
         public function count_records($table, ?array $conditions = null) { return 0; }
         public function get_indexes($table) { return []; }
         public function count_records_sql($sql, ?array $params = null) { return 0; }
@@ -384,6 +384,14 @@ if (!interface_exists('core_privacy\local\request\plugin\provider', false)) {
 // Stub: core\exception\moodle_exception (namespaced sibling of the global one).
 if (!class_exists('core\exception\moodle_exception', false)) {
     eval('namespace core\exception; class moodle_exception extends \moodle_exception {}');
+}
+
+// Stub: core\exception access refusals (moodle_exception subclasses).
+if (!class_exists('core\exception\required_capability_exception', false)) {
+    eval('namespace core\exception; class required_capability_exception extends moodle_exception {}');
+}
+if (!class_exists('core\exception\require_login_exception', false)) {
+    eval('namespace core\exception; class require_login_exception extends moodle_exception {}');
 }
 
 // Stub: has_capability() — controlled via $GLOBALS['__middag_test_has_capability']

@@ -194,7 +194,7 @@ final class SqlGeneratorCoverageTest extends TestCase
 
     /**
      * The verbatim operator is gone from the enum, so this compiler has no arm for it
-     * and the match stays exhaustive (core#132).
+     * and the match stays exhaustive.
      *
      * Asserted as an ABSENCE because that is the only thing left to assert: a test
      * calling `compileCondition(..., Operator::Raw, ...)` would not compile.

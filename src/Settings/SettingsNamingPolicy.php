@@ -44,7 +44,7 @@ final readonly class SettingsNamingPolicy
      * unchanged.
      *
      * @param string $name      the raw setting name declared in the typed DSL
-     * @param string $extension the extension slug (e.g. "core", "ecommerce")
+     * @param string $extension the extension slug (e.g. "core", "shop")
      */
     public function configKey(string $name, string $extension): string
     {

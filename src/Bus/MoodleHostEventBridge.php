@@ -25,9 +25,8 @@ use Middag\Framework\Kernel\Contract\HostEventBridgeInterface;
  * in-process. The host wiring boundary binds this class to the interface, so
  * governed listeners depend only on the framework contract.
  *
- * This is the basic host eventing seam — distinct from the premium signal layer
- * (the SignalDispatcher/hook-bridge/outbox stack in the non-OSS MIDDAG layer),
- * which maps typed Moodle core events onto MIDDAG signals.
+ * This is the basic host eventing seam — distinct from any richer signal layer
+ * a downstream (non-OSS) package builds on top of it, which maps typed Moodle core events onto MIDDAG signals.
  *
  * Public surface: the consumer's composition root registers this concrete for the
  * framework `HostEventBridgeInterface`. It carried no stability tag at all until

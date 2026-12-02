@@ -87,7 +87,7 @@ if (!function_exists('get_admin')) {
 if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
         public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; }
-        public static function set_user($user) { $GLOBALS["__middag_test_session_user"] = $user; }
+        public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
     }');
 }
 
@@ -130,7 +130,7 @@ if (!function_exists('admin_get_root')) {
 foreach (['course', 'module', 'coursecat', 'user', 'block'] as $middagContextType) {
     if (!class_exists('core\context\\' . $middagContextType, false)) {
         eval('namespace core\context; class ' . $middagContextType . ' extends \core\context {
-            public static function instance($id = 0, $strictness = \MUST_EXIST) { if (!empty($GLOBALS["__middag_test_throw_context_instance"])) { throw new \moodle_exception("invalidcontext"); } if (in_array((int) $id, $GLOBALS["__middag_test_context_course_throw_ids"] ?? [], true)) { throw new \moodle_exception("invalidcontext"); } return new self((int) $id); }
+            public static function instance($id = 0, $strictness = \MUST_EXIST) { if (!empty($GLOBALS["__middag_test_throw_context_instance"])) { throw new \moodle_exception("invalidcontext"); } if (in_array((int) $id, $GLOBALS["__middag_test_context_course_throw_ids"] ?? [], true)) { throw new \moodle_exception("invalidcontext"); } if (in_array((int) $id, $GLOBALS["__middag_test_context_missing_ids"] ?? [], true)) { throw new \dml_missing_record_exception("invalidrecord"); } return new self((int) $id); }
         }');
     }
 }
