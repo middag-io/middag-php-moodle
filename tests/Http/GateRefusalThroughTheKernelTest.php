@@ -198,7 +198,7 @@ final class GateRefusalThroughTheKernelTest extends TestCase
 final class CapabilityRequiredController extends AbstractController
 {
     #[Auth(capabilities: ['moodle/site:config'])]
-    public function show(): Response
+    public function show(): JsonResponse
     {
         return new JsonResponse(['ok' => true]);
     }
@@ -210,7 +210,7 @@ final class CapabilityRequiredController extends AbstractController
 final class LoginRequiredApiController extends AbstractApiController
 {
     #[Auth]
-    public function show(): Response
+    public function show(): JsonResponse
     {
         return new JsonResponse(['ok' => true]);
     }
@@ -221,7 +221,7 @@ final class LoginRequiredApiController extends AbstractApiController
  */
 final class PublicApiController extends AbstractApiController
 {
-    public function receive(): Response
+    public function receive(): JsonResponse
     {
         return new JsonResponse(['received' => true]);
     }
