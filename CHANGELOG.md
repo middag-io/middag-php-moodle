@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0-rc.6](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.5...v2.0.0-rc.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* answer an API controller's refusals as JSON whatever the caller accepts, and show the gate's refusals with Moodle strings that keep its message in the debug info ([39afe4e](https://github.com/middag-io/middag-php-moodle/commit/39afe4e73ba08032bdc558b45ac1870c3ec8e4de))
+* answer the gate's own refusals as Moodle refusals, and check CSRF on a public API route for a logged-in session ([3b9982c](https://github.com/middag-io/middag-php-moodle/commit/3b9982c1339693de1177df40483837459650cac6))
+
 ## [2.0.0-rc.5](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.4...v2.0.0-rc.5) (2026-12-02)
 
 
