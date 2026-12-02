@@ -130,7 +130,8 @@ What applies in this repository:
   [Conventional Commits](https://www.conventionalcommits.org/). There are no
   manual tags.
 - **The `1.x` line** was pre-stable and is unsupported; the move to `2.0.0`
-  is a clean cut.
+  is a clean cut. There is no supported upgrade path from `1.x` or from the
+  release candidates. [`UPGRADING.md`](UPGRADING.md) starts at `2.0.0`.
 - **From `2.0.0`:** the open-source `middag-php-*` libraries
   (`ui`, `framework`, `moodle`, `wordpress` and the `demo-standalone` example)
   share only the MAJOR version. The MINOR is per library, and so is the PATCH:
