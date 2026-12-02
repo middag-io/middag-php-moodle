@@ -282,6 +282,24 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testContextThatIsNeitherANameNorALevelIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        // Moodle's CONTEXT_COURSE constant (50) is not a context name nor a
+        // ContextLevel: only null means the system context.
+        $controller->setRequireCapabilities(['cap/y'], 50, 5);
+
+        try {
+            $controller->callCheckCapabilities();
+            self::fail('A context given as an integer was checked at system level.');
+        } catch (MiddagAuthorizationException) {
+            self::assertSame([], $cap->authorized);
+        }
+    }
+
+    #[Test]
     public function testSetRequireCapabilitiesStoresNullWhenContextIsOmitted(): void
     {
         $cap = $this->makeCapability();
