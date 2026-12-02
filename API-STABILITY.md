@@ -284,6 +284,8 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 ### Http
 
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
+- `Middag\Moodle\Http\Controller\AbstractApiController`
+- `Middag\Moodle\Http\Controller\AbstractController`
 - `Middag\Moodle\Http\Contract\RouterInterface`
 - `Middag\Moodle\Http\Routing\PluginAwareUrlGenerator`
 
@@ -320,6 +322,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 ### Runtime
 
 - `Middag\Moodle\Runtime\ContainerFactory`
+- `Middag\Moodle\Runtime\Facade\AbstractFacade`
 - `Middag\Moodle\Runtime\Kernel`
 - `Middag\Moodle\Runtime\Loader\FacadeLoader`
 - `Middag\Moodle\Runtime\Loader\MoodleHookfileLoader`
@@ -329,11 +332,14 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 ### Security
 
 - `Middag\Moodle\Security\Attribute\Sesskey`
+- `Middag\Moodle\Security\Authentication`
+- `Middag\Moodle\Security\Authorizer`
 - `Middag\Moodle\Security\Contract\AuthenticationInterface`
 - `Middag\Moodle\Security\Contract\AuthorizerInterface`
 - `Middag\Moodle\Security\Contract\CapabilityInterface`
 - `Middag\Moodle\Security\Enum\CapabilityRisk`
 - `Middag\Moodle\Security\Enum\CapabilityType`
+- `Middag\Moodle\Security\MoodleCapabilityChecker`
 - `Middag\Moodle\Security\ValueObject\Capability`
 - `Middag\Moodle\Security\ValueObject\Sesskey`
 

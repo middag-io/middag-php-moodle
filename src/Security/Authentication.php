@@ -22,9 +22,9 @@ use Middag\Moodle\Support\SessionSupport;
  *
  * Delegates session and login checks to Moodle via the boundary support layer.
  *
- * @internal
+ * @api
  */
-class Authentication implements AuthenticationInterface
+final class Authentication implements AuthenticationInterface
 {
     public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
     {

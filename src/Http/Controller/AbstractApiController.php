@@ -25,9 +25,12 @@ use webservice;
  *
  * Forces JSON responses for all endpoints.
  * Standardizes the response envelope: { success: bool, data: mixed, message: string }.
- * Handles API authentication (wstoken or session fallback) automatically in pre_handle().
+ * Handles API authentication (web service token or session fallback)
+ * automatically in preHandle(). The token and CSRF gates are final; a consumer
+ * declares the external services whose tokens it accepts in
+ * {@see self::acceptedTokenServices()}.
  *
- * @internal
+ * @api
  */
 abstract class AbstractApiController extends AbstractController
 {
@@ -107,7 +110,7 @@ abstract class AbstractApiController extends AbstractController
      * - Requests authenticated by wstoken: no session cookie is involved, so
      *   there is nothing for a third-party page to ride.
      */
-    protected function verifyCsrf(): void
+    final protected function verifyCsrf(): void
     {
         if (!$this->requiresAuthentication() || $this->authenticatedByToken) {
             return;
@@ -137,7 +140,7 @@ abstract class AbstractApiController extends AbstractController
      *
      * CSRF is not checked here: see preHandle() / verifyCsrf().
      */
-    protected function requireLogin(): void
+    final protected function requireLogin(): void
     {
         if ($this->requireLogin) {
             if (!$this->authentication()->isLoggedIn() || $this->authentication()->isGuest()) {
@@ -186,7 +189,7 @@ abstract class AbstractApiController extends AbstractController
     /**
      * Resolve token from query param or Authorization header.
      */
-    protected function resolveApiToken(): ?string
+    final protected function resolveApiToken(): ?string
     {
         $query_token = $this->request->query->get('wstoken');
         if ($query_token !== null && $query_token !== '') {
@@ -199,7 +202,7 @@ abstract class AbstractApiController extends AbstractController
     /**
      * Extract token from Authorization header.
      */
-    protected function extractBearerToken(): ?string
+    final protected function extractBearerToken(): ?string
     {
         $header = $this->request->headers->get('Authorization', '');
 
@@ -234,7 +237,7 @@ abstract class AbstractApiController extends AbstractController
      *
      * @throws MiddagAuthenticationException if Moodle does not accept the token
      */
-    protected function authenticateViaWstoken(string $token): void
+    final protected function authenticateViaWstoken(string $token): void
     {
         // A token is only a credential on an entry point that runs without
         // Moodle cookies. On the browser session, accepting it would switch

@@ -59,7 +59,12 @@ use Throwable;
  * - Form handling.
  * - Response helpers (HTML, JSON, Redirects).
  *
- * @internal
+ * Login, CSRF and capability checks run in {@see self::preHandle()} before the
+ * action. The CSRF helpers and the capability check are final; a subclass
+ * that overrides {@see self::verifyCsrf()} or {@see self::requireLogin()}
+ * takes over that gate.
+ *
+ * @api
  *
  * @see MoodleControllerInterface
  */
@@ -482,7 +487,7 @@ abstract class AbstractController implements MoodleControllerInterface
      * party, so that is the condition. Guests count: a guest session is still a
      * session the browser attaches automatically.
      */
-    protected function csrfProtectsCurrentCaller(): bool
+    final protected function csrfProtectsCurrentCaller(): bool
     {
         return $this->authentication()->isLoggedIn();
     }
@@ -500,7 +505,7 @@ abstract class AbstractController implements MoodleControllerInterface
      * Moodle's own `require_sesskey()` reads (3) alone, via `required_param()`,
      * which is why a header or a JSON body never reached it.
      */
-    protected function csrfTokenFromRequest(): ?string
+    final protected function csrfTokenFromRequest(): ?string
     {
         if (!$this->request instanceof Request) {
             return null;
@@ -538,7 +543,7 @@ abstract class AbstractController implements MoodleControllerInterface
      *
      * @throws MiddagAuthorizationException
      */
-    protected function checkCapabilities(): void
+    final protected function checkCapabilities(): void
     {
         if ($this->capabilityRequirements !== []) {
             $this->checkCapabilityRequirements();

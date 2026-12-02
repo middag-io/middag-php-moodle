@@ -20,12 +20,12 @@ use Middag\Moodle\Runtime\Kernel;
 use RuntimeException;
 
 /**
- * Base Facade class (Laravel-like, adapted for Moodle + Kernel container).
+ * Base class of a facade (Laravel-like, over the kernel container).
  *
- * Acts as the internal proxy layer that resolves instances from the Kernel container.
- * External extensions must rely on the public SDK facades instead of this base.
+ * A facade extends it and names the container service it proxies; static
+ * calls on the facade resolve that service from the kernel container.
  *
- * @internal
+ * @api
  *
  * @see FacadeInterface
  */

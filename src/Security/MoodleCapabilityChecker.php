@@ -26,9 +26,9 @@ use Middag\Moodle\Support\ContextSupport;
  * Delegates permission checks to Moodle via the boundary support layer.
  * Converts the typed `ContextLevel` enum to Moodle's native context objects.
  *
- * @internal
+ * @api
  */
-class MoodleCapabilityChecker implements CapabilityInterface
+final class MoodleCapabilityChecker implements CapabilityInterface
 {
     public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
     {
