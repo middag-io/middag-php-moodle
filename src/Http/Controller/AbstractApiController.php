@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Controller;
 
+use core\session\manager;
 use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Moodle\Support\LangSupport;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -238,7 +239,7 @@ abstract class AbstractApiController extends AbstractController
         // A token is only a credential on an entry point that runs without
         // Moodle cookies. On the browser session, accepting it would switch
         // that session to the token owner.
-        if (!self::runsWithoutMoodleCookies()) {
+        if (!$this->runsWithoutMoodleCookies()) {
             throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
         }
 
@@ -297,26 +298,6 @@ abstract class AbstractApiController extends AbstractController
     protected function acceptedTokenServices(): array
     {
         return [];
-    }
-
-    /**
-     * True when the entry point declared NO_MOODLE_COOKIES as true before
-     * Moodle's setup, as Moodle's own web service servers do.
-     */
-    private static function runsWithoutMoodleCookies(): bool
-    {
-        return (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false) === true;
-    }
-
-    /**
-     * Switch the session back to the user the request started with.
-     *
-     * Without a user object to go back to, the session falls to an anonymous
-     * user (id 0), never to the token owner.
-     */
-    private function restoreSessionUser(mixed $previous): void
-    {
-        \core\session\manager::set_user(is_object($previous) ? $previous : (object) ['id' => 0]);
     }
 
     /**
@@ -408,6 +389,26 @@ abstract class AbstractApiController extends AbstractController
     protected function forbidden(string $message = 'Access denied'): JsonResponse
     {
         return $this->errorResponse($message, Response::HTTP_FORBIDDEN);
+    }
+
+    /**
+     * True when the entry point declared NO_MOODLE_COOKIES as true before
+     * Moodle's setup, as Moodle's own web service servers do.
+     */
+    private function runsWithoutMoodleCookies(): bool
+    {
+        return (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false) === true;
+    }
+
+    /**
+     * Switch the session back to the user the request started with.
+     *
+     * Without a user object to go back to, the session falls to an anonymous
+     * user (id 0), never to the token owner.
+     */
+    private function restoreSessionUser(mixed $previous): void
+    {
+        manager::set_user(is_object($previous) ? $previous : (object) ['id' => 0]);
     }
 
     /**

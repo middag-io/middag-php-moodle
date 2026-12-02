@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Controller;
 
+use core\session\manager;
 use Exception;
 use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Moodle\Http\Controller\AbstractApiController;
@@ -83,7 +84,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[DataProvider('moodleRefusals')]
     public function tokenIsRefusedWhenMoodleRefusesIt(string $reason): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         webservice::$handler = static function (string $token) use ($reason): never {
             throw new moodle_exception($reason);
@@ -102,7 +103,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[DataProvider('moodleRefusals')]
     public function refusedTokenRestoresTheUserMoodleSwitchedToBeforeRefusing(string $reason): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         // Moodle's authenticate_user() switches the session to the token owner
         // before most of its checks, so a refusal leaves the owner logged in
@@ -111,7 +112,7 @@ final class WstokenAuthenticationTest extends TestCase
         $GLOBALS['USER'] = $previous;
 
         webservice::$handler = static function (string $token) use ($reason): never {
-            \core\session\manager::set_user((object) ['id' => 42]);
+            manager::set_user((object) ['id' => 42]);
 
             throw new moodle_exception($reason);
         };
@@ -153,7 +154,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function unexpectedFailureOfMoodleAuthenticationDeniesTheToken(): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         webservice::$handler = static function (string $token): never {
             throw new Exception('database down');
@@ -166,7 +167,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function tokenAcceptedByMoodleAuthenticatesTheRequest(): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         $user = new stdClass();
         $user->id = 42;
@@ -188,7 +189,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function unknownTokenIsDenied(): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         webservice::$handler = static function (string $token): never {
             throw new moodle_exception('invalidtoken');
@@ -223,14 +224,14 @@ final class WstokenAuthenticationTest extends TestCase
     #[DataProvider('undeclaredServices')]
     public function tokenOfAServiceTheConsumerDidNotDeclareIsRefused(mixed $shortname): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         $previous = (object) ['id' => 3];
         $GLOBALS['USER'] = $previous;
 
         webservice::$handler = static function (string $token) use ($shortname): array {
             $owner = (object) ['id' => 42];
-            \core\session\manager::set_user($owner);
+            manager::set_user($owner);
 
             return ['user' => $owner, 'token' => new stdClass(), 'service' => (object) ['shortname' => $shortname]];
         };
@@ -260,7 +261,7 @@ final class WstokenAuthenticationTest extends TestCase
     #[Test]
     public function noTokenIsAcceptedWhenTheConsumerDeclaresNoService(): void
     {
-        self::cookieless();
+        $this->cookieless();
 
         $called = false;
         webservice::$handler = static function (string $token) use (&$called): array {
@@ -287,7 +288,7 @@ final class WstokenAuthenticationTest extends TestCase
     /**
      * Run the test as a web service entry point does: without Moodle cookies.
      */
-    private static function cookieless(): void
+    private function cookieless(): void
     {
         if (!defined('NO_MOODLE_COOKIES')) {
             define('NO_MOODLE_COOKIES', true);

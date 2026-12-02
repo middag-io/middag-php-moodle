@@ -114,9 +114,6 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected int $capabilityInstanceId = 0;
 
-    /** True when the class-wide context was given as a name that is no context level. */
-    private bool $capabilityContextUnknown = false;
-
     /** @var list<CapabilityRequirement> Rich requirements from #[Auth], resolved per-requirement */
     protected array $capabilityRequirements = [];
 
@@ -142,6 +139,9 @@ abstract class AbstractController implements MoodleControllerInterface
     protected array $pageNavbar = [];
 
     protected string $adminSection = '';
+
+    /** True when the class-wide context was given as a name that is no context level. */
+    private bool $capabilityContextUnknown = false;
 
     // =========================================================================
     // Container & Request
