@@ -125,7 +125,7 @@ final class ThirdPartyFacadeResolutionTest extends TestCase
         $factory->setStaticPropertyValue('builder', null);
         $factory->setStaticPropertyValue('resetCallbacks', []);
 
-        (new ReflectionClass(Kernel::class))->setStaticPropertyValue('failedExtensions', []);
+        (new ReflectionClass(Kernel::class))->setStaticPropertyValue('failedModules', []);
 
         HostContext::reset();
         InertiaManager::flush();

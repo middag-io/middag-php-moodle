@@ -18,6 +18,7 @@ use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\MoodleHttpKernel;
 use Middag\Moodle\Runtime\ContainerFactory;
+use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Moodle\Runtime\Kernel;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -126,13 +127,13 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
 
     #[Test]
-    public function registerFailedExtensionRecordsMetadataUnderTheSlug(): void
+    public function registerFailedModuleRecordsMetadataUnderTheSlug(): void
     {
         $exception = new RuntimeException('boom');
 
-        Kernel::registerFailedExtension('local_broken', $exception, 'THIRD_PARTY');
+        Kernel::registerFailedModule('local_broken', $exception, 'THIRD_PARTY');
 
-        $registry = Kernel::failedExtensions();
+        $registry = Kernel::failedModules();
 
         self::assertArrayHasKey('local_broken', $registry);
         self::assertSame($exception, $registry['local_broken']['exception']);
@@ -158,6 +159,12 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
     // setInternalContainer + container()                                    //
     // --------------------------------------------------------------------- //
+
+    #[Test]
+    public function theKernelIsTheFailedModuleRegistry(): void
+    {
+        self::assertTrue(is_subclass_of(Kernel::class, FailedModuleRegistryInterface::class));
+    }
 
     #[Test]
     public function isBootedReportsWhetherTheKernelHasBooted(): void
@@ -427,13 +434,13 @@ final class KernelCoverageTest extends TestCase
     public function shutdownClearsTheInstanceAndTheFailedExtensionRegistry(): void
     {
         $this->injectKernel();
-        Kernel::registerFailedExtension('mod_gone', new RuntimeException('x'), 'CUSTOM');
-        self::assertNotSame([], Kernel::failedExtensions());
+        Kernel::registerFailedModule('mod_gone', new RuntimeException('x'), 'CUSTOM');
+        self::assertNotSame([], Kernel::failedModules());
 
         Kernel::shutdown();
 
         self::assertNull($this->currentInstance());
-        self::assertSame([], Kernel::failedExtensions());
+        self::assertSame([], Kernel::failedModules());
     }
 
     // --------------------------------------------------------------------- //
@@ -755,7 +762,7 @@ final class KernelCoverageTest extends TestCase
         $factory->setStaticPropertyValue('builder', null);
         $factory->setStaticPropertyValue('resetCallbacks', []);
 
-        (new ReflectionClass(Kernel::class))->setStaticPropertyValue('failedExtensions', []);
+        (new ReflectionClass(Kernel::class))->setStaticPropertyValue('failedModules', []);
 
         HostContext::reset();
         InertiaManager::flush();
