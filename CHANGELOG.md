@@ -5,23 +5,20 @@
 
 ### Features
 
-* align the kernel and the router contract with the WordPress adapter: swap(), isBooted(), register() and the HTTP kernel at [@api](https://github.com/api) ([9ee7f9e](https://github.com/middag-io/middag-php-moodle/commit/9ee7f9e3397fe748e4ed7d6adf00df50920e5925))
+* align the kernel and the router contract with the WordPress adapter: swap(), isBooted(), register() and the HTTP kernel at `@api` ([9ee7f9e](https://github.com/middag-io/middag-php-moodle/commit/9ee7f9e3397fe748e4ed7d6adf00df50920e5925))
 * give the host-facing names of the adapter neutral values and let the host name its hookfile ([0f3c41f](https://github.com/middag-io/middag-php-moodle/commit/0f3c41f67a76458d5f6e6a987f89d87ef727ff5c))
-* make the concrete [@api](https://github.com/api) classes without a subclass final ([6491272](https://github.com/middag-io/middag-php-moodle/commit/64912720b9abb15c9722f99d1b1d8478d5283184))
+* make the concrete `@api` classes without a subclass final ([6491272](https://github.com/middag-io/middag-php-moodle/commit/64912720b9abb15c9722f99d1b1d8478d5283184))
 * make the kernel the failed-module registry and name its methods for modules ([1f978a7](https://github.com/middag-io/middag-php-moodle/commit/1f978a73fc73b92e0a6bdcb1beac1556cb3a16df))
 * move the backup steps provider contract to the internal surface and say what it does ([e9cfa4f](https://github.com/middag-io/middag-php-moodle/commit/e9cfa4f1d7fd836e012a9aa0c951c0188ac0e97a))
 * move the plugin-aware URL generator to the internal surface ([4764816](https://github.com/middag-io/middag-php-moodle/commit/47648162ba681d00d68957790307f97d12d02628))
 * name the instance id parameter of the capability setter as the framework does ([b1f7ac6](https://github.com/middag-io/middag-php-moodle/commit/b1f7ac6c8b4a01b4b06c24fb738907cadc090aa8))
-* name the parameters of the [@api](https://github.com/api) methods in camelCase ([b0c7438](https://github.com/middag-io/middag-php-moodle/commit/b0c7438fc715864d3c1c16f9b4a223b0f8cecfd2))
-* promote the controller bases, the security adapters and the facade base to [@api](https://github.com/api), and make the security gates final ([4eaf00f](https://github.com/middag-io/middag-php-moodle/commit/4eaf00fcc9a2b68cf42be496d27bb88fff50a7d0))
+* name the parameters of the `@api` methods in camelCase ([b0c7438](https://github.com/middag-io/middag-php-moodle/commit/b0c7438fc715864d3c1c16f9b4a223b0f8cecfd2))
+* promote the controller bases, the security adapters and the facade base to `@api`, and make the security gates final ([4eaf00f](https://github.com/middag-io/middag-php-moodle/commit/4eaf00fcc9a2b68cf42be496d27bb88fff50a7d0))
 * rename the Moodle capability checker to MoodleCapabilityChecker ([3e7844d](https://github.com/middag-io/middag-php-moodle/commit/3e7844d27d32908a1667781fa87ad10463f01047))
-* require middag-io/framework ^2.0.0-rc.3 ([18d28ab](https://github.com/middag-io/middag-php-moodle/commit/18d28ab1c0a14c139a58b9bff93109222b184f2d))
 
 
 ### Bug Fixes
 
-* a capability definition's own scope wins over the declaration scope, and tests follow the joined #[Auth] rule ([eba8b11](https://github.com/middag-io/middag-php-moodle/commit/eba8b1154bf48138fc6378a7d54dca81881049cc))
-* a Moodle capability or login refusal in a kernel route answers 403 or 401 ([c07aa1f](https://github.com/middag-io/middag-php-moodle/commit/c07aa1fbebba23b3553312970509a387d36e1c1b))
 * accept a web service token only for the external services the consumer declares ([8a1d0cd](https://github.com/middag-io/middag-php-moodle/commit/8a1d0cdd819560adbfe2ed13f9284f00e595327d))
 * accept a web service token only on an entry point without Moodle cookies ([d3fc883](https://github.com/middag-io/middag-php-moodle/commit/d3fc8831e48a56b4b30de4c7952c095f0a39d72f))
 * answer a browser refused by Moodle with the permission page or the login redirect ([664ba95](https://github.com/middag-io/middag-php-moodle/commit/664ba954b4af5d4053f3ab808724dd614b2b47dd))
@@ -48,7 +45,6 @@
 
 ### Refactoring
 
-* read the token result and NO_MOODLE_COOKIES without types static analysis narrows away ([78fb378](https://github.com/middag-io/middag-php-moodle/commit/78fb378cd5af94287ddc8e9907d22b42d04cb0cc))
 * remove five unused internal traits ([e278f3c](https://github.com/middag-io/middag-php-moodle/commit/e278f3c6ff0d6fa02a5d19054eb1a3a19f49f392))
 * remove Hook\AbstractExtendExtensions from the public surface ([2e7dba6](https://github.com/middag-io/middag-php-moodle/commit/2e7dba6b7ae681baedd289faa686ca68987b1cbe))
 
@@ -64,6 +60,40 @@
 * state the 2.x version rule once and link the normative policy ([5f1ff15](https://github.com/middag-io/middag-php-moodle/commit/5f1ff157b0ebcc08b9a48f181726d6a2a5967f03))
 * state the extension points, the second tier of host wrappers, parameter names, the enum kinds and that scanning src/ is unsupported ([3567808](https://github.com/middag-io/middag-php-moodle/commit/3567808229df34ea8ede3d5bd7846ad8a4339b30))
 * state the shared-MAJOR rule alone in the agent guide and name the proprietary core ([0608630](https://github.com/middag-io/middag-php-moodle/commit/06086301025056ba35aaa4146469e326b5e27da4))
+
+### Consumer impact
+
+**Requirements**
+- Requires `middag-io/framework` `^2.0.0-rc.4`. Capability requirements are checked in the scope the framework resolves (`CapabilityRequirement::scope()`): explicit options, then the definition, then the declaration scope, then `system`/0. A requirement whose context level and instance id come from different sources is denied with 403.
+
+**Security**
+- Page actions apply the login and capabilities their route declares before running, whatever they return. `preHandle()` is `final` on the controller base and runs once per request; route configuration moves to the new `configureRoute()` hook, which runs before the gates.
+- A capability requirement given as a definition class is resolved and authorized; one that cannot be resolved is denied. A string capability that no forwarded requirement covers is checked too.
+- The kernel refuses `#[Auth]` on a controller that does not extend the adapter's `AbstractController`, including an `#[Auth]` on a trait method aliased to the action.
+- Web service tokens go through Moodle's own token authentication, are accepted only on an entry point that defines `NO_MOODLE_COOKIES` as true, and only for the external services the consumer lists in `AbstractApiController::acceptedTokenServices()` (none by default: an API served to tokens must override it). A refused token switches the session back to the user the request started with.
+- A capability check on a context that does not exist, with an unknown context level, or with a context that resolves to no level answers 403.
+
+**Browser and HTTP answers**
+- In HTML, a capability refusal shows Moodle's permission page and a missing login redirects to the Moodle login page (return URL from Moodle). An Inertia visit that needs the login gets `409` with `X-Inertia-Location`. A logged-in caller who is refused gets `403`. JSON callers get the JSON error answers (401/403).
+- Kernel response headers replace the ones Moodle already queued (`Set-Cookie` always appends).
+- `AuthenticationInterface::requireLogin()` gains a third parameter, `bool $preventRedirect = false`; implementers must add it.
+
+**Database**
+- The connection adapter keeps every row in `fetchAll()`, refuses `delete()` with empty conditions (`MiddagPersistenceException`), speaks PostgreSQL (`LIMIT ALL OFFSET n`, `ON CONFLICT … DO UPDATE`), reports `Upsert` only on PostgreSQL and MySQL, and answers `false` for a capability it does not know. The engine probe proves this on PostgreSQL, MySQL and MariaDB.
+
+**Contract (2.0 surface)**
+- `@api`: `Http\Controller\AbstractController`, `Http\Controller\AbstractApiController`, `Security\Authentication`, `Security\Authorizer`, `Security\MoodleCapabilityChecker`, `Runtime\Facade\AbstractFacade` and `Http\MoodleHttpKernel`.
+- `Security\Capability` is renamed `Security\MoodleCapabilityChecker`, without an alias.
+- `final` on the concrete `@api` classes without a subclass, including `SettingsResolver`, `TaskSupport`, the security adapters and the Moodle entities. The extension points stay open: `Runtime\Kernel`, `SettingsSupport`, `NotificationSupport` and `ThemeSupport`; the other host wrappers are a second tier whose signatures may change in a minor.
+- Parameter names of `@api` methods are part of the contract and follow camelCase; the Moodle-style ids (`$userid`, `$courseid`, `$contextid`, ...) keep their names.
+- `MoodleHookfileLoader` defaults to `middaglib_hooks.php`: a host that ships `middag_hooks.php` must pass the name, or its hooks stop loading without an error.
+- Renames without aliases: `Kernel::instance()` → `Kernel::swap()`, `Kernel::registerFailedExtension()`/`failedExtensions` → `registerFailedModule()`/`failedModules`, `UpgradeHelper::normalizeExtensionTypes()` → `renameTypes()`, `FileReference::middag()` → `forHostComponent()`, the privacy tag `'middag.privacy_provider'` → `ComponentContext::PRIVACY_PROVIDER_TAG` (`'privacy.provider'`). New: `Kernel::isBooted()`, `RouterInterface::register()`.
+- Moved to `@internal`: `PluginAwareUrlGenerator`, `BackupStepsProviderInterface`. Removed: `Hook\AbstractExtendExtensions` and five unused internal traits.
+- Capability definitions declare their scope with the keys `contextlevel` (level name) and `instanceid`.
+
+**Known consumers:** the proprietary core adopts the renames, the hookfile name, the privacy tag, the scope keys and the `final` classes in its tests; the host plugin moves `preHandle()` overrides to `configureRoute()`, declares its token services and adds a cookie-less API entry point; the boilerplate registers `MoodleCapabilityChecker` and locks this release candidate.
+
+**CI:** weekly `schedule` and `workflow_dispatch` runs; the highest jobs prove Symfony 8.2 and a job holds Symfony 8.1.
 
 ## [2.0.0-rc.4](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.3...v2.0.0-rc.4) (2026-11-25)
 
