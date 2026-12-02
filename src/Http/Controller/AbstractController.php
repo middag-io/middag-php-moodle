@@ -21,6 +21,7 @@ use Exception;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
+use Middag\Framework\Http\Auth\DeclarationScope;
 use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Moodle\Config\ComponentContext;
@@ -1103,14 +1104,22 @@ abstract class AbstractController implements MoodleControllerInterface
     }
 
     /**
-     * Authorize each rich requirement under its own context.
+     * Authorize each rich requirement under the scope it resolves to.
      *
-     * Context level and instance ID come from the requirement's `options`
-     * (`contextlevel`/`instanceid`), falling back to the class-wide values set
-     * by {@see self::setRequireCapabilities()} and finally to SYSTEM. A requirement
-     * given as a definition class is resolved first (container, then a
-     * constructor without arguments); one that cannot be resolved is denied,
-     * never skipped.
+     * The framework resolves the scope as one pair, level and instance id,
+     * from the highest source that sets a level: the requirement's options,
+     * then its definition's options, then the scope of the #[Auth] declaration
+     * that brought it, then system/0 ({@see CapabilityRequirement::scope()}).
+     * A pair from mixed sources, or a level that is not a Moodle context level,
+     * is denied. A requirement given as a definition class is built first
+     * (container, then a constructor without arguments); one that cannot be
+     * built is denied, never skipped.
+     *
+     * A requirement that did not come through the kernel's join (no
+     * declaration scope) and states no scope of its own takes the class-wide
+     * context set by {@see self::setRequireCapabilities()}, which stands for
+     * its declaration. One that came through the join never does: the
+     * class-wide context is the nearest declaration's, not its own.
      *
      * @throws MiddagAuthorizationException
      */
@@ -1118,14 +1127,9 @@ abstract class AbstractController implements MoodleControllerInterface
     {
         foreach ($this->capabilityRequirements as $requirement) {
             $definition = $requirement->definition;
-            $options = $requirement->options;
 
             if ($requirement->key() === null && $definition === null) {
                 $definition = $this->resolveDefinitionClass($requirement->definitionClass);
-                // A class-string requirement carries no options of its own: what
-                // it holds is the declaration-level scope the kernel stamps on it.
-                // The definition is more specific, so its options win.
-                $options = array_replace($options, $definition->capabilityOptions());
             }
 
             $capability = $requirement->key() ?? $definition?->capabilityReference()->key;
@@ -1134,22 +1138,36 @@ abstract class AbstractController implements MoodleControllerInterface
                 throw $this->unresolvableRequirement();
             }
 
-            // An unknown level, given here or inherited from the class-wide
-            // context, is denied: checking at SYSTEM instead would grant the
-            // route to whoever holds the capability site-wide.
-            if (isset($options['contextlevel'])) {
-                $contextlevel = ContextLevel::fromString((string) $options['contextlevel'])
-                    ?? throw $this->unresolvableRequirement();
-            } elseif ($this->capabilityContextUnknown) {
-                throw $this->unresolvableRequirement();
-            } else {
-                $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
-            }
-
-            $instanceid = isset($options['instanceid']) ? (int) $options['instanceid'] : $this->capabilityInstanceId;
+            [$contextlevel, $instanceid] = $this->requirementScope($requirement, $definition);
 
             $this->capability()->authorize($capability, $contextlevel, $instanceid);
         }
+    }
+
+    /**
+     * The context level and instance id to check a requirement in.
+     *
+     * @return array{0: ContextLevel, 1: int}
+     *
+     * @throws MiddagAuthorizationException when the scope is refused or names no context level
+     */
+    private function requirementScope(CapabilityRequirement $requirement, ?CapabilityDefinitionInterface $definition): array
+    {
+        $statesScope = static fn (array $options): bool => array_key_exists('contextlevel', $options) || array_key_exists('instanceid', $options);
+
+        if (!$requirement->declarationScope() instanceof DeclarationScope
+            && !$statesScope($requirement->options)
+            && !$statesScope($definition?->capabilityOptions() ?? [])) {
+            if ($this->capabilityContextUnknown) {
+                throw $this->unresolvableRequirement();
+            }
+
+            return [$this->capabilityContextLevel ?? ContextLevel::System, $this->capabilityInstanceId];
+        }
+
+        $scope = $requirement->scope($definition) ?? throw $this->unresolvableRequirement();
+
+        return [ContextLevel::fromString($scope->context) ?? throw $this->unresolvableRequirement(), $scope->instanceId];
     }
 
     /**

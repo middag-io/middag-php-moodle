@@ -502,7 +502,7 @@ final class AbstractControllerCoverageTest extends TestCase
         $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
 
         $controller->setRequireCapabilityRequirements([
-            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course', null)),
+            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course')),
         ]);
 
         $this->expectException(MiddagAuthorizationException::class);
@@ -536,7 +536,7 @@ final class AbstractControllerCoverageTest extends TestCase
         $controller->setRequireCapabilities(['moodle/course:update', 'child/cap'], 'course', 5);
         $controller->setRequireCapabilityRequirements([
             CapabilityRequirement::from('child/cap')->withDeclarationScope(new DeclarationScope('course', 5)),
-            CapabilityRequirement::from('moodle/course:update')->withDeclarationScope(new DeclarationScope(null, null)),
+            CapabilityRequirement::from('moodle/course:update')->withDeclarationScope(new DeclarationScope()),
         ]);
 
         $controller->callCheckCapabilities();
