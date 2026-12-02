@@ -23,18 +23,15 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * When a route declares `_plugin_base` in its defaults (e.g. `/local/yourplugin/index.php`),
  * this generator temporarily overrides the RequestContext base URL before generating,
- * then restores it. Routes without `_plugin_base` use the default MIDDAG base URL.
+ * then restores it. Routes without `_plugin_base` use the host plugin's base URL.
  *
  * This allows plugins like `local_yourplugin` to have their routes generate URLs
  * under their own entry point instead of the running host plugin's default.
  *
- * Public surface for one narrow reason: {@see MoodleRouter} instantiates it
- * itself, but its constructor takes a `RouteCollection` and a `RequestContext`,
- * so a consumer that auto-discovers this package's `src/` cannot autowire it and
- * has to name the class to exclude it (e.g. registering it as a synthetic
- * service). Nothing else about it is a contract — do not extend or type-hint it.
+ * {@see MoodleRouter} builds it itself. Registering this package's `src/` by
+ * scanning is not supported, so it is not meant to be autowired.
  *
- * @api
+ * @internal
  */
 final class PluginAwareUrlGenerator extends UrlGenerator
 {
