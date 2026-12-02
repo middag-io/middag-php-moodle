@@ -114,6 +114,9 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected int $capabilityInstanceId = 0;
 
+    /** True when the class-wide context was given as a name that is no context level. */
+    private bool $capabilityContextUnknown = false;
+
     /** @var list<CapabilityRequirement> Rich requirements from #[Auth], resolved per-requirement */
     protected array $capabilityRequirements = [];
 
@@ -253,7 +256,8 @@ abstract class AbstractController implements MoodleControllerInterface
      *                                               {@see ContextLevel::fromString()} (so
      *                                               `#[Auth(context: 'course')]` reaches the check
      *                                               instead of silently degrading to SYSTEM). An
-     *                                               unknown name resolves to null → SYSTEM default.
+     *                                               unknown name denies every capability check
+     *                                               (never a SYSTEM fallback).
      */
     public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceid = 0): void
     {
@@ -263,6 +267,7 @@ abstract class AbstractController implements MoodleControllerInterface
             is_string($context) => ContextLevel::fromString($context),
             default => null,
         };
+        $this->capabilityContextUnknown = is_string($context) && !$this->capabilityContextLevel instanceof ContextLevel;
         $this->capabilityInstanceId = $instanceid;
     }
 
@@ -538,6 +543,10 @@ abstract class AbstractController implements MoodleControllerInterface
             $this->checkCapabilityRequirements();
 
             return;
+        }
+
+        if ($this->capabilityContextUnknown) {
+            throw $this->unresolvableRequirement();
         }
 
         $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
@@ -1125,9 +1134,17 @@ abstract class AbstractController implements MoodleControllerInterface
                 throw $this->unresolvableRequirement();
             }
 
-            $contextlevel = ContextLevel::fromString(
-                isset($options['contextlevel']) ? (string) $options['contextlevel'] : null,
-            ) ?? $this->capabilityContextLevel ?? ContextLevel::System;
+            // An unknown level, given here or inherited from the class-wide
+            // context, is denied: checking at SYSTEM instead would grant the
+            // route to whoever holds the capability site-wide.
+            if (isset($options['contextlevel'])) {
+                $contextlevel = ContextLevel::fromString((string) $options['contextlevel'])
+                    ?? throw $this->unresolvableRequirement();
+            } elseif ($this->capabilityContextUnknown) {
+                throw $this->unresolvableRequirement();
+            } else {
+                $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
+            }
 
             $instanceid = isset($options['instanceid']) ? (int) $options['instanceid'] : $this->capabilityInstanceId;
 
