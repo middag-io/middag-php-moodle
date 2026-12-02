@@ -681,6 +681,32 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testSetFormAfterTheKernelRanPreHandleDoesNotConfigureTheRouteAgain(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = new ConfiguringCoverageController();
+        $controller->setRequest(new Request());
+        $controller->setContainer($this->makeContainer([
+            CapabilityInterface::class => $cap,
+            AuthenticationInterface::class => $this->makeAuth(),
+        ]));
+
+        // The kernel runs preHandle() before the action.
+        $controller->preHandle();
+
+        // The action narrows the capability, then builds its form.
+        $controller->setRequireCapabilities(['cap/strict']);
+        $controller->setForm(new ControllerFormDouble());
+
+        self::assertSame(1, $controller->configured, 'configureRoute() ran again: its navbar entries would repeat.');
+
+        $cap->authorized = [];
+        $controller->callCheckCapabilities();
+
+        self::assertSame([['cap/strict', ContextLevel::System, 0]], $cap->authorized);
+    }
+
+    #[Test]
     public function testSetFormAlwaysInvokesPreHandleHook(): void
     {
         // setForm() unconditionally runs the preHandle() lifecycle hook before
@@ -2073,6 +2099,22 @@ class PreHandleCoverageController extends CoverageController
     protected function configureRoute(): void
     {
         $this->preHandleRan = true;
+    }
+}
+
+/**
+ * Configures its route in the hook and counts how often the hook runs.
+ *
+ * @internal
+ */
+class ConfiguringCoverageController extends CoverageController
+{
+    public int $configured = 0;
+
+    protected function configureRoute(): void
+    {
+        ++$this->configured;
+        $this->setRequireCapabilities(['cap/configured']);
     }
 }
 
