@@ -12,8 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http;
 
+use core\exception\moodle_exception;
 use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
+use Middag\Framework\Exception\MiddagAuthenticationException;
+use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
 use Middag\Moodle\Support\AuthSupport;
 use Middag\Moodle\Support\OutputSupport;
@@ -28,7 +31,11 @@ use Throwable;
  *
  * Moodle's access checks (`require_capability()`, `require_login()`) throw
  * `moodle_exception` subclasses that the framework kernel does not know, so
- * they would surface as a generic 500. This renderer maps them to what the
+ * they would surface as a generic 500. The adapter's own gate (the route's
+ * capabilities, the CSRF check, an API caller who is not logged in) refuses
+ * with the framework's `MiddagAuthorizationException` and
+ * `MiddagAuthenticationException`, which the kernel would answer with the
+ * generic `framework_error`. This renderer maps both families to what the
  * refusal means:
  *
  *  - a missing capability answers 403: JSON with the code `forbidden`, and a
@@ -64,7 +71,11 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
             return $this->forbidden($throwable, $request, $isJson);
         }
 
-        if ($throwable instanceof require_login_exception) {
+        if ($throwable instanceof MiddagAuthorizationException) {
+            return $this->forbidden($throwable, $request, $isJson);
+        }
+
+        if ($throwable instanceof require_login_exception || $throwable instanceof MiddagAuthenticationException) {
             // A logged-in caller refused by the login check (not enrolled, a
             // hidden course, maintenance) would gain nothing from the login
             // page: answer as a refusal.
@@ -94,12 +105,20 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
     /**
      * 403: Moodle's own error page for a browser, the wrapped renderer's 403
      * for JSON or when Moodle cannot render its page.
+     *
+     * A refusal that is not a Moodle exception (the gate's own) is shown as
+     * Moodle's permission page, so the page never prints the gate's message (a
+     * capability name, a CSRF diagnosis).
      */
     private function forbidden(Throwable $throwable, Request $request, bool $isJson): Response
     {
         if (!$isJson) {
+            $page = $throwable instanceof moodle_exception
+                ? $throwable
+                : new moodle_exception('nopermissions', 'error', '', '', null, $throwable);
+
             try {
-                return new Response(OutputSupport::exceptionPage($throwable), Response::HTTP_FORBIDDEN);
+                return new Response(OutputSupport::exceptionPage($page), Response::HTTP_FORBIDDEN);
             } catch (Throwable) {
                 // The page could not be set up: answer the generic 403 below.
             }
