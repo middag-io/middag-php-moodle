@@ -228,6 +228,9 @@ abstract class AbstractApiController extends AbstractController
      * NO_MOODLE_COOKIES as true, so it never authenticates a request that
      * runs on a browser session.
      *
+     * The token must also belong to an external service the consumer declared
+     * in {@see self::acceptedTokenServices()}; none is declared by default.
+     *
      * @throws MiddagAuthenticationException if Moodle does not accept the token
      */
     protected function authenticateViaWstoken(string $token): void
@@ -236,6 +239,14 @@ abstract class AbstractApiController extends AbstractController
         // Moodle cookies. On the browser session, accepting it would switch
         // that session to the token owner.
         if (!self::runsWithoutMoodleCookies()) {
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+        }
+
+        // Deny by default: with no external service declared, no token is a
+        // credential for this API.
+        $services = $this->acceptedTokenServices();
+
+        if ($services === []) {
             throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
         }
 
@@ -251,14 +262,41 @@ abstract class AbstractApiController extends AbstractController
                 require_once $CFG->dirroot . '/webservice/lib.php';
             }
 
-            (new webservice())->authenticate_user($token);
+            $result = (new webservice())->authenticate_user($token);
         } catch (Throwable $throwable) {
             $this->restoreSessionUser($previous);
 
             throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'), $throwable->getCode(), previous: $throwable);
         }
 
+        // A token Moodle accepts may belong to any enabled external service
+        // (the mobile app's, for one): only the services the consumer declared
+        // reach this API.
+        $service = is_array($result) ? ($result['service'] ?? null) : null;
+        $shortname = is_object($service) ? ($service->shortname ?? null) : null;
+
+        if (!is_string($shortname) || $shortname === '' || !in_array($shortname, $services, true)) {
+            $this->restoreSessionUser($previous);
+
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+        }
+
         $this->authenticatedByToken = true;
+    }
+
+    /**
+     * The shortnames of the external services whose tokens this API accepts.
+     *
+     * Deny by default: with none declared, no web service token is accepted.
+     * A consumer that exposes its API to tokens overrides this with the
+     * shortnames of its own external services (`db/services.php`). A service
+     * without a shortname can never match. The comparison is exact.
+     *
+     * @return list<string>
+     */
+    protected function acceptedTokenServices(): array
+    {
+        return [];
     }
 
     /**
