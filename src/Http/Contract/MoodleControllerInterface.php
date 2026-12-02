@@ -53,5 +53,5 @@ interface MoodleControllerInterface extends CapabilityRequirementAwareInterface,
      * @param array<int, string>       $capabilities required capability names
      * @param null|ContextLevel|string $context      Moodle context level; null means SYSTEM, a value that resolves to no level denies
      */
-    public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceid = 0): void;
+    public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceId = 0): void;
 }

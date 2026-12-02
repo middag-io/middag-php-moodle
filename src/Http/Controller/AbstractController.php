@@ -265,7 +265,7 @@ abstract class AbstractController implements MoodleControllerInterface
      *                                               null means SYSTEM: an unknown name, or any
      *                                               other value, denies every capability check.
      */
-    public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceid = 0): void
+    public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceId = 0): void
     {
         $this->capabilities = $capabilities;
         $this->capabilityContextLevel = match (true) {
@@ -274,7 +274,7 @@ abstract class AbstractController implements MoodleControllerInterface
             default => null,
         };
         $this->capabilityContextUnknown = $context !== null && !$this->capabilityContextLevel instanceof ContextLevel;
-        $this->capabilityInstanceId = $instanceid;
+        $this->capabilityInstanceId = $instanceId;
     }
 
     /**
