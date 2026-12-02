@@ -291,10 +291,10 @@ if (!function_exists('sesskey')) {
 // Stub: moodle_exception + core\exception\coding_exception hierarchy. moodle-stubs
 // declare these for PHPStan only. SqlGenerator throws coding_exception on bad input.
 if (!class_exists('moodle_exception', false)) {
-    // Mirrors Moodle's 6-arg constructor ($errorcode, $module, $link, $a,
-    // $debuginfo, $previous) so callers that pass debuginfo/previous do not hit
-    // Exception's 3-arg ArgumentCountError.
-    eval('class moodle_exception extends \Exception { public function __construct($errorcode = "", $module = "", $link = "", $a = null, $debuginfo = null, $previous = null) { parent::__construct((string) $errorcode, 0, $previous instanceof \Throwable ? $previous : null); } }');
+    // Mirrors Moodle's 5-arg constructor ($errorcode, $module, $link, $a,
+    // $debuginfo) and its public properties, so get_exception_info() can read
+    // the error code and the debug info as Moodle does.
+    eval('class moodle_exception extends \Exception { public $errorcode; public $module; public $link; public $a; public $debuginfo; public function __construct($errorcode = "", $module = "", $link = "", $a = null, $debuginfo = null) { $this->errorcode = (string) $errorcode; $this->module = (string) $module; $this->link = (string) $link; $this->a = $a; $this->debuginfo = $debuginfo; parent::__construct((string) $errorcode); } }');
 }
 // Stub: Moodle's webservice class (webservice/lib.php). Token authentication is
 // driven per test through webservice::$handler; with none set it refuses.

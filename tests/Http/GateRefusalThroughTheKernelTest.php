@@ -50,6 +50,9 @@ use Symfony\Component\Routing\RouteCollection;
 #[CoversClass(MoodleExceptionRenderer::class)]
 final class GateRefusalThroughTheKernelTest extends TestCase
 {
+    /** The sesskey the test bootstrap's sesskey() stub returns. */
+    private const string VALID_SESSKEY = 'sesskeytest';
+
     private mixed $prevSession;
 
     private mixed $prevOutput;
@@ -62,7 +65,7 @@ final class GateRefusalThroughTheKernelTest extends TestCase
         $GLOBALS['OUTPUT'] = new class {
             public function fatal_error($message, $moreinfourl, $link, $backtrace, $debuginfo = null, $errorcode = ''): string
             {
-                return '<moodle-error-page>' . $message . '</moodle-error-page>';
+                return '<moodle-error-page code="' . $errorcode . '">' . $message . '</moodle-error-page>';
             }
         };
         $GLOBALS['__middag_test_isloggedin'] = true;
@@ -74,8 +77,6 @@ final class GateRefusalThroughTheKernelTest extends TestCase
         $GLOBALS['OUTPUT'] = $this->prevOutput;
         unset(
             $GLOBALS['__middag_test_isloggedin'],
-            $GLOBALS['__middag_test_has_capability'],
-            $GLOBALS['__middag_test_sesskey_valid'],
         );
     }
 
@@ -85,7 +86,8 @@ final class GateRefusalThroughTheKernelTest extends TestCase
         $response = $this->dispatch('GET', '/capability', []);
 
         self::assertSame(403, $response->getStatusCode());
-        self::assertStringContainsString('<moodle-error-page>', (string) $response->getContent());
+        self::assertStringContainsString('<moodle-error-page code="accessdenied">', (string) $response->getContent());
+        self::assertStringNotContainsString('Missing capability', (string) $response->getContent());
     }
 
     #[Test]
@@ -100,12 +102,28 @@ final class GateRefusalThroughTheKernelTest extends TestCase
     #[Test]
     public function aWrongCsrfTokenIsForbidden(): void
     {
-        $GLOBALS['__middag_test_sesskey_valid'] = false;
-
-        $response = $this->dispatch('POST', '/capability', ['Accept' => 'application/json']);
+        $response = $this->dispatch('POST', '/csrf', ['Accept' => 'application/json'], token: 'wrong');
 
         self::assertSame(403, $response->getStatusCode());
         self::assertSame('forbidden', $this->errorCode($response));
+    }
+
+    #[Test]
+    public function aBrowserWithAWrongCsrfTokenGetsTheSesskeyPageWithoutTheGateMessage(): void
+    {
+        $response = $this->dispatch('POST', '/csrf', [], token: 'wrong');
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringContainsString('<moodle-error-page code="invalidsesskey">', (string) $response->getContent());
+        self::assertStringNotContainsString('[error/invalidsesskey]', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aValidCsrfTokenReachesTheAction(): void
+    {
+        $response = $this->dispatch('POST', '/csrf', ['Accept' => 'application/json']);
+
+        self::assertSame(200, $response->getStatusCode());
     }
 
     #[Test]
@@ -120,20 +138,35 @@ final class GateRefusalThroughTheKernelTest extends TestCase
     }
 
     #[Test]
-    public function aBrowserWhoIsNotLoggedInRefusedByTheApiGateIsSentToTheLoginPage(): void
+    public function anApiCallerAcceptingAnythingGetsUnauthenticatedAndNoReturnUrl(): void
+    {
+        // curl and most HTTP libraries send Accept: */*; a token client must
+        // get 401, never a redirect to the login page.
+        $GLOBALS['__middag_test_isloggedin'] = false;
+
+        $response = $this->dispatch('GET', '/api', ['Accept' => '*/*']);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('unauthenticated', $this->errorCode($response));
+        self::assertObjectNotHasProperty('wantsurl', $GLOBALS['SESSION']);
+    }
+
+    #[Test]
+    public function anApiCallerWithoutHeadersGetsUnauthenticated(): void
     {
         $GLOBALS['__middag_test_isloggedin'] = false;
 
-        $response = $this->dispatch('GET', '/api', ['X-Inertia' => 'true']);
+        $response = $this->dispatch('GET', '/api', []);
 
-        self::assertSame(409, $response->getStatusCode());
-        self::assertSame('https://moodle.test/login/index.php', $response->headers->get('X-Inertia-Location'));
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('unauthenticated', $this->errorCode($response));
+        self::assertObjectNotHasProperty('wantsurl', $GLOBALS['SESSION']);
     }
 
     #[Test]
     public function aLoggedInSessionPostToAPublicApiRouteWithoutTheTokenIsForbidden(): void
     {
-        $response = $this->dispatch('POST', '/public', ['Accept' => 'application/json'], token: false);
+        $response = $this->dispatch('POST', '/public', ['Accept' => 'application/json'], token: null);
 
         self::assertSame(403, $response->getStatusCode());
         self::assertSame('forbidden', $this->errorCode($response));
@@ -144,7 +177,7 @@ final class GateRefusalThroughTheKernelTest extends TestCase
     {
         $GLOBALS['__middag_test_isloggedin'] = false;
 
-        $response = $this->dispatch('POST', '/public', ['Accept' => 'application/json'], token: false);
+        $response = $this->dispatch('POST', '/public', ['Accept' => 'application/json'], token: null);
 
         self::assertSame(200, $response->getStatusCode());
     }
@@ -159,7 +192,7 @@ final class GateRefusalThroughTheKernelTest extends TestCase
     /**
      * @param array<string, string> $headers
      */
-    private function dispatch(string $method, string $path, array $headers, bool $token = true): Response
+    private function dispatch(string $method, string $path, array $headers, ?string $token = self::VALID_SESSKEY): Response
     {
         $container = new ContainerBuilder();
         $container->set(AuthenticationInterface::class, new Authentication());
@@ -167,6 +200,7 @@ final class GateRefusalThroughTheKernelTest extends TestCase
 
         $routes = new RouteCollection();
         $routes->add('capability', new Route('/capability', ['_controller' => [CapabilityRequiredController::class, 'show']]));
+        $routes->add('csrf', new Route('/csrf', ['_controller' => [CsrfProtectedController::class, 'save']]));
         $routes->add('api', new Route('/api', ['_controller' => [LoginRequiredApiController::class, 'show']]));
         $routes->add('public', new Route('/public', ['_controller' => [PublicApiController::class, 'receive']]));
 
@@ -184,8 +218,8 @@ final class GateRefusalThroughTheKernelTest extends TestCase
         foreach ($headers as $name => $value) {
             $request = $request->withHeader($name, $value);
         }
-        if ($token && $method === 'POST') {
-            $request = $request->withHeader('X-CSRF-Token', 'sesskey000');
+        if ($token !== null && $method === 'POST') {
+            $request = $request->withHeader('X-CSRF-Token', $token);
         }
 
         return (new HttpFoundationFactory())->createResponse($kernel->handle($request));
@@ -201,6 +235,18 @@ final class CapabilityRequiredController extends AbstractController
     public function show(): JsonResponse
     {
         return new JsonResponse(['ok' => true]);
+    }
+}
+
+/**
+ * @internal
+ */
+final class CsrfProtectedController extends AbstractController
+{
+    #[Auth]
+    public function save(): JsonResponse
+    {
+        return new JsonResponse(['saved' => true]);
     }
 }
 
