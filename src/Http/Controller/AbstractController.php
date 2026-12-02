@@ -565,17 +565,21 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Check if the user has the required capabilities.
      *
-     * Prefers the rich requirements (each resolved with its own context level
-     * and instance ID) when the kernel forwarded them; otherwise falls back to
-     * the string-surface flat list under the single class-wide context.
+     * Checks each rich requirement the kernel forwarded in the scope it
+     * resolves to, then every string-surface capability that no requirement
+     * covers under the single class-wide context.
      *
      * @throws MiddagAuthorizationException
      */
     final protected function checkCapabilities(): void
     {
-        if ($this->capabilityRequirements !== []) {
-            $this->checkCapabilityRequirements();
+        // Each rich requirement is checked in its own scope. A string
+        // capability that no requirement covers (one a subclass added through
+        // setRequireCapabilities()) is checked too, in the class-wide context.
+        $covered = $this->capabilityRequirements !== [] ? $this->checkCapabilityRequirements() : [];
+        $remaining = array_values(array_diff($this->capabilities, $covered));
 
+        if ($remaining === []) {
             return;
         }
 
@@ -585,7 +589,7 @@ abstract class AbstractController implements MoodleControllerInterface
 
         $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
 
-        foreach ($this->capabilities as $capability) {
+        foreach ($remaining as $capability) {
             $this->capability()->authorize($capability, $contextlevel, $this->capabilityInstanceId);
         }
     }
@@ -1154,10 +1158,14 @@ abstract class AbstractController implements MoodleControllerInterface
      * its declaration. One that came through the join never does: the
      * class-wide context is the nearest declaration's, not its own.
      *
+     * @return list<string> the capability keys the requirements checked
+     *
      * @throws MiddagAuthorizationException
      */
-    private function checkCapabilityRequirements(): void
+    private function checkCapabilityRequirements(): array
     {
+        $checked = [];
+
         foreach ($this->capabilityRequirements as $requirement) {
             $definition = $requirement->definition;
 
@@ -1174,7 +1182,10 @@ abstract class AbstractController implements MoodleControllerInterface
             [$contextlevel, $instanceid] = $this->requirementScope($requirement, $definition);
 
             $this->capability()->authorize($capability, $contextlevel, $instanceid);
+            $checked[] = $capability;
         }
+
+        return $checked;
     }
 
     /**
