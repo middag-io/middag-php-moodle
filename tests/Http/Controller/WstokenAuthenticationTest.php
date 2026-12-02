@@ -175,7 +175,7 @@ final class WstokenAuthenticationTest extends TestCase
             self::assertSame('tok', $token);
             $GLOBALS['__middag_test_session_user'] = $user;
 
-            return ['user' => $user, 'token' => new stdClass(), 'service' => new stdClass()];
+            return ['user' => $user, 'token' => new stdClass(), 'service' => (object) ['shortname' => 'local_example_api']];
         };
 
         $controller = $this->controller();
@@ -219,6 +219,71 @@ final class WstokenAuthenticationTest extends TestCase
         }
     }
 
+    #[Test]
+    #[DataProvider('undeclaredServices')]
+    public function tokenOfAServiceTheConsumerDidNotDeclareIsRefused(mixed $shortname): void
+    {
+        self::cookieless();
+
+        $previous = (object) ['id' => 3];
+        $GLOBALS['USER'] = $previous;
+
+        webservice::$handler = static function (string $token) use ($shortname): array {
+            $owner = (object) ['id' => 42];
+            \core\session\manager::set_user($owner);
+
+            return ['user' => $owner, 'token' => new stdClass(), 'service' => (object) ['shortname' => $shortname]];
+        };
+
+        try {
+            $this->controller()->exposeAuthenticateViaWstoken('tok');
+            self::fail('A token of an undeclared external service was accepted.');
+        } catch (MiddagAuthenticationException) {
+            self::assertSame($previous, $GLOBALS['__middag_test_session_user'] ?? null);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{0: mixed}>
+     */
+    public static function undeclaredServices(): iterable
+    {
+        yield 'the mobile app service' => ['moodle_mobile_app'];
+
+        yield 'a service without a shortname' => [null];
+
+        yield 'an empty shortname' => [''];
+
+        yield 'a shortname that differs only in case' => ['LOCAL_EXAMPLE_API'];
+    }
+
+    #[Test]
+    public function noTokenIsAcceptedWhenTheConsumerDeclaresNoService(): void
+    {
+        self::cookieless();
+
+        $called = false;
+        webservice::$handler = static function (string $token) use (&$called): array {
+            $called = true;
+
+            return ['user' => (object) ['id' => 42], 'token' => new stdClass(), 'service' => (object) ['shortname' => 'moodle_mobile_app']];
+        };
+
+        $controller = new class extends AbstractApiController {
+            public function exposeAuthenticateViaWstoken(string $token): void
+            {
+                $this->authenticateViaWstoken($token);
+            }
+        };
+
+        try {
+            $controller->exposeAuthenticateViaWstoken('tok');
+            self::fail('A token was accepted although the consumer declared no external service.');
+        } catch (MiddagAuthenticationException) {
+            self::assertFalse($called, 'Moodle token authentication must not run when no service is declared.');
+        }
+    }
+
     /**
      * Run the test as a web service entry point does: without Moodle cookies.
      */
@@ -235,6 +300,12 @@ final class WstokenAuthenticationTest extends TestCase
             public function exposeAuthenticateViaWstoken(string $token): void
             {
                 $this->authenticateViaWstoken($token);
+            }
+
+            /** @return list<string> */
+            protected function acceptedTokenServices(): array
+            {
+                return ['local_example_api'];
             }
 
             public function exposeAuthenticatedByToken(): bool

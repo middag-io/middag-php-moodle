@@ -290,7 +290,7 @@ final class AbstractApiControllerCoverageTest extends TestCase
             $user = (object) ['id' => 7];
             $GLOBALS['__middag_test_session_user'] = $user;
 
-            return ['user' => $user];
+            return ['user' => $user, 'token' => new stdClass(), 'service' => (object) ['shortname' => 'local_example_api']];
         };
         $controller = $this->makeController(
             $this->request([], ['wstoken' => 'tok']),
@@ -706,6 +706,12 @@ final class AbstractApiControllerCoverageTest extends TestCase
             public function exposeAuthenticateApiRequest(): void
             {
                 $this->authenticateApiRequest();
+            }
+
+            /** @return list<string> */
+            protected function acceptedTokenServices(): array
+            {
+                return ['local_example_api'];
             }
 
             public function exposeResolveApiToken(): ?string
