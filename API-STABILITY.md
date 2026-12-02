@@ -207,7 +207,9 @@ that cannot be built are denied, never skipped. A refusal is answered by
 
 This covers Moodle's own refusals and the gate's (a missing route capability, a
 wrong CSRF token, an API caller who is not logged in), which are answered the
-same way from `2.0.0-rc.6`.
+same way from `2.0.0-rc.6`. A route of an `AbstractApiController` always answers
+its refusals as JSON, whatever the caller's `Accept` header, and never records a
+return URL: an Inertia visit to an API route gets JSON 401, not 409.
 
 A consumer's own implementation of `MoodleControllerInterface` must apply the
 same gate (the kernel refuses `#[Auth]` outside the adapter base).
