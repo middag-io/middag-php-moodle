@@ -33,10 +33,10 @@ final class CacheDefinitionCoverageTest extends TestCase
 
         self::assertSame('sessions', $cache->name);
         self::assertSame(CacheMode::Application, $cache->mode);
-        self::assertTrue($cache->simple_keys);
-        self::assertFalse($cache->simple_data);
-        self::assertNull($cache->min_moodle);
-        self::assertNull($cache->max_moodle);
+        self::assertTrue($cache->simpleKeys);
+        self::assertFalse($cache->simpleData);
+        self::assertNull($cache->minMoodle);
+        self::assertNull($cache->maxMoodle);
     }
 
     #[Test]
@@ -45,18 +45,18 @@ final class CacheDefinitionCoverageTest extends TestCase
         $cache = new CacheDefinition(
             name: 'lookups',
             mode: CacheMode::Session,
-            simple_keys: false,
-            simple_data: true,
-            min_moodle: '4.0',
-            max_moodle: '5.0',
+            simpleKeys: false,
+            simpleData: true,
+            minMoodle: '4.0',
+            maxMoodle: '5.0',
         );
 
         self::assertSame('lookups', $cache->name);
         self::assertSame(CacheMode::Session, $cache->mode);
-        self::assertFalse($cache->simple_keys);
-        self::assertTrue($cache->simple_data);
-        self::assertSame('4.0', $cache->min_moodle);
-        self::assertSame('5.0', $cache->max_moodle);
+        self::assertFalse($cache->simpleKeys);
+        self::assertTrue($cache->simpleData);
+        self::assertSame('4.0', $cache->minMoodle);
+        self::assertSame('5.0', $cache->maxMoodle);
     }
 
     #[Test]
@@ -87,7 +87,7 @@ final class CacheDefinitionCoverageTest extends TestCase
     #[Test]
     public function toMoodleArrayForwardsSimpleKeysFalse(): void
     {
-        $entry = (new CacheDefinition(name: 'sessions', simple_keys: false))->toMoodleArray('local_example');
+        $entry = (new CacheDefinition(name: 'sessions', simpleKeys: false))->toMoodleArray('local_example');
 
         self::assertFalse($entry['simplekeys']);
     }
@@ -95,7 +95,7 @@ final class CacheDefinitionCoverageTest extends TestCase
     #[Test]
     public function toMoodleArrayAddsSimpleDataWhenEnabled(): void
     {
-        $entry = (new CacheDefinition(name: 'sessions', simple_data: true))->toMoodleArray('local_example');
+        $entry = (new CacheDefinition(name: 'sessions', simpleData: true))->toMoodleArray('local_example');
 
         self::assertArrayHasKey('simpledata', $entry);
         self::assertTrue($entry['simpledata']);
@@ -129,7 +129,7 @@ final class CacheDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinMoodle(): void
     {
-        $cache = new CacheDefinition(name: 'sessions', min_moodle: '4.0');
+        $cache = new CacheDefinition(name: 'sessions', minMoodle: '4.0');
 
         self::assertFalse($cache->isCompatible('3.11')); // below min → false
         self::assertTrue($cache->isCompatible('4.0'));   // equal to min → allowed
@@ -139,7 +139,7 @@ final class CacheDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMaxMoodle(): void
     {
-        $cache = new CacheDefinition(name: 'sessions', max_moodle: '4.5');
+        $cache = new CacheDefinition(name: 'sessions', maxMoodle: '4.5');
 
         self::assertFalse($cache->isCompatible('4.6')); // above max → false
         self::assertTrue($cache->isCompatible('4.5'));  // equal to max → allowed
@@ -149,7 +149,7 @@ final class CacheDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinAndMaxMoodle(): void
     {
-        $cache = new CacheDefinition(name: 'sessions', min_moodle: '4.0', max_moodle: '4.5');
+        $cache = new CacheDefinition(name: 'sessions', minMoodle: '4.0', maxMoodle: '4.5');
 
         self::assertFalse($cache->isCompatible('3.11')); // below min → false
         self::assertTrue($cache->isCompatible('4.0'));

@@ -270,14 +270,14 @@ class Kernel implements KernelInterface
      * External plugins that delegate routing to MIDDAG pass their own base URL
      * so the UrlMatcher resolves pathInfo correctly for their entry point.
      *
-     * @param null|string $base_url Override the base URL (e.g. '/local/yourplugin/index.php').
-     *                              Null uses the default MIDDAG entry point.
+     * @param null|string $baseUrl Override the base URL (e.g. '/local/yourplugin/index.php').
+     *                             Null uses the default MIDDAG entry point.
      *
      * @throws RuntimeException
      */
-    public static function handle(?string $base_url = null): void
+    public static function handle(?string $baseUrl = null): void
     {
-        self::emitResponse(self::handleReturning($base_url));
+        self::emitResponse(self::handleReturning($baseUrl));
     }
 
     /**
@@ -289,12 +289,12 @@ class Kernel implements KernelInterface
      * buffer. A caller that already holds a PSR-7 request uses
      * {@see self::handleRequest()} instead.
      *
-     * @param null|string $base_url Override the base URL (e.g. '/local/yourplugin/index.php').
-     *                              Null uses the default MIDDAG entry point.
+     * @param null|string $baseUrl Override the base URL (e.g. '/local/yourplugin/index.php').
+     *                             Null uses the default MIDDAG entry point.
      *
      * @throws RuntimeException
      */
-    public static function handleReturning(?string $base_url = null): ResponseInterface
+    public static function handleReturning(?string $baseUrl = null): ResponseInterface
     {
         self::ensureBooted();
 
@@ -304,8 +304,8 @@ class Kernel implements KernelInterface
 
         $context = self::$instance->router->getContext();
 
-        if ($base_url !== null) {
-            $context->setBaseUrl($base_url);
+        if ($baseUrl !== null) {
+            $context->setBaseUrl($baseUrl);
         }
 
         // Build the PSR-7 ServerRequest from PHP globals and hand it to the

@@ -241,13 +241,13 @@ class CompetencySupport
     /**
      * Records evidence for a user's competency.
      *
-     * @param int         $userid                the user ID
-     * @param int         $competencyid          the competency ID
-     * @param int         $action                one of ACTION_LOG, ACTION_COMPLETE, ACTION_OVERRIDE
-     * @param string      $description_key       language string key for the evidence description
-     * @param string      $description_component component owning the language string
-     * @param null|string $note                  optional free-text note
-     * @param null|int    $grade                 optional grade value (required for ACTION_OVERRIDE)
+     * @param int         $userid               the user ID
+     * @param int         $competencyid         the competency ID
+     * @param int         $action               one of ACTION_LOG, ACTION_COMPLETE, ACTION_OVERRIDE
+     * @param string      $descriptionKey       language string key for the evidence description
+     * @param string      $descriptionComponent component owning the language string
+     * @param null|string $note                 optional free-text note
+     * @param null|int    $grade                optional grade value (required for ACTION_OVERRIDE)
      *
      * @return null|int evidence ID on success, null on failure or if disabled
      */
@@ -255,8 +255,8 @@ class CompetencySupport
         int $userid,
         int $competencyid,
         int $action,
-        string $description_key,
-        string $description_component,
+        string $descriptionKey,
+        string $descriptionComponent,
         ?string $note = null,
         ?int $grade = null,
     ): ?int {
@@ -270,8 +270,8 @@ class CompetencySupport
                 $competencyid,
                 context_system::instance(),
                 $action,
-                $description_key,
-                $description_component,
+                $descriptionKey,
+                $descriptionComponent,
                 null,
                 false,
                 null,

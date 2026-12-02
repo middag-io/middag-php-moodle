@@ -44,8 +44,8 @@ final class ServiceDefinitionTest extends TestCase
         $this->assertNull($service->description);
         $this->assertTrue($service->ajax);
         $this->assertSame([], $service->services);
-        $this->assertNull($service->min_moodle);
-        $this->assertNull($service->max_moodle);
+        $this->assertNull($service->minMoodle);
+        $this->assertNull($service->maxMoodle);
         $this->assertNull($service->capabilities);
     }
 
@@ -60,8 +60,8 @@ final class ServiceDefinitionTest extends TestCase
             description: 'Does the thing',
             ajax: false,
             services: ['local_example_service'],
-            min_moodle: '4.5',
-            max_moodle: '5.0',
+            minMoodle: '4.5',
+            maxMoodle: '5.0',
             capabilities: 'local/example:dothing, local/example:view',
         );
 
@@ -70,8 +70,8 @@ final class ServiceDefinitionTest extends TestCase
         $this->assertSame('Does the thing', $service->description);
         $this->assertFalse($service->ajax);
         $this->assertSame(['local_example_service'], $service->services);
-        $this->assertSame('4.5', $service->min_moodle);
-        $this->assertSame('5.0', $service->max_moodle);
+        $this->assertSame('4.5', $service->minMoodle);
+        $this->assertSame('5.0', $service->maxMoodle);
         $this->assertSame('local/example:dothing, local/example:view', $service->capabilities);
     }
 
@@ -192,7 +192,7 @@ final class ServiceDefinitionTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinMoodle(): void
     {
-        $service = new ServiceDefinition(name: 'do_thing', classname: 'local_example\external', min_moodle: '4.5');
+        $service = new ServiceDefinition(name: 'do_thing', classname: 'local_example\external', minMoodle: '4.5');
         $this->assertFalse($service->isCompatible('4.4'));
         $this->assertTrue($service->isCompatible('4.5'));
         $this->assertTrue($service->isCompatible('5.1'));
@@ -201,7 +201,7 @@ final class ServiceDefinitionTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMaxMoodle(): void
     {
-        $service = new ServiceDefinition(name: 'do_thing', classname: 'local_example\external', max_moodle: '5.0');
+        $service = new ServiceDefinition(name: 'do_thing', classname: 'local_example\external', maxMoodle: '5.0');
         $this->assertTrue($service->isCompatible('4.5'));
         $this->assertFalse($service->isCompatible('5.1'));
     }

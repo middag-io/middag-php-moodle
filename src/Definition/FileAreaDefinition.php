@@ -27,29 +27,29 @@ use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 final readonly class FileAreaDefinition implements DefinitionInterface
 {
     /**
-     * @param string       $name             area name without extension prefix (e.g. 'attachments')
-     * @param ContextLevel $context_level    context level for this area
-     * @param null|string  $handler          FQCN of a file_area_handler_interface implementation (null = default handler)
-     * @param bool         $supports_preview whether this area supports file preview/thumbnails
-     * @param string       $description      human-readable description
-     * @param null|string  $min_moodle       minimum Moodle version (null = no minimum)
-     * @param null|string  $max_moodle       maximum Moodle version (null = no maximum)
+     * @param string       $name            area name without extension prefix (e.g. 'attachments')
+     * @param ContextLevel $contextLevel    context level for this area
+     * @param null|string  $handler         FQCN of a file_area_handler_interface implementation (null = default handler)
+     * @param bool         $supportsPreview whether this area supports file preview/thumbnails
+     * @param string       $description     human-readable description
+     * @param null|string  $minMoodle       minimum Moodle version (null = no minimum)
+     * @param null|string  $maxMoodle       maximum Moodle version (null = no maximum)
      */
     public function __construct(
         public string $name,
-        public ContextLevel $context_level = ContextLevel::System,
+        public ContextLevel $contextLevel = ContextLevel::System,
         public ?string $handler = null,
-        public bool $supports_preview = false,
+        public bool $supportsPreview = false,
         public string $description = '',
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {}
 
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         return [
-            'contextlevel' => $this->context_level->toMoodleValue(),
-            'supports_preview' => $this->supports_preview,
+            'contextlevel' => $this->contextLevel->toMoodleValue(),
+            'supports_preview' => $this->supportsPreview,
         ];
     }
 
@@ -67,13 +67,13 @@ final readonly class FileAreaDefinition implements DefinitionInterface
         return $extension . '_' . $this->name;
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

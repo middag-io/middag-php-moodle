@@ -146,16 +146,16 @@ class CalendarSupport
     /**
      * Deletes a calendar event by its ID.
      *
-     * @param int  $id             the event ID
-     * @param bool $delete_repeats whether to delete repeated events as well
+     * @param int  $id            the event ID
+     * @param bool $deleteRepeats whether to delete repeated events as well
      *
      * @return bool true on success, false on failure
      */
-    public static function delete(int $id, bool $delete_repeats = false): bool
+    public static function delete(int $id, bool $deleteRepeats = false): bool
     {
         try {
             $event = calendar_event::load($id);
-            $event->delete($delete_repeats);
+            $event->delete($deleteRepeats);
 
             return true;
         } catch (Throwable $throwable) {

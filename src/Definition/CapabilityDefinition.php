@@ -30,12 +30,12 @@ final readonly class CapabilityDefinition implements DefinitionInterface
         public CapabilityType $type = CapabilityType::Read,
         public ContextLevel $context = ContextLevel::System,
         public CapabilityRisk $risk = CapabilityRisk::Spam,
-        public ?string $clone_from = null,
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public ?string $cloneFrom = null,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {}
 
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         $entry = [
             'riskbitmask' => $this->risk->toMoodleValue(),
@@ -48,8 +48,8 @@ final readonly class CapabilityDefinition implements DefinitionInterface
             $entry['archetypes'][$role] = CAP_ALLOW;
         }
 
-        if ($this->clone_from !== null) {
-            $entry['clonepermissionsfrom'] = $this->clone_from;
+        if ($this->cloneFrom !== null) {
+            $entry['clonepermissionsfrom'] = $this->cloneFrom;
         }
 
         return $entry;
@@ -58,12 +58,12 @@ final readonly class CapabilityDefinition implements DefinitionInterface
     /**
      * Get the fully qualified capability name (with plugin prefix).
      *
-     * @param string $plugin_name Frankenstyle plugin name (e.g. 'local_example').
-     * @param string $extension   Extension slug. 'core' or null = no prefix.
+     * @param string $pluginName Frankenstyle plugin name (e.g. 'local_example').
+     * @param string $extension  Extension slug. 'core' or null = no prefix.
      */
-    public function getQualifiedName(string $plugin_name, ?string $extension = null): string
+    public function getQualifiedName(string $pluginName, ?string $extension = null): string
     {
-        $prefix = str_replace('_', '/', $plugin_name);
+        $prefix = str_replace('_', '/', $pluginName);
 
         if ($extension === null || $extension === 'core') {
             return $prefix . ':' . $this->name;
@@ -72,13 +72,13 @@ final readonly class CapabilityDefinition implements DefinitionInterface
         return $prefix . ':' . $extension . '_' . $this->name;
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

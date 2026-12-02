@@ -34,20 +34,20 @@ final readonly class Page
      * When an explicit id is set, it is used directly. Otherwise the
      * resolver builds a conventional id from extension name + page name.
      */
-    public function resolveId(string $extension_name, ?string $plugin_name = null): string
+    public function resolveId(string $extensionName, ?string $pluginName = null): string
     {
         if ($this->id !== null) {
             return $this->id;
         }
 
-        $plugin_name ??= ComponentContext::name();
+        $pluginName ??= ComponentContext::name();
 
         // Extract short name: "local_example" → "example", "local_yourplugin" → "yourplugin".
-        $short = str_contains($plugin_name, '_')
-            ? substr($plugin_name, (int) strpos($plugin_name, '_') + 1)
-            : $plugin_name;
+        $short = str_contains($pluginName, '_')
+            ? substr($pluginName, (int) strpos($pluginName, '_') + 1)
+            : $pluginName;
 
-        return $short . '_' . $extension_name . '_' . $this->name;
+        return $short . '_' . $extensionName . '_' . $this->name;
     }
 
     /**

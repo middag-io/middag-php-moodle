@@ -26,21 +26,21 @@ use Middag\Moodle\Domain\Platform\Enum\CheckType;
 final readonly class CheckDefinition implements DefinitionInterface
 {
     /**
-     * @param string      $name       check identifier (e.g. 'eav_integrity')
-     * @param string      $classname  FQCN of the check class extending \core\check\check
-     * @param CheckType   $type       check category
-     * @param null|string $min_moodle minimum Moodle version (null = no minimum)
-     * @param null|string $max_moodle maximum Moodle version (null = no maximum)
+     * @param string      $name      check identifier (e.g. 'eav_integrity')
+     * @param string      $classname FQCN of the check class extending \core\check\check
+     * @param CheckType   $type      check category
+     * @param null|string $minMoodle minimum Moodle version (null = no minimum)
+     * @param null|string $maxMoodle maximum Moodle version (null = no maximum)
      */
     public function __construct(
         public string $name,
         public string $classname,
         public CheckType $type = CheckType::Status,
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {}
 
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         return [
             'classname' => $this->classname,
@@ -48,13 +48,13 @@ final readonly class CheckDefinition implements DefinitionInterface
         ];
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

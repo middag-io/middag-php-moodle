@@ -32,8 +32,8 @@ final class EnrolmentDtoTest extends TestCase
             userid: 10,
             courseid: 20,
             enrolid: 30,
-            user_enrolment_id: 40,
-            enrol_method: 'manual',
+            userEnrolmentId: 40,
+            enrolMethod: 'manual',
             status: EnrolmentStatus::Active,
             roleid: 5,
             timestart: 1700000000,
@@ -45,8 +45,8 @@ final class EnrolmentDtoTest extends TestCase
         $this->assertSame(10, $dto->userid);
         $this->assertSame(20, $dto->courseid);
         $this->assertSame(30, $dto->enrolid);
-        $this->assertSame(40, $dto->user_enrolment_id);
-        $this->assertSame('manual', $dto->enrol_method);
+        $this->assertSame(40, $dto->userEnrolmentId);
+        $this->assertSame('manual', $dto->enrolMethod);
         $this->assertSame(EnrolmentStatus::Active, $dto->status);
         $this->assertSame(5, $dto->roleid);
         $this->assertSame(1700000000, $dto->timestart);
@@ -65,8 +65,8 @@ final class EnrolmentDtoTest extends TestCase
             userid: 10,
             courseid: 20,
             enrolid: 30,
-            user_enrolment_id: 40,
-            enrol_method: 'manual',
+            userEnrolmentId: 40,
+            enrolMethod: 'manual',
             status: EnrolmentStatus::Suspended,
             roleid: 5,
             timestart: 0,
@@ -128,8 +128,8 @@ final class EnrolmentDtoTest extends TestCase
             userid: 10,
             courseid: 20,
             enrolid: 30,
-            user_enrolment_id: 40,
-            enrol_method: 'self',
+            userEnrolmentId: 40,
+            enrolMethod: 'self',
             status: EnrolmentStatus::Suspended,
             roleid: 5,
             timestart: 1700000000,
@@ -185,8 +185,8 @@ final class EnrolmentDtoTest extends TestCase
                 userid: 1,
                 courseid: 1,
                 enrolid: 1,
-                user_enrolment_id: 1,
-                enrol_method: $method,
+                userEnrolmentId: 1,
+                enrolMethod: $method,
                 status: EnrolmentStatus::Active,
                 roleid: 5,
                 timestart: 0,
@@ -194,7 +194,7 @@ final class EnrolmentDtoTest extends TestCase
                 timecreated: 0,
                 timemodified: 0,
             );
-            $this->assertSame($method, $dto->enrol_method);
+            $this->assertSame($method, $dto->enrolMethod);
         }
     }
 
@@ -204,8 +204,8 @@ final class EnrolmentDtoTest extends TestCase
             userid: 10,
             courseid: 20,
             enrolid: 30,
-            user_enrolment_id: 40,
-            enrol_method: 'manual',
+            userEnrolmentId: 40,
+            enrolMethod: 'manual',
             status: EnrolmentStatus::Active,
             roleid: 5,
             timestart: 1700000000,

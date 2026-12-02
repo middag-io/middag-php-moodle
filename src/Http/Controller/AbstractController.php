@@ -837,19 +837,19 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Render a widget using a Moodle renderer.
      *
-     * @param string $vue_component
+     * @param string $vueComponent
      * @param array  $props
-     * @param string $component     The component to use with the renderer
+     * @param string $component    The component to use with the renderer
      *
      * @return Response
      *
      * @throws moodle_exception
      */
-    protected function renderFromWidget(string $vue_component, array $props = [], ?string $component = null): Response
+    protected function renderFromWidget(string $vueComponent, array $props = [], ?string $component = null): Response
     {
         $component ??= ComponentContext::name();
 
-        return $this->render(new Widget($vue_component, $props, $component), $component);
+        return $this->render(new Widget($vueComponent, $props, $component), $component);
     }
 
     /**
@@ -975,19 +975,19 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Generates a URL from the given parameters.
      *
-     * @param string $route          route name registered in the router
-     * @param array  $parameters     parameters to inject into the route placeholders
-     * @param int    $reference_type URL reference type (absolute path or absolute URL)
+     * @param string $route         route name registered in the router
+     * @param array  $parameters    parameters to inject into the route placeholders
+     * @param int    $referenceType URL reference type (absolute path or absolute URL)
      *
      * @return moodle_url
      *
      * @see UrlGeneratorInterface
      */
-    protected function urlGenerator(string $route, array $parameters = [], int $reference_type = UrlGeneratorInterface::ABSOLUTE_PATH): moodle_url
+    protected function urlGenerator(string $route, array $parameters = [], int $referenceType = UrlGeneratorInterface::ABSOLUTE_PATH): moodle_url
     {
         // Router::generateUrl returns a string (RouterInterface contract). Wrap it
         // into a moodle_url for the controller helper's declared return type.
-        return new moodle_url(Kernel::routing()->generateUrl($route, $parameters, $reference_type));
+        return new moodle_url(Kernel::routing()->generateUrl($route, $parameters, $referenceType));
     }
 
     /**
@@ -1045,17 +1045,17 @@ abstract class AbstractController implements MoodleControllerInterface
      *
      * @template T
      *
-     * @param class-string<T>|string $service_name
+     * @param class-string<T>|string $serviceName
      *
      * @return null|T the service instance or null if not found
      */
-    protected function getService(string $service_name): mixed
+    protected function getService(string $serviceName): mixed
     {
         try {
             $container = $this->container();
 
-            if ($container->has($service_name)) {
-                return $container->get($service_name);
+            if ($container->has($serviceName)) {
+                return $container->get($serviceName);
             }
         } catch (ContainerExceptionInterface $containerException) {
             if (class_exists(Debug::class)) {

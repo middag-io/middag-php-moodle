@@ -38,8 +38,8 @@ final class MessageDefinitionCoverageTest extends TestCase
         self::assertSame('submission', $definition->name);
         self::assertSame(MessagePermission::Permitted, $definition->popup);
         self::assertSame(MessagePermission::Permitted, $definition->email);
-        self::assertNull($definition->min_moodle);
-        self::assertNull($definition->max_moodle);
+        self::assertNull($definition->minMoodle);
+        self::assertNull($definition->maxMoodle);
     }
 
     #[Test]
@@ -49,15 +49,15 @@ final class MessageDefinitionCoverageTest extends TestCase
             name: 'grading',
             popup: MessagePermission::Forced,
             email: MessagePermission::Disallowed,
-            min_moodle: '4.0',
-            max_moodle: '4.5',
+            minMoodle: '4.0',
+            maxMoodle: '4.5',
         );
 
         self::assertSame('grading', $definition->name);
         self::assertSame(MessagePermission::Forced, $definition->popup);
         self::assertSame(MessagePermission::Disallowed, $definition->email);
-        self::assertSame('4.0', $definition->min_moodle);
-        self::assertSame('4.5', $definition->max_moodle);
+        self::assertSame('4.0', $definition->minMoodle);
+        self::assertSame('4.5', $definition->maxMoodle);
     }
 
     #[Test]
@@ -112,7 +112,7 @@ final class MessageDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleReturnsFalseWhenVersionIsBelowMinMoodle(): void
     {
-        $definition = new MessageDefinition(name: 'submission', min_moodle: '4.0');
+        $definition = new MessageDefinition(name: 'submission', minMoodle: '4.0');
 
         self::assertFalse($definition->isCompatible('3.11'));
     }
@@ -120,7 +120,7 @@ final class MessageDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleReturnsTrueWhenVersionMeetsMinMoodle(): void
     {
-        $definition = new MessageDefinition(name: 'submission', min_moodle: '4.0');
+        $definition = new MessageDefinition(name: 'submission', minMoodle: '4.0');
 
         self::assertTrue($definition->isCompatible('4.0'));
         self::assertTrue($definition->isCompatible('4.5'));
@@ -129,7 +129,7 @@ final class MessageDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleReturnsFalseWhenVersionIsAboveMaxMoodle(): void
     {
-        $definition = new MessageDefinition(name: 'submission', max_moodle: '4.5');
+        $definition = new MessageDefinition(name: 'submission', maxMoodle: '4.5');
 
         self::assertFalse($definition->isCompatible('4.6'));
     }
@@ -137,7 +137,7 @@ final class MessageDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleReturnsTrueWhenVersionIsWithinMaxMoodle(): void
     {
-        $definition = new MessageDefinition(name: 'submission', max_moodle: '4.5');
+        $definition = new MessageDefinition(name: 'submission', maxMoodle: '4.5');
 
         self::assertTrue($definition->isCompatible('4.5'));
         self::assertTrue($definition->isCompatible('4.0'));
@@ -146,7 +146,7 @@ final class MessageDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsBothBoundsOfTheVersionWindow(): void
     {
-        $definition = new MessageDefinition(name: 'submission', min_moodle: '4.0', max_moodle: '4.5');
+        $definition = new MessageDefinition(name: 'submission', minMoodle: '4.0', maxMoodle: '4.5');
 
         self::assertTrue($definition->isCompatible('4.3'));
         self::assertFalse($definition->isCompatible('3.11'));

@@ -33,18 +33,18 @@ use Middag\Moodle\Definition\Contract\DefinitionInterface;
 final readonly class LangDefinition implements DefinitionInterface
 {
     /**
-     * @param string                $key        lang string identifier (e.g. 'task_example_worker')
-     * @param array<string, string> $strings    locale => translated string; 'en' is mandatory
-     *                                          (Moodle's fallback locale — a key missing in en
-     *                                          is invisible to every other locale)
-     * @param null|string           $min_moodle minimum Moodle version (null = no minimum)
-     * @param null|string           $max_moodle maximum Moodle version (null = no maximum)
+     * @param string                $key       lang string identifier (e.g. 'task_example_worker')
+     * @param array<string, string> $strings   locale => translated string; 'en' is mandatory
+     *                                         (Moodle's fallback locale — a key missing in en
+     *                                         is invisible to every other locale)
+     * @param null|string           $minMoodle minimum Moodle version (null = no minimum)
+     * @param null|string           $maxMoodle maximum Moodle version (null = no maximum)
      */
     public function __construct(
         public string $key,
         public array $strings,
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {
         if (trim($this->key) === '') {
             throw new InvalidArgumentException('Lang key must be non-empty.');
@@ -61,7 +61,7 @@ final readonly class LangDefinition implements DefinitionInterface
      * Render as locale => string map. The plugin name does not participate —
      * lang keys are file-scoped, the file already belongs to the component.
      */
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         return $this->strings;
     }
@@ -83,13 +83,13 @@ final readonly class LangDefinition implements DefinitionInterface
         return array_keys($this->strings);
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

@@ -22,16 +22,16 @@ interface DefinitionInterface
     /**
      * Render this definition to a Moodle-compatible array.
      *
-     * @param string $plugin_name Plugin frankenstyle name (e.g. 'local_example').
+     * @param string $pluginName Plugin frankenstyle name (e.g. 'local_example').
      *
      * @return array<string, mixed>
      */
-    public function toMoodleArray(string $plugin_name): array;
+    public function toMoodleArray(string $pluginName): array;
 
     /**
      * Check if this definition is compatible with the given Moodle version.
      */
-    public function isCompatible(string $moodle_version): bool;
+    public function isCompatible(string $moodleVersion): bool;
 
     /**
      * Get the definition key used in the generated file.

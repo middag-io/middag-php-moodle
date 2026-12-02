@@ -12,9 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Tooling;
 
-use PhpParser\Node;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\ClassLike;
-use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
@@ -56,13 +57,13 @@ final class ApiParameterNamesTest extends TestCase
 
             $ast = $parser->parse((string) file_get_contents($file->getPathname())) ?? [];
             $namespace = $finder->findFirstInstanceOf($ast, Namespace_::class);
-            $prefix = $namespace instanceof Namespace_ && $namespace->name !== null ? $namespace->name->toString() . '\\' : '';
+            $prefix = $namespace instanceof Namespace_ && $namespace->name instanceof Name ? $namespace->name->toString() . '\\' : '';
 
             /** @var list<ClassLike> $types */
             $types = $finder->findInstanceOf($ast, ClassLike::class);
 
             foreach ($types as $type) {
-                if (!$type->name instanceof Node\Identifier || 1 !== preg_match('/@api\b/', (string) $type->getDocComment()?->getText())) {
+                if (!$type->name instanceof Identifier || 1 !== preg_match('/@api\b/', (string) $type->getDocComment()?->getText())) {
                     continue;
                 }
 
@@ -74,7 +75,7 @@ final class ApiParameterNamesTest extends TestCase
                     }
 
                     foreach ($method->getParams() as $param) {
-                        $name = $param->var instanceof Node\Expr\Variable && is_string($param->var->name) ? $param->var->name : '';
+                        $name = $param->var instanceof Variable && is_string($param->var->name) ? $param->var->name : '';
 
                         if (str_contains($name, '_')) {
                             $offending[] = $prefix . $type->name->toString() . '::' . $method->name->toString() . '($' . $name . ')';

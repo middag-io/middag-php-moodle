@@ -56,17 +56,17 @@ interface RouterInterface
     /**
      * Delegate annotation/attribute scanning to the route loader.
      *
-     * @param ContainerInterface $container      DI container used to autowire controllers
-     * @param null|string        $specific_class optional FQCN to scan specifically
+     * @param ContainerInterface $container     DI container used to autowire controllers
+     * @param null|string        $specificClass optional FQCN to scan specifically
      */
-    public function scanAnnotations(ContainerInterface $container, ?string $specific_class = null): void;
+    public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void;
 
     /**
      * Generate a URL string for a named route.
      *
-     * @param string               $route          route name
-     * @param array<string, mixed> $parameters     route parameters
-     * @param int                  $reference_type absolute path or absolute URL
+     * @param string               $route         route name
+     * @param array<string, mixed> $parameters    route parameters
+     * @param int                  $referenceType absolute path or absolute URL
      */
-    public function generateUrl(string $route, array $parameters = [], int $reference_type = 1): string;
+    public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string;
 }

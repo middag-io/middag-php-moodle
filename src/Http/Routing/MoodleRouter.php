@@ -127,26 +127,26 @@ class MoodleRouter implements RouterInterface
      * Delegates scanning to the Loader.
      *
      * @param ContainerInterface $container
-     * @param null|string        $specific_class optional class to scan specifically
+     * @param null|string        $specificClass optional class to scan specifically
      */
-    public function scanAnnotations(ContainerInterface $container, ?string $specific_class = null): void
+    public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void
     {
-        $this->loader->loadRoutes($this->routes, $container, $specific_class);
+        $this->loader->loadRoutes($this->routes, $container, $specificClass);
     }
 
     /**
      * Generates a URL for a given route.
      *
-     * @param string $route          route name
-     * @param array  $parameters     route parameters
-     * @param int    $reference_type absolute path or Absolute URL
+     * @param string $route         route name
+     * @param array  $parameters    route parameters
+     * @param int    $referenceType absolute path or Absolute URL
      *
      * @return string
      */
     public function generateUrl(
         string $route,
         array $parameters = [],
-        int $reference_type = UrlGeneratorInterface::ABSOLUTE_PATH
+        int $referenceType = UrlGeneratorInterface::ABSOLUTE_PATH
     ): string {
         if (!$this->generator instanceof UrlGenerator) {
             if (!$this->context instanceof RequestContext) {
@@ -159,14 +159,14 @@ class MoodleRouter implements RouterInterface
         }
 
         try {
-            $path = $this->generator->generate($route, $parameters, $reference_type);
+            $path = $this->generator->generate($route, $parameters, $referenceType);
         } catch (RouteNotFoundException) {
             // Fallback to avoid crashing the UI if a link is broken
             if (class_exists(Debug::class)) {
                 Debug::trace('Route not found: ' . $route);
             }
             // Fallback to 404 route
-            $path = $this->generator->generate('route_not_found', [], $reference_type);
+            $path = $this->generator->generate('route_not_found', [], $referenceType);
         }
 
         // RouterInterface contracts a string return (platform-agnostic). Normalize

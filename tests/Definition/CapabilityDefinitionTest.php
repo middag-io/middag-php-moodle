@@ -48,9 +48,9 @@ final class CapabilityDefinitionTest extends TestCase
         $this->assertSame(CapabilityType::Read, $cap->type);
         $this->assertSame(ContextLevel::System, $cap->context);
         $this->assertSame(CapabilityRisk::Spam, $cap->risk);
-        $this->assertNull($cap->clone_from);
-        $this->assertNull($cap->min_moodle);
-        $this->assertNull($cap->max_moodle);
+        $this->assertNull($cap->cloneFrom);
+        $this->assertNull($cap->minMoodle);
+        $this->assertNull($cap->maxMoodle);
     }
 
     #[Test]
@@ -62,9 +62,9 @@ final class CapabilityDefinitionTest extends TestCase
             type: CapabilityType::Write,
             context: ContextLevel::Course,
             risk: CapabilityRisk::Config,
-            clone_from: 'moodle/course:manage',
-            min_moodle: '4.0',
-            max_moodle: '4.5',
+            cloneFrom: 'moodle/course:manage',
+            minMoodle: '4.0',
+            maxMoodle: '4.5',
         );
 
         $this->assertSame('manage', $cap->name);
@@ -72,9 +72,9 @@ final class CapabilityDefinitionTest extends TestCase
         $this->assertSame(CapabilityType::Write, $cap->type);
         $this->assertSame(ContextLevel::Course, $cap->context);
         $this->assertSame(CapabilityRisk::Config, $cap->risk);
-        $this->assertSame('moodle/course:manage', $cap->clone_from);
-        $this->assertSame('4.0', $cap->min_moodle);
-        $this->assertSame('4.5', $cap->max_moodle);
+        $this->assertSame('moodle/course:manage', $cap->cloneFrom);
+        $this->assertSame('4.0', $cap->minMoodle);
+        $this->assertSame('4.5', $cap->maxMoodle);
     }
 
     #[Test]
@@ -130,7 +130,7 @@ final class CapabilityDefinitionTest extends TestCase
     {
         $cap = new CapabilityDefinition(
             name: 'manage',
-            clone_from: 'moodle/course:manage',
+            cloneFrom: 'moodle/course:manage',
         );
 
         $result = $cap->toMoodleArray('local_example');
@@ -232,7 +232,7 @@ final class CapabilityDefinitionTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinMoodle(): void
     {
-        $cap = new CapabilityDefinition(name: 'view', min_moodle: '4.0');
+        $cap = new CapabilityDefinition(name: 'view', minMoodle: '4.0');
 
         $this->assertTrue($cap->isCompatible('4.0'));
         $this->assertTrue($cap->isCompatible('4.5'));
@@ -242,7 +242,7 @@ final class CapabilityDefinitionTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMaxMoodle(): void
     {
-        $cap = new CapabilityDefinition(name: 'view', max_moodle: '4.5');
+        $cap = new CapabilityDefinition(name: 'view', maxMoodle: '4.5');
 
         $this->assertTrue($cap->isCompatible('4.5'));
         $this->assertTrue($cap->isCompatible('4.0'));
@@ -252,7 +252,7 @@ final class CapabilityDefinitionTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinAndMaxMoodle(): void
     {
-        $cap = new CapabilityDefinition(name: 'view', min_moodle: '4.0', max_moodle: '4.5');
+        $cap = new CapabilityDefinition(name: 'view', minMoodle: '4.0', maxMoodle: '4.5');
 
         $this->assertTrue($cap->isCompatible('4.0'));
         $this->assertTrue($cap->isCompatible('4.3'));

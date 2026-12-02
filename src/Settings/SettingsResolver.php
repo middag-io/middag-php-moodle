@@ -57,30 +57,30 @@ class SettingsResolver
      * Iterates the settings array. For each page instance, creates an
      * admin_settingpage and adds its child settings as admin_setting objects.
      *
-     * @param string $extension_name the extension identifier
-     * @param array  $settings       array of page and/or setting instances
-     * @param string $plugin_name    the plugin frankenstyle name
+     * @param string $extensionName the extension identifier
+     * @param array  $settings      array of page and/or setting instances
+     * @param string $pluginName    the plugin frankenstyle name
      *
      * @return admin_settingpage[] array of admin_settingpage objects
      */
     public function resolveExtensionPages(
-        string $extension_name,
+        string $extensionName,
         array $settings,
-        string $plugin_name,
+        string $pluginName,
     ): array {
         $pages = [];
 
         foreach ($settings as $setting) {
             if ($setting instanceof Page) {
                 $admin_page = new admin_settingpage(
-                    $setting->resolveId($extension_name, $plugin_name),
-                    LangSupport::getString($setting->resolveLabel($extension_name), $plugin_name),
+                    $setting->resolveId($extensionName, $pluginName),
+                    LangSupport::getString($setting->resolveLabel($extensionName), $pluginName),
                 );
 
                 foreach ($setting->settings as $child) {
                     if ($child instanceof AbstractSetting) {
                         $child->useNamingPolicy($this->policy);
-                        $admin_page->add($child->toMoodleSetting($extension_name, $plugin_name));
+                        $admin_page->add($child->toMoodleSetting($extensionName, $pluginName));
                     }
                 }
 

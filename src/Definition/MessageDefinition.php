@@ -26,11 +26,11 @@ final readonly class MessageDefinition implements DefinitionInterface
         public string $name,
         public MessagePermission $popup = MessagePermission::Permitted,
         public MessagePermission $email = MessagePermission::Permitted,
-        public ?string $min_moodle = null,
-        public ?string $max_moodle = null,
+        public ?string $minMoodle = null,
+        public ?string $maxMoodle = null,
     ) {}
 
-    public function toMoodleArray(string $plugin_name): array
+    public function toMoodleArray(string $pluginName): array
     {
         return [
             'defaults' => [
@@ -40,13 +40,13 @@ final readonly class MessageDefinition implements DefinitionInterface
         ];
     }
 
-    public function isCompatible(string $moodle_version): bool
+    public function isCompatible(string $moodleVersion): bool
     {
-        if ($this->min_moodle !== null && version_compare($moodle_version, $this->min_moodle, '<')) {
+        if ($this->minMoodle !== null && version_compare($moodleVersion, $this->minMoodle, '<')) {
             return false;
         }
 
-        if ($this->max_moodle !== null && version_compare($moodle_version, $this->max_moodle, '>')) {
+        if ($this->maxMoodle !== null && version_compare($moodleVersion, $this->maxMoodle, '>')) {
             return false;
         }
 

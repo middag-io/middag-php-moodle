@@ -50,18 +50,18 @@ class UpgradeHelper
      * Generic executor: the consumer supplies the target table (e.g. its items
      * table), so the adapter holds no product schema reference.
      *
-     * @param moodle_database       $DB       active database connection
-     * @param array<string, string> $type_map old_type → new_type
-     * @param string                $table    target table whose `type` column is renamed
+     * @param moodle_database       $DB      active database connection
+     * @param array<string, string> $typeMap old_type → new_type
+     * @param string                $table   target table whose `type` column is renamed
      *
      * @return array{migrated: int, errors: list<string>}
      */
-    public static function normalizeExtensionTypes(moodle_database $DB, array $type_map, string $table): array
+    public static function normalizeExtensionTypes(moodle_database $DB, array $typeMap, string $table): array
     {
         $migrated = 0;
         $errors = [];
 
-        foreach ($type_map as $old_type => $new_type) {
+        foreach ($typeMap as $old_type => $new_type) {
             try {
                 $affected = $DB->count_records($table, ['type' => $old_type]);
 

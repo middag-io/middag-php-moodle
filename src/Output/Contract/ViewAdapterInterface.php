@@ -51,12 +51,12 @@ interface ViewAdapterInterface
     /**
      * Render a template with data.
      *
-     * @param string $template_name mustache template name (component/name)
-     * @param array  $data          template data
+     * @param string $templateName mustache template name (component/name)
+     * @param array  $data         template data
      *
      * @return string the rendered HTML
      */
-    public function renderTemplate(string $template_name, array $data = []): string;
+    public function renderTemplate(string $templateName, array $data = []): string;
 
     /**
      * Render raw HTML as a full page.

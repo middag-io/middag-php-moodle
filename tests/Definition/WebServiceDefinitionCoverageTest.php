@@ -54,9 +54,9 @@ final class WebServiceDefinitionCoverageTest extends TestCase
         );
 
         $this->assertTrue($service->enabled);
-        $this->assertSame(0, $service->restricted_users);
-        $this->assertNull($service->min_moodle);
-        $this->assertNull($service->max_moodle);
+        $this->assertSame(0, $service->restrictedUsers);
+        $this->assertNull($service->minMoodle);
+        $this->assertNull($service->maxMoodle);
     }
 
     #[Test]
@@ -67,18 +67,18 @@ final class WebServiceDefinitionCoverageTest extends TestCase
             shortname: 'local_example_service',
             functions: ['local_example_do_thing'],
             enabled: false,
-            restricted_users: 1,
-            min_moodle: '4.5',
-            max_moodle: '5.0',
+            restrictedUsers: 1,
+            minMoodle: '4.5',
+            maxMoodle: '5.0',
         );
 
         $this->assertSame('Example service', $service->name);
         $this->assertSame('local_example_service', $service->shortname);
         $this->assertSame(['local_example_do_thing'], $service->functions);
         $this->assertFalse($service->enabled);
-        $this->assertSame(1, $service->restricted_users);
-        $this->assertSame('4.5', $service->min_moodle);
-        $this->assertSame('5.0', $service->max_moodle);
+        $this->assertSame(1, $service->restrictedUsers);
+        $this->assertSame('4.5', $service->minMoodle);
+        $this->assertSame('5.0', $service->maxMoodle);
     }
 
     #[Test]
@@ -104,7 +104,7 @@ final class WebServiceDefinitionCoverageTest extends TestCase
             name: 'Example service',
             shortname: 'local_example_service',
             functions: ['local_example_do_thing', 'local_example_read_thing'],
-            restricted_users: 1,
+            restrictedUsers: 1,
         );
 
         $result = $service->toMoodleArray('local_example');
@@ -157,7 +157,7 @@ final class WebServiceDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinMoodle(): void
     {
-        $service = new WebServiceDefinition(name: 'S', shortname: 's', functions: [], min_moodle: '4.5');
+        $service = new WebServiceDefinition(name: 'S', shortname: 's', functions: [], minMoodle: '4.5');
 
         $this->assertFalse($service->isCompatible('4.4'));
         $this->assertTrue($service->isCompatible('4.5'));
@@ -167,7 +167,7 @@ final class WebServiceDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMaxMoodle(): void
     {
-        $service = new WebServiceDefinition(name: 'S', shortname: 's', functions: [], max_moodle: '5.0');
+        $service = new WebServiceDefinition(name: 'S', shortname: 's', functions: [], maxMoodle: '5.0');
 
         $this->assertTrue($service->isCompatible('4.5'));
         $this->assertTrue($service->isCompatible('5.0'));
@@ -181,8 +181,8 @@ final class WebServiceDefinitionCoverageTest extends TestCase
             name: 'S',
             shortname: 's',
             functions: [],
-            min_moodle: '4.0',
-            max_moodle: '4.5',
+            minMoodle: '4.0',
+            maxMoodle: '4.5',
         );
 
         $this->assertFalse($service->isCompatible('3.11'));

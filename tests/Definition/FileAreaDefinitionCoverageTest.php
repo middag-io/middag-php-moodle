@@ -39,12 +39,12 @@ final class FileAreaDefinitionCoverageTest extends TestCase
     {
         $area = new FileAreaDefinition(name: 'attachments');
 
-        self::assertSame(ContextLevel::System, $area->context_level);
+        self::assertSame(ContextLevel::System, $area->contextLevel);
         self::assertNull($area->handler);
-        self::assertFalse($area->supports_preview);
+        self::assertFalse($area->supportsPreview);
         self::assertSame('', $area->description);
-        self::assertNull($area->min_moodle);
-        self::assertNull($area->max_moodle);
+        self::assertNull($area->minMoodle);
+        self::assertNull($area->maxMoodle);
     }
 
     #[Test]
@@ -52,21 +52,21 @@ final class FileAreaDefinitionCoverageTest extends TestCase
     {
         $area = new FileAreaDefinition(
             name: 'gallery',
-            context_level: ContextLevel::Module,
+            contextLevel: ContextLevel::Module,
             handler: 'Some\Handler\Class',
-            supports_preview: true,
+            supportsPreview: true,
             description: 'Image gallery files',
-            min_moodle: '4.0',
-            max_moodle: '4.5',
+            minMoodle: '4.0',
+            maxMoodle: '4.5',
         );
 
         self::assertSame('gallery', $area->name);
-        self::assertSame(ContextLevel::Module, $area->context_level);
+        self::assertSame(ContextLevel::Module, $area->contextLevel);
         self::assertSame('Some\Handler\Class', $area->handler);
-        self::assertTrue($area->supports_preview);
+        self::assertTrue($area->supportsPreview);
         self::assertSame('Image gallery files', $area->description);
-        self::assertSame('4.0', $area->min_moodle);
-        self::assertSame('4.5', $area->max_moodle);
+        self::assertSame('4.0', $area->minMoodle);
+        self::assertSame('4.5', $area->maxMoodle);
     }
 
     #[Test]
@@ -90,8 +90,8 @@ final class FileAreaDefinitionCoverageTest extends TestCase
     {
         $area = new FileAreaDefinition(
             name: 'attachments',
-            context_level: ContextLevel::Module,
-            supports_preview: true,
+            contextLevel: ContextLevel::Module,
+            supportsPreview: true,
         );
 
         $result = $area->toMoodleArray('local_example');
@@ -150,7 +150,7 @@ final class FileAreaDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinMoodle(): void
     {
-        $area = new FileAreaDefinition(name: 'attachments', min_moodle: '4.0');
+        $area = new FileAreaDefinition(name: 'attachments', minMoodle: '4.0');
 
         self::assertTrue($area->isCompatible('4.0'));
         self::assertTrue($area->isCompatible('4.5'));
@@ -160,7 +160,7 @@ final class FileAreaDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMaxMoodle(): void
     {
-        $area = new FileAreaDefinition(name: 'attachments', max_moodle: '4.5');
+        $area = new FileAreaDefinition(name: 'attachments', maxMoodle: '4.5');
 
         self::assertTrue($area->isCompatible('4.5'));
         self::assertTrue($area->isCompatible('4.0'));
@@ -170,7 +170,7 @@ final class FileAreaDefinitionCoverageTest extends TestCase
     #[Test]
     public function isCompatibleRespectsMinAndMaxMoodle(): void
     {
-        $area = new FileAreaDefinition(name: 'attachments', min_moodle: '4.0', max_moodle: '4.5');
+        $area = new FileAreaDefinition(name: 'attachments', minMoodle: '4.0', maxMoodle: '4.5');
 
         self::assertTrue($area->isCompatible('4.0'));
         self::assertTrue($area->isCompatible('4.3'));
