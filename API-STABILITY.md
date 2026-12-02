@@ -196,7 +196,6 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 ### Domain
 
 - `Middag\Moodle\Domain\AbstractMoodleEntity`
-- `Middag\Moodle\Domain\Backup\Contract\BackupStepsProviderInterface`
 - `Middag\Moodle\Domain\Calendar\CalendarEventDto`
 - `Middag\Moodle\Domain\Completion\Completion`
 - `Middag\Moodle\Domain\Completion\CompletionCriteriaDto`

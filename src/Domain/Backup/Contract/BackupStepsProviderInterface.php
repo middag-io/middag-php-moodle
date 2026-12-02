@@ -13,16 +13,14 @@ declare(strict_types=1);
 namespace Middag\Moodle\Domain\Backup\Contract;
 
 /**
- * Backup/restore steps provider for extensions with own storage.
+ * Backup/restore steps provider for code that manages its own storage.
  *
- * Extensions and plugins that manage data outside the framework's
- * central persistence implement this interface to contribute
- * backup and restore steps to the Moodle .mbz flow.
+ * An implementation describes the backup and restore steps of its data for
+ * the Moodle .mbz flow. This adapter does not discover implementations nor
+ * add their steps to a backup: the host plugin that owns the backup wiring
+ * does.
  *
- * The framework discovers implementations and aggregates their
- * steps into the official backup/restore pipeline.
- *
- * @api
+ * @internal
  */
 interface BackupStepsProviderInterface
 {
