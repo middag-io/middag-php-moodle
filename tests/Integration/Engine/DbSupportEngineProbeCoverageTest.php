@@ -34,4 +34,18 @@ final class DbSupportEngineProbeCoverageTest extends TestCase
         self::assertSame([], $probe->coverageErrors());
         self::assertSame(DbSupportEngineProbe::publicSqlMethods(), $probe->coveredMethods());
     }
+
+    #[Test]
+    public function probeAlsoProvesTheConnectionAdapter(): void
+    {
+        $labels = array_map(static fn (array $check): string => $check[0], (new DbSupportEngineProbe())->adapterChecks());
+
+        self::assertSame([
+            'fetchAll keeps rows whose first column repeats',
+            'an offset without a limit',
+            'supports(Upsert) by family',
+            'delete with no conditions is refused',
+            'upsert updates the colliding row and inserts the new one',
+        ], $labels);
+    }
 }
