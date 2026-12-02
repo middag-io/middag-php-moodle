@@ -104,6 +104,15 @@ final class SessionSupport
     }
 
     /**
+     * Stores the URL Moodle returns the user to after the login.
+     */
+    public static function setWantsUrl(string $url): void
+    {
+        global $SESSION;
+        $SESSION->wantsurl = $url;
+    }
+
+    /**
      * Removes the wantsurl from the session.
      */
     public static function unsetWantsUrl(): void

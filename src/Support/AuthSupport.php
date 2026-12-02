@@ -39,6 +39,14 @@ final class AuthSupport
     }
 
     /**
+     * The URL of the site's login page.
+     */
+    public static function loginUrl(): string
+    {
+        return (string) get_login_url();
+    }
+
+    /**
      * Checks if the user is currently logged in.
      *
      * @return bool True if logged in, false otherwise

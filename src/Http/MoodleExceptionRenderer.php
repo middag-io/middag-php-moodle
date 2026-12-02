@@ -15,20 +15,28 @@ namespace Middag\Moodle\Http;
 use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
+use Middag\Moodle\Support\AuthSupport;
+use Middag\Moodle\Support\OutputSupport;
+use Middag\Moodle\Support\SessionSupport;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Exception renderer that answers Moodle access refusals with a client error.
+ * Exception renderer that answers Moodle access refusals as Moodle does.
  *
  * Moodle's access checks (`require_capability()`, `require_login()`) throw
  * `moodle_exception` subclasses that the framework kernel does not know, so
- * they would surface as a generic 500. This renderer maps them to the status
- * the refusal means and delegates body construction to the wrapped renderer:
+ * they would surface as a generic 500. This renderer maps them to what the
+ * refusal means:
  *
- *  - a missing capability answers 403 with the code `forbidden`;
- *  - a failed login requirement answers 401 with the code `unauthenticated`.
+ *  - a missing capability answers 403: JSON with the code `forbidden`, and a
+ *    browser gets Moodle's own permission page (the generic 403 of the wrapped
+ *    renderer when Moodle cannot render it);
+ *  - a failed login requirement answers 401 with the code `unauthenticated`
+ *    for JSON, and redirects a browser to the login page, which returns it to
+ *    the requested URL afterwards.
  *
  * Everything else is passed through unchanged, so the wrapped renderer keeps
  * deciding the response for every other error.
@@ -48,10 +56,24 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         bool $isJson,
     ): Response {
         if ($throwable instanceof required_capability_exception) {
+            if (!$isJson) {
+                try {
+                    return new Response(OutputSupport::exceptionPage($throwable), Response::HTTP_FORBIDDEN);
+                } catch (Throwable) {
+                    // The page could not be set up: answer the generic 403 below.
+                }
+            }
+
             return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, 'forbidden', 'Forbidden', $isJson);
         }
 
         if ($throwable instanceof require_login_exception) {
+            if (!$isJson) {
+                SessionSupport::setWantsUrl($request->getUri());
+
+                return new RedirectResponse(AuthSupport::loginUrl());
+            }
+
             return $this->inner->render($throwable, $request, Response::HTTP_UNAUTHORIZED, 'unauthenticated', 'Unauthorized', $isJson);
         }
 
