@@ -15,6 +15,7 @@ namespace Middag\Moodle\Runtime;
 use core\component as core_component;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
 use Middag\Framework\Http\DefaultExceptionRenderer;
+use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Framework\Kernel\Contract\KernelInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
@@ -60,7 +61,7 @@ use Throwable;
  *
  * @see KernelInterface
  */
-class Kernel implements KernelInterface
+class Kernel implements KernelInterface, FailedModuleRegistryInterface
 {
     /** @var null|self Singleton instance */
     private static ?self $instance = null;
@@ -85,7 +86,7 @@ class Kernel implements KernelInterface
      *
      * @var array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
      */
-    private static array $failedExtensions = [];
+    private static array $failedModules = [];
 
     /**
      * Private constructor to enforce Singleton pattern.
@@ -127,7 +128,7 @@ class Kernel implements KernelInterface
         self::$instance->runtimeInstances = [];
         self::$instance->booted = false;
 
-        self::$failedExtensions = [];
+        self::$failedModules = [];
 
         // Reset the container factory state as well
         ContainerFactory::reset();
@@ -136,15 +137,15 @@ class Kernel implements KernelInterface
     }
 
     /**
-     * Register an extension that failed during boot.
+     * Register a module that failed during boot.
      *
-     * Called by loaders when a THIRD_PARTY/CUSTOM extension throws during
-     * bootstrap or boot. Extensions of the native distribution are not registered here
+     * Called by loaders when a THIRD_PARTY/CUSTOM module throws during
+     * bootstrap or boot. Modules of the native distribution are not registered here
      * because their failures propagate immediately as fatal errors.
      */
-    public static function registerFailedExtension(string $slug, Throwable $exception, string $distribution): void
+    public static function registerFailedModule(string $slug, Throwable $exception, string $distribution): void
     {
-        self::$failedExtensions[$slug] = [
+        self::$failedModules[$slug] = [
             'exception' => $exception,
             'distribution' => $distribution,
             'message' => $exception->getMessage(),
@@ -153,13 +154,13 @@ class Kernel implements KernelInterface
     }
 
     /**
-     * Returns all extensions that failed during boot.
+     * Returns all modules that failed during boot.
      *
      * @return array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
      */
-    public static function failedExtensions(): array
+    public static function failedModules(): array
     {
-        return self::$failedExtensions;
+        return self::$failedModules;
     }
 
     /**
@@ -167,12 +168,12 @@ class Kernel implements KernelInterface
      */
     public function register(string $slug, Throwable $exception, string $distribution): void
     {
-        self::registerFailedExtension($slug, $exception, $distribution);
+        self::registerFailedModule($slug, $exception, $distribution);
     }
 
     public function has(string $slug): bool
     {
-        return array_key_exists($slug, self::$failedExtensions);
+        return array_key_exists($slug, self::$failedModules);
     }
 
     /**
@@ -180,7 +181,7 @@ class Kernel implements KernelInterface
      */
     public function all(): array
     {
-        return self::$failedExtensions;
+        return self::$failedModules;
     }
 
     /**

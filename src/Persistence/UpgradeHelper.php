@@ -56,7 +56,7 @@ class UpgradeHelper
      *
      * @return array{migrated: int, errors: list<string>}
      */
-    public static function normalizeExtensionTypes(moodle_database $DB, array $typeMap, string $table): array
+    public static function renameTypes(moodle_database $DB, array $typeMap, string $table): array
     {
         $migrated = 0;
         $errors = [];
