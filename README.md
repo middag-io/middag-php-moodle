@@ -65,8 +65,20 @@ one process, so two host plugins on one site would share this slot.
 | PHP | `^8.3`: 8.3 to 8.6, within the PHP versions the Moodle version supports; `ext-json` |
 | Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges): the library runs on Symfony 7.4 and 8.x; a consumer on PHP 8.3 resolves 7.4 |
 | Sibling libraries | `middag-io/framework` `^2.0.0-rc.4` and `middag-io/ui` `^2.0.0-rc.1` during the release candidates; `^2.0` from `2.0.0` |
-| Moodle | 4.5 (PHP 8.3), 5.1, 5.2 and 5.3 (PHP 8.4; PHP 8.3 expected, not installed in CI) |
+| Moodle | 4.5, 5.1, 5.2 and 5.3, on the PHP versions of the table below |
 | Database engines | PostgreSQL, MySQL and MariaDB, as supported by the Moodle version; SQL Server and Oracle are outside the range |
+
+| Moodle | PHP 8.3 | PHP 8.4 |
+|--------|---------|---------|
+| 4.5 | supported, installed in CI | not supported (Moodle 4.5 runs up to PHP 8.3) |
+| 5.1 | supported | supported, installed in CI |
+| 5.2 | supported | supported, installed in CI |
+| 5.3 | supported | supported, installed in CI |
+
+"Supported" means the adapter targets that pair; "installed in CI" means the
+[Engines workflow](.github/workflows/engines.yml) installs that Moodle on that
+PHP. The unit suite also runs without Moodle on PHP 8.3, 8.4, 8.5 and 8.6
+([`ci.yml`](.github/workflows/ci.yml)).
 
 The `DbSupport` `sql*` helpers and the connection adapter are tested against
 real databases: the [Engines workflow](.github/workflows/engines.yml) installs
@@ -79,8 +91,8 @@ builder, and the refusal of a `delete()` without conditions)
 The Moodle range follows upstream support and belongs to this adapter: adding a
 Moodle version is a minor, and dropping one at the end of Moodle security
 support is not a breaking change. Moodle 5.0 is outside the range; its stubs stay in the
-PHPStan matrix while 4.5 is in range, with no support promise. The `1.x` line is
-pre-stable and unsupported; support starts at `2.0.0` (see [Versioning and
+PHPStan matrix while 4.5 is in range, with no support promise. The `1.x` line was
+pre-stable and is unsupported; support starts at `2.0.0` (see [Versioning and
 compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility)).
 
 ## Installation
@@ -198,16 +210,18 @@ Types: feat, fix, chore, docs, style, refactor, perf, test, build, ci, revert
 Releases are managed by [release-please](https://github.com/googleapis/release-please).
 Conventional commits merged to `main` open a Release PR automatically.
 
-This library is on the pre-stable `1.x` line. From `2.0.0` it joins the
-open-source `middag-php-*` version family, which shares only the MAJOR: a
-minor never breaks, and a consumer requires each package it imports with
-`^2.0`, or with the MINOR whose features it uses.
+This library is part of the open-source `middag-php-*` version family
+(currently `2.0.0` release candidates). Only the MAJOR is shared across the
+family; the MINOR is per library, and the maintainers open and close each
+repository's `2.N` release window. A `feat:` commit needs that window open (or a
+MAJOR window); a minor never breaks. A consumer requires each package it imports
+with `^2.0`, or with the MINOR whose features it uses.
 See [API-STABILITY.md](API-STABILITY.md#versioning) and
 [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 
 ## Help and status
 
-- **Status:** the `1.x` line is pre-stable and unsupported; support starts at
+- **Status:** the `1.x` line was pre-stable and is unsupported; support starts at
   `2.0.0`. See
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - **Documentation:** [Reference — Moodle Adapter](https://docs.middag.dev/framework/reference/adapters/moodle/)
