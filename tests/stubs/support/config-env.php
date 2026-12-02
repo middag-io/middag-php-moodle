@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 use core\exception\require_login_exception;
 
-/**
+/*
  * middag-io/moodle — MIDDAG Moodle adapter.
  *
  * @author      Michael Meneses <michael@middag.io>
