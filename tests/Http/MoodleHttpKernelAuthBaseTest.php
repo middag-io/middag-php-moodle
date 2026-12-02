@@ -168,6 +168,7 @@ trait GuardedAction
 final class OwnControllerAuthInTrait implements MoodleControllerInterface
 {
     use OwnMoodleControllerMethods;
+
     use GuardedAction;
 }
 

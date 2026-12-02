@@ -12,9 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http;
 
+use LogicException;
+use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Contract\ControllerInterface;
 use Middag\Framework\Http\HttpKernel;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
+use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Security\Attribute\Sesskey;
 use Middag\Moodle\Support\SessionSupport;
 use ReflectionClass;
@@ -63,6 +66,31 @@ final class MoodleHttpKernel extends HttpKernel
     }
 
     /**
+     * Refuse #[Auth] on a controller that does not extend the adapter base.
+     *
+     * Only {@see AbstractController} enforces #[Auth]: its preHandle() applies
+     * the login, capability and CSRF gates. A controller that implements the
+     * contract itself, or any other controller, would receive the flags and
+     * run without the checks, so a declaration anywhere on its path (the
+     * class, the method, their ancestors and traits) is refused.
+     *
+     * @throws LogicException when a controller outside the base declares #[Auth]
+     */
+    protected function applyRouteAuth(ControllerInterface $controller, string $method): void
+    {
+        if (!$controller instanceof AbstractController && $this->declaresAuth($controller, $method)) {
+            throw new LogicException(sprintf(
+                '%s::%s declares #[Auth], but only controllers that extend %s enforce it; extend the adapter base controller.',
+                $controller::class,
+                $method,
+                AbstractController::class,
+            ));
+        }
+
+        parent::applyRouteAuth($controller, $method);
+    }
+
+    /**
      * Reads the `#[Sesskey]` attribute (method > class) and calls
      * `setRequireSesskey()` on the controller.
      *
@@ -91,5 +119,45 @@ final class MoodleHttpKernel extends HttpKernel
         }
 
         $controller->setRequireSesskey($sesskey->require);
+    }
+
+    /**
+     * Whether #[Auth] is declared on the controller class, the action method,
+     * or any of their ancestors and traits (nested traits included).
+     */
+    private function declaresAuth(object $controller, string $method): bool
+    {
+        $pending = [new ReflectionClass($controller)];
+        $seen = [];
+
+        while ($pending !== []) {
+            $class = array_pop($pending);
+
+            if (isset($seen[$class->getName()])) {
+                continue;
+            }
+
+            $seen[$class->getName()] = true;
+
+            if ($class->getAttributes(Auth::class) !== []) {
+                return true;
+            }
+
+            if ($class->hasMethod($method) && $class->getMethod($method)->getAttributes(Auth::class) !== []) {
+                return true;
+            }
+
+            foreach ($class->getTraits() as $trait) {
+                $pending[] = $trait;
+            }
+
+            $parent = $class->getParentClass();
+
+            if ($parent instanceof ReflectionClass) {
+                $pending[] = $parent;
+            }
+        }
+
+        return false;
     }
 }
