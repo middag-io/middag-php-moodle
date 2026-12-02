@@ -123,41 +123,58 @@ final class MoodleHttpKernel extends HttpKernel
 
     /**
      * Whether #[Auth] is declared on the controller class, the action method,
-     * or any of their ancestors and traits (nested traits included).
+     * or any of their ancestors and traits (nested traits included), following
+     * each trait alias of the action back to the method it copies.
      */
     private function declaresAuth(object $controller, string $method): bool
     {
-        $pending = [new ReflectionClass($controller)];
-        $seen = [];
+        return $this->declaresAuthIn(new ReflectionClass($controller), [strtolower($method)], []);
+    }
 
-        while ($pending !== []) {
-            $class = array_pop($pending);
+    /**
+     * @param list<string>        $names lowercase method names that stand for the action in $class
+     * @param array<string, true> $seen  classes and traits already read with these names
+     */
+    private function declaresAuthIn(ReflectionClass $class, array $names, array $seen): bool
+    {
+        $key = strtolower($class->getName()) . '|' . implode(',', $names);
 
-            if (isset($seen[$class->getName()])) {
-                continue;
-            }
+        if (isset($seen[$key])) {
+            return false;
+        }
 
-            $seen[$class->getName()] = true;
+        $seen[$key] = true;
 
-            if ($class->getAttributes(Auth::class) !== []) {
+        if ($class->getAttributes(Auth::class) !== []) {
+            return true;
+        }
+
+        foreach ($names as $name) {
+            if ($class->hasMethod($name) && $class->getMethod($name)->getAttributes(Auth::class) !== []) {
                 return true;
-            }
-
-            if ($class->hasMethod($method) && $class->getMethod($method)->getAttributes(Auth::class) !== []) {
-                return true;
-            }
-
-            foreach ($class->getTraits() as $trait) {
-                $pending[] = $trait;
-            }
-
-            $parent = $class->getParentClass();
-
-            if ($parent instanceof ReflectionClass) {
-                $pending[] = $parent;
             }
         }
 
-        return false;
+        $aliases = $class->getTraitAliases();
+
+        foreach ($class->getTraits() as $trait) {
+            $traitNames = $names;
+
+            foreach ($aliases as $alias => $original) {
+                [$traitName, $originalMethod] = explode('::', $original, 2);
+
+                if (in_array(strtolower($alias), $names, true) && strcasecmp($traitName, $trait->getName()) === 0) {
+                    $traitNames[] = strtolower($originalMethod);
+                }
+            }
+
+            if ($this->declaresAuthIn($trait, array_values(array_unique($traitNames)), $seen)) {
+                return true;
+            }
+        }
+
+        $parent = $class->getParentClass();
+
+        return $parent instanceof ReflectionClass && $this->declaresAuthIn($parent, $names, $seen);
     }
 }

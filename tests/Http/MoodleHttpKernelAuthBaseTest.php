@@ -207,6 +207,7 @@ trait GuardedUnderAnotherName
 final class OwnControllerAuthOnAliasedTraitMethod implements MoodleControllerInterface
 {
     use OwnMoodleControllerMethods;
+
     use GuardedUnderAnotherName {
         guarded as ACT;
     }
@@ -226,6 +227,7 @@ trait AliasingTrait
 final class OwnControllerAuthOnNestedAlias implements MoodleControllerInterface
 {
     use OwnMoodleControllerMethods;
+
     use AliasingTrait;
 
     public function act(): void {}
