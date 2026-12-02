@@ -293,7 +293,7 @@ final class CsrfGateTest extends TestCase
             /** @var list<string> */
             public array $confirmSesskeyTokens = [];
 
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true): void {}
+            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void {}
 
             public function isLoggedIn(): bool
             {

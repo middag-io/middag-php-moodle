@@ -25,10 +25,12 @@ interface AuthenticationInterface
     /**
      * Require the user to be logged in.
      *
-     * @param null|int $courseid       course ID, or null for system-level login
-     * @param bool     $autologinguest whether guest auto-login is allowed
+     * @param null|int $courseid        course ID, or null for system-level login
+     * @param bool     $autologinguest  whether guest auto-login is allowed
+     * @param bool     $preventRedirect throw the refusal instead of redirecting to the
+     *                                  login page, so the caller decides the response
      */
-    public function requireLogin(?int $courseid = null, bool $autologinguest = true): void;
+    public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void;
 
     /**
      * Check if there is an active session.

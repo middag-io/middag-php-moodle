@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Support;
 
 use core\output\renderable;
+use Throwable;
 
 /**
  * Output support wrapper for Moodle's $OUTPUT global.
@@ -121,5 +122,28 @@ final class OutputSupport
         global $OUTPUT;
 
         return $OUTPUT->notification($message, $type);
+    }
+
+    /**
+     * Render Moodle's own error page for an exception, as Moodle's default
+     * exception handler does (the "no permissions" page for a missing
+     * capability).
+     *
+     * @return string the full page HTML
+     */
+    public static function exceptionPage(Throwable $exception): string
+    {
+        global $OUTPUT;
+
+        $info = get_exception_info($exception);
+
+        return (string) $OUTPUT->fatal_error(
+            $info->message,
+            $info->moreinfourl,
+            $info->link,
+            $info->backtrace,
+            $info->debuginfo,
+            $info->errorcode,
+        );
     }
 }

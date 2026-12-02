@@ -26,9 +26,9 @@ use Middag\Moodle\Support\SessionSupport;
  */
 final class Authentication implements AuthenticationInterface
 {
-    public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
+    public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
     {
-        AuthSupport::requireLogin($courseid, $autologinguest);
+        AuthSupport::requireLogin($courseid, $autologinguest, preventredirect: $preventRedirect);
     }
 
     public function isLoggedIn(): bool

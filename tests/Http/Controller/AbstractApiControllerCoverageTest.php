@@ -596,7 +596,7 @@ final class AbstractApiControllerCoverageTest extends TestCase
 
             public string $validSesskey = 'sess-ok';
 
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true): void
+            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
             {
                 ++$this->requireLoginCalls;
             }

@@ -10,6 +10,16 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use core\exception\require_login_exception;
+
+/*
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      Michael Meneses <michael@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
 /*
  * Moodle function/class stubs for the config/context/session/page/theme/auth
  * Support wrappers. Guarded with !function_exists / !class_exists so the file
@@ -58,6 +68,16 @@ if (!function_exists('require_login')) {
     function require_login(mixed $courseorid = null, bool $autologinguest = true, mixed $cm = null, bool $setwantsurltome = true, bool $preventredirect = false): void
     {
         $GLOBALS['__middag_test_require_login'] = [$courseorid, $autologinguest, $cm, $setwantsurltome, $preventredirect];
+
+        // As Moodle does for a caller who is not logged in: throw when asked
+        // not to redirect, otherwise the redirect would end the request.
+        if (!empty($GLOBALS['__middag_test_require_login_refuses'])) {
+            if ($preventredirect) {
+                throw new require_login_exception('You are not logged in');
+            }
+
+            $GLOBALS['__middag_test_require_login_redirected'] = true;
+        }
     }
 }
 
@@ -132,5 +152,35 @@ foreach (['course', 'module', 'coursecat', 'user', 'block'] as $middagContextTyp
         eval('namespace core\context; class ' . $middagContextType . ' extends \core\context {
             public static function instance($id = 0, $strictness = \MUST_EXIST) { if (!empty($GLOBALS["__middag_test_throw_context_instance"])) { throw new \moodle_exception("invalidcontext"); } if (in_array((int) $id, $GLOBALS["__middag_test_context_course_throw_ids"] ?? [], true)) { throw new \moodle_exception("invalidcontext"); } if (in_array((int) $id, $GLOBALS["__middag_test_context_missing_ids"] ?? [], true)) { throw new \dml_missing_record_exception("invalidrecord"); } return new self((int) $id); }
         }');
+    }
+}
+
+// --- Error page and login URL (MoodleExceptionRenderer HTML branch) ---
+
+if (!function_exists('get_exception_info')) {
+    function get_exception_info($ex): stdClass
+    {
+        return (object) [
+            'message' => $ex->getMessage(),
+            'errorcode' => 'nopermissions',
+            'moreinfourl' => '',
+            'link' => '',
+            'backtrace' => null,
+            'debuginfo' => null,
+        ];
+    }
+}
+
+if (!function_exists('get_login_url')) {
+    function get_login_url(): string
+    {
+        return $GLOBALS['__middag_test_login_url'] ?? 'https://moodle.test/login/index.php';
+    }
+}
+
+if (!function_exists('qualified_me')) {
+    function qualified_me(): string
+    {
+        return $GLOBALS['__middag_test_qualified_me'] ?? 'https://moodle.test/local/example/index.php/x';
     }
 }

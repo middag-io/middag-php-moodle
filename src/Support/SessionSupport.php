@@ -104,6 +104,17 @@ final class SessionSupport
     }
 
     /**
+     * Stores the current page as the URL Moodle returns the user to after the
+     * login, as require_login() does. The URL comes from qualified_me(), which
+     * Moodle builds on the site's wwwroot, never from the request's Host header.
+     */
+    public static function setWantsUrlToCurrentPage(): void
+    {
+        global $SESSION;
+        $SESSION->wantsurl = qualified_me();
+    }
+
+    /**
      * Removes the wantsurl from the session.
      */
     public static function unsetWantsUrl(): void

@@ -136,7 +136,7 @@ final class ApiPipelineTest extends TestCase
             /** @param ArrayObject<int, string> $log */
             public function __construct(private ArrayObject $log) {}
 
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true): void {}
+            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void {}
 
             public function isLoggedIn(): bool
             {

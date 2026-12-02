@@ -13,6 +13,10 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration\Engine;
 
 use Closure;
+use Middag\Framework\Database\Enum\Capability;
+use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Framework\Persistence\Query\QueryBuilder;
+use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Support\DbSupport;
 use ReflectionClass;
 use ReflectionMethod;
@@ -30,6 +34,11 @@ use xmldb_table;
  * (accent-insensitive comparison is MySQL/MariaDB only), the expectation is
  * explicit per family and an unknown family fails.
  *
+ * It also proves the connection adapter on the same engine: rows whose first
+ * column repeats, an offset without a limit, the upsert support and statement,
+ * and the refusal of a delete without conditions. Those checks are reported
+ * under `MoodleConnectionAdapter` and are outside the `sql*` coverage gate.
+ *
  * The class itself loads without Moodle: only the checks touch `$DB`.
  *
  * @internal
@@ -37,6 +46,8 @@ use xmldb_table;
 final class DbSupportEngineProbe
 {
     public const string TABLE = 'middag_dbsprobe';
+
+    public const string ADAPTER = 'MoodleConnectionAdapter';
 
     private const string FAMILY_MYSQL = 'mysql';
 
@@ -156,6 +167,56 @@ final class DbSupportEngineProbe
             $this->emptinessChecks(),
             $this->setChecks(),
         );
+    }
+
+    /**
+     * The connection adapter checks, as [label, assertion]. The upsert changes
+     * the fixture, so it runs last.
+     *
+     * @return list<array{0: string, 1: Closure(): void}>
+     */
+    public function adapterChecks(): array
+    {
+        $table = '{' . self::TABLE . '}';
+
+        return [
+            ['fetchAll keeps rows whose first column repeats', fn () => $this->expectSame(
+                5,
+                count($this->adapter()->fetchAll("SELECT 1 AS k, id FROM {$table} ORDER BY id")),
+            )],
+            ['an offset without a limit', function () use ($table): void {
+                $sql = "SELECT id FROM {$table} ORDER BY id" . $this->adapter()->dialect()->limitOffset(null, 2);
+                $this->expectSame([3, 4, 5], array_map(static fn (array $row): int => (int) $row['id'], $this->adapter()->fetchAll($sql)), $sql);
+            }],
+            ['supports(Upsert) by family', fn () => $this->expectSame(
+                $this->perFamily([self::FAMILY_POSTGRES => true, self::FAMILY_MYSQL => true]),
+                $this->adapter()->supports(Capability::Upsert),
+            )],
+            ['delete with no conditions is refused', function (): void {
+                global $DB;
+
+                try {
+                    $this->adapter()->delete(self::TABLE, []);
+
+                    throw new RuntimeException('delete([]) was not refused');
+                } catch (MiddagPersistenceException) {
+                    $this->expectSame(5, (int) $DB->count_records(self::TABLE));
+                }
+            }],
+            ['upsert updates the colliding row and inserts the new one', function (): void {
+                global $DB;
+
+                QueryBuilder::on($this->adapter(), self::TABLE)->upsert([
+                    // lastname is not in the update list: the stored value must stay.
+                    ['id' => 1, 'firstname' => 'Ana', 'lastname' => 'Changed', 'num' => 99],
+                    ['id' => 6, 'firstname' => 'Dee', 'lastname' => 'Moss', 'num' => 4],
+                ], 'id', ['num']);
+
+                $this->expectSame(99, (int) $DB->get_field(self::TABLE, 'num', ['id' => 1]));
+                $this->expectSame('Silva', (string) $DB->get_field(self::TABLE, 'lastname', ['id' => 1]));
+                $this->expectSame(6, (int) $DB->count_records(self::TABLE));
+            }],
+        ];
     }
 
     /**
@@ -336,7 +397,9 @@ final class DbSupportEngineProbe
     private function runChecks(): array
     {
         $results = [];
-        foreach ($this->checks() as [$method, $label, $assert]) {
+        $adapterChecks = array_map(static fn (array $check): array => [self::ADAPTER, $check[0], $check[1]], $this->adapterChecks());
+
+        foreach ([...$this->checks(), ...$adapterChecks] as [$method, $label, $assert]) {
             $results[$method] ??= ['ok' => 0, 'failures' => []];
 
             try {
@@ -372,16 +435,25 @@ final class DbSupportEngineProbe
             }
         }
 
-        $proven = count($results) - $failed;
+        $sqlResults = array_diff_key($results, [self::ADAPTER => true]);
+        $sqlFailed = count(array_filter($sqlResults, static fn (array $result): bool => $result['failures'] !== []));
         $this->line(sprintf(
-            'Summary: %d/%d DbSupport sql* methods proven, %d failed, %d coverage errors.',
-            $proven,
+            'Summary: %d/%d DbSupport sql* methods proven, %d failed, %d coverage errors; connection adapter %s.',
+            count($sqlResults) - $sqlFailed,
             count(self::publicSqlMethods()),
-            $failed,
-            count($coverage)
+            $sqlFailed,
+            count($coverage),
+            ($results[self::ADAPTER]['failures'] ?? []) === [] ? 'proven' : 'FAILED',
         ));
 
         return ($failed === 0 && $coverage === []) ? 0 : 1;
+    }
+
+    private function adapter(): MoodleConnectionAdapter
+    {
+        global $DB;
+
+        return new MoodleConnectionAdapter($DB);
     }
 
     private function writeHeader(): void
