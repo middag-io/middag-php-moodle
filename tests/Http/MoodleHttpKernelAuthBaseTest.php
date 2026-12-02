@@ -20,6 +20,7 @@ use Middag\Moodle\Http\MoodleHttpKernel;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -84,11 +85,10 @@ final class MoodleHttpKernelAuthBaseTest extends TestCase
     }
 
     #[Test]
+    #[DoesNotPerformAssertions]
     public function aControllerOutsideTheBaseWithoutAuthPasses(): void
     {
         $this->applyRouteAuth(new OwnControllerWithoutAuth(), 'act');
-
-        $this->addToAssertionCount(1);
     }
 
     private function applyRouteAuth(object $controller, string $method): void
