@@ -32,7 +32,7 @@ use Middag\Moodle\Domain\Platform\PluginDto;
  *
  * @api
  */
-class PluginSupport
+final class PluginSupport
 {
     /** @var core_plugin_manager|plugin_manager The plugin manager instance. */
     private $manager;

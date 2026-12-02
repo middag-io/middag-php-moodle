@@ -35,7 +35,7 @@ class GroupService implements GroupServiceInterface
     {
         try {
             $groupid = GroupSupport::getGroupByName($courseid, $groupname);
-            if ($groupid === false || $groupid === 0) {
+            if ($groupid === 0) {
                 $groupid = GroupSupport::createGroup($courseid, $groupname);
             }
 

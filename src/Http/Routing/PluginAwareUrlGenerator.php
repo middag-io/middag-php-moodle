@@ -36,10 +36,10 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * @api
  */
-class PluginAwareUrlGenerator extends UrlGenerator
+final class PluginAwareUrlGenerator extends UrlGenerator
 {
     /** @var string Default entry point for routes that declare no `_plugin_base`. */
-    protected readonly string $defaultBaseUrl;
+    private readonly string $defaultBaseUrl;
 
     public function __construct(
         RouteCollection $routes,

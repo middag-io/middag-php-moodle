@@ -39,7 +39,7 @@ use Throwable;
  *
  * @api
  */
-class ConfigSupport
+final class ConfigSupport
 {
     /**
      * Component name used for plugin configuration.

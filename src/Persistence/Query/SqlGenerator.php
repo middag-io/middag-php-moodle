@@ -35,7 +35,7 @@ use Middag\Moodle\Support\DbSupport;
  *
  * @api
  */
-class SqlGenerator implements ConditionCompilerInterface
+final class SqlGenerator implements ConditionCompilerInterface
 {
     /**
      * Compile a single SQL condition based on Operator Enum.

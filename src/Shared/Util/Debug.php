@@ -29,7 +29,7 @@ use Throwable;
  *
  * @api
  */
-class Debug extends BaseDebug
+final class Debug extends BaseDebug
 {
     /**
      * Emit via Moodle `mtrace()` so cron tasks surface the message in

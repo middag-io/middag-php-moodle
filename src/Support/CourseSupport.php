@@ -30,7 +30,7 @@ use stdClass;
  *
  * @api
  */
-class CourseSupport
+final class CourseSupport
 {
     /**
      * Retrieves a course entity by its ID.

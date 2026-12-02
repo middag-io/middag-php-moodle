@@ -37,7 +37,7 @@ require_once $CFG->dirroot . '/user/profile/lib.php';
  * @see MDL-001 Moodle boundary consolidation
  * @see MDL-003 Support layer pattern
  */
-class UserFieldSupport
+final class UserFieldSupport
 {
     /**
      * Parameter prefix for SQL fragments to avoid collisions in caller queries.

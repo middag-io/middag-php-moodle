@@ -28,7 +28,7 @@ use Throwable;
  *
  * @api
  */
-class CheckSupport
+final class CheckSupport
 {
     /**
      * Get all registered checks of a given type.

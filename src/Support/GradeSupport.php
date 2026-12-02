@@ -23,7 +23,7 @@ use Middag\Moodle\Shared\Util\Debug;
  *
  * @api
  */
-class GradeSupport
+final class GradeSupport
 {
     /**
      * Retrieves grade data for a user in a specific course.

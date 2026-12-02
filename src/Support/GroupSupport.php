@@ -32,7 +32,7 @@ require_once $CFG->dirroot . '/group/lib.php';
  *
  * @api
  */
-class GroupSupport
+final class GroupSupport
 {
     /**
      * Retrieves groups that a user belongs to within a course.
@@ -184,9 +184,9 @@ class GroupSupport
      * @param int    $courseid  Course ID
      * @param string $groupname Group name
      *
-     * @return bool|int Group ID or false if not found
+     * @return int Group ID, or 0 when no group has that name
      */
-    public static function getGroupByName(int $courseid, string $groupname): bool|int
+    public static function getGroupByName(int $courseid, string $groupname): int
     {
         $id = groups_get_group_by_name($courseid, $groupname);
 

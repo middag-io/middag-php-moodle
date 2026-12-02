@@ -29,10 +29,10 @@ use Middag\Moodle\Support\LangSupport;
  *
  * @api
  */
-class SettingsResolver
+final readonly class SettingsResolver
 {
     public function __construct(
-        private readonly SettingsNamingPolicy $policy = new SettingsNamingPolicy(),
+        private SettingsNamingPolicy $policy = new SettingsNamingPolicy(),
     ) {}
 
     /**

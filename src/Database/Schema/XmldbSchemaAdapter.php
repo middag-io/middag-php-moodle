@@ -36,15 +36,15 @@ use xmldb_table;
  *
  * @api
  */
-class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
+final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
 {
     /**
      * @param null|moodle_database $db connection used for index introspection;
      *                                 defaults to the host global $DB
      */
     public function __construct(
-        private readonly database_manager $dbman,
-        private readonly ?moodle_database $db = null,
+        private database_manager $dbman,
+        private ?moodle_database $db = null,
     ) {}
 
     public function createTable(array $descriptor): void

@@ -33,7 +33,7 @@ require_once $CFG->dirroot . '/calendar/lib.php';
  *
  * @api
  */
-class CalendarSupport
+final class CalendarSupport
 {
     /**
      * Creates a new calendar event from a DTO.

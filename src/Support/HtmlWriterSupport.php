@@ -21,7 +21,7 @@ use core_table\output\html_table;
  *
  * @api
  */
-class HtmlWriterSupport
+final class HtmlWriterSupport
 {
     /**
      * Generates a full HTML tag.

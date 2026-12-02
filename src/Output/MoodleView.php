@@ -24,7 +24,7 @@ use navigation_node;
  *
  * @api
  */
-class MoodleView implements ViewAdapterInterface
+final class MoodleView implements ViewAdapterInterface
 {
     /**
      * {@inheritDoc}

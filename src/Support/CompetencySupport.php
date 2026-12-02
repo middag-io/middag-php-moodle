@@ -26,7 +26,7 @@ use Throwable;
  *
  * @api
  */
-class CompetencySupport
+final class CompetencySupport
 {
     // These MUST mirror the integer values of \core_competency\evidence's
     // ACTION_* enum exactly (stable across Moodle 4.3–5.x). Note the gap: the
@@ -36,13 +36,13 @@ class CompetencySupport
     // silent null. Do NOT "normalise" these into a 0/1/2 sequence.
 
     /** @var int Evidence action: log only, no proficiency change. */
-    public const ACTION_LOG = 0;
+    public const int ACTION_LOG = 0;
 
     /** @var int Evidence action: mark competency as complete. */
-    public const ACTION_COMPLETE = 2;
+    public const int ACTION_COMPLETE = 2;
 
     /** @var int Evidence action: override current proficiency grade. */
-    public const ACTION_OVERRIDE = 3;
+    public const int ACTION_OVERRIDE = 3;
 
     /**
      * Checks whether the competency subsystem is enabled site-wide.

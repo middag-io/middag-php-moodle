@@ -24,7 +24,7 @@ use Throwable;
  *
  * @api
  */
-class UpgradeHelper
+final class UpgradeHelper
 {
     private const string STEP_PREFIX = 'upgrade_step_';
 

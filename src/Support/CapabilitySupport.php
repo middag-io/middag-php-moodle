@@ -22,7 +22,7 @@ use stdClass;
  *
  * @api
  */
-class CapabilitySupport
+final class CapabilitySupport
 {
     /**
      * Checks if a user has a specific capability in a given context.

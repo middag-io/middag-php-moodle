@@ -25,11 +25,11 @@ use Middag\Framework\Database\Contract\VersionTrackerInterface;
  *
  * @api
  */
-class VersionTracker implements VersionTrackerInterface
+final readonly class VersionTracker implements VersionTrackerInterface
 {
     public function __construct(
-        private readonly string $component,
-        private readonly string $name,
+        private string $component,
+        private string $name,
     ) {}
 
     public function getVersion(): int

@@ -23,7 +23,7 @@ use stdClass;
  *
  * @api
  */
-class UserSupport
+final class UserSupport
 {
     /**
      * Retrieves a user by their email address.

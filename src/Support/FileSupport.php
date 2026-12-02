@@ -34,7 +34,7 @@ use Throwable;
  *
  * @api
  */
-class FileSupport
+final class FileSupport
 {
     /**
      * Component name used for file storage.

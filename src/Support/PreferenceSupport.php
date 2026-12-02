@@ -26,7 +26,7 @@ use Throwable;
  *
  * @api
  */
-class PreferenceSupport
+final class PreferenceSupport
 {
     /**
      * Retrieves a single user preference value.

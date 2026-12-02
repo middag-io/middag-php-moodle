@@ -28,7 +28,7 @@ use Throwable;
  *
  * @api
  */
-class RoleSupport
+final class RoleSupport
 {
     /**
      * Retrieves assignable roles as an options list [roleid => label].

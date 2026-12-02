@@ -47,7 +47,7 @@ use Throwable;
  * @see MDL-001 Moodle boundary consolidation
  * @see MDL-003 Support layer pattern
  */
-class CompletionSupport
+final class CompletionSupport
 {
     /**
      * Maps the numeric `course_completion_criteria.criteriatype` column to
