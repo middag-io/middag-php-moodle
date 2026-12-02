@@ -221,12 +221,24 @@ abstract class AbstractApiController extends AbstractController
      * mode, the external service being enabled (and its user restrictions), a
      * confirmed and not suspended user, and an auth method other than nologin.
      * Moodle also sets $USER on success. Any refusal, and any unexpected
-     * failure, denies the request.
+     * failure, denies the request and switches the session back to the user
+     * the request started with.
+     *
+     * A token is only accepted on an entry point that defines
+     * NO_MOODLE_COOKIES as true, so it never authenticates a request that
+     * runs on a browser session.
      *
      * @throws MiddagAuthenticationException if Moodle does not accept the token
      */
     protected function authenticateViaWstoken(string $token): void
     {
+        // A token is only a credential on an entry point that runs without
+        // Moodle cookies. On the browser session, accepting it would switch
+        // that session to the token owner.
+        if (!self::runsWithoutMoodleCookies()) {
+            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+        }
+
         // Moodle switches the session to the token owner before most of its
         // checks, so a refusal would leave the owner logged in: keep the user
         // the request started with and switch back to it on any refusal.
@@ -247,6 +259,15 @@ abstract class AbstractApiController extends AbstractController
         }
 
         $this->authenticatedByToken = true;
+    }
+
+    /**
+     * True when the entry point declared NO_MOODLE_COOKIES as true before
+     * Moodle's setup, as Moodle's own web service servers do.
+     */
+    private static function runsWithoutMoodleCookies(): bool
+    {
+        return defined('NO_MOODLE_COOKIES') && constant('NO_MOODLE_COOKIES') === true;
     }
 
     /**
