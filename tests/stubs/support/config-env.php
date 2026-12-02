@@ -87,7 +87,7 @@ if (!function_exists('get_admin')) {
 if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
         public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; }
-        public static function set_user($user) { $GLOBALS["__middag_test_session_user"] = $user; }
+        public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
     }');
 }
 

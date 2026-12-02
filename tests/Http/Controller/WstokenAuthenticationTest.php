@@ -86,6 +86,9 @@ final class WstokenAuthenticationTest extends TestCase
     {
         $this->cookieless();
 
+        $previous = (object) ['id' => 3];
+        $GLOBALS['USER'] = $previous;
+
         webservice::$handler = static function (string $token) use ($reason): never {
             throw new moodle_exception($reason);
         };
@@ -94,8 +97,7 @@ final class WstokenAuthenticationTest extends TestCase
             $this->controller()->exposeAuthenticateViaWstoken('tok');
             self::fail('The token was accepted although Moodle refuses it: ' . $reason);
         } catch (MiddagAuthenticationException) {
-            // The session never ends up as the token owner (user 42).
-            self::assertNotSame(42, $GLOBALS['__middag_test_session_user']->id ?? null);
+            self::assertSame($previous, $GLOBALS['USER']);
         }
     }
 
@@ -121,6 +123,8 @@ final class WstokenAuthenticationTest extends TestCase
             $this->controller()->exposeAuthenticateViaWstoken('tok');
             self::fail('The token was accepted although Moodle refuses it: ' . $reason);
         } catch (MiddagAuthenticationException) {
+            // The double switches $USER to the owner first, as Moodle does.
+            self::assertSame($previous, $GLOBALS['USER']);
             self::assertSame($previous, $GLOBALS['__middag_test_session_user'] ?? null);
         }
     }
@@ -240,6 +244,7 @@ final class WstokenAuthenticationTest extends TestCase
             $this->controller()->exposeAuthenticateViaWstoken('tok');
             self::fail('A token of an undeclared external service was accepted.');
         } catch (MiddagAuthenticationException) {
+            self::assertSame($previous, $GLOBALS['USER']);
             self::assertSame($previous, $GLOBALS['__middag_test_session_user'] ?? null);
         }
     }
@@ -282,6 +287,49 @@ final class WstokenAuthenticationTest extends TestCase
             self::fail('A token was accepted although the consumer declared no external service.');
         } catch (MiddagAuthenticationException) {
             self::assertFalse($called, 'Moodle token authentication must not run when no service is declared.');
+        }
+    }
+
+    #[Test]
+    public function tokenIsRefusedWhenTheEntryPointDefinesNoMoodleCookiesAsFalse(): void
+    {
+        // Only a literal true counts: an entry point that defines the constant
+        // as false still runs on the browser session.
+        define('NO_MOODLE_COOKIES', false);
+
+        $called = false;
+        webservice::$handler = static function (string $token) use (&$called): array {
+            $called = true;
+
+            return ['user' => (object) ['id' => 42], 'token' => new stdClass(), 'service' => (object) ['shortname' => 'local_example_api']];
+        };
+
+        try {
+            $this->controller()->exposeAuthenticateViaWstoken('tok');
+            self::fail('A token was accepted although NO_MOODLE_COOKIES is false.');
+        } catch (MiddagAuthenticationException) {
+            self::assertFalse($called, 'Moodle token authentication must not run when NO_MOODLE_COOKIES is false.');
+        }
+    }
+
+    #[Test]
+    public function tokenIsRefusedWhenNoMoodleCookiesIsTruthyButNotTrue(): void
+    {
+        define('NO_MOODLE_COOKIES', 1);
+
+        $called = false;
+        webservice::$handler = static function (string $token) use (&$called): array {
+            $called = true;
+
+            return ['user' => (object) ['id' => 42], 'token' => new stdClass(), 'service' => (object) ['shortname' => 'local_example_api']];
+        };
+
+        $this->expectException(MiddagAuthenticationException::class);
+
+        try {
+            $this->controller()->exposeAuthenticateViaWstoken('tok');
+        } finally {
+            self::assertFalse($called);
         }
     }
 

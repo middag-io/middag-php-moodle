@@ -28,9 +28,12 @@ final class SessionSupportCoverageTest extends TestCase
 {
     private mixed $prevSession;
 
+    private mixed $prevUser;
+
     protected function setUp(): void
     {
         $this->prevSession = $GLOBALS['SESSION'] ?? null;
+        $this->prevUser = $GLOBALS['USER'] ?? null;
         $GLOBALS['SESSION'] = new stdClass();
 
         unset(
@@ -45,6 +48,8 @@ final class SessionSupportCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['SESSION'] = $this->prevSession;
+        // The manager double switches $USER, as Moodle does.
+        $GLOBALS['USER'] = $this->prevUser;
     }
 
     #[Test]
