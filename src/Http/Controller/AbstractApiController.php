@@ -272,7 +272,7 @@ abstract class AbstractApiController extends AbstractController
         // A token Moodle accepts may belong to any enabled external service
         // (the mobile app's, for one): only the services the consumer declared
         // reach this API.
-        $service = is_array($result) ? ($result['service'] ?? null) : null;
+        $service = $result['service'] ?? null;
         $shortname = is_object($service) ? ($service->shortname ?? null) : null;
 
         if (!is_string($shortname) || $shortname === '' || !in_array($shortname, $services, true)) {
@@ -305,7 +305,7 @@ abstract class AbstractApiController extends AbstractController
      */
     private static function runsWithoutMoodleCookies(): bool
     {
-        return defined('NO_MOODLE_COOKIES') && constant('NO_MOODLE_COOKIES') === true;
+        return (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false) === true;
     }
 
     /**
