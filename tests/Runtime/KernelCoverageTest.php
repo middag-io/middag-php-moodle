@@ -160,6 +160,16 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
 
     #[Test]
+    public function isBootedReportsWhetherTheKernelHasBooted(): void
+    {
+        self::assertFalse(Kernel::isBooted());
+
+        $this->injectKernel();
+
+        self::assertTrue(Kernel::isBooted());
+    }
+
+    #[Test]
     public function containerReturnsTheContainerSetOnABootedKernel(): void
     {
         $container = $this->container([]);
@@ -192,7 +202,7 @@ final class KernelCoverageTest extends TestCase
         $kernel = $this->injectKernel();
         $kernel->setInternalContainer($this->container([]));
 
-        Kernel::instance('svc.swapped', $service);
+        Kernel::swap('svc.swapped', $service);
 
         self::assertSame($service, Kernel::get('svc.swapped'));
     }
@@ -237,12 +247,12 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
 
     #[Test]
-    public function instanceReusesTheExistingInstanceWithoutReinitialising(): void
+    public function swapReusesTheExistingInstanceWithoutReinitialising(): void
     {
         $kernel = $this->injectKernel();
         $service = new stdClass();
 
-        Kernel::instance('svc.reuse', $service);
+        Kernel::swap('svc.reuse', $service);
 
         // Same singleton object — no re-init happened.
         self::assertSame($kernel, $this->currentInstance());
@@ -250,12 +260,12 @@ final class KernelCoverageTest extends TestCase
     }
 
     #[Test]
-    public function instanceAutoInitialisesTheKernelWhenNoneExists(): void
+    public function swapAutoInitialisesTheKernelWhenNoneExists(): void
     {
         self::assertNull($this->currentInstance());
         $service = new stdClass();
 
-        Kernel::instance('svc.autoinit', $service);
+        Kernel::swap('svc.autoinit', $service);
 
         // A booted singleton was created on demand, and the swap is resolvable.
         self::assertInstanceOf(Kernel::class, $this->currentInstance());
@@ -657,6 +667,8 @@ final class KernelCoverageTest extends TestCase
             public function registerDefaultRoutes(): void {}
 
             public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
+
+            public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void {}
 
             public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
             {

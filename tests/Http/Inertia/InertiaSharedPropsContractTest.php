@@ -133,7 +133,7 @@ final class InertiaSharedPropsContractTest extends TestCase
 
         $registry = self::createStub(NavigationRegistryInterface::class);
         $registry->method('build')->willReturn(new NavigationTree([], ''));
-        Kernel::instance(NavigationRegistryInterface::class, $registry);
+        Kernel::swap(NavigationRegistryInterface::class, $registry);
 
         InertiaSharedProps::register();
 

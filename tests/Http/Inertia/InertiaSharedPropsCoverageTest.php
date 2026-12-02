@@ -146,7 +146,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
 
             return new NavigationTree([new NavigationNode(key: 'audience', label: 'Audience')], $route);
         });
-        Kernel::instance(NavigationRegistryInterface::class, $registry);
+        Kernel::swap(NavigationRegistryInterface::class, $registry);
 
         $_SERVER['REQUEST_URI'] = '/nav-active';
 
@@ -170,7 +170,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
 
             return new NavigationTree([], $route);
         });
-        Kernel::instance(NavigationRegistryInterface::class, $registry);
+        Kernel::swap(NavigationRegistryInterface::class, $registry);
 
         InertiaSharedProps::buildNavigation();
 
@@ -190,7 +190,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
 
             return new NavigationTree([], $route);
         });
-        Kernel::instance(NavigationRegistryInterface::class, $registry);
+        Kernel::swap(NavigationRegistryInterface::class, $registry);
 
         $_SERVER['REQUEST_URI'] = '/does-not-match-any-route';
 
@@ -212,7 +212,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
 
             return new NavigationTree([], $route);
         });
-        Kernel::instance(NavigationRegistryInterface::class, $registry);
+        Kernel::swap(NavigationRegistryInterface::class, $registry);
 
         InertiaSharedProps::buildNavigation();
 
@@ -494,6 +494,8 @@ final class InertiaSharedPropsCoverageTest extends TestCase
             public function registerDefaultRoutes(): void {}
 
             public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
+
+            public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void {}
 
             public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
             {

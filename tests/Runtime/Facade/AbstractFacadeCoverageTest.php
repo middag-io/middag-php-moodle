@@ -237,7 +237,7 @@ final class AbstractFacadeCoverageTest extends TestCase
                 $this->calls[] = [$id, $instance];
             }
         };
-        Kernel::instance(KernelInterface::class, $recorder);
+        Kernel::swap(KernelInterface::class, $recorder);
 
         $replacement = new class {};
         $facade = $this->makeFacade();
@@ -288,7 +288,7 @@ final class AbstractFacadeCoverageTest extends TestCase
      */
     private function registerRoot(object $root): void
     {
-        Kernel::instance(self::ACCESSOR, $root);
+        Kernel::swap(self::ACCESSOR, $root);
     }
 
     /**
