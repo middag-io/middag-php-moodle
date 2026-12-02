@@ -132,9 +132,9 @@ final class ApiPipelineTest extends TestCase
     {
         $log = $this->log;
 
-        $auth = new class($log) implements AuthenticationInterface {
+        $auth = new readonly class($log) implements AuthenticationInterface {
             /** @param ArrayObject<int, string> $log */
-            public function __construct(private readonly ArrayObject $log) {}
+            public function __construct(private ArrayObject $log) {}
 
             public function requireLogin(?int $courseid = null, bool $autologinguest = true): void {}
 
@@ -158,9 +158,9 @@ final class ApiPipelineTest extends TestCase
             }
         };
 
-        $capability = new class($log) implements CapabilityInterface {
+        $capability = new readonly class($log) implements CapabilityInterface {
             /** @param ArrayObject<int, string> $log */
-            public function __construct(private readonly ArrayObject $log) {}
+            public function __construct(private ArrayObject $log) {}
 
             public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
             {
@@ -175,9 +175,9 @@ final class ApiPipelineTest extends TestCase
 
         $controller = new PipelineApiController($log);
         $controller->setRequest($request);
-        $controller->setContainer(new class([AuthenticationInterface::class => $auth, CapabilityInterface::class => $capability]) implements ContainerInterface {
+        $controller->setContainer(new readonly class([AuthenticationInterface::class => $auth, CapabilityInterface::class => $capability]) implements ContainerInterface {
             /** @param array<string, object> $services */
-            public function __construct(private readonly array $services) {}
+            public function __construct(private array $services) {}
 
             public function get(string $id): object
             {
