@@ -67,6 +67,10 @@ final class MoodleHttpKernelAuthBaseTest extends TestCase
         yield 'on an ancestor' => [OwnControllerAuthOnAncestor::class];
 
         yield 'in a trait' => [OwnControllerAuthInTrait::class];
+
+        yield 'on a trait method aliased to the action' => [OwnControllerAuthOnAliasedTraitMethod::class];
+
+        yield 'on a trait method aliased inside a nested trait' => [OwnControllerAuthOnNestedAlias::class];
     }
 
     #[Test]
@@ -190,4 +194,39 @@ final class BaseControllerWithAuth extends AbstractController
     {
         return $this->requireLogin;
     }
+}
+
+/** @internal */
+trait GuardedUnderAnotherName
+{
+    #[Auth]
+    public function guarded(): void {}
+}
+
+/** @internal */
+final class OwnControllerAuthOnAliasedTraitMethod implements MoodleControllerInterface
+{
+    use OwnMoodleControllerMethods;
+    use GuardedUnderAnotherName {
+        guarded as ACT;
+    }
+
+    public function act(): void {}
+}
+
+/** @internal */
+trait AliasingTrait
+{
+    use GuardedUnderAnotherName {
+        guarded as act;
+    }
+}
+
+/** @internal */
+final class OwnControllerAuthOnNestedAlias implements MoodleControllerInterface
+{
+    use OwnMoodleControllerMethods;
+    use AliasingTrait;
+
+    public function act(): void {}
 }
