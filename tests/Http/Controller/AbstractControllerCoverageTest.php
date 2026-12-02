@@ -23,6 +23,7 @@ use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityReference;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
+use Middag\Framework\Http\Auth\DeclarationScope;
 use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
@@ -382,12 +383,12 @@ final class AbstractControllerCoverageTest extends TestCase
         // the flat legacy list is not double-enforced.
         $controller->setRequireCapabilities(['legacy/only'], 'system', 0);
         $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'course']),
+            new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'course', 'instanceid' => 4]),
         ]);
 
         $controller->callCheckCapabilities();
 
-        self::assertSame([['rich/a', ContextLevel::Course, 0]], $cap->authorized);
+        self::assertSame([['rich/a', ContextLevel::Course, 4]], $cap->authorized);
     }
 
     #[Test]
@@ -405,7 +406,7 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->callCheckCapabilities();
 
-        self::assertSame([['def/cap', ContextLevel::Module, 0], ['cap/real', ContextLevel::System, 0]], $cap->authorized);
+        self::assertSame([['def/cap', ContextLevel::Module, 3], ['cap/real', ContextLevel::System, 0]], $cap->authorized);
     }
 
     #[Test]
@@ -437,7 +438,110 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->callCheckCapabilities();
 
-        self::assertSame([['def/cap', ContextLevel::Module, 0]], $cap->authorized);
+        self::assertSame([['def/cap', ContextLevel::Module, 3]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testExplicitOptionsWinOverTheDefinitionOfADefinitionClass(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            (new CapabilityRequirement(definitionClass: SystemLevelCapabilityDefinition::class, options: ['contextlevel' => 'course', 'instanceid' => 5]))
+                ->withDeclarationScope(new DeclarationScope('module', 9)),
+        ]);
+
+        $controller->callCheckCapabilities();
+
+        self::assertSame([['sys/cap', ContextLevel::Course, 5]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testTheDefinitionWinsOverTheDeclarationScope(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            (new CapabilityRequirement(definitionClass: FakeCapabilityDefinition::class))
+                ->withDeclarationScope(new DeclarationScope('course', 5)),
+        ]);
+
+        $controller->callCheckCapabilities();
+
+        self::assertSame([['def/cap', ContextLevel::Module, 3]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testADefinitionLevelWithTheInstanceOfTheDeclarationIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        // A course-level definition under a declaration scoped to module 9
+        // would check a course context on a module id.
+        $controller->setRequireCapabilityRequirements([
+            CapabilityRequirement::from(new CourseLevelCapabilityDefinition())
+                ->withDeclarationScope(new DeclarationScope('module', 9)),
+        ]);
+
+        $this->expectException(MiddagAuthorizationException::class);
+
+        try {
+            $controller->callCheckCapabilities();
+        } finally {
+            self::assertSame([], $cap->authorized);
+        }
+    }
+
+    #[Test]
+    public function testADeclarationWithANonSystemContextAndNoInstanceIsDenied(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course', null)),
+        ]);
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->callCheckCapabilities();
+    }
+
+    #[Test]
+    public function testTheDeclarationScopeIsChecked(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        $controller->setRequireCapabilityRequirements([
+            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course', 5)),
+        ]);
+
+        $controller->callCheckCapabilities();
+
+        self::assertSame([['cap/a', ContextLevel::Course, 5]], $cap->authorized);
+    }
+
+    #[Test]
+    public function testAnAncestorWithoutScopeUnderAScopedChildIsCheckedAtSystem(): void
+    {
+        $cap = $this->makeCapability();
+        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
+
+        // The join hands the string surface the nearest declared scope (the
+        // child's course 5); the ancestor's requirement keeps its own empty
+        // scope and is checked at system level, never at course 5.
+        $controller->setRequireCapabilities(['moodle/course:update', 'child/cap'], 'course', 5);
+        $controller->setRequireCapabilityRequirements([
+            CapabilityRequirement::from('child/cap')->withDeclarationScope(new DeclarationScope('course', 5)),
+            CapabilityRequirement::from('moodle/course:update')->withDeclarationScope(new DeclarationScope(null, null)),
+        ]);
+
+        $controller->callCheckCapabilities();
+
+        self::assertSame([['child/cap', ContextLevel::Course, 5], ['moodle/course:update', ContextLevel::System, 0]], $cap->authorized);
     }
 
     // =========================================================================
@@ -1722,7 +1826,33 @@ final class FakeCapabilityDefinition implements CapabilityDefinitionInterface
 
     public function capabilityOptions(): array
     {
-        return ['contextlevel' => 'module'];
+        return ['contextlevel' => 'module', 'instanceid' => 3];
+    }
+}
+
+final class SystemLevelCapabilityDefinition implements CapabilityDefinitionInterface
+{
+    public function capabilityReference(): CapabilityReference
+    {
+        return new CapabilityReference('sys/cap');
+    }
+
+    public function capabilityOptions(): array
+    {
+        return ['contextlevel' => 'system'];
+    }
+}
+
+final class CourseLevelCapabilityDefinition implements CapabilityDefinitionInterface
+{
+    public function capabilityReference(): CapabilityReference
+    {
+        return new CapabilityReference('course/cap');
+    }
+
+    public function capabilityOptions(): array
+    {
+        return ['contextlevel' => 'course'];
     }
 }
 
