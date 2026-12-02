@@ -20,7 +20,7 @@ Every type carries a class-level annotation that states its stability:
 
 | Annotation | Meaning |
 |---|---|
-| `@api` | **Public, supported surface.** Consumer plugins may implement, extend, type-hint, instantiate and catch these. Changes follow [Versioning](#versioning). |
+| `@api` | **Public, supported surface.** Consumer plugins may call, instantiate, type-hint and catch these, implement an `@api` interface, and extend the named extension points. Changes follow [Versioning](#versioning); [Extending](#extending) says what each use is promised. |
 | `@internal` | **Implementation detail.** May change or be removed in any release, including patches. Do not depend on these from outside the package. |
 
 If a type has neither annotation, treat it as `@internal`. Every type in `src/`
@@ -32,7 +32,10 @@ consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Security` value objects and `Contract/` interfaces, plus `Security\Attribute\Sesskey`,
 `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer` and
-`Output\Contract\ViewAdapterInterface`; `Http\Contract\MoodleControllerInterface`; the `Support\Moodle`
+`Output\Contract\ViewAdapterInterface`; `Http\Contract\MoodleControllerInterface`, the controller
+bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`, and
+`Http\MoodleHttpKernel`; the security adapters `Security\Authentication`, `Security\Authorizer` and
+`Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; `Form\DraftFileValueMapper`,
 which maps the `uploadToken` of a `middag-io/ui` `FileValue` to a Moodle draft
@@ -64,11 +67,10 @@ not because you should depend on its shape. (`SqlGenerator` is the exception tha
 proves the rule: nothing binds `ConditionCompilerInterface` on Moodle, so a
 container autowires the concrete off the type-hint itself.)
 
-`Http\Routing\PluginAwareUrlGenerator` is `@api` for a narrower reason still: the
-router instantiates it, but its constructor takes a `RouteCollection` and a
-`RequestContext`, so a consumer that auto-discovers this package's `src/` has to
-name the class in order to *exclude* it from autowiring. Naming it is the whole
-contract — do not extend or type-hint it.
+Registering this package's `src/` by scanning the directory is not supported:
+register by name the services you use. Classes such as
+`Http\Routing\PluginAwareUrlGenerator`, which the router builds itself, are
+`@internal` and are not meant to be autowired.
 
 What stays `@internal` is the wiring a consumer never names: the remaining
 host-bridge concretes (`MoodleConnectionAdapter`, `MoodleSqlDialect`,
@@ -82,6 +84,35 @@ internal wiring/convention helpers. `Support\RouterBridgeSupport` is `@api`:
 route proxy classes call it to forward Moodle's native router requests to the
 kernel. Static `db/*.php` generation belongs to internal development tooling;
 it is not runtime API of this adapter.
+
+## Extending
+
+- **Using never breaks in a MINOR.** Calling, instantiating, type-hinting and
+  catching an `@api` type keep working across MINOR and PATCH releases.
+- **Implementing and extending bind both sides.** For an `@api` interface, or
+  an `@api` class that is open to extension, a new method or a new parameter on
+  an overridable method (even an optional one) is a **MAJOR** change. A new
+  optional parameter is a MINOR change only on a `final` class, its constructor
+  included.
+- **Extension points carry the full promise.** The classes open to extension
+  are the abstract bases (the controller bases, `Runtime\Facade\AbstractFacade`,
+  `Domain\AbstractMoodleEntity`, `WebService\AbstractExternal` and the other
+  `Abstract*` types) and four host wrappers extended in production:
+  `Runtime\Kernel`, `Support\SettingsSupport`, `Support\NotificationSupport`
+  and `Support\ThemeSupport`. Their overridable signatures change only in a
+  MAJOR.
+- **The other host wrappers are a second tier.** The remaining `Support\*`
+  wrappers and the other classes that wrap a Moodle API are `final` and not
+  for extension. Their signatures may change in a MINOR when Moodle changes the
+  API they wrap.
+- **Concrete classes are `final` by default.** The entities that extend
+  `Domain\AbstractMoodleEntity` are not `final`, because the base reads and
+  writes their properties, but they are not extension points either.
+- **Parameter names.** Parameter names of `@api` methods are part of the
+  contract: callers may pass named arguments, so renaming a parameter is a
+  breaking change. They are camelCase. Moodle ids keep Moodle's one-word
+  spelling (`$userid`, `$courseid`, `$contextid`, `$cmid`) and are not renamed
+  to camelCase.
 
 ## Versioning
 
@@ -136,12 +167,34 @@ consumer does not know. This mirrors the policy in
   value it does not know. Adding a case to one is a **MINOR** change.
 - Removing or renaming a case is always a **MAJOR** change, for both kinds.
 
-The `@api` enums of this adapter (for example `Settings\Enum\SettingType`,
-`Security\Enum\CapabilityType`, `Security\Enum\CapabilityRisk`,
-`Shared\Enum\TextFormat` and the `Domain\*\Enum` types) are PHP-side value
-sets that mirror Moodle constants. Each case is classified by this rule when it
-is added: an enum that the adapter matches exhaustively or rejects on an unknown
-value is a control enum.
+The `@api` enums of this adapter are PHP-side value sets that mirror Moodle
+constants, and each one is a control enum: a new case follows a new Moodle
+constant and ships in a MAJOR. A new enum is classified by this rule when it is
+added, and listed here.
+
+| Enum | Kind |
+|---|---|
+| `Domain\Completion\Enum\CompletionState` | control |
+| `Domain\Completion\Enum\CompletionTracking` | control |
+| `Domain\Context\Enum\ContextLevel` | control |
+| `Domain\Course\Enum\CourseVisibility` | control |
+| `Domain\Enrolment\Enum\EnrolmentStatus` | control |
+| `Domain\Event\Enum\EventEdulevel` | control |
+| `Domain\Grade\Enum\GradeDisplayType` | control |
+| `Domain\Grade\Enum\GradeType` | control |
+| `Domain\Group\Enum\GroupMode` | control |
+| `Domain\Message\Enum\MessageOutputType` | control |
+| `Domain\Message\Enum\MessagePermission` | control |
+| `Domain\Platform\Enum\CacheMode` | control |
+| `Domain\Platform\Enum\CheckResultStatus` | control |
+| `Domain\Platform\Enum\CheckType` | control |
+| `Domain\Role\Enum\RoleArchetype` | control |
+| `Domain\Task\Enum\TaskRunState` | control |
+| `Domain\User\Enum\UserVisibility` | control |
+| `Security\Enum\CapabilityRisk` | control |
+| `Security\Enum\CapabilityType` | control |
+| `Settings\Enum\SettingType` | control |
+| `Shared\Enum\TextFormat` | control |
 
 ## Deprecation
 
@@ -287,7 +340,6 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Http\Controller\AbstractController`
 - `Middag\Moodle\Http\MoodleHttpKernel`
 - `Middag\Moodle\Http\Contract\RouterInterface`
-- `Middag\Moodle\Http\Routing\PluginAwareUrlGenerator`
 
 ### Logging
 
