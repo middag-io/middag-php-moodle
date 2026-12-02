@@ -136,6 +136,17 @@ final class MoodleExceptionRendererTest extends TestCase
     }
 
     #[Test]
+    public function aLoggedInJsonCallerRefusedByTheLoginCheckIsForbiddenNotUnauthenticated(): void
+    {
+        $GLOBALS['__middag_test_isloggedin'] = true;
+
+        $response = $this->render(new require_login_exception('requireloginerror'), true);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertStringContainsString('forbidden', (string) $response->getContent());
+    }
+
+    #[Test]
     public function aGuestBrowserRefusedByTheLoginCheckIsSentToTheLoginPage(): void
     {
         $GLOBALS['__middag_test_isloggedin'] = true;

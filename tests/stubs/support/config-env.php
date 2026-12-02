@@ -10,6 +10,16 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use core\exception\require_login_exception;
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      Michael Meneses <michael@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
 /*
  * Moodle function/class stubs for the config/context/session/page/theme/auth
  * Support wrappers. Guarded with !function_exists / !class_exists so the file
@@ -58,6 +68,16 @@ if (!function_exists('require_login')) {
     function require_login(mixed $courseorid = null, bool $autologinguest = true, mixed $cm = null, bool $setwantsurltome = true, bool $preventredirect = false): void
     {
         $GLOBALS['__middag_test_require_login'] = [$courseorid, $autologinguest, $cm, $setwantsurltome, $preventredirect];
+
+        // As Moodle does for a caller who is not logged in: throw when asked
+        // not to redirect, otherwise the redirect would end the request.
+        if (!empty($GLOBALS['__middag_test_require_login_refuses'])) {
+            if ($preventredirect) {
+                throw new require_login_exception('You are not logged in');
+            }
+
+            $GLOBALS['__middag_test_require_login_redirected'] = true;
+        }
     }
 }
 
