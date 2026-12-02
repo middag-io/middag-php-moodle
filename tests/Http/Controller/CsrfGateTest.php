@@ -162,15 +162,27 @@ final class CsrfGateTest extends TestCase
     }
 
     #[Test]
-    public function publicRouteIsExemptWithoutToken(): void
+    public function publicRouteWithoutASessionIsExemptWithoutToken(): void
     {
         // requiresAuthentication() === false — webhook receivers (HMAC/shared
-        // secret) and the platform token endpoint.
+        // secret) and the platform token endpoint, called without a session.
         $controller = $this->apiController($this->request('POST'), public: true);
+        $controller->auth->loggedIn = false;
 
         $controller->preHandle();
 
         self::assertSame([], $controller->auth->confirmSesskeyTokens);
+    }
+
+    #[Test]
+    public function publicRouteWithALoggedInSessionStillNeedsTheToken(): void
+    {
+        // A browser with a Moodle session attaches its cookie to a public
+        // route too: a third-party page could forge that request.
+        $controller = $this->apiController($this->request('POST'), public: true);
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->preHandle();
     }
 
     #[Test]
