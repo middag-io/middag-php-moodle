@@ -18,6 +18,7 @@ use core\exception\required_capability_exception;
 use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
+use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Support\AuthSupport;
 use Middag\Moodle\Support\OutputSupport;
 use Middag\Moodle\Support\SessionSupport;
@@ -50,6 +51,10 @@ use Throwable;
  *  - a failed login requirement for a logged-in caller (not enrolled, a hidden
  *    course, maintenance) is a refusal, answered as a missing capability.
  *
+ * A request the kernel marked with {@see self::JSON_ONLY_ATTRIBUTE} (a route of
+ * an API controller) is answered as JSON whatever its Accept header says, so a
+ * token client never gets a login redirect.
+ *
  * Everything else is passed through unchanged, so the wrapped renderer keeps
  * deciding the response for every other error.
  *
@@ -57,6 +62,9 @@ use Throwable;
  */
 final readonly class MoodleExceptionRenderer implements ExceptionRendererInterface
 {
+    /** Request attribute set by the kernel on the routes of an API controller. */
+    public const string JSON_ONLY_ATTRIBUTE = '_middag_json_only';
+
     public function __construct(private ExceptionRendererInterface $inner) {}
 
     public function render(
@@ -67,6 +75,10 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         string $message,
         bool $isJson,
     ): Response {
+        if ($request->attributes->getBoolean(self::JSON_ONLY_ATTRIBUTE)) {
+            $isJson = true;
+        }
+
         if ($throwable instanceof required_capability_exception) {
             return $this->forbidden($throwable, $request, $isJson);
         }
@@ -106,16 +118,19 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
      * 403: Moodle's own error page for a browser, the wrapped renderer's 403
      * for JSON or when Moodle cannot render its page.
      *
-     * A refusal that is not a Moodle exception (the gate's own) is shown as
-     * Moodle's permission page, so the page never prints the gate's message (a
-     * capability name, a CSRF diagnosis).
+     * A refusal that is not a Moodle exception (the gate's own) is shown with a
+     * Moodle string: `invalidsesskey` for a CSRF refusal, `accessdenied`
+     * otherwise. The gate's message goes to the debug info, which Moodle shows
+     * only with developer debugging on.
      */
     private function forbidden(Throwable $throwable, Request $request, bool $isJson): Response
     {
         if (!$isJson) {
-            $page = $throwable instanceof moodle_exception
-                ? $throwable
-                : new moodle_exception('nopermissions', 'error', '', '', null, $throwable);
+            $page = match (true) {
+                $throwable instanceof moodle_exception => $throwable,
+                $throwable instanceof InvalidSesskeyException => new moodle_exception('invalidsesskey', 'error', '', null, $throwable->getMessage()),
+                default => new moodle_exception('accessdenied', 'admin', '', null, $throwable->getMessage()),
+            };
 
             try {
                 return new Response(OutputSupport::exceptionPage($page), Response::HTTP_FORBIDDEN);

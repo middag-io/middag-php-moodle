@@ -26,6 +26,7 @@ use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
+use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
 use Middag\Moodle\Output\Widget;
@@ -519,7 +520,7 @@ abstract class AbstractController implements MoodleControllerInterface
         $token = $this->csrfTokenFromRequest();
 
         if ($token === null || !$this->authentication()->confirmSesskey($token)) {
-            throw new MiddagAuthorizationException(
+            throw new InvalidSesskeyException(
                 LangSupport::getString('invalidsesskey', 'error'),
             );
         }

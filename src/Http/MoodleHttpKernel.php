@@ -17,6 +17,7 @@ use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Contract\ControllerInterface;
 use Middag\Framework\Http\HttpKernel;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
+use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Security\Attribute\Sesskey;
 use Middag\Moodle\Support\SessionSupport;
@@ -38,6 +39,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class MoodleHttpKernel extends HttpKernel
 {
+    /** The request being handled, so the route hooks can mark it for the renderer. */
+    private ?Request $currentRequest = null;
+
     /**
      * Publish the CSRF token to the browser alongside every response.
      *
@@ -52,7 +56,13 @@ final class MoodleHttpKernel extends HttpKernel
      */
     protected function handleSymfony(Request $symfonyRequest): Response
     {
-        $response = parent::handleSymfony($symfonyRequest);
+        $this->currentRequest = $symfonyRequest;
+
+        try {
+            $response = parent::handleSymfony($symfonyRequest);
+        } finally {
+            $this->currentRequest = null;
+        }
 
         $sesskey = SessionSupport::sesskey();
 
@@ -78,6 +88,13 @@ final class MoodleHttpKernel extends HttpKernel
      */
     protected function applyRouteAuth(ControllerInterface $controller, string $method): void
     {
+        // An API controller answers JSON only (AbstractApiController::isJson()),
+        // whatever the caller's Accept header says: its refusals must be JSON
+        // too, never a login redirect that records the API URL as wantsurl.
+        if ($controller instanceof AbstractApiController) {
+            $this->currentRequest?->attributes->set(MoodleExceptionRenderer::JSON_ONLY_ATTRIBUTE, true);
+        }
+
         if (!$controller instanceof AbstractController && $this->declaresAuth($controller, $method)) {
             throw new LogicException(sprintf(
                 '%s::%s declares #[Auth], but only controllers that extend %s enforce it; extend the adapter base controller.',
