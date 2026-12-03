@@ -1,5 +1,39 @@
 # Changelog
 
+## [2.0.0-rc.9](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.8...v2.0.0-rc.9) (2026-12-03)
+
+
+### Features
+
+* let the consumer name the message provider of MessageService ([3feff94](https://github.com/middag-io/middag-php-moodle/commit/3feff94f32c27102777dc3580400325f7061ec64))
+* make AbstractBlock a public extension point ([a60a1b5](https://github.com/middag-io/middag-php-moodle/commit/a60a1b551e32def74cfde160da708a690db4c112))
+* make HttpClientAdapter a public final class that consumers compose ([8e8552a](https://github.com/middag-io/middag-php-moodle/commit/8e8552a4605ae778cd50455ab3a28fea3b07c5cc))
+* make NavbarService public and render only the consumer's menu items ([9396673](https://github.com/middag-io/middag-php-moodle/commit/93966732fcca2c7cc9a036b4962fb23e1d221ab8))
+* map the duration units to the mform duration element and use the DateTime case ([63023a5](https://github.com/middag-io/middag-php-moodle/commit/63023a585de54d097397ed9fe74df02975ff3215))
+* NavbarService takes a template context and the capability it checks instead of a health badge ([58558d5](https://github.com/middag-io/middag-php-moodle/commit/58558d5741aae060ea399682a00d692c2f8b097c))
+
+
+### Bug Fixes
+
+* AbstractBlock passes its attributes to the widget data ([1a159b3](https://github.com/middag-io/middag-php-moodle/commit/1a159b35edcebcdbd77728a193bcaa6ca99e37b2))
+* escape multipart names and filenames and refuse CR, LF and NUL in part headers ([9b99804](https://github.com/middag-io/middag-php-moodle/commit/9b99804dcb5723fadf62e51899371854da789381))
+* honour Moodle's proxy bypass, proxy type and blocked destinations on every redirect hop ([d27cc91](https://github.com/middag-io/middag-php-moodle/commit/d27cc91e0d38546647560f3046d64fde37136136))
+* pin vetted addresses through SOCKS5, drop credentials on cross-origin redirects and keep the environment from skipping the Moodle proxy ([64112cb](https://github.com/middag-io/middag-php-moodle/commit/64112cbd97b4e6d898ace3b3e86ee7da0e247696))
+* treat a URI as absolute only when it has an http or https scheme and a host ([2639880](https://github.com/middag-io/middag-php-moodle/commit/2639880e5bdc7c8c41f9ca7a67ebeaa12934e5f9))
+* treat an environment proxy as a proxy, force IPv4 only after a resolution, refuse cross-origin bodies and ask plugin security helpers ([d4bc3b3](https://github.com/middag-io/middag-php-moodle/commit/d4bc3b32a22fbb510a4ebc2651063e7c71a9dca0))
+* validate the message provider name of MessageService ([2c0449e](https://github.com/middag-io/middag-php-moodle/commit/2c0449ebad6d80c25bf7c542a5eac608ab036e4f))
+
+
+### Refactoring
+
+* make MessageService a readonly class ([d24c397](https://github.com/middag-io/middag-php-moodle/commit/d24c397030f4c4e22d2113948ddea17113408bc4))
+
+
+### Documentation
+
+* drop the release candidate from the outbound HTTP behaviour notes ([e760c37](https://github.com/middag-io/middag-php-moodle/commit/e760c3767ab7f2f119bf0e3ef2fa7c0ff37dc5ef))
+* say that NavbarService does not filter the URLs of the consumer's items ([385672b](https://github.com/middag-io/middag-php-moodle/commit/385672b1b6333173e38ac145a847e3be3f823974))
+
 ## [2.0.0-rc.8](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.7...v2.0.0-rc.8) (2026-12-03)
 
 
