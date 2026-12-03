@@ -18,6 +18,7 @@ use Middag\Moodle\Output\AbstractBlock;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 /**
  * Test AbstractBlock.
@@ -47,7 +48,13 @@ final class AbstractBlockCoverageTest extends TestCase
             public function __construct()
             {
                 $this->requires = new class {
-                    public function js_call_amd(string $module, string $method, array $args): void {}
+                    /** @var array<int, array{0: string, 1: string, 2: array}> */
+                    public array $amdCalls = [];
+
+                    public function js_call_amd(string $module, string $method, array $args): void
+                    {
+                        $this->amdCalls[] = [$module, $method, $args];
+                    }
                 };
             }
         };
@@ -128,6 +135,27 @@ final class AbstractBlockCoverageTest extends TestCase
     }
 
     #[Test]
+    public function renderPassesTheAttributesToTheWidgetData(): void
+    {
+        $block = $this->makeBlock();
+        $block->setAttribute('id', 'main');
+
+        $block->render();
+
+        $data = $this->page->requires->amdCalls[0][2][2]['data'];
+        $this->assertStringContainsString('id="main"', $data['attributes']);
+        $this->assertSame('v', $data['k']);
+    }
+
+    #[Test]
+    public function renderPassesEmptyAttributesWhenNoneSet(): void
+    {
+        $this->makeBlock()->render();
+
+        $this->assertSame('', $this->page->requires->amdCalls[0][2][2]['data']['attributes']);
+    }
+
+    #[Test]
     public function renderKeepsAPresetTitleInContent(): void
     {
         $block = new class extends AbstractBlock {
@@ -151,7 +179,7 @@ final class AbstractBlockCoverageTest extends TestCase
     #[Test]
     public function extensionContractFixesWhatSubclassesMayOverride(): void
     {
-        $class = new \ReflectionClass(AbstractBlock::class);
+        $class = new ReflectionClass(AbstractBlock::class);
 
         $this->assertTrue($class->isAbstract());
         $this->assertStringContainsString('@api', (string) $class->getDocComment());

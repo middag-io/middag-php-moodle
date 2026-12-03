@@ -28,8 +28,15 @@ use Middag\Moodle\Support\HtmlWriterSupport;
  *  - must implement setTitle() (assign $this->title) and processContent()
  *    (return the template data);
  *  - may override the TEMPLATE constant and declare its own constructor;
- *  - may read and write the protected $title, $content and $attributes
- *    properties and call the protected getAttributes().
+ *  - may read and write the protected $title and $attributes properties, and
+ *    call the protected getAttributes();
+ *  - may read the protected $content property: it holds the memoized
+ *    processContent() result, which getContent() assigns on its first call,
+ *    so a value written to it before then is discarded.
+ *
+ * Attributes set with setAttribute() reach the output: render() passes them,
+ * formatted by getAttributes(), to the widget data as an `attributes` key,
+ * unless processContent() already returned one.
  *
  * getTitle(), getContent(), setAttribute(), render() and getAttributes() are
  * final: the lazy title, the content memoization and the widget rendering
@@ -53,7 +60,7 @@ abstract class AbstractBlock
     /** @var string The title of the block. */
     protected string $title = '';
 
-    /** @var array<string, mixed> The content of the block. */
+    /** @var array<string, mixed> The memoized processContent() result; read-only for subclasses. */
     protected array $content = [];
 
     /** @var array<string, string> Additional HTML attributes for the block container. */
@@ -145,6 +152,7 @@ abstract class AbstractBlock
         $data = $this->getContent();
 
         $data['title'] ??= $this->getTitle();
+        $data['attributes'] ??= $this->getAttributes();
 
         // We wrap the data in the widget class responsible for the '{component}/widget' structure
         $widget = new Widget(static::TEMPLATE, ['data' => $data]);
