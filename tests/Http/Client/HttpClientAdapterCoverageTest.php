@@ -12,11 +12,13 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Client;
 
+use InvalidArgumentException;
 use Middag\Framework\Shared\Enum\DebugMode;
 use Middag\Moodle\Http\Client\HttpClientAdapter;
 use Middag\Moodle\Shared\Util\Debug;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -320,6 +322,125 @@ final class HttpClientAdapterCoverageTest extends TestCase
         self::assertStringNotContainsString('not-an-array-skipped', $body);
     }
 
+    #[Test]
+    public function testPostMultipartEscapesQuotesAndBackslashesInNameAndFilename(): void
+    {
+        $adapter = $this->makeInjectedAdapter(
+            $this->recording(new MockResponse('', ['http_code' => 200])),
+        );
+
+        $adapter->postMultipart('https://api.test/upload', [
+            ['name' => 'fi"eld\x', 'contents' => 'DATA', 'filename' => 'a"; name="evil.txt'],
+        ]);
+
+        $body = $this->lastRequest()['body'];
+
+        self::assertStringContainsString(
+            'Content-Disposition: form-data; name="fi\"eld\\\x"; filename="a\"; name=\"evil.txt"' . "\r\n",
+            $body,
+        );
+        // The injected quote never closes the quoted-string early.
+        self::assertStringNotContainsString('filename="a";', $body);
+    }
+
+    /**
+     * @param array<string, mixed> $field
+     */
+    #[Test]
+    #[DataProvider('unsafeMultipartFields')]
+    public function testPostMultipartRefusesUnsafeValuesAndSendsNothing(array $field): void
+    {
+        $adapter = $this->makeInjectedAdapter(
+            $this->recording(new MockResponse('', ['http_code' => 200])),
+        );
+
+        try {
+            $adapter->postMultipart('https://api.test/upload', [$field]);
+            self::fail('Expected InvalidArgumentException.');
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            self::assertNotSame('', $invalidArgumentException->getMessage());
+        }
+
+        self::assertSame([], $this->captured);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function unsafeMultipartFields(): iterable
+    {
+        yield 'CRLF in name' => [['name' => "a\r\nX-Injected: 1", 'contents' => 'v']];
+
+        yield 'LF in name' => [['name' => "a\nb", 'contents' => 'v']];
+
+        yield 'NUL in name' => [['name' => "a\0b", 'contents' => 'v']];
+
+        yield 'CRLF in filename' => [['name' => 'f', 'contents' => 'v', 'filename' => "a.txt\r\n\r\n--x"]];
+
+        yield 'CR in filename' => [['name' => 'f', 'contents' => 'v', 'filename' => "a\rb"]];
+
+        yield 'CRLF in header value' => [['name' => 'f', 'contents' => 'v', 'headers' => ['X-Part' => "hv\r\nX-Injected: 1"]]];
+
+        yield 'NUL in header value' => [['name' => 'f', 'contents' => 'v', 'headers' => ['X-Part' => "hv\0"]]];
+
+        yield 'CRLF in header name' => [['name' => 'f', 'contents' => 'v', 'headers' => ["X-Part\r\nX-Injected" => 'hv']]];
+
+        yield 'colon in header name' => [['name' => 'f', 'contents' => 'v', 'headers' => ['X-Part: x' => 'hv']]];
+
+        yield 'empty header name' => [['name' => 'f', 'contents' => 'v', 'headers' => ['' => 'hv']]];
+
+        yield 'array name' => [['name' => ['x'], 'contents' => 'v']];
+
+        yield 'array header value' => [['name' => 'f', 'contents' => 'v', 'headers' => ['X-Part' => ['hv']]]];
+    }
+
+    #[Test]
+    public function testPostMultipartRefusalLeavesEarlierStreamsOpen(): void
+    {
+        $adapter = $this->makeInjectedAdapter(
+            $this->recording(new MockResponse('', ['http_code' => 200])),
+        );
+
+        $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
+        fwrite($stream, 'STREAMED');
+        rewind($stream);
+
+        try {
+            $adapter->postMultipart('https://api.test/upload', [
+                ['name' => 'file', 'contents' => $stream, 'filename' => 'ok.txt'],
+                ['name' => "bad\r\n", 'contents' => 'v'],
+            ]);
+            self::fail('Expected InvalidArgumentException.');
+        } catch (InvalidArgumentException) {
+            // expected
+        }
+
+        self::assertSame('stream', get_resource_type($stream)); // still open
+        self::assertSame('STREAMED', stream_get_contents($stream));
+        fclose($stream);
+    }
+
+    #[Test]
+    public function testPostMultipartReadsAndClosesStreamContents(): void
+    {
+        $adapter = $this->makeInjectedAdapter(
+            $this->recording(new MockResponse('', ['http_code' => 200])),
+        );
+
+        $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
+        fwrite($stream, 'STREAMED');
+        rewind($stream);
+
+        $adapter->postMultipart('https://api.test/upload', [
+            ['name' => 'file', 'contents' => $stream, 'filename' => 'ok.txt'],
+        ]);
+
+        self::assertStringContainsString("\r\n\r\nSTREAMED\r\n", $this->lastRequest()['body']);
+        self::assertFalse(is_resource($stream));
+    }
+
     // ---- PUT / PATCH / DELETE ----------------------------------------------
 
     #[Test]
@@ -432,6 +553,9 @@ final class HttpClientAdapterCoverageTest extends TestCase
 
         $this->writeProperty($adapter, 'psrClient', $psr18);
         $this->writeProperty($adapter, 'baseUri', $baseUri);
+        $this->writeProperty($adapter, 'securityHelper', null);
+        $this->writeProperty($adapter, 'proxyBypass', null);
+        $this->writeProperty($adapter, 'pluginSecurityHelpers', null);
         $this->writeProperty($adapter, 'defaultHeaders', [
             'User-Agent' => 'TestBot/1.0',
             'Accept' => 'application/json',

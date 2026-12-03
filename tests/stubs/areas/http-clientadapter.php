@@ -33,3 +33,12 @@ if (!class_exists('core_useragent', false)) {
         }
     }
 }
+
+// Stub: core\files\curl_security_helper_base — the abstract type the adapter
+// accepts as its destination checker. Moodle autoloads it from
+// lib/classes/files/; here it is declared so tests can inject a fake. The
+// concrete core\files\curl_security_helper is deliberately not stubbed, so an
+// adapter built without an injected helper runs no destination check in tests.
+if (!class_exists('core\files\curl_security_helper_base', false)) {
+    eval('namespace core\files; abstract class curl_security_helper_base { abstract public function url_is_blocked($url); abstract public function get_blocked_url_string(); }');
+}

@@ -37,7 +37,10 @@ consumer's own user-navigation dropdown (the library ships no menu items; the
 consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
 `Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
-that honours Moodle's proxy settings and user agent; the security adapters `Security\Authentication`, `Security\Authorizer` and
+that sends Moodle's bot user agent and applies the outbound destination policy
+described below (Moodle's proxy, proxy type and proxy bypass; http and https
+only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
+security helpers, on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
@@ -199,6 +202,8 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
+| Outbound multipart encoding | Yes | This adapter |
+| Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
 
 **CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
@@ -262,6 +267,89 @@ consumer lists in `acceptedTokenServices()`. The list is empty by default, so
 no token is accepted until the consumer declares its services (deny by default).
 A request authenticated by a token is exempt from the CSRF check; a request on a
 Moodle session is not.
+
+**Outbound multipart encoding.** `HttpClientAdapter::postMultipart()` builds the
+body as RFC 7578 `multipart/form-data`. The part `name` and `filename` are
+written as quoted-strings, with a backslash or a double quote escaped by a
+backslash (`a"b` is sent as `filename="a\"b"`). A CR, LF or NUL in a part name,
+filename, part header name or part header value, a part header name that is not
+an RFC 9110 token, and a name, filename or header value that is not a scalar
+are refused with `\InvalidArgumentException` before anything is sent; no stream
+given as `contents` is read or closed in that case.
+
+**Outbound destination policy.** `HttpClientAdapter` honours these Moodle
+settings:
+
+- **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
+  (user and password URL-encoded). `$CFG->proxytype` `SOCKS5` selects a SOCKS5
+  proxy, any other value an HTTP proxy; a SOCKS5 proxy needs PHP's curl
+  extension, and without it the request fails as a connection error.
+- **Proxy bypass.** A URL for which Moodle's `is_proxybypass()` (driven by
+  `$CFG->proxybypass`) returns true is sent without the proxy. It is asked only
+  when a proxy host is set, and it alone decides: a `no_proxy` / `NO_PROXY`
+  environment variable never skips the Moodle proxy.
+- **Proxy environment.** Without `$CFG->proxyhost` the transport keeps the
+  standard proxy environment variables (`http_proxy`, `https_proxy`,
+  `all_proxy`, `no_proxy`, and `HTTP_PROXY` on the CLI), as libcurl does for
+  Moodle's own curl class. A request is taken to go through such a proxy as
+  Symfony HttpClient decides it: `http_proxy` (`HTTP_PROXY` only on the CLI),
+  else `all_proxy` / `ALL_PROXY`, replaced by `https_proxy` / `HTTPS_PROXY`
+  for an `https` URL, unless `no_proxy` / `NO_PROXY` holds `*`, the host or
+  one of its parent domains, compared as libcurl does (case-insensitive, one
+  trailing dot removed from the host and from each rule). When that proxy
+  resolves the target name itself, which its URL scheme tells (`http`,
+  `https`, no scheme, `socks5h` or `socks4a`), the request is neither pinned
+  to a vetted address nor held to IPv4 (see below). A `socks5` or `socks4`
+  proxy, or any other scheme, leaves name resolution to the local resolver, so
+  the request keeps the pin and the IPv4 hold, as through Moodle's SOCKS5
+  proxy.
+- **Schemes.** Only `http` and `https` URLs with a host are sent, the first
+  request and every redirect hop alike.
+- **Base URI.** A request URI is joined to the constructor's base URI unless it
+  is an `http` or `https` URL (scheme matched case-insensitively) with a host;
+  a relative path that merely starts with `http`, such as `httpbin/x`, is
+  joined. A URI with any other scheme followed by `://` (`ftp://`, `file://`,
+  or `http:///path` without a host) is not joined but kept as given, so it is
+  refused by the scheme rule above.
+- **Blocked hosts and ports.** Every destination, the first request and every
+  redirect hop alike, goes through Moodle's `\core\files\curl_security_helper`
+  (`$CFG->curlsecurityblockedhosts` and `$CFG->curlsecurityallowedports`)
+  before it is sent. Every request sent directly or through the Moodle proxy
+  is pinned to the address the helper vetted when the helper reports one
+  (`get_resolve_info()`), so a second DNS answer cannot move it: a direct or
+  SOCKS5 request is held to that address, and an HTTP proxy, which resolves
+  the name itself, ignores the pin. The helper only checks a name's IPv4
+  addresses, so when it is enabled and reports no address for a DNS name, a
+  direct or SOCKS5 request is sent over IPv4 only; this applies only when the
+  helper resolved names on that check (`get_resolve_info()` reports entries)
+  or has no `get_resolve_info()`. When it reports none (`[]`, as when no IP
+  rule is configured), the request is sent without forcing IPv4.
+- **Plugin security helpers.** As Moodle's own curl class does, every
+  destination, the first request and every redirect hop alike, is also checked
+  by the helper each plugin returns from its `curl_security_helper` callback
+  (`get_plugins_with_function('curl_security_helper')`): a URL any of them
+  blocks (`url_is_blocked()`) is refused. A callback or check that throws
+  refuses the destination too.
+- **Redirects.** The transport never follows redirects; the adapter follows up
+  to `HttpClientAdapter::MAX_REDIRECTS` (20) hops itself, checking each
+  `Location` as above. A 303, or a 301 or 302 answering a `POST`, becomes a
+  body-less `GET`; any other redirect (a 307 or 308, or a 301 or 302
+  answering a `PUT` or `PATCH`) keeps the method and body. Once a hop leaves
+  the original scheme, host and port, only `User-Agent` and `Accept` are kept;
+  every other header (`Authorization`, `Cookie` and anything set with
+  `setHeader()`) is dropped. A hop from `https` to `http` is refused like a
+  blocked destination, and so is any hop that would still carry a request body
+  to another scheme, host or port, whatever its status: a 307 or 308 answering
+  a `POST`, `PUT` or `PATCH`, and a 301 or 302 answering a `PUT` or `PATCH`.
+  Past the limit the last 3xx response is returned.
+
+A refused destination is not sent: the call returns `null` and a debug trace
+names the reason, as for a connection failure. The security helper, the bypass
+check, the Symfony transport and the source of the plugin security helpers can
+be passed to the constructor (for tests or a custom policy); by default the
+adapter uses Moodle's own when they are loaded, runs no core destination check
+where `\core\files\curl_security_helper` does not exist, and asks no plugin
+helper where `get_plugins_with_function()` does not exist.
 
 ## Enum evolution
 
@@ -643,6 +731,8 @@ the interface and name the concrete only to wire it.
 `providerName` constructor argument (default `system_message`, the `NAME`
 constant). A component whose `db/messages.php` declares a differently named
 provider registers the concrete with that argument instead of extending it.
+The name must be non-empty and match `/^[a-z0-9_]+$/`; any other value makes
+the constructor throw `InvalidArgumentException`.
 
 The adapter also implements the framework's bridge seams
 (`MoodleHostContext`, `MoodleHostEventBridge`, `MoodleComponentNameResolver`) and

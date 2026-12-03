@@ -15,6 +15,7 @@ namespace Middag\Moodle\Domain\Message;
 use core\exception\moodle_exception;
 use core\message\message;
 use core\url as moodle_url;
+use InvalidArgumentException;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Message\Contract\MessageServiceInterface;
 use Middag\Moodle\Exception\EmailNotSentException;
@@ -51,11 +52,23 @@ final readonly class MessageService implements MessageServiceInterface
     /**
      * @param string $providerName Message provider name (the `name` key of the
      *                             provider declared in the component's
-     *                             `db/messages.php`) set on every prepared message
+     *                             `db/messages.php`) set on every prepared message;
+     *                             must be non-empty and match `/^[a-z0-9_]+$/`,
+     *                             the shape Moodle gives provider names
+     *
+     * @throws InvalidArgumentException when $providerName is empty or has a
+     *                                  character outside `[a-z0-9_]`
      */
     public function __construct(
         private string $providerName = self::NAME,
-    ) {}
+    ) {
+        if (preg_match('/^[a-z0-9_]+$/D', $providerName) !== 1) {
+            throw new InvalidArgumentException(sprintf(
+                'Message provider name must be non-empty and match /^[a-z0-9_]+$/, "%s" given.',
+                addcslashes($providerName, "\0..\37\177"),
+            ));
+        }
+    }
 
     /**
      * Message provider name set on every prepared message.

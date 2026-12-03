@@ -60,6 +60,11 @@ final class NavbarService
      * left, or the user lacks $capability in the system context, nothing is
      * rendered.
      *
+     * Item URLs are not filtered or validated: a `javascript:` or `data:` URL is
+     * passed to the template as given. The items come from the consumer's own
+     * code, which must pass only trusted URLs (for example built with
+     * `moodle_url`) and never a URL taken from user input.
+     *
      * $templateContext carries any extra data the consumer's template needs
      * (for example a badge next to the toggle). It is merged into the template
      * context; the keys this method builds (`hasitems`, `actionitems`,

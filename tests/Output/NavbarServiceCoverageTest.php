@@ -124,6 +124,18 @@ final class NavbarServiceCoverageTest extends TestCase
     }
 
     #[Test]
+    public function passesItemUrlsThroughUnfiltered(): void
+    {
+        // URLs are the consumer's responsibility: render() does not filter them.
+        NavbarService::render([['url' => 'javascript:alert(1)', 'name' => 'Trusted by consumer']]);
+
+        $this->assertSame(
+            [['url' => 'javascript:alert(1)', 'name' => 'Trusted by consumer']],
+            $this->lastContext()['actionitems'],
+        );
+    }
+
+    #[Test]
     public function rendersDropdownForModernMoodle(): void
     {
         $this->setMoodleBranch(500);
