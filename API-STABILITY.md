@@ -34,8 +34,9 @@ consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 `Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
 consumer's own user-navigation dropdown (the library ships no menu items); `Http\Contract\MoodleControllerInterface`, the controller
-bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`, and
-`Http\MoodleHttpKernel`; the security adapters `Security\Authentication`, `Security\Authorizer` and
+bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
+`Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
+that honours Moodle's proxy settings and user agent; the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; `Form\DraftFileValueMapper`,
@@ -114,6 +115,10 @@ it is not runtime API of this adapter.
 - **Concrete classes are `final`.** Every concrete `@api` class that is not a
   named extension point is `final`, the entities that extend
   `Domain\AbstractMoodleEntity` included.
+- **Compose, do not extend.** A consumer that needs its own client or service
+  on top of a `final` concrete composes it. `Http\Client\HttpClientAdapter`
+  is the typical case: a plugin's HTTP client wraps an adapter instance or
+  takes one as a constructor dependency, and does not extend it.
 - **Parameter names.** Parameter names of `@api` methods are part of the
   contract: callers may pass named arguments, so renaming a parameter is a
   breaking change. They are camelCase. Moodle ids keep Moodle's one-word
@@ -433,6 +438,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 ### Http
 
+- `Middag\Moodle\Http\Client\HttpClientAdapter`
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
