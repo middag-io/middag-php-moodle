@@ -25,6 +25,8 @@ use Middag\Ui\Form\FormErrors;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Middag\Ui\Navigation\NavigationNode;
 use Middag\Ui\Navigation\NavigationTree;
+use Middag\Ui\Shared\Enum\Emphasis;
+use Middag\Ui\Shared\Enum\Tone;
 use Middag\Ui\Shared\ValueObject\Translatable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -519,8 +521,8 @@ final class InertiaSharedPropsCoverageTest extends TestCase
                 ?string $icon = null,
                 int $weight = 50,
                 ?string $entityType = null,
-                ?string $badgeVariant = null,
-                ?string $statusColor = null,
+                ?Emphasis $badgeEmphasis = null,
+                ?Tone $tone = null,
             ): static {
                 return $this;
             }
@@ -531,8 +533,8 @@ final class InertiaSharedPropsCoverageTest extends TestCase
                 ?string $icon = null,
                 int $weight = 50,
                 ?string $entityType = null,
-                ?string $badgeVariant = null,
-                ?string $statusColor = null,
+                ?Emphasis $badgeEmphasis = null,
+                ?Tone $tone = null,
             ): static {
                 return $this;
             }
@@ -545,8 +547,8 @@ final class InertiaSharedPropsCoverageTest extends TestCase
                 ?string $icon = null,
                 int $weight = 50,
                 ?string $entityType = null,
-                ?string $badgeVariant = null,
-                ?string $statusColor = null,
+                ?Emphasis $badgeEmphasis = null,
+                ?Tone $tone = null,
                 ?string $target = null,
                 ?string $href = null,
             ): static {
