@@ -616,6 +616,11 @@ the interface and name the concrete only to wire it.
 | `Domain\Task\Contract\AdhocServiceInterface` | `Domain\Task\AdhocService` | `@api`, `final` |
 | `Domain\Task\Contract\ScheduledServiceInterface` | `Domain\Task\ScheduledService` | `@api`, `final` |
 
+`Domain\Message\MessageService` takes the message provider name as its
+`providerName` constructor argument (default `system_message`, the `NAME`
+constant). A component whose `db/messages.php` declares a differently named
+provider registers the concrete with that argument instead of extending it.
+
 The adapter also implements the framework's bridge seams
 (`MoodleHostContext`, `MoodleHostEventBridge`, `MoodleComponentNameResolver`) and
 the native hookfile loader; the boot-time seams a consumer instantiates and

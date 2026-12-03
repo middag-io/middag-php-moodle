@@ -40,13 +40,30 @@ use stored_file;
 final class MessageService implements MessageServiceInterface
 {
     /**
-     * Message provider name used as the Moodle message provider component
-     * key. Value-free default: a host whose product registers a
-     * differently named provider in its `db/messages.php` overrides this
-     * constant in a subclass (mirrors
+     * Default message provider name, used when no provider name is passed to
+     * the constructor. Value-free default: a host whose product registers a
+     * differently named provider in its `db/messages.php` passes that name as
+     * the `providerName` constructor argument (mirrors
      * {@see NotificationSupport::defaultMessageName()}).
      */
     public const string NAME = 'system_message';
+
+    /**
+     * @param string $providerName Message provider name (the `name` key of the
+     *                             provider declared in the component's
+     *                             `db/messages.php`) set on every prepared message
+     */
+    public function __construct(
+        private readonly string $providerName = self::NAME,
+    ) {}
+
+    /**
+     * Message provider name set on every prepared message.
+     */
+    public function providerName(): string
+    {
+        return $this->providerName;
+    }
 
     /**
      * Component name used as the message provider component.
@@ -194,11 +211,9 @@ final class MessageService implements MessageServiceInterface
             $courseid = ConfigSupport::getSiteId();
         }
 
-        $class = self::class;
-
         $message = MessageSupport::createMessage();
-        $message->component = $class::component();
-        $message->name = $class::NAME;
+        $message->component = self::component();
+        $message->name = $this->providerName;
         $message->userfrom = $from;
         $message->userto = $to;
         $message->subject = $subject;

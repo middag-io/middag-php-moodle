@@ -236,6 +236,35 @@ final class MessageServiceCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testProviderNameDefaultsToSystemMessage(): void
+    {
+        $service = new MessageService();
+
+        self::assertSame('system_message', $service->providerName());
+        self::assertSame(MessageService::NAME, $service->providerName());
+    }
+
+    #[Test]
+    public function testCustomProviderNameIsUsedOnPreparedAndSentMessages(): void
+    {
+        $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
+
+        $service = new MessageService(providerName: 'customsender');
+
+        self::assertSame('customsender', $service->providerName());
+
+        $prepared = $service->prepare($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body');
+        self::assertSame('customsender', $prepared->name);
+        self::assertSame('local_example', $prepared->component);
+
+        $service->message($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body');
+        self::assertSame('customsender', $GLOBALS['__middag_test_sent_message']->name);
+
+        $service->notification($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body');
+        self::assertSame('customsender', $GLOBALS['__middag_test_sent_message']->name);
+    }
+
+    #[Test]
     public function testGetConversationIdCreatesIndividualConversationForDistinctUsers(): void
     {
         $service = new MessageService();
