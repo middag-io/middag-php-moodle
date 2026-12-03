@@ -41,8 +41,9 @@ use Throwable;
  * environment variables apply, as libcurl does for Moodle's own curl class.
  * Only http and https URLs are sent; every destination, each redirect hop
  * included, must pass Moodle's cURL blocked hosts and allowed ports check
- * (\core\files\curl_security_helper). A refused destination is traced and the
- * call returns null, as for a connection failure.
+ * (\core\files\curl_security_helper) and the curl_security_helper of every
+ * plugin that provides one, as Moodle's own curl class does. A refused
+ * destination is traced and the call returns null, as for a connection failure.
  *
  * Consumers compose this class: wrap it or inject it into their own client.
  * It is final and not meant to be extended.
@@ -58,6 +59,9 @@ final class HttpClientAdapter
 
     private const array ALLOWED_SCHEMES = ['http', 'https'];
 
+    /** Environment proxy schemes that resolve the target name on the proxy. */
+    private const array NAME_RESOLVING_PROXY_SCHEMES = ['http', 'https', 'socks5h', 'socks4a'];
+
     /** Headers kept when a redirect hop leaves the original origin; every other header is dropped. */
     private const array CROSS_ORIGIN_HEADERS = ['User-Agent', 'Accept'];
 
@@ -72,6 +76,9 @@ final class HttpClientAdapter
     /** Returns true for a URL that must skip the proxy (Moodle's proxybypass). */
     private readonly ?Closure $proxyBypass;
 
+    /** Returns the plugins' security helpers (Moodle's curl_security_helper plugin callbacks). */
+    private readonly ?Closure $pluginSecurityHelpers;
+
     /** Whether a Moodle proxy is configured ($CFG->proxyhost). */
     private bool $proxyConfigured = false;
 
@@ -79,19 +86,26 @@ final class HttpClientAdapter
     private bool $httpProxy = false;
 
     /**
-     * @param string                         $baseUri        prefix for relative request URIs
-     * @param null|curl_security_helper_base $securityHelper destination checker; defaults to Moodle's
-     *                                                       \core\files\curl_security_helper when that
-     *                                                       class is loadable
-     * @param null|callable(string): bool    $proxyBypass    decides whether a URL skips the proxy; defaults
-     *                                                       to Moodle's is_proxybypass() when defined
-     * @param null|HttpClientInterface       $transport      Symfony transport; defaults to HttpClient::create()
+     * @param string                           $baseUri               prefix for relative request URIs
+     * @param null|curl_security_helper_base   $securityHelper        destination checker; defaults to Moodle's
+     *                                                                \core\files\curl_security_helper when that
+     *                                                                class is loadable
+     * @param null|callable(string): bool      $proxyBypass           decides whether a URL skips the proxy; defaults
+     *                                                                to Moodle's is_proxybypass() when defined
+     * @param null|HttpClientInterface         $transport             Symfony transport; defaults to HttpClient::create()
+     * @param null|callable(): iterable<mixed> $pluginSecurityHelpers returns the plugins' destination checkers, each
+     *                                                                asked url_is_blocked() for every destination;
+     *                                                                defaults to the result of every plugin's
+     *                                                                curl_security_helper callback
+     *                                                                (get_plugins_with_function()) when that
+     *                                                                function is defined
      */
     public function __construct(
         private readonly string $baseUri = '',
         ?curl_security_helper_base $securityHelper = null,
         ?callable $proxyBypass = null,
         ?HttpClientInterface $transport = null,
+        ?callable $pluginSecurityHelpers = null,
     ) {
         global $CFG;
 
@@ -125,6 +139,11 @@ final class HttpClientAdapter
             $proxyBypass = 'is_proxybypass';
         }
         $this->proxyBypass = $proxyBypass === null ? null : Closure::fromCallable($proxyBypass);
+
+        if ($pluginSecurityHelpers === null && function_exists('get_plugins_with_function')) {
+            $pluginSecurityHelpers = $this->moodlePluginSecurityHelpers(...);
+        }
+        $this->pluginSecurityHelpers = $pluginSecurityHelpers === null ? null : Closure::fromCallable($pluginSecurityHelpers);
 
         $symfony = ($transport ?? HttpClient::create())->withOptions($config);
         $factory = new Psr17Factory();
@@ -360,13 +379,14 @@ final class HttpClientAdapter
     /**
      * Sends the request and follows redirects by hand: each hop, the first one
      * included, must use http or https and pass Moodle's blocked hosts/ports
-     * check, otherwise nothing is sent and null is returned. A 303, or a 301 or
-     * 302 answering a POST, turns the next hop into a body-less GET; 307 and 308
-     * keep the method and body. Once a hop leaves the original scheme, host and
-     * port, only the User-Agent and Accept headers are kept. A hop from https to
-     * http, and a hop that would re-send a body to another origin, are refused
-     * (traced, null). After MAX_REDIRECTS hops the last 3xx response is returned
-     * as is.
+     * check and every plugin security helper, otherwise nothing is sent and null
+     * is returned. A 303, or a 301 or 302 answering a POST, turns the next hop
+     * into a body-less GET; any other redirect (a 307 or 308, or a 301 or 302
+     * answering a PUT or PATCH) keeps the method and body. Once a hop leaves the
+     * original scheme, host and port, only the User-Agent and Accept headers are
+     * kept. A hop from https to http, and any hop that would still carry a
+     * request body to another origin, are refused (traced, null). After
+     * MAX_REDIRECTS hops the last 3xx response is returned as is.
      */
     private function request(string $method, string $uri, ?string $body, ?string $contentType): mixed
     {
@@ -432,6 +452,9 @@ final class HttpClientAdapter
             }
 
             if ($this->origin($next) !== $origin) {
+                // Whatever the status (307, 308, or a 301/302 answering a PUT
+                // or PATCH), a hop that still carries a body never takes it to
+                // another origin.
                 if ($body !== null) {
                     Debug::trace(sprintf('HTTP Redirect refused %s %s: a request body would be re-sent to another origin (%s)', $method, $uri, $next));
 
@@ -453,13 +476,19 @@ final class HttpClientAdapter
 
     /**
      * Returns the client to send one hop with, or null (traced) when the
-     * destination is refused. A URL matched by the proxy bypass is sent without
-     * the proxy. Every hop is pinned to the address the security helper vetted,
-     * when the helper reports one, so a second DNS answer cannot move it (an
-     * HTTP proxy resolves the name itself and ignores the pin; a direct or
-     * SOCKS5 hop resolves locally and is held to it). Without a pin, a direct
-     * or SOCKS5 hop to a DNS name is held to IPv4, because Moodle's check only
-     * vets the name's IPv4 (A) addresses.
+     * destination is refused by the scheme allow-list, Moodle's security helper
+     * or a plugin security helper. A URL matched by the proxy bypass is sent
+     * without the proxy. Every hop is pinned to the address the security helper
+     * vetted, when the helper reports one, so a second DNS answer cannot move it
+     * (an HTTP proxy resolves the name itself and ignores the pin; a direct or
+     * SOCKS5 hop resolves locally and is held to it). Without a pin, a direct or
+     * SOCKS5 hop to a DNS name is held to IPv4 when the helper resolved names
+     * with its IPv4-only lookup: it reports resolve info, or it predates
+     * get_resolve_info(). A hop that surely goes through a proxy from the
+     * environment (no Moodle proxy) that resolves names itself (http, https,
+     * no scheme, socks5h or socks4a) is neither pinned nor held to IPv4; a
+     * SOCKS proxy that resolves locally (socks5, socks4) or an unknown scheme
+     * keeps both, as Moodle's SOCKS5 proxy does.
      */
     private function clientFor(string $method, string $uri): ?Psr18Client
     {
@@ -478,6 +507,16 @@ final class HttpClientAdapter
             return null;
         }
 
+        if ($this->blockedByPlugin($uri)) {
+            Debug::trace(sprintf("HTTP Destination refused %s %s: blocked by a plugin's cURL security helper", $method, $uri));
+
+            return null;
+        }
+
+        if (!$this->proxyConfigured && $this->environmentProxyResolvesNames($scheme, $host)) {
+            return $this->psrClient;
+        }
+
         $options = [];
         $viaHttpProxy = $this->httpProxy;
 
@@ -486,14 +525,116 @@ final class HttpClientAdapter
             $viaHttpProxy = false;
         }
 
-        $ip = $this->vettedAddress($host);
+        $resolveInfo = $this->resolveInfo();
+        $ip = $this->vettedAddress($host, $resolveInfo);
         if ($ip !== null) {
             $options['resolve'] = [$host => $ip];
-        } elseif (!$viaHttpProxy && $this->checksIpv4Only($host) && defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
+        } elseif (!$viaHttpProxy && $resolveInfo !== [] && $this->checksIpv4Only($host)
+            && defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
             $options['extra'] = ['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]];
         }
 
         return $options === [] ? $this->psrClient : $this->psrClient->withOptions($options);
+    }
+
+    /**
+     * Whether any plugin security helper blocks $uri. A helper lookup or check
+     * that throws refuses the destination; a value that is not a helper is
+     * skipped.
+     */
+    private function blockedByPlugin(string $uri): bool
+    {
+        if (!$this->pluginSecurityHelpers instanceof Closure) {
+            return false;
+        }
+
+        try {
+            foreach (($this->pluginSecurityHelpers)() as $helper) {
+                if (is_object($helper) && method_exists($helper, 'url_is_blocked') && $helper->url_is_blocked($uri)) {
+                    return true;
+                }
+            }
+        } catch (Throwable $throwable) {
+            Debug::trace(sprintf('HTTP plugin security helper failed for %s: ', $uri) . $throwable->getMessage());
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Moodle's plugin security helpers: the return value of every plugin's
+     * curl_security_helper callback, as Moodle's own curl class collects them.
+     *
+     * @return list<mixed>
+     */
+    private function moodlePluginSecurityHelpers(): array
+    {
+        $helpers = [];
+        foreach ((array) get_plugins_with_function('curl_security_helper') as $plugins) {
+            foreach ((array) $plugins as $function) {
+                if (is_callable($function)) {
+                    $helpers[] = $function();
+                }
+            }
+        }
+
+        return $helpers;
+    }
+
+    /**
+     * Whether a hop to $host goes through a proxy from the environment that
+     * resolves the target name itself. The proxy is detected as Symfony's
+     * HttpClientTrait::getProxyUrl() does: http_proxy (HTTP_PROXY on the CLI
+     * only), then all_proxy / ALL_PROXY, overridden by https_proxy /
+     * HTTPS_PROXY for an https URL. A host matched by no_proxy / NO_PROXY ("*",
+     * the host itself or a parent domain) skips it, matched as libcurl does:
+     * case-insensitive, one trailing dot removed from the host and from each
+     * rule, a leading dot on a rule ignored. Only a proxy whose scheme resolves
+     * names on the proxy counts: http, https, no scheme (libcurl takes it as
+     * http), socks5h and socks4a; socks5, socks4 and any other scheme resolve
+     * locally or are unknown, so the hop keeps the pin and the IPv4 hold. Any
+     * doubt resolves toward false. Only consulted without a Moodle proxy.
+     */
+    private function environmentProxyResolvesNames(string $scheme, string $host): bool
+    {
+        $cliHttpProxy = in_array(PHP_SAPI, ['cli', 'phpdbg'], true) ? $_ENV['HTTP_PROXY'] ?? getenv('HTTP_PROXY', true) : false;
+        $proxy = $_SERVER['http_proxy'] ?? (false !== $cliHttpProxy ? $cliHttpProxy : null) ?? $_SERVER['all_proxy'] ?? $_SERVER['ALL_PROXY'] ?? null;
+
+        if ($scheme === 'https') {
+            $proxy = $_SERVER['https_proxy'] ?? $_SERVER['HTTPS_PROXY'] ?? $proxy;
+        }
+
+        if (!is_string($proxy) || trim($proxy) === '') {
+            return false;
+        }
+
+        $proxyScheme = preg_match('#^\s*([a-z][a-z0-9+.-]*)://#i', $proxy, $matches) === 1 ? strtolower($matches[1]) : 'http';
+        if (!in_array($proxyScheme, self::NAME_RESOLVING_PROXY_SCHEMES, true)) {
+            return false;
+        }
+
+        $noProxy = $_SERVER['no_proxy'] ?? $_SERVER['NO_PROXY'] ?? '';
+        $rules = is_string($noProxy) && $noProxy !== '' ? (preg_split('/[\s,]+/', $noProxy, -1, PREG_SPLIT_NO_EMPTY) ?: []) : [];
+        $host = $this->withoutTrailingDot(strtolower($host));
+
+        foreach ($rules as $rule) {
+            $rule = $this->withoutTrailingDot(ltrim(strtolower($rule), '.'));
+            if ($rule === '*' || $rule === '' || $host === $rule || str_ends_with($host, '.' . $rule)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * $name without one trailing dot, as libcurl compares names for no_proxy.
+     */
+    private function withoutTrailingDot(string $name): string
+    {
+        return str_ends_with($name, '.') ? substr($name, 0, -1) : $name;
     }
 
     /**
@@ -519,29 +660,42 @@ final class HttpClientAdapter
     }
 
     /**
-     * The first address Moodle's security helper allowed for $host on its last
-     * check (curl_security_helper::get_resolve_info(), one "host:port:ip" entry
-     * per vetted address), or null when the helper does not report one. An
-     * entry holding a CURLOPT_RESOLVE address list ("host:port:ip1,ip2") is
-     * also read, defensively, as its first address.
+     * What Moodle's security helper reports on its last check
+     * (curl_security_helper::get_resolve_info(), one "host:port:ip" entry per
+     * vetted address; [] when it resolved nothing, as without IP rules), or
+     * null when there is no helper, it predates get_resolve_info() or the call
+     * fails.
+     *
+     * @return null|array<mixed>
      */
-    private function vettedAddress(string $host): ?string
+    private function resolveInfo(): ?array
     {
         if (!$this->securityHelper instanceof curl_security_helper_base || !method_exists($this->securityHelper, 'get_resolve_info')) {
             return null;
         }
 
-        if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
-            return null;
-        }
-
         try {
-            $entries = $this->securityHelper->get_resolve_info();
+            return (array) $this->securityHelper->get_resolve_info();
         } catch (Throwable) {
             return null;
         }
+    }
 
-        foreach ((array) $entries as $entry) {
+    /**
+     * The first address the security helper allowed for $host in $entries (see
+     * resolveInfo()), or null when it reports none. An entry holding a
+     * CURLOPT_RESOLVE address list ("host:port:ip1,ip2") is also read,
+     * defensively, as its first address.
+     *
+     * @param null|array<mixed> $entries
+     */
+    private function vettedAddress(string $host, ?array $entries): ?string
+    {
+        if ($entries === null || filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+            return null;
+        }
+
+        foreach ($entries as $entry) {
             $parts = explode(':', (string) $entry, 3);
             if (count($parts) === 3 && strcasecmp($parts[0], $host) === 0) {
                 $ip = trim(explode(',', $parts[2])[0]);

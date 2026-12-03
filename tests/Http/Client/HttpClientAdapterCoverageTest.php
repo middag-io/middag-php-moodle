@@ -555,6 +555,7 @@ final class HttpClientAdapterCoverageTest extends TestCase
         $this->writeProperty($adapter, 'baseUri', $baseUri);
         $this->writeProperty($adapter, 'securityHelper', null);
         $this->writeProperty($adapter, 'proxyBypass', null);
+        $this->writeProperty($adapter, 'pluginSecurityHelpers', null);
         $this->writeProperty($adapter, 'defaultHeaders', [
             'User-Agent' => 'TestBot/1.0',
             'Accept' => 'application/json',

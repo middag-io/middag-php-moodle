@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\NullLogger;
 use ReflectionMethod;
+use RuntimeException;
 use stdClass;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -31,8 +32,11 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  * Proxy and destination policy of HttpClientAdapter: Moodle's proxytype and
  * proxybypass, the http/https allow-list, Moodle's blocked hosts/ports check on
  * every redirect hop, and the manual redirect following that makes that check
- * possible. The adapter is built through its real constructor with a
- * MockHttpClient transport, a fake security helper and a fake bypass callable.
+ * possible; the proxy environment, where only a proxy that resolves names
+ * itself drops the address pin and the IPv4 hold; and the plugins' security
+ * helpers. The adapter is built through its real constructor with a
+ * MockHttpClient transport, a fake security helper, a fake bypass callable and
+ * fake plugin helpers.
  *
  * @internal
  */
@@ -52,6 +56,12 @@ final class HttpClientAdapterDestinationTest extends TestCase
     /** @var array<string, mixed> */
     private array $prevServer = [];
 
+    private mixed $prevEnvHttpProxy = null;
+
+    private false|string $prevGetenvHttpProxy = false;
+
+    private mixed $prevPluginFunctions = null;
+
     protected function setUp(): void
     {
         $this->captured = [];
@@ -66,6 +76,13 @@ final class HttpClientAdapterDestinationTest extends TestCase
             }
             unset($_SERVER[$name]);
         }
+        // Symfony reads HTTP_PROXY from $_ENV, then getenv(), on the CLI.
+        $this->prevEnvHttpProxy = $_ENV['HTTP_PROXY'] ?? null;
+        unset($_ENV['HTTP_PROXY']);
+        $this->prevGetenvHttpProxy = getenv('HTTP_PROXY', true);
+        putenv('HTTP_PROXY');
+        $this->prevPluginFunctions = $GLOBALS['__middag_test_plugin_functions'] ?? null;
+        unset($GLOBALS['__middag_test_plugin_functions']['curl_security_helper']);
         Debug::setRuntime(new NullLogger(), static fn (): int => DebugMode::Full->value);
     }
 
@@ -86,6 +103,18 @@ final class HttpClientAdapterDestinationTest extends TestCase
         }
         foreach ($this->prevServer as $name => $value) {
             $_SERVER[$name] = $value;
+        }
+
+        unset($_ENV['HTTP_PROXY']);
+        if ($this->prevEnvHttpProxy !== null) {
+            $_ENV['HTTP_PROXY'] = $this->prevEnvHttpProxy;
+        }
+        putenv($this->prevGetenvHttpProxy === false ? 'HTTP_PROXY' : 'HTTP_PROXY=' . $this->prevGetenvHttpProxy);
+
+        if ($this->prevPluginFunctions === null) {
+            unset($GLOBALS['__middag_test_plugin_functions']);
+        } else {
+            $GLOBALS['__middag_test_plugin_functions'] = $this->prevPluginFunctions;
         }
     }
 
@@ -176,6 +205,204 @@ final class HttpClientAdapterDestinationTest extends TestCase
         $options = $this->lastRequest()['options'];
         self::assertNull($options['proxy'] ?? null);
         self::assertNull($options['no_proxy'] ?? null);
+        self::assertSame(['https://api.test/ping'], $helper->checked);
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[Test]
+    #[DataProvider('environmentProxies')]
+    public function testAnEnvironmentProxyDropsThePinAndTheIpv4Hold(string $url, array $server): void
+    {
+        foreach ($server as $name => $value) {
+            $_SERVER[$name] = $value;
+        }
+        $helper = $this->helper([], [], ['api.test:443:203.0.113.5', 'api.test:80:203.0.113.5']);
+
+        $this->adapter($helper)->get($url);
+
+        $options = $this->lastRequest()['options'];
+        self::assertEmpty($options['resolve'] ?? []);
+        self::assertSame([], $options['extra']['curl'] ?? []);
+        self::assertSame([$url], $helper->checked);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function environmentProxies(): iterable
+    {
+        yield 'http_proxy for http' => ['http://api.test/ok', ['http_proxy' => 'http://env-proxy.test:3128']];
+
+        yield 'http_proxy also for https' => ['https://api.test/ok', ['http_proxy' => 'http://env-proxy.test:3128']];
+
+        yield 'https_proxy' => ['https://api.test/ok', ['https_proxy' => 'http://env-proxy.test:3128']];
+
+        yield 'HTTPS_PROXY' => ['https://api.test/ok', ['HTTPS_PROXY' => 'http://env-proxy.test:3128']];
+
+        yield 'all_proxy' => ['https://api.test/ok', ['all_proxy' => 'socks5h://env-proxy.test:1080']];
+
+        yield 'ALL_PROXY' => ['http://api.test/ok', ['ALL_PROXY' => 'socks4a://env-proxy.test:1080']];
+
+        yield 'https scheme proxy' => ['https://api.test/ok', ['https_proxy' => 'https://env-proxy.test:3128']];
+
+        yield 'proxy without a scheme' => ['https://api.test/ok', ['https_proxy' => 'env-proxy.test:3128']];
+
+        yield 'upper-case scheme' => ['https://api.test/ok', ['https_proxy' => 'SOCKS5H://env-proxy.test:1080']];
+
+        yield 'no_proxy names another host' => ['https://api.test/ok', ['https_proxy' => 'http://env-proxy.test:3128', 'no_proxy' => 'intranet.test, other.test']];
+    }
+
+    #[Test]
+    public function testCliHttpProxyFromTheEnvironmentDropsThePin(): void
+    {
+        $_ENV['HTTP_PROXY'] = 'http://env-proxy.test:3128';
+        $helper = $this->helper([], [], ['api.test:80:203.0.113.5']);
+
+        $this->adapter($helper)->get('http://api.test/ok');
+
+        self::assertEmpty($this->lastRequest()['options']['resolve'] ?? []);
+    }
+
+    #[Test]
+    public function testHttpsProxyOnlyIsNotUsedForHttpUrls(): void
+    {
+        $_SERVER['https_proxy'] = 'http://env-proxy.test:3128';
+        $helper = $this->helper([], [], ['api.test:80:203.0.113.5']);
+
+        $this->adapter($helper)->get('http://api.test/ok');
+
+        self::assertSame(['api.test' => '203.0.113.5'], $this->lastRequest()['options']['resolve']);
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    #[Test]
+    #[DataProvider('environmentNoProxyMatches')]
+    public function testAHostMatchedByNoProxyIsStillPinned(array $server): void
+    {
+        $_SERVER['https_proxy'] = 'http://env-proxy.test:3128';
+        foreach ($server as $name => $value) {
+            $_SERVER[$name] = $value;
+        }
+        $helper = $this->helper([], [], ['api.test:443:203.0.113.5']);
+
+        $this->adapter($helper)->get('https://api.test/ok');
+
+        self::assertSame(['api.test' => '203.0.113.5'], $this->lastRequest()['options']['resolve']);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function environmentNoProxyMatches(): iterable
+    {
+        yield 'wildcard' => [['no_proxy' => '*']];
+
+        yield 'exact host' => [['no_proxy' => 'intranet.test,api.test']];
+
+        yield 'parent domain' => [['no_proxy' => 'test']];
+
+        yield 'parent domain with a leading dot' => [['NO_PROXY' => '.test']];
+
+        yield 'case-insensitive' => [['no_proxy' => 'API.TEST']];
+
+        yield 'rule with a trailing dot' => [['no_proxy' => 'api.test.']];
+    }
+
+    /**
+     * libcurl removes a trailing dot from the host before it checks no_proxy,
+     * so such a host goes direct and must keep the pin and the IPv4 hold.
+     *
+     * @param array<string, string> $server
+     */
+    #[Test]
+    #[DataProvider('trailingDotNoProxyMatches')]
+    public function testAHostWithATrailingDotMatchedByNoProxyIsStillPinnedAndHeldToIpv4(string $url, array $server): void
+    {
+        $_SERVER['http_proxy'] = 'http://env-proxy.test:3128';
+        foreach ($server as $name => $value) {
+            $_SERVER[$name] = $value;
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        $this->adapter($this->helper([], [], [$host . ':80:203.0.113.5']))->get($url);
+        self::assertSame([$host => '203.0.113.5'], $this->lastRequest()['options']['resolve']);
+
+        $this->adapter(new LegacyFakeCurlSecurityHelper())->get($url);
+        $options = $this->lastRequest()['options'];
+        self::assertEmpty($options['resolve'] ?? []);
+        self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $options['extra']['curl'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function trailingDotNoProxyMatches(): iterable
+    {
+        yield 'parent domain' => ['http://x.corp.example./ok', ['no_proxy' => 'corp.example']];
+
+        yield 'exact host' => ['http://localhost./ok', ['no_proxy' => 'localhost']];
+
+        yield 'both with a trailing dot' => ['http://x.corp.example./ok', ['NO_PROXY' => '.corp.example.']];
+    }
+
+    /**
+     * A SOCKS proxy from the environment without remote name resolution makes
+     * libcurl resolve the target locally, so the hop keeps the pin and the
+     * IPv4 hold, as through Moodle's own SOCKS5 proxy.
+     *
+     * @param array<string, string> $server
+     */
+    #[Test]
+    #[DataProvider('locallyResolvingEnvironmentProxies')]
+    public function testAnEnvironmentProxyThatResolvesLocallyKeepsThePinAndTheIpv4Hold(string $url, array $server): void
+    {
+        foreach ($server as $name => $value) {
+            $_SERVER[$name] = $value;
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $port = parse_url($url, PHP_URL_SCHEME) === 'https' ? 443 : 80;
+
+        $this->adapter($this->helper([], [], [sprintf('%s:%d:203.0.113.5', $host, $port)]))->get($url);
+        self::assertSame([$host => '203.0.113.5'], $this->lastRequest()['options']['resolve']);
+
+        $this->adapter(new LegacyFakeCurlSecurityHelper())->get($url);
+        $options = $this->lastRequest()['options'];
+        self::assertEmpty($options['resolve'] ?? []);
+        self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $options['extra']['curl'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function locallyResolvingEnvironmentProxies(): iterable
+    {
+        yield 'all_proxy socks5' => ['https://api.test/ok', ['all_proxy' => 'socks5://env-proxy.test:1080']];
+
+        yield 'ALL_PROXY socks5' => ['http://api.test/ok', ['ALL_PROXY' => 'socks5://env-proxy.test:1080']];
+
+        yield 'https_proxy socks4' => ['https://api.test/ok', ['https_proxy' => 'socks4://env-proxy.test:1080']];
+
+        yield 'http_proxy SOCKS5' => ['http://api.test/ok', ['http_proxy' => 'SOCKS5://env-proxy.test:1080']];
+
+        yield 'unknown scheme' => ['http://api.test/ok', ['http_proxy' => 'socks://env-proxy.test:1080']];
+    }
+
+    #[Test]
+    public function testTheEnvironmentProxyIsIgnoredWhenAMoodleProxyIsSet(): void
+    {
+        $GLOBALS['CFG']->proxyhost = 'proxy.internal.test';
+        $GLOBALS['CFG']->proxytype = 'SOCKS5';
+        $_SERVER['https_proxy'] = 'http://env-proxy.test:3128';
+        $helper = $this->helper([], [], ['api.test:443:203.0.113.5']);
+
+        $this->adapter($helper)->get('https://api.test/ok');
+
+        $options = $this->lastRequest()['options'];
+        self::assertSame('socks5://proxy.internal.test', $options['proxy']);
         self::assertSame(['api.test' => '203.0.113.5'], $options['resolve']);
     }
 
@@ -367,16 +594,110 @@ final class HttpClientAdapterDestinationTest extends TestCase
         self::assertSame(['api.test' => '203.0.113.5'], $options['resolve']);
     }
 
+    // ---- Plugin security helpers ------------------------------------------
+
+    #[Test]
+    public function testAPluginHelperThatBlocksTheUrlRefusesIt(): void
+    {
+        $core = $this->helper();
+        $plugin = $this->helper(['internal.test']);
+
+        $result = $this->adapter($core, pluginHelpers: static fn (): array => [$plugin])->get('https://internal.test/x');
+
+        self::assertNull($result);
+        self::assertSame([], $this->captured);
+        self::assertSame(['https://internal.test/x'], $core->checked);
+        self::assertSame(['https://internal.test/x'], $plugin->checked);
+        self::assertTrue($this->mtraceContains("HTTP Destination refused GET https://internal.test/x: blocked by a plugin's cURL security helper"));
+    }
+
+    #[Test]
+    public function testEveryPluginHelperIsAskedAndAllowedUrlsAreSent(): void
+    {
+        $first = $this->helper(['a.test']);
+        $second = $this->helper(['b.test']);
+
+        $response = $this->adapter(pluginHelpers: static fn (): array => [$first, null, $second])->get('https://api.test/ok');
+
+        self::assertInstanceOf(ResponseInterface::class, $response);
+        self::assertSame(['https://api.test/ok'], $first->checked);
+        self::assertSame(['https://api.test/ok'], $second->checked);
+    }
+
+    #[Test]
+    public function testARedirectHopBlockedByAPluginHelperIsRefused(): void
+    {
+        $plugin = $this->helper(['internal.test']);
+        $this->queue = [$this->redirect(302, 'https://internal.test/admin')];
+
+        $result = $this->adapter(pluginHelpers: static fn (): array => [$plugin])->get('https://api.test/start');
+
+        self::assertNull($result);
+        self::assertCount(1, $this->captured);
+        self::assertSame(['https://api.test/start', 'https://internal.test/admin'], $plugin->checked);
+    }
+
+    #[Test]
+    public function testAFailingPluginHelperRefusesTheDestination(): void
+    {
+        $result = $this->adapter(pluginHelpers: static function (): array {
+            throw new RuntimeException('plugin lookup failed');
+        })->get('https://api.test/ok');
+
+        self::assertNull($result);
+        self::assertSame([], $this->captured);
+    }
+
+    #[Test]
+    public function testByDefaultThePluginsCurlSecurityHelperCallbacksAreAsked(): void
+    {
+        $plugin = $this->helper(['internal.test']);
+        $GLOBALS['__middag_test_plugin_functions']['curl_security_helper'] = [
+            'local' => ['guard' => static fn (): FakeCurlSecurityHelper => $plugin],
+        ];
+
+        $adapter = $this->adapter();
+
+        self::assertNull($adapter->get('https://internal.test/x'));
+        self::assertSame([], $this->captured);
+        self::assertInstanceOf(ResponseInterface::class, $adapter->get('https://api.test/ok'));
+        self::assertSame(['https://internal.test/x', 'https://api.test/ok'], $plugin->checked);
+    }
+
     // ---- IPv4-only check ---------------------------------------------------
 
     #[Test]
     public function testUnpinnedDirectRequestToADnsNameIsHeldToIpv4(): void
     {
-        $this->adapter($this->helper())->get('https://api.test/ok');
+        $this->adapter(new LegacyFakeCurlSecurityHelper())->get('https://api.test/ok');
 
         $options = $this->lastRequest()['options'];
         self::assertEmpty($options['resolve'] ?? []);
         self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $options['extra']['curl'] ?? null);
+    }
+
+    #[Test]
+    public function testUnpinnedRequestIsHeldToIpv4WhenTheHelperResolvedOtherNames(): void
+    {
+        $this->adapter($this->helper([], [], ['other.test:443:198.51.100.1']))->get('https://api.test/ok');
+
+        $options = $this->lastRequest()['options'];
+        self::assertEmpty($options['resolve'] ?? []);
+        self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $options['extra']['curl'] ?? null);
+    }
+
+    #[Test]
+    public function testIpv4IsNotForcedWhenTheHelperResolvedNothing(): void
+    {
+        // get_resolve_info() returns [] when the helper resolved no name (no IP rules).
+        $helper = $this->helper();
+
+        $this->adapter($helper)->get('https://api.test/ok');
+
+        $options = $this->lastRequest()['options'];
+        self::assertSame(['https://api.test/ok'], $helper->checked);
+        self::assertEmpty($options['resolve'] ?? []);
+        self::assertSame([], $options['extra']['curl'] ?? []);
     }
 
     #[Test]
@@ -385,7 +706,7 @@ final class HttpClientAdapterDestinationTest extends TestCase
         $GLOBALS['CFG']->proxyhost = 'proxy.internal.test';
         $GLOBALS['CFG']->proxytype = 'SOCKS5';
 
-        $this->adapter($this->helper())->get('https://api.test/ok');
+        $this->adapter(new LegacyFakeCurlSecurityHelper())->get('https://api.test/ok');
 
         self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $this->lastRequest()['options']['extra']['curl'] ?? null);
     }
@@ -400,7 +721,7 @@ final class HttpClientAdapterDestinationTest extends TestCase
         foreach ($cfg as $key => $value) {
             $GLOBALS['CFG']->{$key} = $value;
         }
-        $helper = $withHelper ? new FakeCurlSecurityHelper([], [], [], $enabled) : null;
+        $helper = $withHelper ? new LegacyFakeCurlSecurityHelper($enabled) : null;
 
         $this->adapter($helper)->get($url);
 
@@ -546,6 +867,62 @@ final class HttpClientAdapterDestinationTest extends TestCase
     }
 
     #[Test]
+    public function testCrossOriginMovedPermanentlyAfterPutIsRefused(): void
+    {
+        $this->queue = [$this->redirect(301, 'https://other.test/items/1')];
+
+        $result = $this->adapter()->put('https://api.test/items/1', ['qty' => 2]);
+
+        self::assertNull($result);
+        self::assertCount(1, $this->captured);
+        self::assertTrue($this->mtraceContains('HTTP Redirect refused PUT https://api.test/items/1: a request body would be re-sent'));
+    }
+
+    /**
+     * @param 'patch'|'put' $call
+     */
+    #[Test]
+    #[DataProvider('bodyCarryingCrossOriginRedirects')]
+    public function testEveryCrossOriginHopThatStillCarriesABodyIsRefused(int $status, string $call): void
+    {
+        $this->queue = [$this->redirect($status, 'https://other.test/x')];
+
+        self::assertNull($this->adapter()->{$call}('https://api.test/items/1', ['qty' => 2]));
+        self::assertCount(1, $this->captured);
+    }
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function bodyCarryingCrossOriginRedirects(): iterable
+    {
+        yield '302 after PUT' => [302, 'put'];
+
+        yield '301 after PATCH' => [301, 'patch'];
+
+        yield '302 after PATCH' => [302, 'patch'];
+
+        yield '307 after PUT' => [307, 'put'];
+
+        yield '308 after PATCH' => [308, 'patch'];
+    }
+
+    #[Test]
+    public function testSameOriginMovedPermanentlyAfterPutKeepsMethodAndBody(): void
+    {
+        $this->queue = [
+            $this->redirect(301, '/items/2'),
+            new MockResponse('', ['http_code' => 200]),
+        ];
+
+        $this->adapter()->put('https://api.test/items/1', ['qty' => 2]);
+
+        self::assertCount(2, $this->captured);
+        self::assertSame('PUT', $this->captured[1]['method']);
+        self::assertSame('{"qty":2}', $this->captured[1]['body']);
+    }
+
+    #[Test]
     public function testCrossOriginSeeOtherAfterPostIsFollowedWithoutTheBody(): void
     {
         $this->queue = [
@@ -650,8 +1027,12 @@ final class HttpClientAdapterDestinationTest extends TestCase
 
     // ---- helpers -----------------------------------------------------------
 
-    private function adapter(?curl_security_helper_base $helper = null, ?callable $proxyBypass = null, string $baseUri = ''): HttpClientAdapter
-    {
+    private function adapter(
+        ?curl_security_helper_base $helper = null,
+        ?callable $proxyBypass = null,
+        string $baseUri = '',
+        ?callable $pluginHelpers = null,
+    ): HttpClientAdapter {
         $transport = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $body = $options['body'] ?? '';
             $this->captured[] = [
@@ -665,7 +1046,7 @@ final class HttpClientAdapterDestinationTest extends TestCase
             return array_shift($this->queue) ?? new MockResponse('ok', ['http_code' => 200]);
         });
 
-        return new HttpClientAdapter($baseUri, $helper, $proxyBypass, $transport);
+        return new HttpClientAdapter($baseUri, $helper, $proxyBypass, $transport, $pluginHelpers);
     }
 
     private function redirect(int $status, string $location): MockResponse
@@ -771,5 +1152,31 @@ final class FakeCurlSecurityHelper extends curl_security_helper_base
     public function get_resolve_info(): array
     {
         return $this->resolveInfo;
+    }
+}
+
+/**
+ * Test double for a security helper from before get_resolve_info(): it blocks
+ * nothing and reports no resolve info at all.
+ *
+ * @internal
+ */
+final class LegacyFakeCurlSecurityHelper extends curl_security_helper_base
+{
+    public function __construct(private readonly bool $enabled = true) {}
+
+    public function is_enabled(): bool
+    {
+        return $this->enabled;
+    }
+
+    public function url_is_blocked($url): bool
+    {
+        return false;
+    }
+
+    public function get_blocked_url_string(): string
+    {
+        return 'This URL is blocked.';
     }
 }

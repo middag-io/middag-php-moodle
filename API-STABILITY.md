@@ -39,7 +39,8 @@ bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiContr
 `Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
 that sends Moodle's bot user agent and applies the outbound destination policy
 described below (Moodle's proxy, proxy type and proxy bypass; http and https
-only; Moodle's cURL blocked hosts and allowed ports on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
+only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
+security helpers, on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
@@ -290,7 +291,18 @@ settings:
 - **Proxy environment.** Without `$CFG->proxyhost` the transport keeps the
   standard proxy environment variables (`http_proxy`, `https_proxy`,
   `all_proxy`, `no_proxy`, and `HTTP_PROXY` on the CLI), as libcurl does for
-  Moodle's own curl class.
+  Moodle's own curl class. A request is taken to go through such a proxy as
+  Symfony HttpClient decides it: `http_proxy` (`HTTP_PROXY` only on the CLI),
+  else `all_proxy` / `ALL_PROXY`, replaced by `https_proxy` / `HTTPS_PROXY`
+  for an `https` URL, unless `no_proxy` / `NO_PROXY` holds `*`, the host or
+  one of its parent domains, compared as libcurl does (case-insensitive, one
+  trailing dot removed from the host and from each rule). When that proxy
+  resolves the target name itself, which its URL scheme tells (`http`,
+  `https`, no scheme, `socks5h` or `socks4a`), the request is neither pinned
+  to a vetted address nor held to IPv4 (see below). A `socks5` or `socks4`
+  proxy, or any other scheme, leaves name resolution to the local resolver, so
+  the request keeps the pin and the IPv4 hold, as through Moodle's SOCKS5
+  proxy.
 - **Schemes.** Only `http` and `https` URLs with a host are sent, the first
   request and every redirect hop alike.
 - **Base URI.** A request URI is joined to the constructor's base URI unless it
@@ -302,30 +314,42 @@ settings:
 - **Blocked hosts and ports.** Every destination, the first request and every
   redirect hop alike, goes through Moodle's `\core\files\curl_security_helper`
   (`$CFG->curlsecurityblockedhosts` and `$CFG->curlsecurityallowedports`)
-  before it is sent. Every request, proxied or not, is pinned to the address
-  the helper vetted when the helper reports one (`get_resolve_info()`), so a
-  second DNS answer cannot move it: a direct or SOCKS5 request is held to that
-  address, and an HTTP proxy, which resolves the name itself, ignores the pin.
-  The helper only checks a name's IPv4 addresses, so when it is enabled and
-  reports no address for a DNS name, a direct or SOCKS5 request is sent over
-  IPv4 only.
+  before it is sent. Every request sent directly or through the Moodle proxy
+  is pinned to the address the helper vetted when the helper reports one
+  (`get_resolve_info()`), so a second DNS answer cannot move it: a direct or
+  SOCKS5 request is held to that address, and an HTTP proxy, which resolves
+  the name itself, ignores the pin. The helper only checks a name's IPv4
+  addresses, so when it is enabled and reports no address for a DNS name, a
+  direct or SOCKS5 request is sent over IPv4 only; this applies only when the
+  helper resolved names on that check (`get_resolve_info()` reports entries)
+  or has no `get_resolve_info()`. When it reports none (`[]`, as when no IP
+  rule is configured), the request is sent without forcing IPv4.
+- **Plugin security helpers.** As Moodle's own curl class does, every
+  destination, the first request and every redirect hop alike, is also checked
+  by the helper each plugin returns from its `curl_security_helper` callback
+  (`get_plugins_with_function('curl_security_helper')`): a URL any of them
+  blocks (`url_is_blocked()`) is refused. A callback or check that throws
+  refuses the destination too.
 - **Redirects.** The transport never follows redirects; the adapter follows up
   to `HttpClientAdapter::MAX_REDIRECTS` (20) hops itself, checking each
   `Location` as above. A 303, or a 301 or 302 answering a `POST`, becomes a
-  body-less `GET`; 307 and 308 keep the method and body. Once a hop leaves the
-  original scheme, host and port, only `User-Agent` and `Accept` are kept;
+  body-less `GET`; any other redirect (a 307 or 308, or a 301 or 302
+  answering a `PUT` or `PATCH`) keeps the method and body. Once a hop leaves
+  the original scheme, host and port, only `User-Agent` and `Accept` are kept;
   every other header (`Authorization`, `Cookie` and anything set with
-  `setHeader()`) is dropped. A hop from `https` to `http`, and a hop that would
-  re-send a request body to another origin (a 307 or 308 answering a `POST`,
-  `PUT` or `PATCH`), are refused like a blocked destination. Past the limit the
-  last 3xx response is returned.
+  `setHeader()`) is dropped. A hop from `https` to `http` is refused like a
+  blocked destination, and so is any hop that would still carry a request body
+  to another scheme, host or port, whatever its status: a 307 or 308 answering
+  a `POST`, `PUT` or `PATCH`, and a 301 or 302 answering a `PUT` or `PATCH`.
+  Past the limit the last 3xx response is returned.
 
 A refused destination is not sent: the call returns `null` and a debug trace
 names the reason, as for a connection failure. The security helper, the bypass
-check and the Symfony transport can be passed to the constructor (for tests or
-a custom policy); by default the adapter uses Moodle's own when they are loaded,
-and runs no destination check where `\core\files\curl_security_helper` does
-not exist.
+check, the Symfony transport and the source of the plugin security helpers can
+be passed to the constructor (for tests or a custom policy); by default the
+adapter uses Moodle's own when they are loaded, runs no core destination check
+where `\core\files\curl_security_helper` does not exist, and asks no plugin
+helper where `get_plugins_with_function()` does not exist.
 
 ## Enum evolution
 
