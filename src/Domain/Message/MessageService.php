@@ -37,7 +37,7 @@ use stored_file;
  *
  * @see MessageServiceInterface
  */
-final class MessageService implements MessageServiceInterface
+final readonly class MessageService implements MessageServiceInterface
 {
     /**
      * Default message provider name, used when no provider name is passed to
@@ -54,7 +54,7 @@ final class MessageService implements MessageServiceInterface
      *                             `db/messages.php`) set on every prepared message
      */
     public function __construct(
-        private readonly string $providerName = self::NAME,
+        private string $providerName = self::NAME,
     ) {}
 
     /**
