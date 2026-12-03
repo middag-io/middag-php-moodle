@@ -28,11 +28,11 @@ use stdClass;
  *
  * @see UserSupport
  *
- * @internal
+ * @api
  *
  * @see UserServiceInterface
  */
-class UserService implements UserServiceInterface
+final class UserService implements UserServiceInterface
 {
     /**
      * Create a new Moodle user with sensible defaults.

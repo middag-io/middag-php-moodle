@@ -25,11 +25,11 @@ use stdClass;
  * Moodle-specific service: the vocabulary and return types are Moodle-native.
  * Extensions consume via facade or DI (never instantiate directly).
  *
- * @internal
+ * @api
  *
  * @see EnrolmentServiceInterface
  */
-class EnrolmentService implements EnrolmentServiceInterface
+final class EnrolmentService implements EnrolmentServiceInterface
 {
     public function enrol(int $userid, int $courseid, int $roleid = EnrolmentServiceInterface::DEFAULT_STUDENT_ROLE_ID): bool
     {

@@ -25,11 +25,11 @@ use Middag\Moodle\Support\GroupSupport;
  * GroupSupport::addUserInGroup; GroupSupport keeps only the primitives.
  * Extensions consume via facade or DI (never instantiate directly).
  *
- * @internal
+ * @api
  *
  * @see GroupServiceInterface
  */
-class GroupService implements GroupServiceInterface
+final class GroupService implements GroupServiceInterface
 {
     public function addUserToGroup(int $courseid, int $userid, string $groupname): bool
     {

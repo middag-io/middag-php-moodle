@@ -23,17 +23,17 @@ use Middag\Moodle\Support\TaskSupport;
  * This service centralizes all business logic related to scheduled tasks,
  * and provides a clean API for modules, extensions and facades.
  *
- * @internal
+ * @api
  */
 final readonly class ScheduledService implements ScheduledServiceInterface
 {
     /**
      * Constructor.
      *
-     * @param TaskSupport $task_wrapper
+     * @param TaskSupport $taskWrapper
      */
     public function __construct(
-        private TaskSupport $task_wrapper
+        private TaskSupport $taskWrapper
     ) {}
 
     /* ============================================================================
@@ -47,7 +47,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
      */
     public function list(): array
     {
-        return $this->task_wrapper->getScheduledTasks();
+        return $this->taskWrapper->getScheduledTasks();
     }
 
     /**
@@ -57,7 +57,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
      */
     public function get(string $classname): ScheduledTaskDto
     {
-        $task = $this->task_wrapper->getScheduledTask($classname);
+        $task = $this->taskWrapper->getScheduledTask($classname);
 
         if (!$task instanceof ScheduledTaskDto) {
             throw new moodle_exception('scheduled_task_not_found', ComponentContext::name(), '', $classname);
@@ -71,7 +71,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
      */
     public function exists(string $classname): bool
     {
-        return $this->task_wrapper->getScheduledTask($classname) instanceof ScheduledTaskDto;
+        return $this->taskWrapper->getScheduledTask($classname) instanceof ScheduledTaskDto;
     }
 
     /* ============================================================================
@@ -85,7 +85,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
      */
     public function resetComponent(string $component): void
     {
-        $this->task_wrapper->resetScheduledTasks($component);
+        $this->taskWrapper->resetScheduledTasks($component);
     }
 
     /**
@@ -110,7 +110,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
      */
     public function next(int $timestamp): ?ScheduledTaskDto
     {
-        return $this->task_wrapper->nextScheduled($timestamp);
+        return $this->taskWrapper->nextScheduled($timestamp);
     }
 
     /**
@@ -145,7 +145,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
         // (You may wrap this in an internal adapter later if preferred.)
         $task = new ('\\' . ltrim($dto->classname, '\\'));
 
-        return $this->task_wrapper->runScheduledFromCli($task);
+        return $this->taskWrapper->runScheduledFromCli($task);
     }
 
     /* ============================================================================

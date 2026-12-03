@@ -20,9 +20,9 @@ use Middag\Moodle\Support\TaskSupport;
 /**
  * High-level service for creating and managing adhoc tasks.
  *
- * @internal
+ * @api
  */
-class AdhocService implements AdhocServiceInterface
+final readonly class AdhocService implements AdhocServiceInterface
 {
     /**
      * Constructor.
@@ -32,8 +32,8 @@ class AdhocService implements AdhocServiceInterface
      *                                                          frankenstyle component (e.g. "local_middag")
      */
     public function __construct(
-        private readonly TaskSupport $taskSupport,
-        private readonly ComponentNameResolverInterface $componentResolver,
+        private TaskSupport $taskSupport,
+        private ComponentNameResolverInterface $componentResolver,
     ) {}
 
     /**

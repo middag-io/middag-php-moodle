@@ -23,14 +23,14 @@ use Middag\Moodle\Support\VersionSupport;
  * Moodle-specific service: delegates to VersionSupport + CheckSupport + PluginSupport.
  * Centralizes version-gated feature decisions that are currently scattered across extensions.
  *
- * @internal
+ * @api
  *
  * @see PlatformServiceInterface
  */
-class PlatformService implements PlatformServiceInterface
+final readonly class PlatformService implements PlatformServiceInterface
 {
     public function __construct(
-        private readonly PluginSupport $pluginSupport,
+        private PluginSupport $pluginSupport,
     ) {}
 
     public function version(): string

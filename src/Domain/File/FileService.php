@@ -22,11 +22,11 @@ use stored_file;
  * Moodle-specific service: wraps FileSupport methods in a DI-injectable,
  * interface-driven service for extensions that need file operations.
  *
- * @internal
+ * @api
  *
  * @see FileServiceInterface
  */
-class FileService implements FileServiceInterface
+final class FileService implements FileServiceInterface
 {
     public function getFile(int $contextid, string $component, string $filearea, int $itemid): ?stored_file
     {
