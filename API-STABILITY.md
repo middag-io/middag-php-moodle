@@ -274,10 +274,10 @@ backslash (`a"b` is sent as `filename="a\"b"`). A CR, LF or NUL in a part name,
 filename, part header name or part header value, a part header name that is not
 an RFC 9110 token, and a name, filename or header value that is not a scalar
 are refused with `\InvalidArgumentException` before anything is sent; no stream
-given as `contents` is read or closed in that case (from `2.0.0-rc.9`).
+given as `contents` is read or closed in that case.
 
 **Outbound destination policy.** `HttpClientAdapter` honours these Moodle
-settings (from `2.0.0-rc.9`):
+settings:
 
 - **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
   (user and password URL-encoded). `$CFG->proxytype` `SOCKS5` selects a SOCKS5
