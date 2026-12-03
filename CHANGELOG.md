@@ -8,6 +8,14 @@
 * **routing:** a route registered by hand without methods answers GET only ([8b1df3a](https://github.com/middag-io/middag-php-moodle/commit/8b1df3a1e1373fe86c0397df4456d20cd20abed4))
 * **routing:** a route without methods answers GET only ([7063eec](https://github.com/middag-io/middag-php-moodle/commit/7063eecd0a1f6373b75d0b67bb1567fbc4ade339))
 
+### Consumer impact
+
+**Breaking**
+- A `#[Route]` without `methods` answers `GET` only (and `HEAD`); any other method gets `405`. Before, it answered `GET` and `POST`. Routes that relied on GET+POST by default must declare methods: `methods: ['POST']`, or `['GET', 'POST']` when the same action also renders on `GET`.
+- A route registered with `RouterInterface::register()` without methods answers `GET` only (and `HEAD`); before, it was open to every method. `register()` takes a new optional `array $methods = []` argument: routes registered by hand that take a `POST` or another method must pass it.
+- A class that implements `RouterInterface` must add the parameter `array $methods = []` to `register()`.
+- Routes that already declare their methods are unchanged.
+
 ## [2.0.0-rc.11](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.10...v2.0.0-rc.11) (2026-12-03)
 
 
