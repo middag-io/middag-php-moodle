@@ -51,6 +51,11 @@ the host-bridge concretes it registers or instantiates at boot, so those are
 `Runtime\MoodleComponentNameResolver`, `Runtime\Loader\FacadeLoader`,
 `Config\ComponentContext`, `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Logging\MoodleLogger`,
+the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
+`Domain\Message\MessageService`, `Domain\Group\GroupService`,
+`Domain\File\FileService`, `Domain\Platform\PlatformService`,
+`Domain\Task\AdhocService`, `Domain\Task\ScheduledService`),
+`Database\TransactionManager`,
 `Logging\MoodleActorResolver`, `Logging\MoodleOriginResolver`,
 `Translation\MoodleTranslator`, `Output\MoodleView`,
 `Database\Schema\XmldbSchemaAdapter`, `Persistence\VersionTracker`,
@@ -314,6 +319,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 ### Database
 
 - `Middag\Moodle\Database\Schema\XmldbSchemaAdapter`
+- `Middag\Moodle\Database\TransactionManager`
 
 ### Definition
 
@@ -350,6 +356,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Domain\Enrolment\Contract\EnrolmentServiceInterface`
 - `Middag\Moodle\Domain\Enrolment\Enrol`
 - `Middag\Moodle\Domain\Enrolment\EnrolmentDto`
+- `Middag\Moodle\Domain\Enrolment\EnrolmentService`
 - `Middag\Moodle\Domain\Enrolment\Enum\EnrolmentStatus`
 - `Middag\Moodle\Domain\Enrolment\UserEnrolment`
 - `Middag\Moodle\Domain\Event\Attribute\MoodleEvent`
@@ -358,6 +365,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Domain\File\Contract\FileAreaHandlerInterface`
 - `Middag\Moodle\Domain\File\Contract\FileServiceInterface`
 - `Middag\Moodle\Domain\File\FileReference`
+- `Middag\Moodle\Domain\File\FileService`
 - `Middag\Moodle\Domain\File\StoredFile`
 - `Middag\Moodle\Domain\Grade\Enum\GradeDisplayType`
 - `Middag\Moodle\Domain\Grade\Enum\GradeType`
@@ -370,9 +378,11 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Domain\Group\Enum\GroupMode`
 - `Middag\Moodle\Domain\Group\Group`
 - `Middag\Moodle\Domain\Group\GroupMemberDto`
+- `Middag\Moodle\Domain\Group\GroupService`
 - `Middag\Moodle\Domain\Message\Contract\MessageServiceInterface`
 - `Middag\Moodle\Domain\Message\Enum\MessageOutputType`
 - `Middag\Moodle\Domain\Message\Enum\MessagePermission`
+- `Middag\Moodle\Domain\Message\MessageService`
 - `Middag\Moodle\Domain\Message\NotificationDto`
 - `Middag\Moodle\Domain\Platform\CheckResultDto`
 - `Middag\Moodle\Domain\Platform\Contract\PlatformServiceInterface`
@@ -381,16 +391,19 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Domain\Platform\Enum\CheckType`
 - `Middag\Moodle\Domain\Platform\Frankenstyle`
 - `Middag\Moodle\Domain\Platform\MoodleVersion`
+- `Middag\Moodle\Domain\Platform\PlatformService`
 - `Middag\Moodle\Domain\Platform\PluginDto`
 - `Middag\Moodle\Domain\Platform\SiteInfoDto`
 - `Middag\Moodle\Domain\Role\Enum\RoleArchetype`
 - `Middag\Moodle\Domain\Role\Role`
 - `Middag\Moodle\Domain\Role\RoleAssignment`
+- `Middag\Moodle\Domain\Task\AdhocService`
 - `Middag\Moodle\Domain\Task\AdhocTaskDto`
 - `Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface`
 - `Middag\Moodle\Domain\Task\Contract\ScheduledServiceInterface`
 - `Middag\Moodle\Domain\Task\Enum\TaskRunState`
 - `Middag\Moodle\Domain\Task\RunningTaskDto`
+- `Middag\Moodle\Domain\Task\ScheduledService`
 - `Middag\Moodle\Domain\Task\ScheduledTaskDto`
 - `Middag\Moodle\Domain\Task\TaskSummaryDto`
 - `Middag\Moodle\Domain\User\Contract\UserServiceInterface`
@@ -399,6 +412,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Domain\User\UserDto`
 - `Middag\Moodle\Domain\User\UserProfileField`
 - `Middag\Moodle\Domain\User\UserProfileFieldDataDto`
+- `Middag\Moodle\Domain\User\UserService`
 
 ### Exception
 
@@ -584,6 +598,23 @@ declared in `middag-io/framework`. Depend on the **framework**
 | `UserContextResolverInterface` | `Middag\Moodle\Bus\MoodleUserContext` | `@api` |
 | `MaintenanceGateInterface` | `Middag\Moodle\Runtime\MoodleMaintenanceGate` | `@internal` |
 | `BootstrapInterface` | `Middag\Moodle\Runtime\MoodleBootstrap` | `@internal` |
+| `TransactionManagerInterface` | `Middag\Moodle\Database\TransactionManager` | `@api`, `final` |
+
+The domain service contracts are declared here, in `Domain\*\Contract`, and
+their concretes are composition roots: nothing in the adapter builds them, so a
+consumer registers them by name. Each concrete is `@api` and `final`; type-hint
+the interface and name the concrete only to wire it.
+
+| Contract (`@api` here) | Moodle implementation | Stability here |
+|---|---|---|
+| `Domain\User\Contract\UserServiceInterface` | `Domain\User\UserService` | `@api`, `final` |
+| `Domain\Enrolment\Contract\EnrolmentServiceInterface` | `Domain\Enrolment\EnrolmentService` | `@api`, `final` |
+| `Domain\Message\Contract\MessageServiceInterface` | `Domain\Message\MessageService` | `@api`, `final` |
+| `Domain\Group\Contract\GroupServiceInterface` | `Domain\Group\GroupService` | `@api`, `final` |
+| `Domain\File\Contract\FileServiceInterface` | `Domain\File\FileService` | `@api`, `final` |
+| `Domain\Platform\Contract\PlatformServiceInterface` | `Domain\Platform\PlatformService` | `@api`, `final` |
+| `Domain\Task\Contract\AdhocServiceInterface` | `Domain\Task\AdhocService` | `@api`, `final` |
+| `Domain\Task\Contract\ScheduledServiceInterface` | `Domain\Task\ScheduledService` | `@api`, `final` |
 
 The adapter also implements the framework's bridge seams
 (`MoodleHostContext`, `MoodleHostEventBridge`, `MoodleComponentNameResolver`) and

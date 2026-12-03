@@ -33,11 +33,11 @@ use stored_file;
  *
  * Facade for Moodle's messaging and email subsystems with token replacement support.
  *
- * @internal
+ * @api
  *
  * @see MessageServiceInterface
  */
-class MessageService implements MessageServiceInterface
+final class MessageService implements MessageServiceInterface
 {
     /**
      * Message provider name used as the Moodle message provider component
@@ -46,7 +46,7 @@ class MessageService implements MessageServiceInterface
      * constant in a subclass (mirrors
      * {@see NotificationSupport::defaultMessageName()}).
      */
-    public const NAME = 'system_message';
+    public const string NAME = 'system_message';
 
     /**
      * Component name used as the message provider component.
@@ -194,7 +194,7 @@ class MessageService implements MessageServiceInterface
             $courseid = ConfigSupport::getSiteId();
         }
 
-        $class = static::class;
+        $class = self::class;
 
         $message = MessageSupport::createMessage();
         $message->component = $class::component();
