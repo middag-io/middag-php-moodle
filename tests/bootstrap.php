@@ -260,12 +260,17 @@ foreach ([
 }
 
 // Stub: debugging() — records calls in $GLOBALS['__middag_test_debugging'].
+// Answers like Moodle's: true when the site debug level
+// ($GLOBALS['__middag_test_debug_level'], default: everything) reaches the
+// level asked for.
 if (!function_exists('debugging')) {
     function debugging(string $message = '', ?int $level = null, ?array $backtrace = null): bool
     {
         $GLOBALS['__middag_test_debugging'][] = ['message' => $message, 'level' => $level];
 
-        return true;
+        $siteLevel = $GLOBALS['__middag_test_debug_level'] ?? null;
+
+        return $siteLevel === null || $siteLevel >= ($level ?? DEBUG_NORMAL);
     }
 }
 
@@ -403,12 +408,30 @@ if (!function_exists('has_capability')) {
     function has_capability($capability, $context, $user = null, $doanything = true): bool
     {
         $GLOBALS['__middag_test_last_capability'] = $capability;
+        $GLOBALS['__middag_test_capabilities_asked'][] = $capability;
 
         if (!empty($GLOBALS['__middag_test_throw_has_capability'])) {
             throw new moodle_exception('nopermissions');
         }
 
         return $GLOBALS['__middag_test_has_capability'] ?? true;
+    }
+}
+
+// Stub: get_capability_info() — the definition of a capability, or null when no
+// plugin defines it. Every capability is defined except the names listed in
+// $GLOBALS['__middag_test_undefined_capabilities']. The $showdebug flag of each
+// call is recorded in $GLOBALS['__middag_test_capability_info_showdebug'].
+if (!function_exists('get_capability_info')) {
+    function get_capability_info(string $capabilityname, bool $showdebug = true): ?stdClass
+    {
+        $GLOBALS['__middag_test_capability_info_showdebug'][] = $showdebug;
+
+        if (in_array($capabilityname, $GLOBALS['__middag_test_undefined_capabilities'] ?? [], true)) {
+            return null;
+        }
+
+        return (object) ['name' => $capabilityname, 'captype' => 'read', 'contextlevel' => 10];
     }
 }
 

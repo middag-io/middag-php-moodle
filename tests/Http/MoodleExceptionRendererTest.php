@@ -16,11 +16,15 @@ use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use Middag\Framework\Http\DefaultExceptionRenderer;
 use Middag\Moodle\Http\MoodleExceptionRenderer;
+use Middag\Moodle\Logging\ErrorLogLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LogLevel;
 use RuntimeException;
 use stdClass;
+use Stringable;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -199,6 +203,113 @@ final class MoodleExceptionRendererTest extends TestCase
 
         $this->assertSame(500, $response->getStatusCode());
         $this->assertStringContainsString('server_error', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function anUnmappedExceptionIsLoggedWithItsTraceAndAnswers500(): void
+    {
+        $logger = $this->spyLogger();
+        $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer(), $logger);
+        $boom = new RuntimeException('boom');
+
+        $response = $renderer->render($boom, Request::create('/x', 'POST'), 500, 'server_error', 'Server Error', true);
+
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assertCount(1, $logger->records);
+        $this->assertSame(LogLevel::ERROR, $logger->records[0]['level']);
+        $this->assertStringContainsString('Uncaught RuntimeException answered 500 on POST /x: boom', $logger->records[0]['message']);
+        $this->assertStringContainsString('#0 ', $logger->records[0]['message']);
+        $this->assertStringContainsString(__FUNCTION__ . '()', $logger->records[0]['message']);
+        $this->assertSame($boom, $logger->records[0]['context']['exception']);
+    }
+
+    #[Test]
+    public function theLoggedTraceCarriesNoArgumentValues(): void
+    {
+        $logger = $this->spyLogger();
+        $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer(), $logger);
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $boom = $this->failWith('s3cr3t-token');
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+
+        $renderer->render($boom, Request::create('/x'), 500, 'server_error', 'Server Error', true);
+
+        $this->assertStringContainsString('->failWith()', $logger->records[0]['message']);
+        $this->assertStringNotContainsString('s3cr3t-token', $logger->records[0]['message']);
+    }
+
+    #[Test]
+    public function theErrorLogLoggerWritesTheServerErrorToTheErrorLogAndNothingToThePage(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'middag-error-log');
+        $previous = ini_set('error_log', $file);
+
+        try {
+            $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer(), new ErrorLogLogger());
+            $response = $renderer->render(new RuntimeException('boom'), Request::create('/x'), 500, 'server_error', 'Server Error', true);
+            $logged = (string) file_get_contents($file);
+        } finally {
+            ini_set('error_log', (string) $previous);
+            @unlink($file);
+        }
+
+        $this->expectOutputString('');
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assertStringContainsString('[middag.error] Uncaught RuntimeException answered 500 on GET /x: boom', $logged);
+    }
+
+    #[Test]
+    public function aClientErrorIsNotLogged(): void
+    {
+        $logger = $this->spyLogger();
+        $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer(), $logger);
+
+        $response = $renderer->render(new RuntimeException('no route'), Request::create('/x'), 404, 'not_found', 'Not Found', true);
+
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertSame([], $logger->records);
+    }
+
+    #[Test]
+    public function aRefusalTheKernelDidNotMapIsAnswered403AndNotLogged(): void
+    {
+        $logger = $this->spyLogger();
+        $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer(), $logger);
+
+        // The kernel hands Moodle's refusal over as a 500; the renderer answers 403.
+        $response = $renderer->render(new required_capability_exception('nopermissions'), Request::create('/x'), 500, 'server_error', 'Server Error', true);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame([], $logger->records);
+    }
+
+    private function failWith(string $secret): RuntimeException
+    {
+        try {
+            throw new RuntimeException('failed with ' . strlen($secret) . ' chars');
+        } catch (RuntimeException $runtimeException) {
+            return $runtimeException;
+        }
+    }
+
+    /**
+     * @return AbstractLogger&object{records: list<array{level: string, message: string, context: array<string, mixed>}>}
+     */
+    private function spyLogger(): AbstractLogger
+    {
+        return new class extends AbstractLogger {
+            /** @var list<array{level: string, message: string, context: array<string, mixed>}> */
+            public array $records = [];
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->records[] = ['level' => (string) $level, 'message' => (string) $message, 'context' => $context];
+            }
+        };
     }
 
     private function render(Throwable $throwable, bool $json): Response

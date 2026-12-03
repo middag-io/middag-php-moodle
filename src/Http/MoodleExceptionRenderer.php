@@ -22,6 +22,8 @@ use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Support\AuthSupport;
 use Middag\Moodle\Support\OutputSupport;
 use Middag\Moodle\Support\SessionSupport;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -56,7 +58,9 @@ use Throwable;
  * token client never gets a login redirect.
  *
  * Everything else is passed through unchanged, so the wrapped renderer keeps
- * deciding the response for every other error.
+ * deciding the response for every other error. A throwable passed through with
+ * a status of 500 or more is logged first, at error level with its trace, so a
+ * server error never leaves the site without a record.
  *
  * @internal
  */
@@ -65,7 +69,10 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
     /** Request attribute set by the kernel on the routes of an API controller. */
     public const string JSON_ONLY_ATTRIBUTE = '_middag_json_only';
 
-    public function __construct(private ExceptionRendererInterface $inner) {}
+    public function __construct(
+        private ExceptionRendererInterface $inner,
+        private LoggerInterface $logger = new NullLogger(),
+    ) {}
 
     public function render(
         Throwable $throwable,
@@ -111,7 +118,58 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
             return $this->inner->render($throwable, $request, Response::HTTP_UNAUTHORIZED, 'unauthenticated', 'Unauthorized', $isJson);
         }
 
+        if ($statusCode >= Response::HTTP_INTERNAL_SERVER_ERROR) {
+            $this->logServerError($throwable, $request, $statusCode);
+        }
+
         return $this->inner->render($throwable, $request, $statusCode, $errorCode, $message, $isJson);
+    }
+
+    /**
+     * Record a server error with its trace. The response body says only
+     * "Server Error" unless debugging is displayed, so this is the one place
+     * the cause is kept.
+     */
+    private function logServerError(Throwable $throwable, Request $request, int $statusCode): void
+    {
+        $this->logger->error(
+            sprintf(
+                'Uncaught %s answered %d on %s %s: %s in %s:%d',
+                $throwable::class,
+                $statusCode,
+                $request->getMethod(),
+                $request->getPathInfo(),
+                $throwable->getMessage(),
+                $throwable->getFile(),
+                $throwable->getLine(),
+            ) . "\n" . $this->traceWithoutArguments($throwable),
+            ['exception' => $throwable],
+        );
+    }
+
+    /**
+     * The trace in getTraceAsString()'s layout, without argument values: with
+     * zend.exception_ignore_args off they would carry credentials or tokens
+     * passed to a frame into the log.
+     */
+    private function traceWithoutArguments(Throwable $throwable): string
+    {
+        $lines = [];
+
+        foreach ($throwable->getTrace() as $index => $frame) {
+            $lines[] = sprintf(
+                '#%d %s: %s%s%s()',
+                $index,
+                isset($frame['file']) ? sprintf('%s(%d)', $frame['file'], $frame['line'] ?? 0) : '[internal function]',
+                $frame['class'] ?? '',
+                $frame['type'] ?? '',
+                $frame['function'],
+            );
+        }
+
+        $lines[] = sprintf('#%d {main}', count($lines));
+
+        return implode("\n", $lines);
     }
 
     /**
