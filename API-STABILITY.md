@@ -288,6 +288,12 @@ settings (from `2.0.0-rc.9`):
   when a proxy host is set.
 - **Schemes.** Only `http` and `https` URLs with a host are sent, the first
   request and every redirect hop alike.
+- **Base URI.** A request URI is joined to the constructor's base URI unless it
+  is an `http` or `https` URL (scheme matched case-insensitively) with a host;
+  a relative path that merely starts with `http`, such as `httpbin/x`, is
+  joined. A URI with any other scheme followed by `://` (`ftp://`, `file://`,
+  or `http:///path` without a host) is not joined but kept as given, so it is
+  refused by the scheme rule above.
 - **Blocked hosts and ports.** Every destination, the first request and every
   redirect hop alike, goes through Moodle's `\core\files\curl_security_helper`
   (`$CFG->curlsecurityblockedhosts` and `$CFG->curlsecurityallowedports`)

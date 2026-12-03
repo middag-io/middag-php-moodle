@@ -211,7 +211,7 @@ final class HttpClientAdapter
      */
     private function buildUri(string $uri, array $query = []): string
     {
-        $full = $this->baseUri !== '' && !str_starts_with($uri, 'http') ? rtrim($this->baseUri, '/') . '/' . ltrim($uri, '/') : $uri;
+        $full = $this->baseUri !== '' && !self::isAbsolute($uri) ? rtrim($this->baseUri, '/') . '/' . ltrim($uri, '/') : $uri;
 
         if ($query !== []) {
             $separator = str_contains($full, '?') ? '&' : '?';
@@ -219,6 +219,28 @@ final class HttpClientAdapter
         }
 
         return $full;
+    }
+
+    /**
+     * Whether $uri is used as given instead of being joined to the base URI.
+     *
+     * An http or https URL (scheme matched case-insensitively) with a host is
+     * absolute. A URI that starts with any other scheme followed by "://" (for
+     * example ftp://, file:// or http:///path without a host) is also kept as
+     * given, so request() refuses it through the scheme allow-list instead of
+     * sending it to the base host as a path. Anything else, "httpbin/x"
+     * included, is relative.
+     */
+    private static function isAbsolute(string $uri): bool
+    {
+        $parts = parse_url($uri);
+        if (is_array($parts) && isset($parts['scheme'], $parts['host']) && $parts['host'] !== ''
+            && in_array(strtolower($parts['scheme']), self::ALLOWED_SCHEMES, true)) {
+            return true;
+        }
+
+        // Another scheme with an authority marker: kept so it is refused, not prefixed.
+        return preg_match('#^[A-Za-z][A-Za-z0-9+.-]*://#', $uri) === 1;
     }
 
     /**

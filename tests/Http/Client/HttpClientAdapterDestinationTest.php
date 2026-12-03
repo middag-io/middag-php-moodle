@@ -209,6 +209,63 @@ final class HttpClientAdapterDestinationTest extends TestCase
         yield 'no host' => ['http:///path'];
     }
 
+    // ---- Base URI and absolute URIs ----------------------------------------
+
+    /**
+     * @param non-empty-string $uri
+     */
+    #[Test]
+    #[DataProvider('baseUriCases')]
+    public function testOnlyHttpOrHttpsUrlsWithAHostSkipTheBaseUri(string $uri, string $expected): void
+    {
+        $response = $this->adapter(baseUri: 'https://base.test/api/')->get($uri);
+
+        self::assertInstanceOf(ResponseInterface::class, $response);
+        self::assertSame($expected, $this->lastRequest()['url']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function baseUriCases(): iterable
+    {
+        yield 'relative path starting with http' => ['httpbin/x', 'https://base.test/api/httpbin/x'];
+
+        yield 'relative path starting with https' => ['httpsfoo', 'https://base.test/api/httpsfoo'];
+
+        yield 'leading slash' => ['/users', 'https://base.test/api/users'];
+
+        yield 'host:port-looking path' => ['httpbin:8080/x', 'https://base.test/api/httpbin:8080/x'];
+
+        yield 'absolute https' => ['https://x.test/a', 'https://x.test/a'];
+
+        yield 'upper-case scheme' => ['HTTP://x.test/a', 'http://x.test/a'];
+    }
+
+    /**
+     * @param non-empty-string $uri
+     */
+    #[Test]
+    #[DataProvider('foreignSchemeUris')]
+    public function testOtherSchemesAreNotJoinedToTheBaseUriButRefused(string $uri): void
+    {
+        self::assertNull($this->adapter(baseUri: 'https://base.test/api')->get($uri));
+        self::assertSame([], $this->captured);
+        self::assertTrue($this->mtraceContains('HTTP Destination refused GET ' . $uri));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function foreignSchemeUris(): iterable
+    {
+        yield 'ftp' => ['ftp://files.test/a'];
+
+        yield 'file' => ['file:///etc/passwd'];
+
+        yield 'http without host' => ['http:///path'];
+    }
+
     #[Test]
     public function testDirectRequestIsPinnedToTheAddressTheHelperVetted(): void
     {
@@ -397,7 +454,7 @@ final class HttpClientAdapterDestinationTest extends TestCase
 
     // ---- helpers -----------------------------------------------------------
 
-    private function adapter(?curl_security_helper_base $helper = null, ?callable $proxyBypass = null): HttpClientAdapter
+    private function adapter(?curl_security_helper_base $helper = null, ?callable $proxyBypass = null, string $baseUri = ''): HttpClientAdapter
     {
         $transport = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $body = $options['body'] ?? '';
@@ -412,7 +469,7 @@ final class HttpClientAdapterDestinationTest extends TestCase
             return array_shift($this->queue) ?? new MockResponse('ok', ['http_code' => 200]);
         });
 
-        return new HttpClientAdapter('', $helper, $proxyBypass, $transport);
+        return new HttpClientAdapter($baseUri, $helper, $proxyBypass, $transport);
     }
 
     private function redirect(int $status, string $location): MockResponse
