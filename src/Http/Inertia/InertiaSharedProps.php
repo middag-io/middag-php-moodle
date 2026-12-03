@@ -27,6 +27,8 @@ use Middag\Ui\Shared\ValueObject\FlashMessages;
 use Middag\Ui\Shared\ValueObject\Identity;
 use Middag\Ui\Shared\ValueObject\SharedAuth;
 use Middag\Ui\Shared\ValueObject\SharedTheme;
+use Psr\Container\NotFoundExceptionInterface;
+use RuntimeException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
@@ -88,14 +90,45 @@ class InertiaSharedProps
      *
      * Navigation items are registered by extensions during boot() via
      * $this->navigation(). The registry singleton lives in the
-     * DI container, bound by the composition root.
+     * DI container, bound by the composition root. No library ships an
+     * implementation: when the consumer binds none, the tree is empty.
      */
     public static function buildNavigation(): NavigationTree
     {
-        /** @var NavigationRegistryInterface $registry */
-        $registry = Kernel::get(NavigationRegistryInterface::class);
+        $registry = self::navigationRegistry();
+
+        if (!$registry instanceof NavigationRegistryInterface) {
+            return new NavigationTree();
+        }
 
         return $registry->build(self::resolveCurrentRoute());
+    }
+
+    /**
+     * The registry the consumer bound, or null when the container has none.
+     *
+     * Only a missing entry is tolerated: an entry that is bound but fails to
+     * build still raises, so a broken registry is not hidden. That includes a
+     * bound registry with a missing dependency, which the container also
+     * reports as "not found": the container is asked whether the registry
+     * itself is bound before the failure is treated as "no registry".
+     */
+    private static function navigationRegistry(): ?NavigationRegistryInterface
+    {
+        try {
+            $registry = Kernel::get(NavigationRegistryInterface::class);
+        } catch (RuntimeException $runtimeException) {
+            if (
+                $runtimeException->getPrevious() instanceof NotFoundExceptionInterface
+                && !Kernel::container()->has(NavigationRegistryInterface::class)
+            ) {
+                return null;
+            }
+
+            throw $runtimeException;
+        }
+
+        return $registry instanceof NavigationRegistryInterface ? $registry : null;
     }
 
     /**
@@ -155,6 +188,14 @@ class InertiaSharedProps
         ];
 
         foreach ($host_caps as $cap) {
+            // A capability the host plugin does not define is skipped:
+            // has_capability() would emit a debugging() notice for it. The
+            // lookup itself is asked not to emit one (a deprecated capability
+            // is still reported once, by has_capability()).
+            if (!get_capability_info($cap, false) instanceof stdClass) {
+                continue;
+            }
+
             if (has_capability($cap, $context)) {
                 $capabilities[] = $cap;
             }

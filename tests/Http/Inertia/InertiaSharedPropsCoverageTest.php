@@ -31,8 +31,11 @@ use Middag\Ui\Shared\ValueObject\Translatable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
+use Psr\Container\NotFoundExceptionInterface;
 use ReflectionClass;
+use RuntimeException;
 use stdClass;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
@@ -91,6 +94,9 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         unset(
             $GLOBALS['__middag_test_config'],
             $GLOBALS['__middag_test_has_capability'],
+            $GLOBALS['__middag_test_undefined_capabilities'],
+            $GLOBALS['__middag_test_capabilities_asked'],
+            $GLOBALS['__middag_test_capability_info_showdebug'],
             $GLOBALS['__middag_test_user_picture_throw'],
             $GLOBALS['__middag_test_avatar_url'],
             $GLOBALS['__middag_test_fullname'],
@@ -221,6 +227,75 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         self::assertSame('', $captured);
     }
 
+    #[Test]
+    public function buildNavigationIsAnEmptyTreeWhenNoRegistryIsBound(): void
+    {
+        $this->injectKernel($this->routerWith(new RouteCollection(), new RequestContext()));
+        $this->setKernelContainer(new class implements ContainerInterface {
+            public function get(string $id): mixed
+            {
+                throw new class('No entry ' . $id) extends RuntimeException implements NotFoundExceptionInterface {};
+            }
+
+            public function has(string $id): bool
+            {
+                return false;
+            }
+        });
+
+        InertiaSharedProps::register();
+
+        self::assertSame(
+            ['tree' => [], 'activeKey' => '', 'footer' => []],
+            (InertiaManager::getShared()['navigation'])(),
+        );
+    }
+
+    #[Test]
+    public function buildNavigationStillFailsWhenTheBoundRegistryCannotBeBuilt(): void
+    {
+        $this->injectKernel($this->routerWith(new RouteCollection(), new RequestContext()));
+        $this->setKernelContainer(new class implements ContainerInterface {
+            public function get(string $id): mixed
+            {
+                throw new class('Broken ' . $id) extends RuntimeException implements ContainerExceptionInterface {};
+            }
+
+            public function has(string $id): bool
+            {
+                return true;
+            }
+        });
+
+        $this->expectException(RuntimeException::class);
+
+        InertiaSharedProps::buildNavigation();
+    }
+
+    #[Test]
+    public function buildNavigationStillFailsWhenTheBoundRegistryMissesADependency(): void
+    {
+        $this->injectKernel($this->routerWith(new RouteCollection(), new RequestContext()));
+        // The registry is bound, but building it hits a missing service: the
+        // container reports that as "not found" too, and it must not be read
+        // as "no registry".
+        $this->setKernelContainer(new class implements ContainerInterface {
+            public function get(string $id): mixed
+            {
+                throw new class('Missing dependency of ' . $id) extends RuntimeException implements NotFoundExceptionInterface {};
+            }
+
+            public function has(string $id): bool
+            {
+                return true;
+            }
+        });
+
+        $this->expectException(RuntimeException::class);
+
+        InertiaSharedProps::buildNavigation();
+    }
+
     // --------------------------------------------------------------------- //
     // auth closure + buildAuth()                                            //
     // --------------------------------------------------------------------- //
@@ -263,6 +338,29 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         self::assertArrayNotHasKey('avatarUrl', $auth);
         self::assertArrayNotHasKey('logoutUrl', $auth);
         self::assertSame([], $auth['capabilities']);
+    }
+
+    #[Test]
+    public function authClosureSkipsACapabilityTheHostDoesNotDefine(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 7];
+        $GLOBALS['PAGE'] = new stdClass();
+        $GLOBALS['__middag_test_has_capability'] = true;
+        $GLOBALS['__middag_test_undefined_capabilities'] = ['local/example:moderate'];
+        $GLOBALS['__middag_test_capabilities_asked'] = [];
+        $GLOBALS['__middag_test_capability_info_showdebug'] = [];
+        $GLOBALS['__middag_test_debugging'] = [];
+
+        InertiaSharedProps::register();
+        $auth = (InertiaManager::getShared()['auth'])();
+
+        self::assertSame(['local/example:manage', 'local/example:view'], $auth['capabilities']);
+        // has_capability() is never asked about the undefined capability, so
+        // Moodle has no "capability not found" debugging notice to emit.
+        self::assertSame(['local/example:manage', 'local/example:view'], $GLOBALS['__middag_test_capabilities_asked']);
+        self::assertSame([], $GLOBALS['__middag_test_debugging']);
+        // The lookup is asked not to report a deprecated capability itself.
+        self::assertSame([false, false, false], $GLOBALS['__middag_test_capability_info_showdebug']);
     }
 
     // --------------------------------------------------------------------- //
@@ -451,6 +549,17 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         $reflection->getProperty('booted')->setValue($kernel, true);
         $kernel->setInternalContainer($container);
         $reflection->getProperty('instance')->setValue(null, $kernel);
+    }
+
+    /**
+     * Replace the container of the injected kernel.
+     */
+    private function setKernelContainer(ContainerInterface $container): void
+    {
+        (new ReflectionClass(Kernel::class))->getProperty('container')->setValue(
+            (new ReflectionClass(Kernel::class))->getStaticPropertyValue('instance'),
+            $container,
+        );
     }
 
     /**

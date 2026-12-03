@@ -12,12 +12,15 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime;
 
+use Middag\Framework\Http\DefaultExceptionRenderer;
 use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
 use Middag\Framework\Kernel\HostContext;
 use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\MoodleHttpKernel;
+use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Runtime\ContainerFactory;
 use Middag\Moodle\Runtime\Kernel;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -27,6 +30,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
@@ -610,6 +615,72 @@ final class KernelCoverageTest extends TestCase
     // --------------------------------------------------------------------- //
     // Helpers                                                               //
     // --------------------------------------------------------------------- //
+
+    #[Test]
+    public function theDefaultErrorRendererShowsDebugOnlyWhenDeveloperDebuggingIsDisplayed(): void
+    {
+        $kernel = (new ReflectionClass(Kernel::class))->newInstanceWithoutConstructor();
+        $method = new ReflectionMethod(Kernel::class, 'exceptionRenderer');
+        $debug = (new ReflectionClass(DefaultExceptionRenderer::class))->getProperty('debug');
+        $hadDisplay = property_exists($GLOBALS['CFG'], 'debugdisplay');
+        $display = $GLOBALS['CFG']->debugdisplay ?? null;
+
+        try {
+            $GLOBALS['CFG']->debugdisplay = 1;
+            $GLOBALS['__middag_test_debug_level'] = DEBUG_DEVELOPER;
+            $shown = $method->invoke($kernel);
+
+            // Displayed, but below developer level: no exception on the page.
+            $GLOBALS['__middag_test_debug_level'] = DEBUG_NORMAL;
+            $normal = $method->invoke($kernel);
+
+            // Developer level, but not displayed.
+            $GLOBALS['CFG']->debugdisplay = 0;
+            $GLOBALS['__middag_test_debug_level'] = DEBUG_DEVELOPER;
+            $hidden = $method->invoke($kernel);
+        } finally {
+            unset($GLOBALS['__middag_test_debug_level']);
+
+            if ($hadDisplay) {
+                $GLOBALS['CFG']->debugdisplay = $display;
+            } else {
+                unset($GLOBALS['CFG']->debugdisplay);
+            }
+        }
+
+        self::assertInstanceOf(DefaultExceptionRenderer::class, $shown);
+        self::assertInstanceOf(DefaultExceptionRenderer::class, $normal);
+        self::assertInstanceOf(DefaultExceptionRenderer::class, $hidden);
+        self::assertTrue($debug->getValue($shown));
+        self::assertFalse($debug->getValue($normal));
+        self::assertFalse($debug->getValue($hidden));
+    }
+
+    #[Test]
+    public function serverErrorsAreLoggedThroughTheBoundLoggerOrOnlyToTheErrorLog(): void
+    {
+        $method = new ReflectionMethod(Kernel::class, 'errorLogger');
+
+        $bare = (new ReflectionClass(Kernel::class))->newInstanceWithoutConstructor();
+        self::assertInstanceOf(ErrorLogLogger::class, $method->invoke($bare));
+
+        $bound = new NullLogger();
+        $container = new ContainerBuilder();
+        $container->set(LoggerInterface::class, $bound);
+
+        $wired = (new ReflectionClass(Kernel::class))->newInstanceWithoutConstructor();
+        $wired->setInternalContainer($container);
+        self::assertSame($bound, $method->invoke($wired));
+
+        // MoodleLogger calls debugging(), which would print into the error
+        // response: a bound MoodleLogger is passed over.
+        $moodle = new ContainerBuilder();
+        $moodle->set(LoggerInterface::class, new MoodleLogger());
+
+        $default = (new ReflectionClass(Kernel::class))->newInstanceWithoutConstructor();
+        $default->setInternalContainer($moodle);
+        self::assertInstanceOf(ErrorLogLogger::class, $method->invoke($default));
+    }
 
     /**
      * Inject a pre-booted Kernel singleton wired with the given collaborators.

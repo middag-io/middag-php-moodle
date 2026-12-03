@@ -141,6 +141,9 @@ it is not runtime API of this adapter.
   breaking change. They are camelCase. Moodle ids keep Moodle's one-word
   spelling (`$userid`, `$courseid`, `$contextid`, `$cmid`) and are not renamed
   to camelCase.
+  Before 2.0.0, the first parameter of `AbstractController::renderFromWidget()`
+  was renamed from `$vueComponent` to `$widget`: a caller that passes it by
+  name uses the new name.
 
 ## Versioning
 
@@ -204,6 +207,12 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
 | Outbound multipart encoding | Yes | This adapter |
 | Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
+| Route methods | Yes | This adapter |
+
+**Route methods.** A `#[Route]` that declares no `methods` answers `GET` and
+`POST` in this adapter. This differs from the framework's route loader, which
+leaves such a route open to every method. Declare `methods` on a route that
+must answer only `GET`, or that needs another method.
 
 **CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
@@ -245,13 +254,23 @@ return URL: an Inertia visit to an API route gets JSON 401, not 409.
 A consumer's own implementation of `MoodleControllerInterface` must apply the
 same gate (the kernel refuses `#[Auth]` outside the adapter base).
 
+**Server errors.** An error the kernel answers with 500 or more is logged at
+error level, with its trace (frames only, no argument values), through the
+PSR-3 logger the container binds. When none is bound, or the bound one is
+`Logging\MoodleLogger` (whose `debugging()` call would print into the error
+response), it goes only to the PHP error log. The default error page shows the
+exception and its trace only when Moodle displays developer debugging
+(`debugdisplay` on and the debug level at `DEBUG_DEVELOPER`).
+
 **Shared props.** The props the adapter shares with every Inertia page (`auth`,
 `theme`, `flash`, `errors`, `csrf_token`, `locale`, `scope`, `navigation`) follow
 the `shared-props.json` schema published by `middag-io/ui`
 (`schema/shared-props.json`). The schema is the contract; the adapter
 (`InertiaSharedProps`, `@internal`) fills it from Moodle and does not promise a
 value beyond that shape. `csrf_token` is the Moodle sesskey, to send back as
-`X-CSRF-Token`.
+`X-CSRF-Token`. `navigation` comes from the `NavigationRegistryInterface`
+(`middag-io/ui`) the consumer binds in its container; no library ships one, and
+without it the prop is an empty tree.
 
 **API envelope.** `AbstractApiController` answers JSON only. A success carries
 `success: true` and the payload (a non-array value is wrapped as `data`), unless

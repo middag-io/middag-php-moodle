@@ -25,6 +25,8 @@ use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\MoodleExceptionRenderer;
 use Middag\Moodle\Http\MoodleHttpKernel;
 use Middag\Moodle\Http\Routing\MoodleRouter;
+use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Shared\Util\Debug;
 use Middag\Moodle\Support\RouterBridgeSupport;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -33,6 +35,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
@@ -469,7 +472,42 @@ class Kernel implements KernelInterface, FailedModuleRegistryInterface
             }
         }
 
-        return new DefaultExceptionRenderer();
+        return new DefaultExceptionRenderer(debug: $this->debugDisplayed());
+    }
+
+    /**
+     * True when Moodle shows developer debugging on the page: the error page
+     * may then carry the exception and its trace, as Moodle's own does.
+     */
+    private function debugDisplayed(): bool
+    {
+        global $CFG;
+
+        return isset($CFG) && !empty($CFG->debugdisplay) && debugging('', DEBUG_DEVELOPER);
+    }
+
+    /**
+     * The logger server errors are recorded with: the one the container binds
+     * for PSR-3, unless it is the adapter's MoodleLogger; otherwise a logger
+     * that writes only to the PHP error log.
+     *
+     * MoodleLogger is passed over because it calls debugging(), which echoes
+     * the message (and so the trace) into the page whenever debugging is
+     * displayed, before the error response is sent: that would expose the
+     * trace at normal debugging and break the response's status, headers and
+     * JSON body.
+     */
+    private function errorLogger(): LoggerInterface
+    {
+        if ($this->container instanceof ContainerInterface && $this->container->has(LoggerInterface::class)) {
+            $bound = $this->container->get(LoggerInterface::class);
+
+            if ($bound instanceof LoggerInterface && !$bound instanceof MoodleLogger) {
+                return $bound;
+            }
+        }
+
+        return new ErrorLogLogger();
     }
 
     /**
@@ -526,7 +564,7 @@ class Kernel implements KernelInterface, FailedModuleRegistryInterface
                 $this->router->getContext() ?? new RequestContext(),
                 new HttpFoundationFactory(),
                 new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
-                exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer()),
+                exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer(), $this->errorLogger()),
             );
 
             // 4. Store the host component context. The neutral bridge between

@@ -121,6 +121,10 @@ Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
   `AbstractApiController`; the kernel refuses `#[Auth]` on any other
   controller. `preHandle()` is `final`: configure a route in
   `configureRoute()`, which runs before the login and capability checks.
+- **Navigation.** The `navigation` shared prop is built by the
+  `NavigationRegistryInterface` of `middag-io/ui` that the consumer binds in its
+  container; no library ships an implementation. Without one, the prop is an
+  empty tree.
 - **Refusals.** In a browser, a capability refusal shows Moodle's permission
   page and a missing login redirects to the Moodle login page; an Inertia visit
   that needs the login gets `409` with `X-Inertia-Location`; a logged-in caller

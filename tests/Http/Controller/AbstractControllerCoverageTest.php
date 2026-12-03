@@ -1224,7 +1224,7 @@ final class AbstractControllerCoverageTest extends TestCase
     {
         $controller = $this->readyRenderController();
 
-        $response = $controller->callRenderFromWidget('VueThing', ['x' => 1]);
+        $response = $controller->callRenderFromWidget('SomeWidget', ['x' => 1]);
 
         self::assertStringContainsString('[rendered:', (string) $response->getContent());
     }
@@ -1992,9 +1992,9 @@ class CoverageController extends AbstractController
         return $this->render($content, $component);
     }
 
-    public function callRenderFromWidget(string $vueComponent, array $props = [], ?string $component = null): Response
+    public function callRenderFromWidget(string $widget, array $props = [], ?string $component = null): Response
     {
-        return $this->renderFromWidget($vueComponent, $props, $component);
+        return $this->renderFromWidget(widget: $widget, props: $props, component: $component);
     }
 
     public function callRenderFromRenderer(renderable $widget, ?string $component = null): Response
