@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.0.0-rc.10](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.9...v2.0.0-rc.10) (2026-12-03)
+
+
+### Features
+
+* name the widget parameter of renderFromWidget() $widget ([8564f58](https://github.com/middag-io/middag-php-moodle/commit/8564f5841471749992fd888d7191881205f5bf2d))
+
+
+### Bug Fixes
+
+* empty navigation without a bound registry and skip undefined host capabilities ([d2224d1](https://github.com/middag-io/middag-php-moodle/commit/d2224d1872d890695917a1d794f5434ed4ff9d16))
+* keep answering 500 when the bound logger throws ([435f2a0](https://github.com/middag-io/middag-php-moodle/commit/435f2a0aef3df2db18b8c9af59829613667c040c))
+* log server errors and show the debug page only with developer debugging ([4471e54](https://github.com/middag-io/middag-php-moodle/commit/4471e54c949696b715acb47d36b2975a2bc98d6c))
+
+
+### Documentation
+
+* registry binding, route methods, server error logging and the widget parameter ([07deb2e](https://github.com/middag-io/middag-php-moodle/commit/07deb2e12618fcf61a6c165a91b55ff1eca4239e))
+
 ## [2.0.0-rc.9](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.8...v2.0.0-rc.9) (2026-12-03)
 
 
