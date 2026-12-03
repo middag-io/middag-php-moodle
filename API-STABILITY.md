@@ -39,7 +39,8 @@ bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiContr
 that honours Moodle's proxy settings and user agent; the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
-`Exception\*` types; the `Output\Table` helpers; `Form\DraftFileValueMapper`,
+`Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
+extension base a plugin's UI blocks/widgets subclass; `Form\DraftFileValueMapper`,
 which maps the `uploadToken` of a `middag-io/ui` `FileValue` to a Moodle draft
 area and back (on save, the submitted list decides which files are kept, and a
 cleared field leaves the stored files in place); and the `WebService\AbstractExternal` extension base a plugin's
@@ -108,6 +109,13 @@ it is not runtime API of this adapter.
   `Runtime\Kernel`, `Support\SettingsSupport`, `Support\NotificationSupport`
   and `Support\ThemeSupport`. Their overridable signatures change only in a
   MAJOR.
+- **`Output\AbstractBlock`.** A subclass must implement `setTitle(): void`
+  (assign `$this->title`) and `processContent(): array` (return the template
+  data), may override the `TEMPLATE` constant and declare its own constructor,
+  and may use the protected `$title`, `$content` and `$attributes` properties.
+  `getTitle()`, `getContent()`, `setAttribute()`, `render()` and the protected
+  `getAttributes()` are `final`: the lazy title, the once-per-instance content
+  memoization and the widget rendering pipeline belong to the base class.
 - **The other host wrappers are a second tier.** The remaining `Support\*`
   wrappers and the other classes that wrap a Moodle API are `final` and not
   for extension. Their signatures may change in a MINOR when Moodle changes the
@@ -457,6 +465,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 ### Output
 
+- `Middag\Moodle\Output\AbstractBlock`
 - `Middag\Moodle\Output\Contract\ViewAdapterInterface`
 - `Middag\Moodle\Output\MoodleRenderer`
 - `Middag\Moodle\Output\MoodleView`

@@ -148,6 +148,25 @@ final class AbstractBlockCoverageTest extends TestCase
         $this->assertSame('RENDERED:' . ComponentContext::name() . '/widget', $block->render());
     }
 
+    #[Test]
+    public function extensionContractFixesWhatSubclassesMayOverride(): void
+    {
+        $class = new \ReflectionClass(AbstractBlock::class);
+
+        $this->assertTrue($class->isAbstract());
+        $this->assertStringContainsString('@api', (string) $class->getDocComment());
+
+        foreach (['setTitle', 'processContent'] as $method) {
+            $this->assertTrue($class->getMethod($method)->isAbstract(), $method . ' must be abstract');
+        }
+
+        foreach (['getTitle', 'getContent', 'setAttribute', 'render', 'getAttributes'] as $method) {
+            $this->assertTrue($class->getMethod($method)->isFinal(), $method . ' must be final');
+        }
+
+        $this->assertFalse($class->getReflectionConstant('TEMPLATE')->isFinal());
+    }
+
     private function makeBlock(): AbstractBlock
     {
         return new class extends AbstractBlock {
