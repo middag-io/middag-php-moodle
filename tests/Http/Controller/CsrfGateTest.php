@@ -190,7 +190,7 @@ final class CsrfGateTest extends TestCase
     public function wstokenAuthenticatedRequestIsExemptWithoutToken(): void
     {
         $controller = $this->apiController($this->request('POST'));
-        $controller->markAuthenticatedByToken();
+        $controller->useToken = true;
 
         $controller->preHandle();
 
@@ -216,10 +216,27 @@ final class CsrfGateTest extends TestCase
     public function tokenAuthenticationOfOneRequestDoesNotExemptTheNextRequest(): void
     {
         $controller = $this->apiController($this->request('POST'));
-        $controller->markAuthenticatedByToken();
+        $controller->useToken = true;
         $controller->preHandle();
 
         // The same instance, now bound to a session request without a token.
+        $controller->useToken = false;
+        $controller->setRequest($this->request('POST'));
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->preHandle();
+    }
+
+    #[Test]
+    public function tokenAuthenticationDoesNotLeakWhenASubclassSkipsTheParentReset(): void
+    {
+        $controller = $this->apiController($this->request('POST'));
+        $controller->skipParentReset = true;
+        $controller->useToken = true;
+        $controller->preHandle();
+
+        // A session request without a sesskey on the same instance.
+        $controller->useToken = false;
         $controller->setRequest($this->request('POST'));
 
         $this->expectException(MiddagAuthorizationException::class);
@@ -298,6 +315,10 @@ final class CsrfGateTest extends TestCase
 
             public bool $isPublic = false;
 
+            public bool $useToken = false;
+
+            public bool $skipParentReset = false;
+
             public function setAuth(object $auth): void
             {
                 $this->auth = $auth;
@@ -322,7 +343,20 @@ final class CsrfGateTest extends TestCase
 
             protected function authenticateApiRequest(): void
             {
-                // Session is already established in these fixtures.
+                // Session is already established in these fixtures; a token
+                // request stands in for authenticateViaWstoken(), which needs a DB.
+                if ($this->useToken) {
+                    $this->markAuthenticatedByToken();
+                }
+            }
+
+            protected function resetRequestState(): void
+            {
+                // A subclass that forgets the parent call must not keep the
+                // previous request's token exemption.
+                if (!$this->skipParentReset) {
+                    parent::resetRequestState();
+                }
             }
         };
 
