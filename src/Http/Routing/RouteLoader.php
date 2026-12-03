@@ -114,7 +114,10 @@ class RouteLoader implements RouteLoaderInterface
             $attr->options,
             $attr->host,
             $attr->schemes,
-            $attr->methods ?: ['GET', 'POST']
+            // A route that declares no methods answers GET only (HEAD rides
+            // along with GET in the matcher). A route that takes a POST, or any
+            // other method, must declare it.
+            $attr->methods ?: ['GET']
         );
 
         $collection->add($attr->name, $route);

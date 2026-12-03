@@ -121,6 +121,12 @@ Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
   `AbstractApiController`; the kernel refuses `#[Auth]` on any other
   controller. `preHandle()` is `final`: configure a route in
   `configureRoute()`, which runs before the login and capability checks.
+  A `#[Route]` that declares no `methods`, and a route registered with
+  `RouterInterface::register()` without `methods`, answers `GET` only (and
+  `HEAD`); any other method gets `405`. A route that takes a form or JSON
+  `POST`, or another method, declares it:
+  `#[Route('/save', name: 'save', methods: ['POST'])]` or
+  `$router->register('save', '/save', SaveController::class, 'save', methods: ['POST'])`.
 - **Navigation.** The `navigation` shared prop is built by the
   `NavigationRegistryInterface` of `middag-io/ui` that the consumer binds in its
   container; no library ships an implementation. Without one, the prop is an

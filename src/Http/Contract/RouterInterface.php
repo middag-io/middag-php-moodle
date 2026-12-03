@@ -77,7 +77,11 @@ interface RouterInterface
      * @param string                $path         URL path (e.g. /users/{id})
      * @param string                $controller   controller class name
      * @param string                $method       method name within the controller
+     *                                            A route registered without methods answers GET only (and HEAD, which
+     *                                            the matcher allows with GET); any other method gets 405. Pass the
+     *                                            methods of a route that takes a POST or another method.
      * @param array<string, string> $requirements regex requirements for parameters
+     * @param list<string>          $methods      HTTP methods the route answers; empty means GET
      */
-    public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void;
+    public function register(string $name, string $path, string $controller, string $method, array $requirements = [], array $methods = []): void;
 }
