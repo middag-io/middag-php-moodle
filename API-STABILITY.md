@@ -31,8 +31,9 @@ consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Contract/` service interfaces; the `Settings\*` and `Definition\*` builders; the
 `Security` value objects and `Contract/` interfaces, plus `Security\Attribute\Sesskey`,
 `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
-contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer` and
-`Output\Contract\ViewAdapterInterface`; `Http\Contract\MoodleControllerInterface`, the controller
+contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
+`Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
+consumer's own user-navigation dropdown (the library ships no menu items); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`, and
 `Http\MoodleHttpKernel`; the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
@@ -453,6 +454,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Output\Contract\ViewAdapterInterface`
 - `Middag\Moodle\Output\MoodleRenderer`
 - `Middag\Moodle\Output\MoodleView`
+- `Middag\Moodle\Output\NavbarService`
 - `Middag\Moodle\Output\Table\UsersFilterset`
 - `Middag\Moodle\Output\Table\UsersTable`
 
