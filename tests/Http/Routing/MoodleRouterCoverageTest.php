@@ -144,6 +144,19 @@ final class MoodleRouterCoverageTest extends TestCase
         self::assertSame('/users/{id}', $route->getPath());
         self::assertSame(['Acme\UserController', 'show'], $route->getDefault('_controller'));
         self::assertSame('[0-9]+', $route->getRequirement('id'));
+        self::assertSame(['GET'], $route->getMethods());
+    }
+
+    #[Test]
+    public function testRegisterKeepsTheMethodsItIsGiven(): void
+    {
+        $router = new MoodleRouter();
+
+        $router->register('user_save', '/users/{id}', 'Acme\UserController', 'save', methods: ['POST']);
+
+        $route = $router->getRoutes()->get('user_save');
+        self::assertInstanceOf(Route::class, $route);
+        self::assertSame(['POST'], $route->getMethods());
     }
 
     #[Test]

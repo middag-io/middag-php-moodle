@@ -746,7 +746,7 @@ final class KernelCoverageTest extends TestCase
 
             public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
 
-            public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void {}
+            public function register(string $name, string $path, string $controller, string $method, array $requirements = [], array $methods = []): void {}
 
             public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
             {

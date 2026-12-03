@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Http\Routing;
 use Middag\Framework\Http\DefaultExceptionRenderer;
 use Middag\Moodle\Http\MoodleExceptionRenderer;
 use Middag\Moodle\Http\MoodleHttpKernel;
+use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Http\Routing\RouteLoader;
 use Middag\Moodle\Security\Authentication;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
@@ -30,19 +31,21 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\RequestContext;
-use Symfony\Component\Routing\RouteCollection;
 
 /**
- * A `#[Route]` that declares no `methods` answers GET (and HEAD, which the
- * matcher allows with GET) and refuses any other method with a 405. A route
- * that declares its methods keeps them.
+ * A `#[Route]` that declares no `methods`, and a route registered by hand
+ * through `MoodleRouter::register()` without methods, answer GET (and HEAD,
+ * which the matcher allows with GET) and refuse any other method with a 405.
+ * A route that declares its methods keeps them.
  *
- * Routes are read by the adapter's RouteLoader and dispatched by the Moodle
- * kernel, the path a plugin request takes.
+ * Routes are read by the adapter's RouteLoader or registered on the
+ * MoodleRouter, and dispatched by the Moodle kernel, the path a plugin
+ * request takes.
  *
  * @internal
  */
 #[CoversClass(RouteLoader::class)]
+#[CoversClass(MoodleRouter::class)]
 final class RouteMethodsThroughTheKernelTest extends TestCase
 {
     #[Test]
@@ -50,6 +53,13 @@ final class RouteMethodsThroughTheKernelTest extends TestCase
     public function aRouteWithoutMethodsAnswersARead(string $method): void
     {
         self::assertSame(200, $this->dispatch($method, '/implicit')->getStatusCode());
+    }
+
+    #[Test]
+    #[DataProvider('readMethods')]
+    public function aRegisteredRouteWithoutMethodsAnswersARead(string $method): void
+    {
+        self::assertSame(200, $this->dispatch($method, '/registered-implicit')->getStatusCode());
     }
 
     /**
@@ -60,6 +70,23 @@ final class RouteMethodsThroughTheKernelTest extends TestCase
         yield 'GET' => ['GET'];
 
         yield 'HEAD' => ['HEAD'];
+    }
+
+    #[Test]
+    #[DataProvider('writeMethods')]
+    public function aRegisteredRouteWithoutMethodsRefusesAWriteWith405(string $method): void
+    {
+        $response = $this->dispatch($method, '/registered-implicit');
+
+        self::assertSame(405, $response->getStatusCode());
+        self::assertStringNotContainsString('implicit-reached', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function aRegisteredRouteWithExplicitMethodsKeepsThem(): void
+    {
+        self::assertSame(200, $this->dispatch('POST', '/registered-post')->getStatusCode());
+        self::assertSame(405, $this->dispatch('GET', '/registered-post')->getStatusCode());
     }
 
     #[Test]
@@ -106,8 +133,12 @@ final class RouteMethodsThroughTheKernelTest extends TestCase
         $container = new ContainerBuilder();
         $container->set(AuthenticationInterface::class, new Authentication());
 
-        $routes = new RouteCollection();
-        (new RouteLoader())->loadRoutes($routes, $container, RouteMethodsFixtureController::class);
+        $router = new MoodleRouter(new RouteLoader());
+        $router->scanAnnotations($container, RouteMethodsFixtureController::class);
+        $router->register('route_methods_registered_implicit', '/registered-implicit', RouteMethodsFixtureController::class, 'implicit');
+        $router->register('route_methods_registered_post', '/registered-post', RouteMethodsFixtureController::class, 'postOnly', methods: ['POST']);
+
+        $routes = $router->getRoutes();
         $container->set(RouteMethodsFixtureController::class, new RouteMethodsFixtureController());
 
         $psr17 = new Psr17Factory();

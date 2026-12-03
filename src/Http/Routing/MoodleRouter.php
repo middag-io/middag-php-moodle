@@ -110,17 +110,21 @@ class MoodleRouter implements RouterInterface
     /**
      * Manually registers a route.
      *
-     * @param string $name         unique route name
-     * @param string $path         URL path (e.g., /users/{id}).
-     * @param string $controller   class name of the controller
-     * @param string $method       method name within the controller
-     * @param array  $requirements regex requirements for parameters
+     * @param string       $name         unique route name
+     * @param string       $path         URL path (e.g., /users/{id}).
+     * @param string       $controller   class name of the controller
+     * @param string       $method       method name within the controller
+     * @param array        $requirements regex requirements for parameters
+     * @param list<string> $methods      HTTP methods the route answers; empty means GET (HEAD rides along)
      */
-    public function register(string $name, string $path, string $controller, string $method, array $requirements = []): void
+    public function register(string $name, string $path, string $controller, string $method, array $requirements = [], array $methods = []): void
     {
-        $this->routes->add($name, new Route($path, [
-            '_controller' => [$controller, $method],
-        ], $requirements));
+        $this->routes->add($name, new Route(
+            $path,
+            ['_controller' => [$controller, $method]],
+            $requirements,
+            methods: $methods !== [] ? $methods : ['GET'],
+        ));
     }
 
     /**
