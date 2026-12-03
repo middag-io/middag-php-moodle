@@ -14,10 +14,12 @@ namespace Middag\Moodle\Tests\Domain\Message;
 
 use core\message\message as core_message;
 use core\url as moodle_url;
+use InvalidArgumentException;
 use Middag\Moodle\Domain\Message\MessageService;
 use Middag\Moodle\Exception\EmailNotSentException;
 use middag_test_message_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -99,6 +101,59 @@ final class MessageServiceCoverageTest extends TestCase
     {
         self::assertSame('local_example', MessageService::component());
         self::assertSame('system_message', MessageService::NAME);
+    }
+
+    #[Test]
+    public function testProviderNameDefaultsToTheNameConstant(): void
+    {
+        self::assertSame(MessageService::NAME, (new MessageService())->providerName());
+    }
+
+    #[Test]
+    public function testProviderNameAcceptsAValidCustomName(): void
+    {
+        self::assertSame('order_paid_2', (new MessageService(providerName: 'order_paid_2'))->providerName());
+    }
+
+    #[Test]
+    public function testProviderNameRejectsAnEmptyName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Message provider name must be non-empty');
+
+        new MessageService(providerName: '');
+    }
+
+    #[Test]
+    #[DataProvider('invalidProviderNames')]
+    public function testProviderNameRejectsInvalidCharacters(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('/^[a-z0-9_]+$/');
+
+        new MessageService(providerName: $name);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidProviderNames(): iterable
+    {
+        yield 'uppercase' => ['SystemMessage'];
+
+        yield 'hyphen' => ['system-message'];
+
+        yield 'space' => ['system message'];
+
+        yield 'dot' => ['system.message'];
+
+        yield 'slash' => ['local/message'];
+
+        yield 'trailing newline' => ["system_message\n"];
+
+        yield 'nul byte' => ["system\0message"];
+
+        yield 'non-ascii' => ['mensagem_é'];
     }
 
     #[Test]

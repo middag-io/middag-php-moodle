@@ -694,6 +694,8 @@ the interface and name the concrete only to wire it.
 `providerName` constructor argument (default `system_message`, the `NAME`
 constant). A component whose `db/messages.php` declares a differently named
 provider registers the concrete with that argument instead of extending it.
+The name must be non-empty and match `/^[a-z0-9_]+$/`; any other value makes
+the constructor throw `InvalidArgumentException`.
 
 The adapter also implements the framework's bridge seams
 (`MoodleHostContext`, `MoodleHostEventBridge`, `MoodleComponentNameResolver`) and
