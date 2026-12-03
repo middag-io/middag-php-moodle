@@ -119,7 +119,12 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         }
 
         if ($statusCode >= Response::HTTP_INTERNAL_SERVER_ERROR) {
-            $this->logServerError($throwable, $request, $statusCode);
+            try {
+                $this->logServerError($throwable, $request, $statusCode);
+            } catch (Throwable $loggerFailure) {
+                // A failing logger must not replace the error being answered.
+                error_log(sprintf('[middag.error] Logger failed (%s) while recording a %d answer.', $loggerFailure::class, $statusCode));
+            }
         }
 
         return $this->inner->render($throwable, $request, $statusCode, $errorCode, $message, $isJson);

@@ -263,6 +263,31 @@ final class MoodleExceptionRendererTest extends TestCase
     }
 
     #[Test]
+    public function aLoggerThatThrowsStillAnswers500AndLeavesALineInTheErrorLog(): void
+    {
+        $logger = new class extends AbstractLogger {
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                throw new RuntimeException('logger down');
+            }
+        };
+        $file = (string) tempnam(sys_get_temp_dir(), 'middag-error-log');
+        $previous = ini_set('error_log', $file);
+
+        try {
+            $renderer = new MoodleExceptionRenderer(new DefaultExceptionRenderer(), $logger);
+            $response = $renderer->render(new RuntimeException('boom'), Request::create('/x'), 500, 'server_error', 'Server Error', true);
+            $logged = (string) file_get_contents($file);
+        } finally {
+            ini_set('error_log', (string) $previous);
+            @unlink($file);
+        }
+
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assertStringContainsString('[middag.error] Logger failed (RuntimeException) while recording a 500 answer.', $logged);
+    }
+
+    #[Test]
     public function aClientErrorIsNotLogged(): void
     {
         $logger = $this->spyLogger();
