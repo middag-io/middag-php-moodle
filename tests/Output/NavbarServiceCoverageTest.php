@@ -67,16 +67,16 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $GLOBALS['OUTPUT'] = $this->prevOutput;
         $GLOBALS['CFG'] = $this->prevCfg;
-        unset($GLOBALS['__middag_test_has_capability']);
+        unset($GLOBALS['__middag_test_has_capability'], $GLOBALS['__middag_test_last_capability']);
         (new ReflectionProperty(VersionSupport::class, 'bootstrapped'))->setValue(null, false);
     }
 
     #[Test]
-    public function returnsEmptyWhenUserLacksSiteConfig(): void
+    public function returnsEmptyWhenUserLacksTheDefaultCapability(): void
     {
         $GLOBALS['__middag_test_has_capability'] = false;
 
-        $this->assertSame('', NavbarService::render(self::items()));
+        $this->assertSame('', NavbarService::render($this->items()));
         $this->assertSame([], $this->output->rendered);
     }
 
@@ -97,7 +97,7 @@ final class NavbarServiceCoverageTest extends TestCase
     #[Test]
     public function rendersOnlyTheConsumerItemsInOrder(): void
     {
-        NavbarService::render(self::items());
+        NavbarService::render($this->items());
 
         $this->assertSame(
             [
@@ -128,7 +128,7 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $this->setMoodleBranch(500);
 
-        $result = NavbarService::render(self::items());
+        $result = NavbarService::render($this->items());
 
         $this->assertSame('NAV:' . ComponentContext::name() . '/' . self::TEMPLATE, $result);
         $context = $this->lastContext();
@@ -141,7 +141,7 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $this->setMoodleBranch(404);
 
-        NavbarService::render(self::items());
+        NavbarService::render($this->items());
 
         $context = $this->lastContext();
         $this->assertSame('data-toggle="dropdown"', $context['dropdown_toggle_attr']);
@@ -149,31 +149,68 @@ final class NavbarServiceCoverageTest extends TestCase
     }
 
     #[Test]
-    public function passesHealthBadgeIntoTheContext(): void
+    public function mergesTheConsumerTemplateContext(): void
     {
-        $badge = ['health_score' => 92, 'health_color' => 'success'];
+        $badge = ['text' => '3', 'color' => 'warning'];
 
-        NavbarService::render(self::items(), $badge);
+        NavbarService::render($this->items(), ['badge' => $badge]);
 
-        $this->assertSame($badge, $this->lastContext()['health_badge']);
+        $this->assertSame($badge, $this->lastContext()['badge']);
+    }
+
+    #[Test]
+    public function libraryKeysTakePrecedenceOverTheConsumerTemplateContext(): void
+    {
+        NavbarService::render($this->items(), ['hasitems' => 0, 'menu_id' => 'overridden', 'extra' => 'kept']);
+
+        $context = $this->lastContext();
+        $this->assertSame(3, $context['hasitems']);
+        $this->assertSame('navbar-action-menu', $context['menu_id']);
+        $this->assertSame('kept', $context['extra']);
+    }
+
+    #[Test]
+    public function checksSiteConfigByDefault(): void
+    {
+        NavbarService::render($this->items());
+
+        $this->assertSame('moodle/site:config', $GLOBALS['__middag_test_last_capability']);
+    }
+
+    #[Test]
+    public function checksTheCapabilityTheConsumerNames(): void
+    {
+        $result = NavbarService::render($this->items(), capability: 'local/example:viewmenu');
+
+        $this->assertSame('local/example:viewmenu', $GLOBALS['__middag_test_last_capability']);
+        $this->assertSame('NAV:' . ComponentContext::name() . '/' . self::TEMPLATE, $result);
+    }
+
+    #[Test]
+    public function returnsEmptyWhenUserLacksTheConsumerCapability(): void
+    {
+        $GLOBALS['__middag_test_has_capability'] = false;
+
+        $this->assertSame('', NavbarService::render($this->items(), capability: 'local/example:viewmenu'));
+        $this->assertSame([], $this->output->rendered);
     }
 
     #[Test]
     public function usesNeutralDefaultsForTheLabelAndTheIds(): void
     {
-        NavbarService::render(self::items());
+        NavbarService::render($this->items());
 
         $context = $this->lastContext();
         $this->assertSame('Menu', $context['aria_label_user']);
         $this->assertSame('navbar-action-menu-toggle', $context['toggle_id']);
         $this->assertSame('navbar-action-menu', $context['menu_id']);
-        $this->assertNull($context['health_badge']);
+        $this->assertArrayNotHasKey('health_badge', $context);
     }
 
     #[Test]
     public function passesTheConsumerLabelAndIdsToTheTemplate(): void
     {
-        NavbarService::render(self::items(), ariaLabel: 'Example menu', toggleId: 'example-toggle', menuId: 'example-menu');
+        NavbarService::render($this->items(), ariaLabel: 'Example menu', toggleId: 'example-toggle', menuId: 'example-menu');
 
         $context = $this->lastContext();
         $this->assertSame('Example menu', $context['aria_label_user']);
@@ -184,7 +221,7 @@ final class NavbarServiceCoverageTest extends TestCase
     /**
      * @return array<int, array<string, mixed>>
      */
-    private static function items(): array
+    private function items(): array
     {
         return [
             ['url' => '/home', 'name' => 'Home', 'icon' => 'home'],

@@ -397,10 +397,13 @@ if (!class_exists('core\exception\require_login_exception', false)) {
 // Stub: has_capability() — controlled via $GLOBALS['__middag_test_has_capability']
 // (default true). Throws a moodle_exception when $GLOBALS['__middag_test_throw_has_capability']
 // is set, so CapabilitySupport's catch/trace branch is reachable.
-// CapabilitySupport wraps it for the Output/NavbarService checks.
+// CapabilitySupport wraps it for the Output/NavbarService checks. The last
+// capability asked is kept in $GLOBALS['__middag_test_last_capability'].
 if (!function_exists('has_capability')) {
     function has_capability($capability, $context, $user = null, $doanything = true): bool
     {
+        $GLOBALS['__middag_test_last_capability'] = $capability;
+
         if (!empty($GLOBALS['__middag_test_throw_has_capability'])) {
             throw new moodle_exception('nopermissions');
         }

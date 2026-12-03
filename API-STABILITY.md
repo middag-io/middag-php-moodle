@@ -33,7 +33,8 @@ consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 `Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
-consumer's own user-navigation dropdown (the library ships no menu items); `Http\Contract\MoodleControllerInterface`, the controller
+consumer's own user-navigation dropdown (the library ships no menu items; the
+consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
 `Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
 that honours Moodle's proxy settings and user agent; the security adapters `Security\Authentication`, `Security\Authorizer` and
@@ -112,7 +113,12 @@ it is not runtime API of this adapter.
 - **`Output\AbstractBlock`.** A subclass must implement `setTitle(): void`
   (assign `$this->title`) and `processContent(): array` (return the template
   data), may override the `TEMPLATE` constant and declare its own constructor,
-  and may use the protected `$title`, `$content` and `$attributes` properties.
+  may read and write the protected `$title` and `$attributes` properties, and
+  may read the protected `$content` property, which holds the memoized
+  `processContent()` result: `getContent()` assigns it on its first call, so a
+  value written to it before then is discarded. Attributes set with
+  `setAttribute()` reach the widget data as an `attributes` key (formatted by
+  `getAttributes()`) unless `processContent()` returned one.
   `getTitle()`, `getContent()`, `setAttribute()`, `render()` and the protected
   `getAttributes()` are `final`: the lazy title, the once-per-instance content
   memoization and the widget rendering pipeline belong to the base class.
