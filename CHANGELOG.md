@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0-rc.8](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.7...v2.0.0-rc.8) (2026-12-03)
+
+
+### Features
+
+* make the domain services and the transaction manager public composition roots ([aa37c93](https://github.com/middag-io/middag-php-moodle/commit/aa37c93a2282e9d33345163818642743ee03742a))
+
 ## [2.0.0-rc.7](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.6...v2.0.0-rc.7) (2026-12-02)
 
 
