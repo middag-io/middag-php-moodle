@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0-rc.11](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.10...v2.0.0-rc.11) (2026-12-03)
+
+
+### Bug Fixes
+
+* check every request again on a shared controller ([75fe6a7](https://github.com/middag-io/middag-php-moodle/commit/75fe6a72aed5bfaffd841c6c27bc6279ac03c6d1))
+* clear the API token and public marks outside the overridable reset hook ([e20990d](https://github.com/middag-io/middag-php-moodle/commit/e20990dfe2acd8ff6a1d7eaa116ebb8abe9d6ca0))
+
 ## [2.0.0-rc.10](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.9...v2.0.0-rc.10) (2026-12-03)
 
 
