@@ -23,7 +23,7 @@ use ReflectionProperty;
 /**
  * Test NavbarService.
  *
- * Builds the MIDDAG navbar dropdown context and renders it through the global
+ * Builds the navbar dropdown context and renders it through the global
  * $OUTPUT. Capability gating (has_capability) and the Bootstrap 4/5 split
  * (VersionSupport → $CFG->branch) are stubbed in tests/bootstrap.php; the
  * version cache is reset per case so the branch can vary.
@@ -67,17 +67,60 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $GLOBALS['OUTPUT'] = $this->prevOutput;
         $GLOBALS['CFG'] = $this->prevCfg;
-        unset($GLOBALS['__middag_test_has_capability']);
+        unset($GLOBALS['__middag_test_has_capability'], $GLOBALS['__middag_test_last_capability']);
         (new ReflectionProperty(VersionSupport::class, 'bootstrapped'))->setValue(null, false);
     }
 
     #[Test]
-    public function returnsEmptyWhenUserLacksSiteConfig(): void
+    public function returnsEmptyWhenUserLacksTheDefaultCapability(): void
     {
         $GLOBALS['__middag_test_has_capability'] = false;
 
-        $this->assertSame('', NavbarService::render());
+        $this->assertSame('', NavbarService::render($this->items()));
         $this->assertSame([], $this->output->rendered);
+    }
+
+    #[Test]
+    public function returnsEmptyWhenTheConsumerPassesNoItems(): void
+    {
+        $this->assertSame('', NavbarService::render([]));
+        $this->assertSame([], $this->output->rendered);
+    }
+
+    #[Test]
+    public function returnsEmptyWhenNoItemIsValid(): void
+    {
+        $this->assertSame('', NavbarService::render([['name' => 'No url'], ['url' => '/no-name']]));
+        $this->assertSame([], $this->output->rendered);
+    }
+
+    #[Test]
+    public function rendersOnlyTheConsumerItemsInOrder(): void
+    {
+        NavbarService::render($this->items());
+
+        $this->assertSame(
+            [
+                ['url' => '/home', 'name' => 'Home', 'icon' => 'home'],
+                ['separator' => true],
+                ['url' => '/tools', 'name' => 'Tools', 'badge' => '3', 'badge_color' => 'danger'],
+            ],
+            $this->lastContext()['actionitems'],
+        );
+        $this->assertSame(3, $this->lastContext()['hasitems']);
+    }
+
+    #[Test]
+    public function dropsInvalidItemsAndKeepsSeparators(): void
+    {
+        NavbarService::render([
+            ['name' => 'No url'],
+            ['separator' => true],
+            ['url' => '/ok', 'name' => 'Ok'],
+            ['url' => '/no-name'],
+        ]);
+
+        $this->assertSame([['separator' => true], ['url' => '/ok', 'name' => 'Ok']], $this->lastContext()['actionitems']);
     }
 
     #[Test]
@@ -85,11 +128,10 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $this->setMoodleBranch(500);
 
-        $result = NavbarService::render();
+        $result = NavbarService::render($this->items());
 
         $this->assertSame('NAV:' . ComponentContext::name() . '/' . self::TEMPLATE, $result);
         $context = $this->lastContext();
-        $this->assertGreaterThan(0, $context['hasitems']);
         $this->assertSame('data-bs-toggle="dropdown"', $context['dropdown_toggle_attr']);
         $this->assertSame('dropdown-menu-end', $context['dropdown_menu_align']);
     }
@@ -99,7 +141,7 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $this->setMoodleBranch(404);
 
-        NavbarService::render();
+        NavbarService::render($this->items());
 
         $context = $this->lastContext();
         $this->assertSame('data-toggle="dropdown"', $context['dropdown_toggle_attr']);
@@ -107,61 +149,85 @@ final class NavbarServiceCoverageTest extends TestCase
     }
 
     #[Test]
-    public function passesHealthBadgeIntoTheContext(): void
+    public function mergesTheConsumerTemplateContext(): void
     {
-        $badge = ['health_score' => 92, 'health_color' => 'success'];
+        $badge = ['text' => '3', 'color' => 'warning'];
 
-        NavbarService::render([], $badge);
+        NavbarService::render($this->items(), ['badge' => $badge]);
 
-        $this->assertSame($badge, $this->lastContext()['health_badge']);
+        $this->assertSame($badge, $this->lastContext()['badge']);
     }
 
     #[Test]
-    public function mergesCallerSuppliedExtraItems(): void
+    public function libraryKeysTakePrecedenceOverTheConsumerTemplateContext(): void
     {
-        $extra = [['url' => '/custom', 'name' => 'Custom', 'icon' => 'star']];
+        NavbarService::render($this->items(), ['hasitems' => 0, 'menu_id' => 'overridden', 'extra' => 'kept']);
 
-        NavbarService::render($extra);
-
-        $names = array_column($this->lastContext()['actionitems'], 'name');
-        $this->assertContains('Custom', $names);
+        $context = $this->lastContext();
+        $this->assertSame(3, $context['hasitems']);
+        $this->assertSame('navbar-action-menu', $context['menu_id']);
+        $this->assertSame('kept', $context['extra']);
     }
 
     #[Test]
-    public function usesCustomUrlGeneratorForDefaultItems(): void
+    public function checksSiteConfigByDefault(): void
     {
-        $generator = static fn (string $route): string => 'https://host/r/' . $route;
+        NavbarService::render($this->items());
 
-        NavbarService::render([], null, $generator);
-
-        $urls = array_column($this->lastContext()['actionitems'], 'url');
-        $this->assertContains('https://host/r/admin_home', $urls);
+        $this->assertSame('moodle/site:config', $GLOBALS['__middag_test_last_capability']);
     }
 
     #[Test]
-    public function omitsTheSettingsItemWhenTheHostNamesNoSection(): void
+    public function checksTheCapabilityTheConsumerNames(): void
     {
-        NavbarService::render();
+        $result = NavbarService::render($this->items(), capability: 'local/example:viewmenu');
 
-        $urls = array_column($this->lastContext()['actionitems'], 'url');
-        $this->assertNotContains('/admin/settings.php', $urls);
+        $this->assertSame('local/example:viewmenu', $GLOBALS['__middag_test_last_capability']);
+        $this->assertSame('NAV:' . ComponentContext::name() . '/' . self::TEMPLATE, $result);
     }
 
     #[Test]
-    public function linksSettingsToTheSectionTheHostRegistered(): void
+    public function returnsEmptyWhenUserLacksTheConsumerCapability(): void
     {
-        NavbarService::render([], null, null, 'mdg_core');
+        $GLOBALS['__middag_test_has_capability'] = false;
 
-        $items = $this->lastContext()['actionitems'];
-        $urls = array_column($items, 'url');
-        $this->assertContains('/admin/settings.php', $urls);
+        $this->assertSame('', NavbarService::render($this->items(), capability: 'local/example:viewmenu'));
+        $this->assertSame([], $this->output->rendered);
+    }
 
-        $settings = array_values(array_filter(
-            $items,
-            static fn (array $item): bool => ($item['url'] ?? null) === '/admin/settings.php',
-        ));
-        $this->assertCount(1, $settings);
-        $this->assertSame('cog', $settings[0]['icon']);
+    #[Test]
+    public function usesNeutralDefaultsForTheLabelAndTheIds(): void
+    {
+        NavbarService::render($this->items());
+
+        $context = $this->lastContext();
+        $this->assertSame('Menu', $context['aria_label_user']);
+        $this->assertSame('navbar-action-menu-toggle', $context['toggle_id']);
+        $this->assertSame('navbar-action-menu', $context['menu_id']);
+        $this->assertArrayNotHasKey('health_badge', $context);
+    }
+
+    #[Test]
+    public function passesTheConsumerLabelAndIdsToTheTemplate(): void
+    {
+        NavbarService::render($this->items(), ariaLabel: 'Example menu', toggleId: 'example-toggle', menuId: 'example-menu');
+
+        $context = $this->lastContext();
+        $this->assertSame('Example menu', $context['aria_label_user']);
+        $this->assertSame('example-toggle', $context['toggle_id']);
+        $this->assertSame('example-menu', $context['menu_id']);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function items(): array
+    {
+        return [
+            ['url' => '/home', 'name' => 'Home', 'icon' => 'home'],
+            ['separator' => true],
+            ['url' => '/tools', 'name' => 'Tools', 'badge' => '3', 'badge_color' => 'danger'],
+        ];
     }
 
     private function setMoodleBranch(int $branch): void

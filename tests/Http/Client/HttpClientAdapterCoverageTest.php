@@ -121,6 +121,16 @@ final class HttpClientAdapterCoverageTest extends TestCase
         self::assertInstanceOf(HttpClientAdapter::class, new HttpClientAdapter('https://base.test'));
     }
 
+    #[Test]
+    public function testAdapterIsAFinalApiClassMeantForComposition(): void
+    {
+        // Consumers wrap or inject the adapter; they never extend it.
+        $reflection = new ReflectionClass(HttpClientAdapter::class);
+
+        self::assertTrue($reflection->isFinal());
+        self::assertStringContainsString('@api', (string) $reflection->getDocComment());
+    }
+
     // ---- Fluent header setters ---------------------------------------------
 
     #[Test]
@@ -152,7 +162,7 @@ final class HttpClientAdapterCoverageTest extends TestCase
     {
         $adapter = $this->makeInjectedAdapter($this->recording(new MockResponse('ok', ['http_code' => 200])));
 
-        self::assertSame($adapter, $adapter->setContentType('application/xml'));
+        self::assertSame($adapter, $adapter->setContentType(contentType: 'application/xml'));
 
         // GET passes contentType=null so the default header set here is what
         // ends up on the wire (not overridden by the per-request content type).
@@ -260,7 +270,7 @@ final class HttpClientAdapterCoverageTest extends TestCase
             $this->recording(new MockResponse('', ['http_code' => 200])),
         );
 
-        $adapter->post('https://api.test/form', ['a' => '1', 'b' => 'two'], false);
+        $adapter->post('https://api.test/form', ['a' => '1', 'b' => 'two'], asJson: false);
 
         $last = $this->lastRequest();
         self::assertSame('a=1&b=two', $last['body']);

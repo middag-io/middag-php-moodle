@@ -31,13 +31,17 @@ consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Contract/` service interfaces; the `Settings\*` and `Definition\*` builders; the
 `Security` value objects and `Contract/` interfaces, plus `Security\Attribute\Sesskey`,
 `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
-contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer` and
-`Output\Contract\ViewAdapterInterface`; `Http\Contract\MoodleControllerInterface`, the controller
-bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`, and
-`Http\MoodleHttpKernel`; the security adapters `Security\Authentication`, `Security\Authorizer` and
+contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
+`Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
+consumer's own user-navigation dropdown (the library ships no menu items; the
+consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
+bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
+`Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
+that honours Moodle's proxy settings and user agent; the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
-`Exception\*` types; the `Output\Table` helpers; `Form\DraftFileValueMapper`,
+`Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
+extension base a plugin's UI blocks/widgets subclass; `Form\DraftFileValueMapper`,
 which maps the `uploadToken` of a `middag-io/ui` `FileValue` to a Moodle draft
 area and back (on save, the submitted list decides which files are kept, and a
 cleared field leaves the stored files in place); and the `WebService\AbstractExternal` extension base a plugin's
@@ -106,6 +110,18 @@ it is not runtime API of this adapter.
   `Runtime\Kernel`, `Support\SettingsSupport`, `Support\NotificationSupport`
   and `Support\ThemeSupport`. Their overridable signatures change only in a
   MAJOR.
+- **`Output\AbstractBlock`.** A subclass must implement `setTitle(): void`
+  (assign `$this->title`) and `processContent(): array` (return the template
+  data), may override the `TEMPLATE` constant and declare its own constructor,
+  may read and write the protected `$title` and `$attributes` properties, and
+  may read the protected `$content` property, which holds the memoized
+  `processContent()` result: `getContent()` assigns it on its first call, so a
+  value written to it before then is discarded. Attributes set with
+  `setAttribute()` reach the widget data as an `attributes` key (formatted by
+  `getAttributes()`) unless `processContent()` returned one.
+  `getTitle()`, `getContent()`, `setAttribute()`, `render()` and the protected
+  `getAttributes()` are `final`: the lazy title, the once-per-instance content
+  memoization and the widget rendering pipeline belong to the base class.
 - **The other host wrappers are a second tier.** The remaining `Support\*`
   wrappers and the other classes that wrap a Moodle API are `final` and not
   for extension. Their signatures may change in a MINOR when Moodle changes the
@@ -113,6 +129,10 @@ it is not runtime API of this adapter.
 - **Concrete classes are `final`.** Every concrete `@api` class that is not a
   named extension point is `final`, the entities that extend
   `Domain\AbstractMoodleEntity` included.
+- **Compose, do not extend.** A consumer that needs its own client or service
+  on top of a `final` concrete composes it. `Http\Client\HttpClientAdapter`
+  is the typical case: a plugin's HTTP client wraps an adapter instance or
+  takes one as a constructor dependency, and does not extend it.
 - **Parameter names.** Parameter names of `@api` methods are part of the
   contract: callers may pass named arguments, so renaming a parameter is a
   breaking change. They are camelCase. Moodle ids keep Moodle's one-word
@@ -432,6 +452,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 ### Http
 
+- `Middag\Moodle\Http\Client\HttpClientAdapter`
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
@@ -450,9 +471,11 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 ### Output
 
+- `Middag\Moodle\Output\AbstractBlock`
 - `Middag\Moodle\Output\Contract\ViewAdapterInterface`
 - `Middag\Moodle\Output\MoodleRenderer`
 - `Middag\Moodle\Output\MoodleView`
+- `Middag\Moodle\Output\NavbarService`
 - `Middag\Moodle\Output\Table\UsersFilterset`
 - `Middag\Moodle\Output\Table\UsersTable`
 
@@ -615,6 +638,11 @@ the interface and name the concrete only to wire it.
 | `Domain\Platform\Contract\PlatformServiceInterface` | `Domain\Platform\PlatformService` | `@api`, `final` |
 | `Domain\Task\Contract\AdhocServiceInterface` | `Domain\Task\AdhocService` | `@api`, `final` |
 | `Domain\Task\Contract\ScheduledServiceInterface` | `Domain\Task\ScheduledService` | `@api`, `final` |
+
+`Domain\Message\MessageService` takes the message provider name as its
+`providerName` constructor argument (default `system_message`, the `NAME`
+constant). A component whose `db/messages.php` declares a differently named
+provider registers the concrete with that argument instead of extending it.
 
 The adapter also implements the framework's bridge seams
 (`MoodleHostContext`, `MoodleHostEventBridge`, `MoodleComponentNameResolver`) and

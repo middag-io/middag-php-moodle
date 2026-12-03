@@ -24,7 +24,25 @@ use Middag\Moodle\Support\HtmlWriterSupport;
  * This allows a 'local' plugin to drive content dynamically into a block
  * plugin without modifying the block plugin itself.
  *
- * @internal
+ * Extension point. A subclass:
+ *  - must implement setTitle() (assign $this->title) and processContent()
+ *    (return the template data);
+ *  - may override the TEMPLATE constant and declare its own constructor;
+ *  - may read and write the protected $title and $attributes properties, and
+ *    call the protected getAttributes();
+ *  - may read the protected $content property: it holds the memoized
+ *    processContent() result, which getContent() assigns on its first call,
+ *    so a value written to it before then is discarded.
+ *
+ * Attributes set with setAttribute() reach the output: render() passes them,
+ * formatted by getAttributes(), to the widget data as an `attributes` key,
+ * unless processContent() already returned one.
+ *
+ * getTitle(), getContent(), setAttribute(), render() and getAttributes() are
+ * final: the lazy title, the content memoization and the widget rendering
+ * pipeline are owned by this class.
+ *
+ * @api
  */
 abstract class AbstractBlock
 {
@@ -35,14 +53,14 @@ abstract class AbstractBlock
      * used to render the output of the block. If empty, a
      * default template might be used.
      *
-     * Override in child classes.
+     * Override in child classes (part of the extension contract).
      */
     public const TEMPLATE = '';
 
     /** @var string The title of the block. */
     protected string $title = '';
 
-    /** @var array<string, mixed> The content of the block. */
+    /** @var array<string, mixed> The memoized processContent() result; read-only for subclasses. */
     protected array $content = [];
 
     /** @var array<string, string> Additional HTML attributes for the block container. */
@@ -53,7 +71,8 @@ abstract class AbstractBlock
 
     /**
      * Logic to determine and set the block title.
-     * Called automatically by get_title() if needed.
+     * Called automatically by getTitle() while the title is empty.
+     * Subclasses must implement it and assign $this->title.
      */
     abstract public function setTitle(): void;
 
@@ -62,7 +81,7 @@ abstract class AbstractBlock
      *
      * @return string the title of the block
      */
-    public function getTitle(): string
+    final public function getTitle(): string
     {
         if ($this->title === '') {
             $this->setTitle();
@@ -73,6 +92,10 @@ abstract class AbstractBlock
 
     /**
      * Main logic to fetch data for the block.
+     *
+     * Subclasses must implement it. getContent() calls it at most once per
+     * instance and memoizes the result; a 'title' key, when absent, is filled
+     * from getTitle() at render time.
      *
      * @return array<string, mixed> data to be passed to the template
      */
@@ -86,7 +109,7 @@ abstract class AbstractBlock
      *
      * @return array<string, mixed>
      */
-    public function getContent(): array
+    final public function getContent(): array
     {
         if (!$this->processed) {
             $this->content = $this->processContent();
@@ -102,7 +125,7 @@ abstract class AbstractBlock
      * @param string $key   the attribute name
      * @param string $value the attribute value
      */
-    public function setAttribute(string $key, string $value): void
+    final public function setAttribute(string $key, string $value): void
     {
         $this->attributes[$key] = $value;
     }
@@ -112,7 +135,7 @@ abstract class AbstractBlock
      *
      * @return string the rendered output of the widget
      */
-    public function render(): string
+    final public function render(): string
     {
         global $OUTPUT;
 
@@ -129,6 +152,7 @@ abstract class AbstractBlock
         $data = $this->getContent();
 
         $data['title'] ??= $this->getTitle();
+        $data['attributes'] ??= $this->getAttributes();
 
         // We wrap the data in the widget class responsible for the '{component}/widget' structure
         $widget = new Widget(static::TEMPLATE, ['data' => $data]);
@@ -143,7 +167,7 @@ abstract class AbstractBlock
      *
      * @return string the attributes formatted for HTML
      */
-    protected function getAttributes(): string
+    final protected function getAttributes(): string
     {
         if ($this->attributes === []) {
             return '';

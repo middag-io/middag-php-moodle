@@ -29,9 +29,12 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * return PSR-7 ResponseInterface on success, decoded JSON on error with
  * parseable body, or null on connection/parse failure.
  *
- * @internal
+ * Consumers compose this class: wrap it or inject it into their own client.
+ * It is final and not meant to be extended.
+ *
+ * @api
  */
-class HttpClientAdapter
+final class HttpClientAdapter
 {
     private Psr18Client $psrClient;
 
@@ -84,9 +87,9 @@ class HttpClientAdapter
         return $this->setHeader('Authorization', 'Bearer ' . $token);
     }
 
-    public function setContentType(string $content_type): self
+    public function setContentType(string $contentType): self
     {
-        return $this->setHeader('Content-Type', $content_type);
+        return $this->setHeader('Content-Type', $contentType);
     }
 
     /**
@@ -107,9 +110,9 @@ class HttpClientAdapter
         return $this->request('GET', $target, null, null);
     }
 
-    public function post(string $uri, array $data = [], bool $as_json = true): mixed
+    public function post(string $uri, array $data = [], bool $asJson = true): mixed
     {
-        if ($as_json) {
+        if ($asJson) {
             $body = json_encode($data, JSON_THROW_ON_ERROR);
             $contentType = 'application/json';
         } else {
