@@ -85,6 +85,29 @@ final class AbstractApiControllerCoverageTest extends TestCase
         self::assertFalse($controller->exposeRequiresAuthentication());
     }
 
+    #[Test]
+    public function testPublicRouteMarkDoesNotReachTheNextRequest(): void
+    {
+        $controller = $this->makeController($this->request(), $this->makeContainer([]));
+        $controller->disableAuthentication();
+
+        $controller->setRequest($this->request());
+
+        self::assertTrue($controller->exposeRequiresAuthentication());
+    }
+
+    #[Test]
+    public function testPublicRouteMarkStaysForTheSameRequest(): void
+    {
+        $request = $this->request();
+        $controller = $this->makeController($request, $this->makeContainer([]));
+        $controller->disableAuthentication();
+
+        $controller->setRequest($request);
+
+        self::assertFalse($controller->exposeRequiresAuthentication());
+    }
+
     // =========================================================================
     // preHandle
     // =========================================================================

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http\Controller;
 
 use Middag\Framework\Exception\MiddagAuthorizationException;
+use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
@@ -189,7 +190,7 @@ final class CsrfGateTest extends TestCase
     public function wstokenAuthenticatedRequestIsExemptWithoutToken(): void
     {
         $controller = $this->apiController($this->request('POST'));
-        $controller->markAuthenticatedByToken();
+        $controller->useToken = true;
 
         $controller->preHandle();
 
@@ -209,6 +210,66 @@ final class CsrfGateTest extends TestCase
 
         $this->expectException(MiddagAuthorizationException::class);
         $controller->preHandle();
+    }
+
+    #[Test]
+    public function tokenAuthenticationOfOneRequestDoesNotExemptTheNextRequest(): void
+    {
+        $controller = $this->apiController($this->request('POST'));
+        $controller->useToken = true;
+        $controller->preHandle();
+
+        // The same instance, now bound to a session request without a token.
+        $controller->useToken = false;
+        $controller->setRequest($this->request('POST'));
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->preHandle();
+    }
+
+    #[Test]
+    public function tokenAuthenticationDoesNotLeakWhenASubclassSkipsTheParentReset(): void
+    {
+        $controller = $this->apiController($this->request('POST'));
+        $controller->skipParentReset = true;
+        $controller->useToken = true;
+        $controller->preHandle();
+
+        // A session request without a sesskey on the same instance.
+        $controller->useToken = false;
+        $controller->setRequest($this->request('POST'));
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->preHandle();
+    }
+
+    #[Test]
+    public function controllerWithoutABoundRequestChecksTheRequestPhpAnswers(): void
+    {
+        // No setRequest() and no setContainer(): the gate reads the request
+        // from the globals instead of skipping CSRF for want of a request, and
+        // with no authentication service it fails closed.
+        $controller = new class extends AbstractController {
+            public function handle(): void
+            {
+                $this->handled = true;
+            }
+        };
+        $previous = $_SERVER['REQUEST_METHOD'] ?? null;
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+
+        try {
+            $controller->preHandle();
+            self::fail('A POST checked without a bound request passed the gate.');
+        } catch (MoodleConfigurationException) {
+            self::assertTrue(true);
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $previous;
+            }
+        }
     }
 
     // =========================================================================
@@ -254,6 +315,10 @@ final class CsrfGateTest extends TestCase
 
             public bool $isPublic = false;
 
+            public bool $useToken = false;
+
+            public bool $skipParentReset = false;
+
             public function setAuth(object $auth): void
             {
                 $this->auth = $auth;
@@ -278,7 +343,20 @@ final class CsrfGateTest extends TestCase
 
             protected function authenticateApiRequest(): void
             {
-                // Session is already established in these fixtures.
+                // Session is already established in these fixtures; a token
+                // request stands in for authenticateViaWstoken(), which needs a DB.
+                if ($this->useToken) {
+                    $this->markAuthenticatedByToken();
+                }
+            }
+
+            protected function resetRequestState(): void
+            {
+                // A subclass that forgets the parent call must not keep the
+                // previous request's token exemption.
+                if (!$this->skipParentReset) {
+                    parent::resetRequestState();
+                }
             }
         };
 

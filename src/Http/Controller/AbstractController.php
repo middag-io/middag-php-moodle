@@ -85,6 +85,36 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     protected const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
+    /**
+     * Per-request state that is restored when the controller is bound to
+     * another request: the route flags (login, capabilities, CSRF), the
+     * handled mark, the form and the page settings.
+     *
+     * @var list<string>
+     */
+    private const array REQUEST_STATE = [
+        'course',
+        'cm',
+        'requireLogin',
+        'requireSesskey',
+        'requiredLogin',
+        'handled',
+        'capabilities',
+        'capabilityContextLevel',
+        'capabilityInstanceId',
+        'capabilityRequirements',
+        'capabilityContextUnknown',
+        'form',
+        'formparams',
+        'context',
+        'pageLayout',
+        'pageTitle',
+        'pageHeading',
+        'pageUrl',
+        'pageNavbar',
+        'adminSection',
+    ];
+
     protected ContainerInterface $container;
 
     protected ?Request $request = null;
@@ -147,8 +177,20 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected string $adminSection = '';
 
-    /** True once preHandle() has run for this request. */
-    private bool $preHandled = false;
+    /**
+     * The request preHandle() last passed for, compared by identity: the checks
+     * are skipped only for that same Request object.
+     */
+    private ?Request $preHandledRequest = null;
+
+    /**
+     * The values of {@see self::REQUEST_STATE} when the controller was first
+     * bound to a request, before any route set its flags: the property
+     * defaults and whatever the constructor set.
+     *
+     * @var null|array<string, mixed>
+     */
+    private ?array $requestBaseline = null;
 
     /** True when the class-wide context was given but resolves to no context level. */
     private bool $capabilityContextUnknown = false;
@@ -172,12 +214,44 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Inject the current HTTP request instance.
      *
+     * A controller can be shared across requests (one container service, a
+     * long-lived process). Binding it to another Request object restores the
+     * per-request state to what it was before the first route configured it:
+     * the route flags the kernel forwards from `#[Auth]` and `#[Sesskey]` and
+     * the ones configureRoute() sets, the handled mark, the form and the page
+     * settings. preHandle() then runs its checks again for the new request.
+     * Binding the same Request object again changes nothing.
+     *
+     * The kernel calls setContainer(), then setRequest(), then forwards the
+     * route flags, then calls preHandle(): the flags of the new request are set
+     * after this reset.
+     *
      * @param Request $request current request to hydrate controller state
      */
     public function setRequest(Request $request): void
     {
+        if ($this->request instanceof Request && $this->request !== $request) {
+            $this->restoreRequestState();
+        }
+
         $this->request = $request;
         $this->initializeRequest();
+    }
+
+    /**
+     * Start a route dispatch: restore the per-request state and forget which
+     * request preHandle() passed for, even when the Request object is the same.
+     *
+     * The Moodle kernel calls it before it forwards the route's `#[Auth]` and
+     * `#[Sesskey]` flags, so one Request object dispatched twice (an internal
+     * forward to another action of a shared controller) runs configureRoute()
+     * and every check of the second route instead of reusing the first one's.
+     *
+     * @internal called by the kernel, not by actions
+     */
+    public function beginRoute(): void
+    {
+        $this->restoreRequestState();
     }
 
     // =========================================================================
@@ -226,9 +300,16 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     final public function preHandle(): void
     {
+        // A controller used without setRequest() checks the request PHP is
+        // answering, so the CSRF check is never skipped for want of a request.
+        if (!$this->request instanceof Request) {
+            $this->initializeRequest();
+        }
+
         // Once per request: the kernel runs it before the action, and setForm()
-        // runs it again for a form built outside a kernel route.
-        if ($this->preHandled) {
+        // runs it again for a form built outside a kernel route. Only the same
+        // Request object skips the checks; another request runs them again.
+        if ($this->preHandledRequest === $this->request) {
             return;
         }
 
@@ -247,7 +328,7 @@ abstract class AbstractController implements MoodleControllerInterface
 
         // Marked only once every check passed: after a refusal, a later call
         // runs the checks again instead of skipping them.
-        $this->preHandled = true;
+        $this->preHandledRequest = $this->request;
     }
 
     // =========================================================================
@@ -419,6 +500,17 @@ abstract class AbstractController implements MoodleControllerInterface
             $this->pageUrl = null;
         }
     }
+
+    /**
+     * Clear the subclass's own per-request state. Runs when the controller is
+     * bound to another Request object and when the kernel starts a route,
+     * after the base restored its route flags, page settings and form.
+     *
+     * Extend it, and call the parent, instead of wrapping setRequest(): a
+     * setRequest() override that sets flags before the parent call loses them
+     * to the reset. A route's flags belong in configureRoute().
+     */
+    protected function resetRequestState(): void {}
 
     /**
      * Configure the route before its checks run: set login, capabilities,
@@ -1278,10 +1370,46 @@ abstract class AbstractController implements MoodleControllerInterface
     }
 
     /**
+     * Restore the per-request state to its baseline, forget which request
+     * preHandle() passed for, then let the subclass clear its own state.
+     */
+    private function restoreRequestState(): void
+    {
+        $this->preHandledRequest = null;
+        $this->captureRequestBaseline();
+
+        foreach ($this->requestBaseline ?? [] as $property => $value) {
+            $this->{$property} = $value;
+        }
+
+        $this->resetRequestState();
+    }
+
+    /**
+     * Take the baseline the first time it is needed: the property defaults
+     * and whatever the constructor (or a setter called before the controller
+     * first served a request) set.
+     */
+    private function captureRequestBaseline(): void
+    {
+        if ($this->requestBaseline !== null) {
+            return;
+        }
+
+        $this->requestBaseline = [];
+
+        foreach (self::REQUEST_STATE as $property) {
+            $this->requestBaseline[$property] = $this->{$property};
+        }
+    }
+
+    /**
      * Initialize request properties.
      */
     private function initializeRequest(): void
     {
+        $this->captureRequestBaseline();
+
         if (!$this->request instanceof Request) {
             $this->request = Request::createFromGlobals();
         }

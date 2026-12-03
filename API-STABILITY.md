@@ -254,6 +254,31 @@ return URL: an Inertia visit to an API route gets JSON 401, not 409.
 A consumer's own implementation of `MoodleControllerInterface` must apply the
 same gate (the kernel refuses `#[Auth]` outside the adapter base).
 
+**Controller lifecycle.** For each request the kernel calls `setContainer()`,
+then `setRequest()`, then `beginRoute()`, then forwards the route's `#[Auth]`
+and `#[Sesskey]` flags, then calls `preHandle()`, then the action; a page
+action calls `handle()` when it renders. One controller instance may serve
+several requests (a container that shares it, a long-lived process). Binding it
+to another `Request` object, and every route the kernel starts on it, restore
+its per-request state to the baseline: the login, capability and CSRF flags,
+the handled mark, the form, the context and the page settings. The baseline is
+the state when the controller is first bound to a request: the property
+defaults plus what the constructor, or a setter called before that first bind,
+set. `preHandle()` then runs `configureRoute()` and every check again; outside
+a kernel dispatch it skips them only for the `Request` object it already
+passed. On an `AbstractApiController` the public-route mark and the web
+service token authentication are cleared too. A controller used without
+`setRequest()` is checked against the request PHP is answering, never against
+no request (from `2.0.0-rc.11`). A route's flags belong in `configureRoute()`
+or the route attributes. A subclass that keeps its own per-request state in
+properties clears it by extending the protected `resetRequestState()` hook and
+calling the parent; a `setRequest()` override that sets flags before the parent
+call loses them to the reset. A subclass must not redeclare a restored property
+as typed with no default: the first bind fails reading it. `beginRoute()` is
+`@internal`. Calling `handle()` directly, outside a kernel dispatch and
+without `preHandle()`, applies the login and capability flags but not the CSRF
+check or the API authentication, as before.
+
 **Server errors.** An error the kernel answers with 500 or more is logged at
 error level, with its trace (frames only, no argument values), through the
 PSR-3 logger the container binds. When none is bound, or the bound one is

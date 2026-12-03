@@ -21,6 +21,7 @@ use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Http\MoodleHttpKernel;
+use Middag\Moodle\Security\Attribute\Sesskey;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -216,6 +217,181 @@ final class PreHandleAuthGateTest extends TestCase
         self::assertSame([['cap/configured', ContextLevel::System, 0]], $fixture->capability->authorized);
     }
 
+    // =========================================================================
+    // A controller shared across requests
+    // =========================================================================
+
+    #[Test]
+    public function sharedControllerChecksTheCapabilityAgainForTheNextRequest(): void
+    {
+        // The container hands out one instance: the first caller holds the
+        // capability, the next one does not.
+        $fixture = $this->fixture(granted: ['cap/manage']);
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'saveAndJson', $this->request('GET')));
+
+        $fixture->capability->granted = [];
+
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'saveAndJson', $this->request('GET')));
+        self::assertSame(1, $fixture->controller->writes);
+        self::assertSame(2, $fixture->auth->requireLoginCalls);
+        self::assertCount(2, $fixture->capability->authorized);
+    }
+
+    #[Test]
+    public function newRequestRunsConfigureRouteAndItsChecksAgain(): void
+    {
+        $fixture = $this->fixture(granted: ['cap/configured'], class: ConfiguredRouteController::class);
+        $fixture->controller->preHandle();
+
+        // Another user, another request, same controller.
+        $fixture->capability->granted = [];
+        $fixture->controller->setRequest($this->request('GET'));
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $fixture->controller->preHandle();
+    }
+
+    #[Test]
+    public function capabilitySetInTheConstructorIsKeptForTheNextRequest(): void
+    {
+        // What the constructor sets is per class: it stays for every request.
+        $fixture = $this->fixture(granted: ['cap/constructor'], class: ConstructorConfiguredController::class);
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'save', $this->request('GET')));
+
+        $fixture->capability->granted = [];
+
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'save', $this->request('GET')));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function sameRequestIsCheckedOnlyOnce(): void
+    {
+        $fixture = $this->fixture(granted: ['cap/manage']);
+        $request = $this->request('GET');
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'saveAndJson', $request));
+
+        // The kernel binds the same request twice on some paths, and setForm()
+        // runs preHandle() again inside the action.
+        $fixture->controller->setRequest($request);
+        $fixture->controller->preHandle();
+        $fixture->controller->setForm(new stdClass());
+
+        self::assertSame(1, $fixture->auth->requireLoginCalls);
+        self::assertCount(1, $fixture->capability->authorized);
+    }
+
+    #[Test]
+    public function sesskeyOptOutOfOneRouteDoesNotReachTheNextRoute(): void
+    {
+        $fixture = $this->fixture(class: MixedRoutesController::class);
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'writeWithoutSesskey', $this->request('POST')));
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'writeWithSesskey', $this->request('POST')));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function sesskeyOfOneRouteDoesNotReachARouteThatOptedOut(): void
+    {
+        $fixture = $this->fixture(class: MixedRoutesController::class);
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'writeWithSesskey', $this->request('POST', 'good')));
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'writeWithoutSesskey', $this->request('POST')));
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'writeWithSesskey', $this->request('POST', 'wrong')));
+        self::assertSame(2, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function loginOfOneRouteIsRequiredAgainAfterAPublicRoute(): void
+    {
+        $fixture = $this->fixture(loggedIn: false, class: MixedRoutesController::class);
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'publicWrite', $this->request('GET')));
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'loginWrite', $this->request('GET')));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function loginOfOneRouteDoesNotReachAPublicRoute(): void
+    {
+        $fixture = $this->fixture(loggedIn: false, class: MixedRoutesController::class);
+
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'loginWrite', $this->request('GET')));
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'publicWrite', $this->request('GET')));
+        self::assertSame(1, $fixture->auth->requireLoginCalls);
+    }
+
+    #[Test]
+    public function oneRequestDispatchedToASecondRouteRunsThatRoutesSesskeyCheck(): void
+    {
+        // An internal forward hands the same Request object to another action
+        // of the shared controller: the second route's checks still run.
+        $fixture = $this->fixture(class: MixedRoutesController::class);
+        $request = $this->request('POST');
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'writeWithoutSesskey', $request));
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'writeWithSesskey', $request));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function oneRequestDispatchedToASecondRouteRunsThatRoutesLoginCheck(): void
+    {
+        $fixture = $this->fixture(loggedIn: false, class: MixedRoutesController::class);
+        $request = $this->request('GET');
+
+        self::assertSame('ok', $this->dispatchRequest($fixture, 'publicWrite', $request));
+        self::assertSame('denied', $this->dispatchRequest($fixture, 'loginWrite', $request));
+        self::assertSame(1, $fixture->controller->writes);
+    }
+
+    #[Test]
+    public function subclassStateIsClearedThroughTheResetHook(): void
+    {
+        $fixture = $this->fixture(class: OwnStateController::class);
+        $request = $this->request('GET');
+
+        $fixture->controller->setRequest($request);
+        $fixture->controller->seen = 'first';
+
+        // The same Request object bound again keeps it.
+        $fixture->controller->setRequest($request);
+        self::assertSame('first', $fixture->controller->seen);
+
+        // Another Request object clears it.
+        $fixture->controller->setRequest($this->request('GET'));
+        self::assertNull($fixture->controller->seen);
+
+        // So does the kernel starting another route.
+        $fixture->controller->seen = 'second';
+        $fixture->controller->beginRoute();
+        self::assertNull($fixture->controller->seen);
+    }
+
+    /**
+     * Mimic HttpKernel::dispatch() for a controller the container shares:
+     * bind the request, route flags, preHandle(), then the action.
+     */
+    private function dispatchRequest(object $fixture, string $action, Request $request): string
+    {
+        $fixture->controller->setContainer($fixture->container);
+        $fixture->controller->setRequest($request);
+
+        return $this->dispatch($fixture, $action);
+    }
+
+    private function request(string $method, ?string $sesskey = null): Request
+    {
+        return new Request(
+            request: $sesskey === null ? [] : ['sesskey' => $sesskey],
+            server: ['REQUEST_METHOD' => $method],
+        );
+    }
+
     /**
      * Mimic HttpKernel::dispatch(): route flags, preHandle(), then the action.
      */
@@ -275,7 +451,7 @@ final class PreHandleAuthGateTest extends TestCase
 
             public function confirmSesskey(string $token): bool
             {
-                return true;
+                return $token !== 'wrong';
             }
         };
 
@@ -284,7 +460,7 @@ final class PreHandleAuthGateTest extends TestCase
             public array $authorized = [];
 
             /** @param list<string> $granted */
-            public function __construct(private readonly array $granted) {}
+            public function __construct(public array $granted) {}
 
             public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
             {
@@ -308,11 +484,12 @@ final class PreHandleAuthGateTest extends TestCase
             $services[CapabilityInterface::class] = $capability;
         }
 
+        $container = $this->makeContainer($services);
         $controller = new $class();
-        $controller->setContainer($this->makeContainer($services));
+        $controller->setContainer($container);
         $controller->setRequest(new Request(server: ['REQUEST_METHOD' => 'GET']));
 
-        return (object) ['controller' => $controller, 'auth' => $auth, 'capability' => $capability];
+        return (object) ['controller' => $controller, 'auth' => $auth, 'capability' => $capability, 'container' => $container];
     }
 
     private function makeKernel(): MoodleHttpKernel
@@ -456,5 +633,60 @@ final class ConfiguredRouteController extends WriteActionController
     {
         $this->setRequireLogin();
         $this->setRequireCapabilities(['cap/configured']);
+    }
+}
+
+/**
+ * Routes of one controller with different login and CSRF flags.
+ */
+final class MixedRoutesController extends WriteActionController
+{
+    #[Sesskey(require: false)]
+    public function writeWithoutSesskey(): Response
+    {
+        return $this->save();
+    }
+
+    public function writeWithSesskey(): Response
+    {
+        return $this->save();
+    }
+
+    #[Auth(login: false)]
+    public function publicWrite(): Response
+    {
+        return $this->save();
+    }
+
+    #[Auth]
+    public function loginWrite(): Response
+    {
+        return $this->save();
+    }
+}
+
+/**
+ * Sets its capability in the constructor, once for the class.
+ */
+final class ConstructorConfiguredController extends WriteActionController
+{
+    public function __construct()
+    {
+        $this->setRequireCapabilities(['cap/constructor']);
+    }
+}
+
+/**
+ * Keeps its own per-request state and clears it through the reset hook.
+ */
+final class OwnStateController extends WriteActionController
+{
+    public ?string $seen = null;
+
+    protected function resetRequestState(): void
+    {
+        parent::resetRequestState();
+
+        $this->seen = null;
     }
 }

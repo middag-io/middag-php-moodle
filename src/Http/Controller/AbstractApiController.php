@@ -69,6 +69,33 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
+     * Start a route dispatch. The public-route mark of the previous route is
+     * cleared here, outside the overridable resetRequestState() hook, before
+     * the kernel applies the new route's flags.
+     *
+     * @internal called by the kernel, not by actions
+     */
+    final public function beginRoute(): void
+    {
+        parent::beginRoute();
+
+        $this->publicRoute = false;
+        $this->authenticatedByToken = false;
+    }
+
+    /**
+     * Another request or another route also clears the public-route mark and
+     * the token authentication of the previous one.
+     */
+    protected function resetRequestState(): void
+    {
+        parent::resetRequestState();
+
+        $this->publicRoute = false;
+        $this->authenticatedByToken = false;
+    }
+
+    /**
      * Authenticate the API request (web service token, then the Moodle
      * session) before the route's checks, so the token exemption of the CSRF
      * check is known when it runs.
@@ -77,6 +104,11 @@ abstract class AbstractApiController extends AbstractController
      */
     final protected function authenticateRoute(): void
     {
+        // The token exemption belongs to this request only: it is set again
+        // below when this request carries a valid token, whatever a subclass
+        // does with resetRequestState().
+        $this->authenticatedByToken = false;
+
         if ($this->requiresAuthentication()) {
             $this->authenticateApiRequest();
         }

@@ -95,6 +95,13 @@ final class MoodleHttpKernel extends HttpKernel
             $this->currentRequest?->attributes->set(MoodleExceptionRenderer::JSON_ONLY_ATTRIBUTE, true);
         }
 
+        // Each dispatch starts from the controller's baseline: a shared
+        // controller, or one Request object dispatched twice, never carries the
+        // previous route's flags or its passed checks into this one.
+        if ($controller instanceof AbstractController) {
+            $controller->beginRoute();
+        }
+
         if (!$controller instanceof AbstractController && $this->declaresAuth($controller, $method)) {
             throw new LogicException(sprintf(
                 '%s::%s declares #[Auth], but only controllers that extend %s enforce it; extend the adapter base controller.',
