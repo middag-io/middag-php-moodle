@@ -12,6 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Client;
 
+use Closure;
+use core\files\curl_security_helper;
+use core\files\curl_security_helper_base;
 use core_useragent;
 use InvalidArgumentException;
 use JsonException;
@@ -22,6 +25,7 @@ use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Throwable;
 
 /**
  * HTTP client adapter using Symfony HttpClient via PSR-18 bridge.
@@ -30,6 +34,14 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * return PSR-7 ResponseInterface on success, decoded JSON on error with
  * parseable body, or null on connection/parse failure.
  *
+ * Outbound requests honour Moodle's network settings: the proxy from
+ * $CFG->proxyhost/proxyport/proxytype (HTTP or SOCKS5)/proxyuser/proxypassword,
+ * skipped for URLs matched by $CFG->proxybypass (is_proxybypass()); only http
+ * and https URLs are sent; every destination, each redirect hop included, must
+ * pass Moodle's cURL blocked hosts and allowed ports check
+ * (\core\files\curl_security_helper). A refused destination is traced and the
+ * call returns null, as for a connection failure.
+ *
  * Consumers compose this class: wrap it or inject it into their own client.
  * It is final and not meant to be extended.
  *
@@ -37,36 +49,71 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class HttpClientAdapter
 {
+    /** Redirect hops followed before the last 3xx response is returned as is. */
+    public const MAX_REDIRECTS = 20;
+
+    private const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
+    private const ALLOWED_SCHEMES = ['http', 'https'];
+
     private Psr18Client $psrClient;
 
     /** @var array<string, string> */
     private array $defaultHeaders;
 
-    public function __construct(private readonly string $baseUri = '')
-    {
+    /** Moodle's blocked hosts/ports checker; null runs no destination check. */
+    private ?curl_security_helper_base $securityHelper = null;
+
+    /** Returns true for a URL that must skip the proxy (Moodle's proxybypass). */
+    private ?Closure $proxyBypass = null;
+
+    /** Whether a Moodle proxy is configured ($CFG->proxyhost). */
+    private bool $proxyConfigured = false;
+
+    /**
+     * @param string                         $baseUri        prefix for relative request URIs
+     * @param null|curl_security_helper_base $securityHelper destination checker; defaults to Moodle's
+     *                                                       \core\files\curl_security_helper when that
+     *                                                       class is loadable
+     * @param null|callable(string): bool    $proxyBypass    decides whether a URL skips the proxy; defaults
+     *                                                       to Moodle's is_proxybypass() when defined
+     * @param null|HttpClientInterface       $transport      Symfony transport; defaults to HttpClient::create()
+     */
+    public function __construct(
+        private readonly string $baseUri = '',
+        ?curl_security_helper_base $securityHelper = null,
+        ?callable $proxyBypass = null,
+        ?HttpClientInterface $transport = null,
+    ) {
         global $CFG;
 
         $config = [
             'timeout' => 30,
             'verify_peer' => true,
             'verify_host' => true,
+            // Redirects are followed by request(), one hop at a time, so every
+            // Location is checked against the scheme allow-list and Moodle's
+            // blocked hosts/ports before it is fetched.
+            'max_redirects' => 0,
         ];
 
-        if (!empty($CFG->proxyhost)) {
-            $proxy = $CFG->proxyhost;
-            if (!empty($CFG->proxyport)) {
-                $proxy .= ':' . $CFG->proxyport;
-            }
-
-            if (!empty($CFG->proxyuser) && !empty($CFG->proxypassword)) {
-                $proxy = $CFG->proxyuser . ':' . $CFG->proxypassword . '@' . $proxy;
-            }
-
+        $proxy = self::moodleProxyUrl($CFG ?? null);
+        if ($proxy !== null) {
             $config['proxy'] = $proxy;
+            $this->proxyConfigured = true;
         }
 
-        /** @var HttpClientInterface $symfony */
-        $symfony = HttpClient::create($config);
+        if ($securityHelper === null && class_exists(curl_security_helper::class)) {
+            $securityHelper = new curl_security_helper();
+        }
+        $this->securityHelper = $securityHelper;
+
+        if ($proxyBypass === null && function_exists('is_proxybypass')) {
+            $proxyBypass = 'is_proxybypass';
+        }
+        $this->proxyBypass = $proxyBypass === null ? null : Closure::fromCallable($proxyBypass);
+
+        $symfony = ($transport ?? HttpClient::create())->withOptions($config);
         $factory = new Psr17Factory();
         $this->psrClient = new Psr18Client($symfony, $factory, $factory);
 
@@ -275,35 +322,300 @@ final class HttpClientAdapter
         }
     }
 
+    /**
+     * Sends the request and follows redirects by hand: each hop, the first one
+     * included, must use http or https and pass Moodle's blocked hosts/ports
+     * check, otherwise nothing is sent and null is returned. A 303, or a 301 or
+     * 302 answering a POST, turns the next hop into a body-less GET; 307 and 308
+     * keep the method and body. Authorization and Cookie headers are dropped
+     * once a hop leaves the original scheme, host and port. After MAX_REDIRECTS
+     * hops the last 3xx response is returned as is.
+     */
     private function request(string $method, string $uri, ?string $body, ?string $contentType): mixed
     {
-        $request = $this->psrClient->createRequest($method, $uri);
-
-        foreach ($this->defaultHeaders as $h => $v) {
-            $request = $request->withHeader($h, $v);
-        }
-
+        $headers = $this->defaultHeaders;
         if ($contentType !== null) {
-            $request = $request->withHeader('Content-Type', $contentType);
+            $headers = self::withoutHeaders($headers, ['Content-Type']);
+            $headers['Content-Type'] = $contentType;
         }
 
-        if ($body !== null) {
-            $request = $request->withBody($this->psrClient->createStream($body));
-        }
+        $origin = self::origin($uri);
+        $hops = 0;
 
-        try {
-            $response = $this->psrClient->sendRequest($request);
-
-            if ($response->getStatusCode() >= 400) {
-                return $this->decodeOrResponse($response, $method, $uri);
+        while (true) {
+            $client = $this->clientFor($method, $uri);
+            if ($client === null) {
+                return null;
             }
 
-            return $response;
-        } catch (ClientExceptionInterface $clientException) {
-            Debug::trace(sprintf('HTTP Connection Error %s %s: ', $method, $uri) . $clientException->getMessage());
+            $request = $client->createRequest($method, $uri);
+            foreach ($headers as $h => $v) {
+                $request = $request->withHeader($h, $v);
+            }
+
+            if ($body !== null) {
+                $request = $request->withBody($client->createStream($body));
+            }
+
+            try {
+                $response = $client->sendRequest($request);
+            } catch (ClientExceptionInterface $clientException) {
+                Debug::trace(sprintf('HTTP Connection Error %s %s: ', $method, $uri) . $clientException->getMessage());
+
+                return null;
+            }
+
+            $status = $response->getStatusCode();
+            $location = $response->getHeaderLine('Location');
+
+            if (!in_array($status, self::REDIRECT_STATUSES, true) || $location === '' || $hops >= self::MAX_REDIRECTS) {
+                break;
+            }
+
+            $next = self::resolveLocation($location, $uri);
+            if ($next === null) {
+                Debug::trace(sprintf('HTTP Redirect refused %s %s: unusable Location header', $method, $uri));
+
+                return null;
+            }
+
+            ++$hops;
+
+            if ($status === 303 || (in_array($status, [301, 302], true) && $method === 'POST')) {
+                $method = $method === 'HEAD' ? 'HEAD' : 'GET';
+                $body = null;
+                $headers = self::withoutHeaders($headers, ['Content-Type']);
+            }
+
+            if (self::origin($next) !== $origin) {
+                $headers = self::withoutHeaders($headers, ['Authorization', 'Cookie']);
+            }
+
+            $uri = $next;
+        }
+
+        if ($status >= 400) {
+            return $this->decodeOrResponse($response, $method, $uri);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Returns the client to send one hop with, or null (traced) when the
+     * destination is refused. A URL matched by the proxy bypass is sent without
+     * the proxy; a direct request is pinned to the address the security helper
+     * vetted, when the helper reports one, so a second DNS answer cannot move it.
+     */
+    private function clientFor(string $method, string $uri): ?Psr18Client
+    {
+        $scheme = strtolower((string) parse_url($uri, PHP_URL_SCHEME));
+        $host = (string) parse_url($uri, PHP_URL_HOST);
+
+        if (!in_array($scheme, self::ALLOWED_SCHEMES, true) || $host === '') {
+            Debug::trace(sprintf('HTTP Destination refused %s %s: only http and https URLs with a host are allowed', $method, $uri));
 
             return null;
         }
+
+        if ($this->securityHelper !== null && $this->securityHelper->url_is_blocked($uri)) {
+            Debug::trace(sprintf('HTTP Destination refused %s %s: blocked by Moodle\'s cURL blocked hosts or allowed ports', $method, $uri));
+
+            return null;
+        }
+
+        $options = [];
+        $direct = !$this->proxyConfigured;
+
+        if ($this->proxyConfigured && $this->proxyBypass !== null && ($this->proxyBypass)($uri)) {
+            $options['no_proxy'] = '*';
+            $direct = true;
+        }
+
+        if ($direct) {
+            $ip = $this->vettedAddress($host);
+            if ($ip !== null) {
+                $options['resolve'] = [$host => $ip];
+            }
+        }
+
+        return $options === [] ? $this->psrClient : $this->psrClient->withOptions($options);
+    }
+
+    /**
+     * The first address Moodle's security helper allowed for $host on its last
+     * check (curl_security_helper::get_resolve_info(), "host:port:ip" entries),
+     * or null when the helper does not report one.
+     */
+    private function vettedAddress(string $host): ?string
+    {
+        if ($this->securityHelper === null || !method_exists($this->securityHelper, 'get_resolve_info')) {
+            return null;
+        }
+
+        if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+            return null;
+        }
+
+        try {
+            $entries = $this->securityHelper->get_resolve_info();
+        } catch (Throwable) {
+            return null;
+        }
+
+        foreach ((array) $entries as $entry) {
+            $parts = explode(':', (string) $entry, 3);
+            if (count($parts) === 3 && strcasecmp($parts[0], $host) === 0) {
+                $ip = trim(explode(',', $parts[2])[0]);
+
+                return $ip === '' ? null : $ip;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Builds the Symfony proxy URL from Moodle's proxyhost, proxyport,
+     * proxytype (HTTP or SOCKS5) and proxyuser/proxypassword, or null when no
+     * proxy host is set.
+     */
+    private static function moodleProxyUrl(?object $cfg): ?string
+    {
+        if ($cfg === null || empty($cfg->proxyhost)) {
+            return null;
+        }
+
+        $scheme = strtoupper((string) ($cfg->proxytype ?? 'HTTP')) === 'SOCKS5' ? 'socks5' : 'http';
+
+        $proxy = (string) $cfg->proxyhost;
+        if (!empty($cfg->proxyport)) {
+            $proxy .= ':' . $cfg->proxyport;
+        }
+
+        if (!empty($cfg->proxyuser) && !empty($cfg->proxypassword)) {
+            $proxy = rawurlencode((string) $cfg->proxyuser) . ':' . rawurlencode((string) $cfg->proxypassword) . '@' . $proxy;
+        }
+
+        return $scheme . '://' . $proxy;
+    }
+
+    /**
+     * Resolves a Location header against the URL that returned it (RFC 3986
+     * section 5.2), or returns null when it cannot be resolved.
+     */
+    private static function resolveLocation(string $location, string $base): ?string
+    {
+        if (strpbrk($location, "\r\n\0") !== false) {
+            return null;
+        }
+
+        if (preg_match('#^[A-Za-z][A-Za-z0-9+.-]*:#', $location) === 1) {
+            return $location;
+        }
+
+        $b = parse_url($base);
+        if ($b === false || !isset($b['scheme'], $b['host'])) {
+            return null;
+        }
+
+        $authority = $b['host'];
+        if (str_contains($authority, ':')) {
+            $authority = '[' . trim($authority, '[]') . ']';
+        }
+        if (isset($b['port'])) {
+            $authority .= ':' . $b['port'];
+        }
+
+        if (str_starts_with($location, '//')) {
+            return $b['scheme'] . ':' . $location;
+        }
+
+        $prefix = $b['scheme'] . '://' . $authority;
+        $basePath = $b['path'] ?? '';
+
+        if ($location === '') {
+            return $base;
+        }
+
+        $fragmentPos = strpos($location, '#');
+        if ($fragmentPos !== false) {
+            $location = substr($location, 0, $fragmentPos);
+        }
+
+        if (str_starts_with($location, '?')) {
+            return $prefix . ($basePath === '' ? '/' : $basePath) . $location;
+        }
+
+        $queryPos = strpos($location, '?');
+        $path = $queryPos === false ? $location : substr($location, 0, $queryPos);
+        $query = $queryPos === false ? '' : substr($location, $queryPos);
+
+        if ($path === '') {
+            $path = $basePath === '' ? '/' : $basePath;
+        } elseif (!str_starts_with($path, '/')) {
+            $dir = $basePath === '' ? '/' : substr($basePath, 0, (int) strrpos($basePath, '/') + 1);
+            $path = $dir . $path;
+        }
+
+        return $prefix . self::removeDotSegments($path) . $query;
+    }
+
+    private static function removeDotSegments(string $path): string
+    {
+        $output = [];
+        $segments = explode('/', $path);
+        $last = count($segments) - 1;
+
+        foreach ($segments as $i => $segment) {
+            if ($segment === '.' || $segment === '..') {
+                if ($segment === '..' && count($output) > 1) {
+                    array_pop($output);
+                }
+                if ($i === $last) {
+                    $output[] = '';
+                }
+
+                continue;
+            }
+
+            $output[] = $segment;
+        }
+
+        $result = implode('/', $output);
+
+        return str_starts_with($result, '/') ? $result : '/' . $result;
+    }
+
+    /**
+     * Scheme, host and effective port of a URL, lower-cased.
+     */
+    private static function origin(string $uri): string
+    {
+        $parts = parse_url($uri) ?: [];
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : ($scheme === 'http' ? 80 : 0));
+
+        return $scheme . '://' . strtolower($parts['host'] ?? '') . ':' . $port;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param list<string>          $names
+     *
+     * @return array<string, string>
+     */
+    private static function withoutHeaders(array $headers, array $names): array
+    {
+        foreach (array_keys($headers) as $key) {
+            foreach ($names as $name) {
+                if (strcasecmp($key, $name) === 0) {
+                    unset($headers[$key]);
+                }
+            }
+        }
+
+        return $headers;
     }
 
     private function decodeOrResponse(ResponseInterface $response, string $method, string $uri): mixed

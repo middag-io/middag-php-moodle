@@ -37,7 +37,9 @@ consumer's own user-navigation dropdown (the library ships no menu items; the
 consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
 `Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
-that honours Moodle's proxy settings and user agent; the security adapters `Security\Authentication`, `Security\Authorizer` and
+that sends Moodle's bot user agent and applies the outbound destination policy
+described below (Moodle's proxy, proxy type and proxy bypass; http and https
+only; Moodle's cURL blocked hosts and allowed ports on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
 `Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
@@ -200,6 +202,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
 | Outbound multipart encoding | Yes | This adapter |
+| Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
 
 **CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
@@ -272,6 +275,38 @@ filename, part header name or part header value, a part header name that is not
 an RFC 9110 token, and a name, filename or header value that is not a scalar
 are refused with `\InvalidArgumentException` before anything is sent; no stream
 given as `contents` is read or closed in that case (from `2.0.0-rc.9`).
+
+**Outbound destination policy.** `HttpClientAdapter` honours exactly these Moodle
+settings (from `2.0.0-rc.9`):
+
+- **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
+  (user and password URL-encoded). `$CFG->proxytype` `SOCKS5` selects a SOCKS5
+  proxy, any other value an HTTP proxy; a SOCKS5 proxy needs PHP's curl
+  extension, and without it the request fails as a connection error.
+- **Proxy bypass.** A URL for which Moodle's `is_proxybypass()` (driven by
+  `$CFG->proxybypass`) returns true is sent without the proxy. It is asked only
+  when a proxy host is set.
+- **Schemes.** Only `http` and `https` URLs with a host are sent, the first
+  request and every redirect hop alike.
+- **Blocked hosts and ports.** Every destination, the first request and every
+  redirect hop alike, goes through Moodle's `\core\files\curl_security_helper`
+  (`$CFG->curlsecurityblockedhosts` and `$CFG->curlsecurityallowedports`)
+  before it is sent. A request sent without a proxy is pinned to the address
+  the helper vetted when the helper reports one (`get_resolve_info()`), so a
+  second DNS answer cannot move it.
+- **Redirects.** The transport never follows redirects; the adapter follows up
+  to `HttpClientAdapter::MAX_REDIRECTS` (20) hops itself, checking each
+  `Location` as above. A 303, or a 301 or 302 answering a `POST`, becomes a
+  body-less `GET`; 307 and 308 keep the method and body. `Authorization` and
+  `Cookie` are dropped once a hop leaves the original scheme, host and port.
+  Past the limit the last 3xx response is returned.
+
+A refused destination is not sent: the call returns `null` and a debug trace
+names the reason, as for a connection failure. The security helper, the bypass
+check and the Symfony transport can be passed to the constructor (for tests or
+a custom policy); by default the adapter uses Moodle's own when they are loaded,
+and runs no destination check where `\core\files\curl_security_helper` does
+not exist.
 
 ## Enum evolution
 
