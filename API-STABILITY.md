@@ -276,7 +276,7 @@ an RFC 9110 token, and a name, filename or header value that is not a scalar
 are refused with `\InvalidArgumentException` before anything is sent; no stream
 given as `contents` is read or closed in that case (from `2.0.0-rc.9`).
 
-**Outbound destination policy.** `HttpClientAdapter` honours exactly these Moodle
+**Outbound destination policy.** `HttpClientAdapter` honours these Moodle
 settings (from `2.0.0-rc.9`):
 
 - **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
@@ -285,7 +285,12 @@ settings (from `2.0.0-rc.9`):
   extension, and without it the request fails as a connection error.
 - **Proxy bypass.** A URL for which Moodle's `is_proxybypass()` (driven by
   `$CFG->proxybypass`) returns true is sent without the proxy. It is asked only
-  when a proxy host is set.
+  when a proxy host is set, and it alone decides: a `no_proxy` / `NO_PROXY`
+  environment variable never skips the Moodle proxy.
+- **Proxy environment.** Without `$CFG->proxyhost` the transport keeps the
+  standard proxy environment variables (`http_proxy`, `https_proxy`,
+  `all_proxy`, `no_proxy`, and `HTTP_PROXY` on the CLI), as libcurl does for
+  Moodle's own curl class.
 - **Schemes.** Only `http` and `https` URLs with a host are sent, the first
   request and every redirect hop alike.
 - **Base URI.** A request URI is joined to the constructor's base URI unless it
@@ -297,15 +302,23 @@ settings (from `2.0.0-rc.9`):
 - **Blocked hosts and ports.** Every destination, the first request and every
   redirect hop alike, goes through Moodle's `\core\files\curl_security_helper`
   (`$CFG->curlsecurityblockedhosts` and `$CFG->curlsecurityallowedports`)
-  before it is sent. A request sent without a proxy is pinned to the address
+  before it is sent. Every request, proxied or not, is pinned to the address
   the helper vetted when the helper reports one (`get_resolve_info()`), so a
-  second DNS answer cannot move it.
+  second DNS answer cannot move it: a direct or SOCKS5 request is held to that
+  address, and an HTTP proxy, which resolves the name itself, ignores the pin.
+  The helper only checks a name's IPv4 addresses, so when it is enabled and
+  reports no address for a DNS name, a direct or SOCKS5 request is sent over
+  IPv4 only.
 - **Redirects.** The transport never follows redirects; the adapter follows up
   to `HttpClientAdapter::MAX_REDIRECTS` (20) hops itself, checking each
   `Location` as above. A 303, or a 301 or 302 answering a `POST`, becomes a
-  body-less `GET`; 307 and 308 keep the method and body. `Authorization` and
-  `Cookie` are dropped once a hop leaves the original scheme, host and port.
-  Past the limit the last 3xx response is returned.
+  body-less `GET`; 307 and 308 keep the method and body. Once a hop leaves the
+  original scheme, host and port, only `User-Agent` and `Accept` are kept;
+  every other header (`Authorization`, `Cookie` and anything set with
+  `setHeader()`) is dropped. A hop from `https` to `http`, and a hop that would
+  re-send a request body to another origin (a 307 or 308 answering a `POST`,
+  `PUT` or `PATCH`), are refused like a blocked destination. Past the limit the
+  last 3xx response is returned.
 
 A refused destination is not sent: the call returns `null` and a debug trace
 names the reason, as for a connection failure. The security helper, the bypass

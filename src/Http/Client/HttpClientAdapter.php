@@ -36,9 +36,11 @@ use Throwable;
  *
  * Outbound requests honour Moodle's network settings: the proxy from
  * $CFG->proxyhost/proxyport/proxytype (HTTP or SOCKS5)/proxyuser/proxypassword,
- * skipped for URLs matched by $CFG->proxybypass (is_proxybypass()); only http
- * and https URLs are sent; every destination, each redirect hop included, must
- * pass Moodle's cURL blocked hosts and allowed ports check
+ * skipped only for URLs matched by $CFG->proxybypass (is_proxybypass()), never
+ * for an environment no_proxy; without a Moodle proxy the standard proxy
+ * environment variables apply, as libcurl does for Moodle's own curl class.
+ * Only http and https URLs are sent; every destination, each redirect hop
+ * included, must pass Moodle's cURL blocked hosts and allowed ports check
  * (\core\files\curl_security_helper). A refused destination is traced and the
  * call returns null, as for a connection failure.
  *
@@ -50,11 +52,14 @@ use Throwable;
 final class HttpClientAdapter
 {
     /** Redirect hops followed before the last 3xx response is returned as is. */
-    public const MAX_REDIRECTS = 20;
+    public const int MAX_REDIRECTS = 20;
 
-    private const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+    private const array REDIRECT_STATUSES = [301, 302, 303, 307, 308];
 
-    private const ALLOWED_SCHEMES = ['http', 'https'];
+    private const array ALLOWED_SCHEMES = ['http', 'https'];
+
+    /** Headers kept when a redirect hop leaves the original origin; every other header is dropped. */
+    private const array CROSS_ORIGIN_HEADERS = ['User-Agent', 'Accept'];
 
     private Psr18Client $psrClient;
 
@@ -62,13 +67,16 @@ final class HttpClientAdapter
     private array $defaultHeaders;
 
     /** Moodle's blocked hosts/ports checker; null runs no destination check. */
-    private ?curl_security_helper_base $securityHelper = null;
+    private readonly ?curl_security_helper_base $securityHelper;
 
     /** Returns true for a URL that must skip the proxy (Moodle's proxybypass). */
-    private ?Closure $proxyBypass = null;
+    private readonly ?Closure $proxyBypass;
 
     /** Whether a Moodle proxy is configured ($CFG->proxyhost). */
     private bool $proxyConfigured = false;
+
+    /** Whether the Moodle proxy is an HTTP proxy, which resolves destination names itself. */
+    private bool $httpProxy = false;
 
     /**
      * @param string                         $baseUri        prefix for relative request URIs
@@ -97,13 +105,18 @@ final class HttpClientAdapter
             'max_redirects' => 0,
         ];
 
-        $proxy = self::moodleProxyUrl($CFG ?? null);
+        $proxy = $this->moodleProxyUrl($CFG ?? null);
         if ($proxy !== null) {
             $config['proxy'] = $proxy;
+            // Only is_proxybypass() decides which URLs skip the Moodle proxy:
+            // an empty no_proxy keeps the transport from falling back to the
+            // no_proxy / NO_PROXY environment variables.
+            $config['no_proxy'] = '';
             $this->proxyConfigured = true;
+            $this->httpProxy = str_starts_with($proxy, 'http://');
         }
 
-        if ($securityHelper === null && class_exists(curl_security_helper::class)) {
+        if (!$securityHelper instanceof curl_security_helper_base && class_exists(curl_security_helper::class)) {
             $securityHelper = new curl_security_helper();
         }
         $this->securityHelper = $securityHelper;
@@ -211,7 +224,7 @@ final class HttpClientAdapter
      */
     private function buildUri(string $uri, array $query = []): string
     {
-        $full = $this->baseUri !== '' && !self::isAbsolute($uri) ? rtrim($this->baseUri, '/') . '/' . ltrim($uri, '/') : $uri;
+        $full = $this->baseUri !== '' && !$this->isAbsolute($uri) ? rtrim($this->baseUri, '/') . '/' . ltrim($uri, '/') : $uri;
 
         if ($query !== []) {
             $separator = str_contains($full, '?') ? '&' : '?';
@@ -231,7 +244,7 @@ final class HttpClientAdapter
      * sending it to the base host as a path. Anything else, "httpbin/x"
      * included, is relative.
      */
-    private static function isAbsolute(string $uri): bool
+    private function isAbsolute(string $uri): bool
     {
         $parts = parse_url($uri);
         if (is_array($parts) && isset($parts['scheme'], $parts['host']) && $parts['host'] !== ''
@@ -349,24 +362,26 @@ final class HttpClientAdapter
      * included, must use http or https and pass Moodle's blocked hosts/ports
      * check, otherwise nothing is sent and null is returned. A 303, or a 301 or
      * 302 answering a POST, turns the next hop into a body-less GET; 307 and 308
-     * keep the method and body. Authorization and Cookie headers are dropped
-     * once a hop leaves the original scheme, host and port. After MAX_REDIRECTS
-     * hops the last 3xx response is returned as is.
+     * keep the method and body. Once a hop leaves the original scheme, host and
+     * port, only the User-Agent and Accept headers are kept. A hop from https to
+     * http, and a hop that would re-send a body to another origin, are refused
+     * (traced, null). After MAX_REDIRECTS hops the last 3xx response is returned
+     * as is.
      */
     private function request(string $method, string $uri, ?string $body, ?string $contentType): mixed
     {
         $headers = $this->defaultHeaders;
         if ($contentType !== null) {
-            $headers = self::withoutHeaders($headers, ['Content-Type']);
+            $headers = $this->withoutHeaders($headers, ['Content-Type']);
             $headers['Content-Type'] = $contentType;
         }
 
-        $origin = self::origin($uri);
+        $origin = $this->origin($uri);
         $hops = 0;
 
         while (true) {
             $client = $this->clientFor($method, $uri);
-            if ($client === null) {
+            if (!$client instanceof Psr18Client) {
                 return null;
             }
 
@@ -394,7 +409,7 @@ final class HttpClientAdapter
                 break;
             }
 
-            $next = self::resolveLocation($location, $uri);
+            $next = $this->resolveLocation($location, $uri);
             if ($next === null) {
                 Debug::trace(sprintf('HTTP Redirect refused %s %s: unusable Location header', $method, $uri));
 
@@ -406,11 +421,24 @@ final class HttpClientAdapter
             if ($status === 303 || (in_array($status, [301, 302], true) && $method === 'POST')) {
                 $method = $method === 'HEAD' ? 'HEAD' : 'GET';
                 $body = null;
-                $headers = self::withoutHeaders($headers, ['Content-Type']);
+                $headers = $this->withoutHeaders($headers, ['Content-Type']);
             }
 
-            if (self::origin($next) !== $origin) {
-                $headers = self::withoutHeaders($headers, ['Authorization', 'Cookie']);
+            if (strtolower((string) parse_url($uri, PHP_URL_SCHEME)) === 'https'
+                && strtolower((string) parse_url($next, PHP_URL_SCHEME)) === 'http') {
+                Debug::trace(sprintf('HTTP Redirect refused %s %s: https to http downgrade to %s', $method, $uri, $next));
+
+                return null;
+            }
+
+            if ($this->origin($next) !== $origin) {
+                if ($body !== null) {
+                    Debug::trace(sprintf('HTTP Redirect refused %s %s: a request body would be re-sent to another origin (%s)', $method, $uri, $next));
+
+                    return null;
+                }
+
+                $headers = $this->onlyHeaders($headers, self::CROSS_ORIGIN_HEADERS);
             }
 
             $uri = $next;
@@ -426,8 +454,12 @@ final class HttpClientAdapter
     /**
      * Returns the client to send one hop with, or null (traced) when the
      * destination is refused. A URL matched by the proxy bypass is sent without
-     * the proxy; a direct request is pinned to the address the security helper
-     * vetted, when the helper reports one, so a second DNS answer cannot move it.
+     * the proxy. Every hop is pinned to the address the security helper vetted,
+     * when the helper reports one, so a second DNS answer cannot move it (an
+     * HTTP proxy resolves the name itself and ignores the pin; a direct or
+     * SOCKS5 hop resolves locally and is held to it). Without a pin, a direct
+     * or SOCKS5 hop to a DNS name is held to IPv4, because Moodle's check only
+     * vets the name's IPv4 (A) addresses.
      */
     private function clientFor(string $method, string $uri): ?Psr18Client
     {
@@ -440,38 +472,62 @@ final class HttpClientAdapter
             return null;
         }
 
-        if ($this->securityHelper !== null && $this->securityHelper->url_is_blocked($uri)) {
-            Debug::trace(sprintf('HTTP Destination refused %s %s: blocked by Moodle\'s cURL blocked hosts or allowed ports', $method, $uri));
+        if ($this->securityHelper instanceof curl_security_helper_base && $this->securityHelper->url_is_blocked($uri)) {
+            Debug::trace(sprintf("HTTP Destination refused %s %s: blocked by Moodle's cURL blocked hosts or allowed ports", $method, $uri));
 
             return null;
         }
 
         $options = [];
-        $direct = !$this->proxyConfigured;
+        $viaHttpProxy = $this->httpProxy;
 
-        if ($this->proxyConfigured && $this->proxyBypass !== null && ($this->proxyBypass)($uri)) {
+        if ($this->proxyConfigured && $this->proxyBypass instanceof Closure && ($this->proxyBypass)($uri)) {
             $options['no_proxy'] = '*';
-            $direct = true;
+            $viaHttpProxy = false;
         }
 
-        if ($direct) {
-            $ip = $this->vettedAddress($host);
-            if ($ip !== null) {
-                $options['resolve'] = [$host => $ip];
-            }
+        $ip = $this->vettedAddress($host);
+        if ($ip !== null) {
+            $options['resolve'] = [$host => $ip];
+        } elseif (!$viaHttpProxy && $this->checksIpv4Only($host) && defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
+            $options['extra'] = ['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]];
         }
 
         return $options === [] ? $this->psrClient : $this->psrClient->withOptions($options);
     }
 
     /**
+     * Whether $host is a DNS name that an enabled security helper vetted, so
+     * only its IPv4 addresses were checked (the helper resolves with
+     * gethostbynamel()).
+     */
+    private function checksIpv4Only(string $host): bool
+    {
+        if (!$this->securityHelper instanceof curl_security_helper_base || filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+            return false;
+        }
+
+        if (method_exists($this->securityHelper, 'is_enabled')) {
+            try {
+                return (bool) $this->securityHelper->is_enabled();
+            } catch (Throwable) {
+                return true;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * The first address Moodle's security helper allowed for $host on its last
-     * check (curl_security_helper::get_resolve_info(), "host:port:ip" entries),
-     * or null when the helper does not report one.
+     * check (curl_security_helper::get_resolve_info(), one "host:port:ip" entry
+     * per vetted address), or null when the helper does not report one. An
+     * entry holding a CURLOPT_RESOLVE address list ("host:port:ip1,ip2") is
+     * also read, defensively, as its first address.
      */
     private function vettedAddress(string $host): ?string
     {
-        if ($this->securityHelper === null || !method_exists($this->securityHelper, 'get_resolve_info')) {
+        if (!$this->securityHelper instanceof curl_security_helper_base || !method_exists($this->securityHelper, 'get_resolve_info')) {
             return null;
         }
 
@@ -502,7 +558,7 @@ final class HttpClientAdapter
      * proxytype (HTTP or SOCKS5) and proxyuser/proxypassword, or null when no
      * proxy host is set.
      */
-    private static function moodleProxyUrl(?object $cfg): ?string
+    private function moodleProxyUrl(?object $cfg): ?string
     {
         if ($cfg === null || empty($cfg->proxyhost)) {
             return null;
@@ -526,7 +582,7 @@ final class HttpClientAdapter
      * Resolves a Location header against the URL that returned it (RFC 3986
      * section 5.2), or returns null when it cannot be resolved.
      */
-    private static function resolveLocation(string $location, string $base): ?string
+    private function resolveLocation(string $location, string $base): ?string
     {
         if (strpbrk($location, "\r\n\0") !== false) {
             return null;
@@ -580,10 +636,10 @@ final class HttpClientAdapter
             $path = $dir . $path;
         }
 
-        return $prefix . self::removeDotSegments($path) . $query;
+        return $prefix . $this->removeDotSegments($path) . $query;
     }
 
-    private static function removeDotSegments(string $path): string
+    private function removeDotSegments(string $path): string
     {
         $output = [];
         $segments = explode('/', $path);
@@ -612,7 +668,7 @@ final class HttpClientAdapter
     /**
      * Scheme, host and effective port of a URL, lower-cased.
      */
-    private static function origin(string $uri): string
+    private function origin(string $uri): string
     {
         $parts = parse_url($uri) ?: [];
         $scheme = strtolower($parts['scheme'] ?? '');
@@ -627,13 +683,36 @@ final class HttpClientAdapter
      *
      * @return array<string, string>
      */
-    private static function withoutHeaders(array $headers, array $names): array
+    private function withoutHeaders(array $headers, array $names): array
     {
         foreach (array_keys($headers) as $key) {
             foreach ($names as $name) {
                 if (strcasecmp($key, $name) === 0) {
                     unset($headers[$key]);
                 }
+            }
+        }
+
+        return $headers;
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param list<string>          $names
+     *
+     * @return array<string, string>
+     */
+    private function onlyHeaders(array $headers, array $names): array
+    {
+        foreach (array_keys($headers) as $key) {
+            $kept = false;
+            foreach ($names as $name) {
+                if (strcasecmp($key, $name) === 0) {
+                    $kept = true;
+                }
+            }
+            if (!$kept) {
+                unset($headers[$key]);
             }
         }
 

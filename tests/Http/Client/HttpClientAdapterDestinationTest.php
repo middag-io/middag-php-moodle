@@ -39,6 +39,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 #[CoversClass(HttpClientAdapter::class)]
 final class HttpClientAdapterDestinationTest extends TestCase
 {
+    private const array PROXY_ENV = ['no_proxy', 'NO_PROXY', 'http_proxy', 'https_proxy', 'HTTPS_PROXY', 'all_proxy', 'ALL_PROXY'];
+
     /** @var list<array{method: string, url: string, headers: array<int, string>, body: string, options: array<string, mixed>}> */
     private array $captured = [];
 
@@ -47,6 +49,9 @@ final class HttpClientAdapterDestinationTest extends TestCase
 
     private mixed $prevCfg = null;
 
+    /** @var array<string, mixed> */
+    private array $prevServer = [];
+
     protected function setUp(): void
     {
         $this->captured = [];
@@ -54,6 +59,13 @@ final class HttpClientAdapterDestinationTest extends TestCase
         $this->prevCfg = $GLOBALS['CFG'] ?? null;
         $GLOBALS['CFG'] = new stdClass();
         unset($GLOBALS['__middag_test_mtrace']);
+        $this->prevServer = [];
+        foreach (self::PROXY_ENV as $name) {
+            if (array_key_exists($name, $_SERVER)) {
+                $this->prevServer[$name] = $_SERVER[$name];
+            }
+            unset($_SERVER[$name]);
+        }
         Debug::setRuntime(new NullLogger(), static fn (): int => DebugMode::Full->value);
     }
 
@@ -68,6 +80,13 @@ final class HttpClientAdapterDestinationTest extends TestCase
         }
 
         unset($GLOBALS['__middag_test_mtrace']);
+
+        foreach (self::PROXY_ENV as $name) {
+            unset($_SERVER[$name]);
+        }
+        foreach ($this->prevServer as $name => $value) {
+            $_SERVER[$name] = $value;
+        }
     }
 
     // ---- Proxy -------------------------------------------------------------
@@ -129,6 +148,35 @@ final class HttpClientAdapterDestinationTest extends TestCase
         self::assertSame('http://proxy.internal.test', $this->lastRequest()['options']['proxy']);
 
         self::assertSame(['https://intranet.test/a', 'https://api.test/b'], $asked);
+    }
+
+    #[Test]
+    public function testEnvironmentNoProxyCannotSkipTheMoodleProxy(): void
+    {
+        $GLOBALS['CFG']->proxyhost = 'proxy.internal.test';
+        $_SERVER['no_proxy'] = 'api.test';
+        $_SERVER['NO_PROXY'] = '*';
+
+        $this->adapter(proxyBypass: static fn (): bool => false)->get('https://api.test/ping');
+
+        $options = $this->lastRequest()['options'];
+        self::assertSame('http://proxy.internal.test', $options['proxy']);
+        self::assertSame('', $options['no_proxy']);
+    }
+
+    #[Test]
+    public function testWithoutAMoodleProxyTheEnvironmentProxySettingsAreLeftToTheTransport(): void
+    {
+        $_SERVER['https_proxy'] = 'http://env-proxy.test:3128';
+        $_SERVER['no_proxy'] = 'intranet.test';
+        $helper = $this->helper([], [], ['api.test:443:203.0.113.5']);
+
+        $this->adapter($helper)->get('https://api.test/ping');
+
+        $options = $this->lastRequest()['options'];
+        self::assertNull($options['proxy'] ?? null);
+        self::assertNull($options['no_proxy'] ?? null);
+        self::assertSame(['api.test' => '203.0.113.5'], $options['resolve']);
     }
 
     #[Test]
@@ -269,6 +317,19 @@ final class HttpClientAdapterDestinationTest extends TestCase
     #[Test]
     public function testDirectRequestIsPinnedToTheAddressTheHelperVetted(): void
     {
+        // Moodle's get_resolve_info() shape: one "host:port:ip" entry per vetted address.
+        $helper = $this->helper([], [], ['other.test:443:198.51.100.1', 'api.test:443:203.0.113.5', 'api.test:443:203.0.113.6']);
+
+        $this->adapter($helper)->get('https://api.test/ok');
+
+        self::assertSame(['api.test' => '203.0.113.5'], $this->lastRequest()['options']['resolve']);
+        self::assertSame([], $this->lastRequest()['options']['extra']['curl'] ?? []);
+    }
+
+    #[Test]
+    public function testDefensiveAddressListEntryIsPinnedToItsFirstAddress(): void
+    {
+        // Not a shape Moodle returns; read defensively as CURLOPT_RESOLVE allows it.
         $helper = $this->helper([], [], ['api.test:443:203.0.113.5,203.0.113.6']);
 
         $this->adapter($helper)->get('https://api.test/ok');
@@ -277,14 +338,89 @@ final class HttpClientAdapterDestinationTest extends TestCase
     }
 
     #[Test]
-    public function testProxiedRequestIsNotPinned(): void
+    public function testSocks5ProxiedRequestIsPinned(): void
     {
         $GLOBALS['CFG']->proxyhost = 'proxy.internal.test';
+        $GLOBALS['CFG']->proxyport = 1080;
+        $GLOBALS['CFG']->proxytype = 'SOCKS5';
         $helper = $this->helper([], [], ['api.test:443:203.0.113.5']);
 
         $this->adapter($helper)->get('https://api.test/ok');
 
-        self::assertEmpty($this->lastRequest()['options']['resolve'] ?? []);
+        $options = $this->lastRequest()['options'];
+        self::assertSame('socks5://proxy.internal.test:1080', $options['proxy']);
+        self::assertSame(['api.test' => '203.0.113.5'], $options['resolve']);
+    }
+
+    #[Test]
+    public function testHttpProxiedRequestIsPinnedAndStillGoesThroughTheProxy(): void
+    {
+        $GLOBALS['CFG']->proxyhost = 'proxy.internal.test';
+        $GLOBALS['CFG']->proxyport = 3128;
+        $helper = $this->helper([], [], ['api.test:443:203.0.113.5']);
+
+        $response = $this->adapter($helper)->get('https://api.test/ok');
+
+        self::assertInstanceOf(ResponseInterface::class, $response);
+        $options = $this->lastRequest()['options'];
+        self::assertSame('http://proxy.internal.test:3128', $options['proxy']);
+        self::assertSame(['api.test' => '203.0.113.5'], $options['resolve']);
+    }
+
+    // ---- IPv4-only check ---------------------------------------------------
+
+    #[Test]
+    public function testUnpinnedDirectRequestToADnsNameIsHeldToIpv4(): void
+    {
+        $this->adapter($this->helper())->get('https://api.test/ok');
+
+        $options = $this->lastRequest()['options'];
+        self::assertEmpty($options['resolve'] ?? []);
+        self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $options['extra']['curl'] ?? null);
+    }
+
+    #[Test]
+    public function testUnpinnedSocks5RequestIsHeldToIpv4(): void
+    {
+        $GLOBALS['CFG']->proxyhost = 'proxy.internal.test';
+        $GLOBALS['CFG']->proxytype = 'SOCKS5';
+
+        $this->adapter($this->helper())->get('https://api.test/ok');
+
+        self::assertSame([CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4], $this->lastRequest()['options']['extra']['curl'] ?? null);
+    }
+
+    /**
+     * @param array<string, mixed> $cfg
+     */
+    #[Test]
+    #[DataProvider('notHeldToIpv4')]
+    public function testIpv4IsNotForcedWhenTheCheckDoesNotApply(string $url, array $cfg, bool $enabled, bool $withHelper): void
+    {
+        foreach ($cfg as $key => $value) {
+            $GLOBALS['CFG']->{$key} = $value;
+        }
+        $helper = $withHelper ? new FakeCurlSecurityHelper([], [], [], $enabled) : null;
+
+        $this->adapter($helper)->get($url);
+
+        self::assertSame([], $this->lastRequest()['options']['extra']['curl'] ?? []);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, bool, bool}>
+     */
+    public static function notHeldToIpv4(): iterable
+    {
+        yield 'no helper' => ['https://api.test/ok', [], true, false];
+
+        yield 'helper disabled' => ['https://api.test/ok', [], false, true];
+
+        yield 'ipv4 literal' => ['https://203.0.113.5/ok', [], true, true];
+
+        yield 'ipv6 literal' => ['https://[2001:db8::1]/ok', [], true, true];
+
+        yield 'http proxy resolves the name' => ['https://api.test/ok', ['proxyhost' => 'proxy.internal.test'], true, true];
     }
 
     // ---- Redirects ---------------------------------------------------------
@@ -305,11 +441,11 @@ final class HttpClientAdapterDestinationTest extends TestCase
             $this->redirect(302, 'http://127.0.0.1:8080/admin'),
         ];
 
-        $result = $this->adapter($helper)->get('https://api.test/start');
+        $result = $this->adapter($helper)->get('http://api.test/start');
 
         self::assertNull($result);
         self::assertCount(1, $this->captured);
-        self::assertSame(['https://api.test/start', 'http://127.0.0.1:8080/admin'], $helper->checked);
+        self::assertSame(['http://api.test/start', 'http://127.0.0.1:8080/admin'], $helper->checked);
         self::assertTrue($this->mtraceContains('HTTP Destination refused GET http://127.0.0.1:8080/admin'));
     }
 
@@ -375,6 +511,66 @@ final class HttpClientAdapterDestinationTest extends TestCase
     }
 
     #[Test]
+    public function testCrossOriginRedirectKeepsOnlyUserAgentAndAccept(): void
+    {
+        $this->queue = [
+            $this->redirect(302, '/same'),
+            $this->redirect(302, 'https://other.test/x'),
+            new MockResponse('', ['http_code' => 200]),
+        ];
+
+        $adapter = $this->adapter();
+        $adapter->setHeader('X-Api-Key', 'KEY');
+        $adapter->setHeader('Proxy-Authorization', 'Basic abc');
+        $adapter->setHeader('Cookie', 'sid=1');
+        $adapter->get('https://api.test/start');
+
+        self::assertTrue($this->headerSent(1, 'X-Api-Key: KEY'));
+        self::assertFalse($this->headerSent(2, 'X-Api-Key:'));
+        self::assertFalse($this->headerSent(2, 'Proxy-Authorization:'));
+        self::assertFalse($this->headerSent(2, 'Cookie:'));
+        self::assertTrue($this->headerSent(2, 'User-Agent: MoodleBot'));
+        self::assertTrue($this->headerSent(2, 'Accept: application/json'));
+    }
+
+    #[Test]
+    public function testCrossOriginTemporaryRedirectWithABodyIsRefused(): void
+    {
+        $this->queue = [$this->redirect(307, 'https://other.test/collect')];
+
+        $result = $this->adapter()->post('https://api.test/submit', ['secret' => 's']);
+
+        self::assertNull($result);
+        self::assertCount(1, $this->captured);
+        self::assertTrue($this->mtraceContains('HTTP Redirect refused POST https://api.test/submit: a request body would be re-sent'));
+    }
+
+    #[Test]
+    public function testCrossOriginSeeOtherAfterPostIsFollowedWithoutTheBody(): void
+    {
+        $this->queue = [
+            $this->redirect(303, 'https://other.test/result'),
+            new MockResponse('', ['http_code' => 200]),
+        ];
+
+        $this->adapter()->post('https://api.test/submit', ['a' => 1]);
+
+        self::assertCount(2, $this->captured);
+        self::assertSame('GET', $this->captured[1]['method']);
+        self::assertSame('', $this->captured[1]['body']);
+    }
+
+    #[Test]
+    public function testHttpsToHttpRedirectIsRefused(): void
+    {
+        $this->queue = [$this->redirect(302, 'http://api.test/plain')];
+
+        self::assertNull($this->adapter()->get('https://api.test/start'));
+        self::assertCount(1, $this->captured);
+        self::assertTrue($this->mtraceContains('https to http downgrade'));
+    }
+
+    #[Test]
     public function testCrossOriginRedirectDropsAuthorization(): void
     {
         $this->queue = [
@@ -423,7 +619,7 @@ final class HttpClientAdapterDestinationTest extends TestCase
     {
         $resolve = new ReflectionMethod(HttpClientAdapter::class, 'resolveLocation');
 
-        self::assertSame($expected, $resolve->invoke(null, $location, $base));
+        self::assertSame($expected, $resolve->invoke($this->adapter(), $location, $base));
     }
 
     /**
@@ -547,7 +743,13 @@ final class FakeCurlSecurityHelper extends curl_security_helper_base
         private readonly array $blockedHosts,
         private readonly array $blockedPorts,
         private readonly array $resolveInfo,
+        private readonly bool $enabled = true,
     ) {}
+
+    public function is_enabled(): bool
+    {
+        return $this->enabled;
+    }
 
     public function url_is_blocked($url): bool
     {
