@@ -887,19 +887,19 @@ abstract class AbstractController implements MoodleControllerInterface
     /**
      * Render a widget using a Moodle renderer.
      *
-     * @param string $vueComponent
-     * @param array  $props
-     * @param string $component    The component to use with the renderer
+     * @param string      $widget    name of the front-end widget the plugin's launcher AMD module mounts
+     * @param array       $props     props passed to the widget
+     * @param null|string $component The component to use with the renderer
      *
      * @return Response
      *
      * @throws moodle_exception
      */
-    protected function renderFromWidget(string $vueComponent, array $props = [], ?string $component = null): Response
+    protected function renderFromWidget(string $widget, array $props = [], ?string $component = null): Response
     {
         $component ??= ComponentContext::name();
 
-        return $this->render(new Widget($vueComponent, $props, $component), $component);
+        return $this->render(new Widget($widget, $props, $component), $component);
     }
 
     /**

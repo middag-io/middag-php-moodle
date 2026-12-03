@@ -74,7 +74,7 @@ final class WidgetCoverageTest extends TestCase
         $widget = new Widget('MyComponent', ['a' => 1]);
 
         $this->assertSame(ComponentContext::name(), $widget->component);
-        $this->assertSame('MyComponent', $widget->vuecomponent);
+        $this->assertSame('MyComponent', $widget->widget);
         $this->assertSame(['a' => 1], $widget->params);
     }
 
@@ -91,7 +91,7 @@ final class WidgetCoverageTest extends TestCase
     {
         $widget = new Widget('MyComponent');
 
-        $this->assertStringStartsWith('middag-module-', $widget->module_id);
+        $this->assertStringStartsWith('middag-module-', $widget->moduleId);
     }
 
     #[Test]
@@ -101,9 +101,9 @@ final class WidgetCoverageTest extends TestCase
 
         $data = $widget->export_for_template(null);
 
-        $this->assertSame([['module_id' => $widget->module_id]], $data['modules']);
+        $this->assertSame([['module_id' => $widget->moduleId]], $data['modules']);
         $this->assertSame(
-            ['local_example/launcher', 'init', ['MyComponent', $widget->module_id, ['prop' => 'v']]],
+            ['local_example/launcher', 'init', ['MyComponent', $widget->moduleId, ['prop' => 'v']]],
             $this->page->amdCalls[0]
         );
     }
