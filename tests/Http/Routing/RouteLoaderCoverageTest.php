@@ -129,8 +129,8 @@ final class RouteLoaderCoverageTest extends TestCase
         $route = $collection->get('lyp_dashboard');
         self::assertInstanceOf(Route::class, $route);
         self::assertSame('/local/yourplugin/index.php', $route->getDefault('_plugin_base'));
-        // No methods on the attribute → the ['GET', 'POST'] fallback is applied.
-        self::assertSame(['GET', 'POST'], $route->getMethods());
+        // No methods on the attribute → the route answers GET only.
+        self::assertSame(['GET'], $route->getMethods());
     }
 
     #[Test]

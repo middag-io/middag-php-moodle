@@ -209,10 +209,11 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
 | Route methods | Yes | This adapter |
 
-**Route methods.** A `#[Route]` that declares no `methods` answers `GET` and
-`POST` in this adapter. This differs from the framework's route loader, which
-leaves such a route open to every method. Declare `methods` on a route that
-must answer only `GET`, or that needs another method.
+**Route methods.** A `#[Route]` that declares no `methods` answers `GET` (and
+`HEAD`, which the matcher allows with `GET`) in this adapter; any other method
+is refused with `405`. This is stricter than the framework's route loader,
+which leaves such a route open to every method. Declare `methods` on a route
+that takes a `POST` or another method.
 
 **CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.

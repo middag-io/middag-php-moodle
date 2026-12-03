@@ -57,7 +57,7 @@ if (!class_exists('local_example\RouteLoaderHomeController', false)) {
 }
 
 // External plugin, plain (web/Inertia) controller — resolvePluginBase() → index.php.
-// No methods on the attribute, so RouteLoader falls back to the ["GET","POST"] default.
+// No methods on the attribute, so RouteLoader falls back to the ["GET"] default.
 if (!class_exists('local_yourplugin\RouteLoaderWebController', false)) {
     eval('namespace local_yourplugin; class RouteLoaderWebController {
         #[\Symfony\Component\Routing\Attribute\Route(path: "/dashboard", name: "lyp_dashboard")]
