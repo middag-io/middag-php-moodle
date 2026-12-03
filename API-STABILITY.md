@@ -199,6 +199,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
+| Outbound multipart encoding | Yes | This adapter |
 
 **CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
@@ -262,6 +263,15 @@ consumer lists in `acceptedTokenServices()`. The list is empty by default, so
 no token is accepted until the consumer declares its services (deny by default).
 A request authenticated by a token is exempt from the CSRF check; a request on a
 Moodle session is not.
+
+**Outbound multipart encoding.** `HttpClientAdapter::postMultipart()` builds the
+body as RFC 7578 `multipart/form-data`. The part `name` and `filename` are
+written as quoted-strings, with a backslash or a double quote escaped by a
+backslash (`a"b` is sent as `filename="a\"b"`). A CR, LF or NUL in a part name,
+filename, part header name or part header value, a part header name that is not
+an RFC 9110 token, and a name, filename or header value that is not a scalar
+are refused with `\InvalidArgumentException` before anything is sent; no stream
+given as `contents` is read or closed in that case (from `2.0.0-rc.9`).
 
 ## Enum evolution
 

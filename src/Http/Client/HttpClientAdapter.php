@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Client;
 
 use core_useragent;
+use InvalidArgumentException;
 use JsonException;
 use Middag\Moodle\Shared\Util\Debug;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -123,6 +124,18 @@ final class HttpClientAdapter
         return $this->request('POST', $this->buildUri($uri), $body, $contentType);
     }
 
+    /**
+     * Sends a multipart/form-data POST. Each entry of $data is an array with
+     * `name` and `contents`, plus optional `filename` and `headers`; other
+     * entries are skipped.
+     *
+     * @param array<int|string, mixed> $data
+     *
+     * @throws InvalidArgumentException when a part name, filename or part header
+     *                                  holds CR, LF or NUL, or a part header name
+     *                                  is not a token; nothing is sent and no
+     *                                  stream in $data is read or closed
+     */
     public function postMultipart(string $uri, array $data = []): mixed
     {
         $boundary = '----MIDDAG' . bin2hex(random_bytes(8));
@@ -162,11 +175,23 @@ final class HttpClientAdapter
     }
 
     /**
+     * Builds a multipart/form-data body (RFC 7578).
+     *
+     * The part name and filename are written as quoted-strings: a backslash or
+     * a double quote in them is escaped with a backslash. A CR, LF or NUL in a
+     * name, filename, part header name or part header value is refused, so a
+     * caller-supplied value cannot end the header line and inject a header or
+     * a part. A part header name must also be an RFC 9110 token.
+     *
      * @param array<string, mixed> $data
+     *
+     * @throws InvalidArgumentException when a name, filename or part header is unsafe
      */
     private function buildMultipart(array $data, string $boundary): string
     {
-        $body = '';
+        // First pass: validate and render every part header, so a refused
+        // value throws before any caller stream is read or closed.
+        $parts = [];
         foreach ($data as $field) {
             if (!is_array($field)) {
                 continue;
@@ -174,32 +199,80 @@ final class HttpClientAdapter
             if (!isset($field['name'], $field['contents'])) {
                 continue;
             }
-            $body .= "--{$boundary}\r\n";
-            $body .= 'Content-Disposition: form-data; name="' . $field['name'] . '"';
+
+            $headerLines = 'Content-Disposition: form-data; name="' . $this->multipartParameter($field['name'], 'name') . '"';
 
             if (isset($field['filename'])) {
-                $body .= '; filename="' . $field['filename'] . '"';
+                $headerLines .= '; filename="' . $this->multipartParameter($field['filename'], 'filename') . '"';
             }
 
-            $body .= "\r\n";
+            $headerLines .= "\r\n";
 
             if (isset($field['headers']) && is_array($field['headers'])) {
                 foreach ($field['headers'] as $h => $v) {
-                    $body .= "{$h}: {$v}\r\n";
+                    $headerLines .= $this->multipartHeader($h, $v);
                 }
             }
 
-            $contents = $field['contents'];
+            $parts[] = [$headerLines, $field['contents']];
+        }
+
+        $body = '';
+        foreach ($parts as [$headerLines, $contents]) {
             if (is_resource($contents)) {
                 $stream = $contents;
                 $contents = stream_get_contents($stream);
                 fclose($stream);
             }
 
-            $body .= "\r\n" . $contents . "\r\n";
+            $body .= "--{$boundary}\r\n" . $headerLines . "\r\n" . $contents . "\r\n";
         }
 
         return $body . "--{$boundary}--\r\n";
+    }
+
+    /**
+     * Returns a Content-Disposition parameter value ready to sit between double
+     * quotes: refuses CR, LF and NUL, escapes backslash and double quote.
+     */
+    private function multipartParameter(mixed $value, string $label): string
+    {
+        if (!is_scalar($value)) {
+            throw new InvalidArgumentException(sprintf('Multipart part %s must be a scalar value.', $label));
+        }
+
+        $value = (string) $value;
+        $this->assertNoLineBreak($value, sprintf('Multipart part %s', $label));
+
+        return addcslashes($value, '"\\');
+    }
+
+    /**
+     * Returns one part header line. The name must be an RFC 9110 token and the
+     * value must not hold CR, LF or NUL.
+     */
+    private function multipartHeader(int|string $name, mixed $value): string
+    {
+        $name = (string) $name;
+        if (preg_match('/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+$/D', $name) !== 1) {
+            throw new InvalidArgumentException('Multipart part header name must be an RFC 9110 token.');
+        }
+
+        if (!is_scalar($value)) {
+            throw new InvalidArgumentException(sprintf('Multipart part header "%s" value must be a scalar value.', $name));
+        }
+
+        $value = (string) $value;
+        $this->assertNoLineBreak($value, sprintf('Multipart part header "%s" value', $name));
+
+        return "{$name}: {$value}\r\n";
+    }
+
+    private function assertNoLineBreak(string $value, string $label): void
+    {
+        if (strpbrk($value, "\r\n\0") !== false) {
+            throw new InvalidArgumentException($label . ' must not contain CR, LF or NUL.');
+        }
     }
 
     private function request(string $method, string $uri, ?string $body, ?string $contentType): mixed
