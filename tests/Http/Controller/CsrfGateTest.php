@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http\Controller;
 
 use Middag\Framework\Exception\MiddagAuthorizationException;
+use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
@@ -209,6 +210,49 @@ final class CsrfGateTest extends TestCase
 
         $this->expectException(MiddagAuthorizationException::class);
         $controller->preHandle();
+    }
+
+    #[Test]
+    public function tokenAuthenticationOfOneRequestDoesNotExemptTheNextRequest(): void
+    {
+        $controller = $this->apiController($this->request('POST'));
+        $controller->markAuthenticatedByToken();
+        $controller->preHandle();
+
+        // The same instance, now bound to a session request without a token.
+        $controller->setRequest($this->request('POST'));
+
+        $this->expectException(MiddagAuthorizationException::class);
+        $controller->preHandle();
+    }
+
+    #[Test]
+    public function controllerWithoutABoundRequestChecksTheRequestPhpAnswers(): void
+    {
+        // No setRequest() and no setContainer(): the gate reads the request
+        // from the globals instead of skipping CSRF for want of a request, and
+        // with no authentication service it fails closed.
+        $controller = new class extends AbstractController {
+            public function handle(): void
+            {
+                $this->handled = true;
+            }
+        };
+        $previous = $_SERVER['REQUEST_METHOD'] ?? null;
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+
+        try {
+            $controller->preHandle();
+            self::fail('A POST checked without a bound request passed the gate.');
+        } catch (MoodleConfigurationException) {
+            self::assertTrue(true);
+        } finally {
+            if ($previous === null) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $previous;
+            }
+        }
     }
 
     // =========================================================================

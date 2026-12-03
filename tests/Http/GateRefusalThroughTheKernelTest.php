@@ -27,11 +27,14 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
+use ReflectionMethod;
 use stdClass;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
@@ -182,6 +185,85 @@ final class GateRefusalThroughTheKernelTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
     }
 
+    #[Test]
+    public function aControllerSharedByTheContainerIsCheckedAgainForTheNextRequest(): void
+    {
+        // One kernel, one container, one controller instance: the first caller
+        // holds the capability, the next one does not.
+        $capability = new SwitchableCapabilityChecker();
+        $capability->granted = true;
+
+        $container = new ContainerBuilder();
+        $container->set(AuthenticationInterface::class, new Authentication());
+        $container->set(CapabilityInterface::class, $capability);
+        $container->set(SharedCapabilityController::class, new SharedCapabilityController());
+
+        $routes = new RouteCollection();
+        $routes->add('shared', new Route('/shared', ['_controller' => [SharedCapabilityController::class, 'show']]));
+
+        $psr17 = new Psr17Factory();
+        $kernel = new MoodleHttpKernel(
+            $container,
+            $routes,
+            new RequestContext(),
+            new HttpFoundationFactory(),
+            new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
+            exceptionRenderer: new MoodleExceptionRenderer(new DefaultExceptionRenderer()),
+        );
+        $request = static fn (): ServerRequestInterface => $psr17->createServerRequest('GET', 'https://moodle.test/shared', ['REQUEST_METHOD' => 'GET'])
+            ->withHeader('Accept', 'application/json');
+
+        $first = (new HttpFoundationFactory())->createResponse($kernel->handle($request()));
+        self::assertSame(200, $first->getStatusCode());
+
+        $capability->granted = false;
+        $second = (new HttpFoundationFactory())->createResponse($kernel->handle($request()));
+
+        self::assertSame(403, $second->getStatusCode());
+        self::assertSame('forbidden', $this->errorCode($second));
+        self::assertSame(2, $capability->checks);
+    }
+
+    #[Test]
+    public function oneRequestObjectDispatchedTwiceIsCheckedAgain(): void
+    {
+        // A kernel subclass that forwards the same Request object through
+        // handleSymfony() again still runs the route's checks the second time.
+        $capability = new SwitchableCapabilityChecker();
+        $capability->granted = true;
+
+        $container = new ContainerBuilder();
+        $container->set(AuthenticationInterface::class, new Authentication());
+        $container->set(CapabilityInterface::class, $capability);
+        $container->set(SharedCapabilityController::class, new SharedCapabilityController());
+
+        $routes = new RouteCollection();
+        $routes->add('shared', new Route('/shared', ['_controller' => [SharedCapabilityController::class, 'show']]));
+
+        $psr17 = new Psr17Factory();
+        $kernel = new MoodleHttpKernel(
+            $container,
+            $routes,
+            new RequestContext(),
+            new HttpFoundationFactory(),
+            new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
+            exceptionRenderer: new MoodleExceptionRenderer(new DefaultExceptionRenderer()),
+        );
+        $request = Request::create('https://moodle.test/shared', 'GET', server: ['HTTP_ACCEPT' => 'application/json']);
+        $handleSymfony = new ReflectionMethod($kernel, 'handleSymfony');
+
+        $first = $handleSymfony->invoke($kernel, $request);
+        self::assertInstanceOf(Response::class, $first);
+        self::assertSame(200, $first->getStatusCode());
+
+        $capability->granted = false;
+        $second = $handleSymfony->invoke($kernel, $request);
+
+        self::assertInstanceOf(Response::class, $second);
+        self::assertSame(403, $second->getStatusCode());
+        self::assertSame(2, $capability->checks);
+    }
+
     private function errorCode(Response $response): ?string
     {
         $data = json_decode((string) $response->getContent(), true);
@@ -298,5 +380,43 @@ final class DenyingCapabilityChecker implements CapabilityInterface
     public function authorize(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): void
     {
         throw new MiddagAuthorizationException('Missing capability: ' . $capability);
+    }
+}
+
+/**
+ * @internal
+ */
+final class SharedCapabilityController extends AbstractController
+{
+    #[Auth(capabilities: ['moodle/site:config'])]
+    public function show(): JsonResponse
+    {
+        return new JsonResponse(['ok' => true]);
+    }
+}
+
+/**
+ * Grants or refuses every capability, as the test sets it.
+ *
+ * @internal
+ */
+final class SwitchableCapabilityChecker implements CapabilityInterface
+{
+    public bool $granted = false;
+
+    public int $checks = 0;
+
+    public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
+    {
+        return $this->granted;
+    }
+
+    public function authorize(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): void
+    {
+        ++$this->checks;
+
+        if (!$this->granted) {
+            throw new MiddagAuthorizationException('Missing capability: ' . $capability);
+        }
     }
 }

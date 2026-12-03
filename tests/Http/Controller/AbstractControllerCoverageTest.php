@@ -185,6 +185,41 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testHandleRunsAgainForANewRequest(): void
+    {
+        $controller = $this->readyRenderController();
+        $controller->handle();
+
+        // A shared controller bound to the next request sets its page up again.
+        $this->page->calls = [];
+        $controller->setRequest(new Request());
+        $controller->setContext(new context(1));
+        $controller->setPageUrl(new moodle_url('/page'));
+        $controller->handle();
+
+        self::assertArrayHasKey('context', $this->page->calls);
+        self::assertTrue($controller->exposeHandled());
+    }
+
+    #[Test]
+    public function testPageSettingsOfOneRequestDoNotReachTheNextRequest(): void
+    {
+        $controller = $this->readyRenderController();
+        $controller->addPageNavbar('first');
+        $controller->setPageTitle('First');
+        $controller->handle();
+        $controller->setRequireCapabilities(['cap/first']);
+
+        $controller->setRequest(new Request());
+
+        self::assertFalse($controller->exposeHandled());
+        self::assertSame([], (new ReflectionProperty(AbstractController::class, 'pageNavbar'))->getValue($controller));
+        self::assertSame('Default title', (new ReflectionProperty(AbstractController::class, 'pageTitle'))->getValue($controller));
+        self::assertSame([], (new ReflectionProperty(AbstractController::class, 'capabilities'))->getValue($controller));
+        self::assertNull((new ReflectionProperty(AbstractController::class, 'context'))->getValue($controller));
+    }
+
+    #[Test]
     public function testPreHandleDefaultHookIsNoopObservedThroughSetForm(): void
     {
         // The default preHandle() is an empty hook. setForm() always runs it
