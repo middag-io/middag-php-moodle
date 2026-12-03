@@ -29,6 +29,14 @@ use Middag\Ui\Shared\ValueObject\Translatable;
 final class MformFieldMapper
 {
     /**
+     * Unit sizes in seconds the mform duration element can show: seconds,
+     * minutes, hours, days and weeks.
+     *
+     * @var list<int>
+     */
+    private const array DURATION_UNITS = [1, 60, 3600, 86400, 604800];
+
+    /**
      * Produce a MformElementSpec for the given field definition.
      *
      * Label: passes the raw label key (or a fallback derived from name) as
@@ -145,7 +153,7 @@ final class MformFieldMapper
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
-            FieldType::Datetime => new MformElementSpec(
+            FieldType::DateTime => new MformElementSpec(
                 element: 'date_time_selector',
                 name: $def->name,
                 label_html: $label,
@@ -156,6 +164,7 @@ final class MformFieldMapper
                 element: 'duration',
                 name: $def->name,
                 label_html: $label,
+                element_args: $this->durationOptions($def->attributes),
                 default: $def->default,
             ),
             FieldType::File => new MformElementSpec(
@@ -202,6 +211,52 @@ final class MformFieldMapper
                 rule: $def->constraints->required ? ['required'] : null,
             ),
         };
+    }
+
+    /**
+     * Build the options of the mform duration element from the `units` and
+     * `default_unit` attributes a DurationField sets.
+     *
+     * The mform element only knows the units in DURATION_UNITS and throws on
+     * a default unit it does not offer, so the units are cast to int, reduced
+     * to that set without repetition, and the default unit is passed only when
+     * the element offers it. Units the element cannot show are dropped; with
+     * none left, the element keeps its own units.
+     *
+     * @param array<string, mixed> $attributes
+     *
+     * @return array{units?: list<int>, defaultunit?: int}
+     */
+    private function durationOptions(array $attributes): array
+    {
+        $options = [];
+
+        $units = [];
+        if (is_array($attributes['units'] ?? null)) {
+            foreach ($attributes['units'] as $unit) {
+                if (!is_int($unit) && !is_numeric($unit)) {
+                    continue;
+                }
+                $unit = (int) $unit;
+                if (in_array($unit, self::DURATION_UNITS, true) && !in_array($unit, $units, true)) {
+                    $units[] = $unit;
+                }
+            }
+        }
+        if ($units !== []) {
+            $options['units'] = $units;
+        }
+
+        $default = $attributes['default_unit'] ?? null;
+        if (is_int($default) || is_numeric($default)) {
+            $default = (int) $default;
+            $offered = $units !== [] ? $units : self::DURATION_UNITS;
+            if (in_array($default, $offered, true)) {
+                $options['defaultunit'] = $default;
+            }
+        }
+
+        return $options;
     }
 
     /** Derive a display label from FieldDefinition, passing the key through. */

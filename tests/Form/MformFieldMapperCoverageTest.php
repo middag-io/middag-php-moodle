@@ -69,7 +69,7 @@ final class MformFieldMapperCoverageTest extends TestCase
             'checkbox' => [FieldType::Checkbox, 'advcheckbox', PARAM_INT],
             'switch' => [FieldType::Switch, 'advcheckbox', PARAM_INT],
             'date' => [FieldType::Date, 'date_selector', null],
-            'datetime' => [FieldType::Datetime, 'date_time_selector', null],
+            'datetime' => [FieldType::DateTime, 'date_time_selector', null],
             'duration' => [FieldType::Duration, 'duration', null],
             'file' => [FieldType::File, 'filepicker', null],
             'entity_picker' => [FieldType::EntityPicker, 'autocomplete', PARAM_RAW],
@@ -130,6 +130,56 @@ final class MformFieldMapperCoverageTest extends TestCase
         $spec = $this->mapper->map($this->field(FieldType::EntityPicker, attributes: ['ajax' => 'core/search']));
 
         $this->assertSame(['ajax' => 'core/search'], $spec->element_args);
+    }
+
+    #[Test]
+    public function durationWithoutUnitsPassesNoElementOptions(): void
+    {
+        $spec = $this->mapper->map($this->field(FieldType::Duration));
+
+        $this->assertSame([], $spec->element_args);
+    }
+
+    #[Test]
+    public function durationPassesItsUnitsAndDefaultUnitToTheElement(): void
+    {
+        $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => [60, 3600, 86400], 'default_unit' => 3600]));
+
+        $this->assertSame(['units' => [60, 3600, 86400], 'defaultunit' => 3600], $spec->element_args);
+    }
+
+    #[Test]
+    public function durationCastsUnitsAndDropsRepeatedAndUnknownOnes(): void
+    {
+        $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => ['60', 60, 0, -1, 90, 'x', 604800]]));
+
+        $this->assertSame(['units' => [60, 604800]], $spec->element_args);
+    }
+
+    #[Test]
+    public function durationDropsADefaultUnitTheElementDoesNotOffer(): void
+    {
+        $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => [60, 3600], 'default_unit' => 86400]));
+
+        $this->assertSame(['units' => [60, 3600]], $spec->element_args);
+    }
+
+    #[Test]
+    public function durationDefaultUnitAloneMustBeAKnownUnit(): void
+    {
+        $known = $this->mapper->map($this->field(FieldType::Duration, attributes: ['default_unit' => 86400]));
+        $unknown = $this->mapper->map($this->field(FieldType::Duration, attributes: ['default_unit' => 120]));
+
+        $this->assertSame(['defaultunit' => 86400], $known->element_args);
+        $this->assertSame([], $unknown->element_args);
+    }
+
+    #[Test]
+    public function durationWithOnlyUnknownUnitsKeepsTheElementUnits(): void
+    {
+        $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => [90, 7200], 'default_unit' => 3600]));
+
+        $this->assertSame(['defaultunit' => 3600], $spec->element_args);
     }
 
     #[Test]
