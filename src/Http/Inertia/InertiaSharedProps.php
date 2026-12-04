@@ -76,7 +76,7 @@ class InertiaSharedProps
         // shared-props contract already declares. Clients that cannot read the
         // XSRF-TOKEN cookie (plain fetch) take the token from here and send it
         // as X-CSRF-Token.
-        InertiaManager::share('csrf_token', fn (): string => SessionSupport::sesskey());
+        InertiaManager::share('csrfToken', fn (): string => SessionSupport::sesskey());
 
         InertiaManager::share('locale', fn (): string => current_language());
     }
@@ -250,7 +250,7 @@ class InertiaSharedProps
      * Messages left in the framework FlashBag. Resolved from the container;
      * when no FlashBag is wired, returns an empty array.
      *
-     * @return array<string, string>
+     * @return array<string, list<string>>
      */
     private static function pullFrameworkFlash(): array
     {
@@ -261,8 +261,17 @@ class InertiaSharedProps
 
         $out = [];
         foreach ($bag->pull() as $key => $value) {
-            if (is_string($value) && $value !== '') {
-                $out[(string) $key] = $value;
+            // The wire carries a list of strings per level (ui FlashMessages):
+            // a single message becomes a one-item list, items that are not
+            // strings or are blank are dropped (as the ui normalizes them), and
+            // a level left with nothing is dropped.
+            $messages = array_values(array_filter(
+                is_array($value) ? $value : [$value],
+                static fn (mixed $message): bool => is_string($message) && trim($message) !== '',
+            ));
+
+            if ($messages !== []) {
+                $out[(string) $key] = $messages;
             }
         }
 

@@ -27,6 +27,7 @@ use Middag\Ui\Navigation\NavigationNode;
 use Middag\Ui\Navigation\NavigationTree;
 use Middag\Ui\Shared\Enum\Emphasis;
 use Middag\Ui\Shared\Enum\Tone;
+use Middag\Ui\Shared\ValueObject\SharedProps;
 use Middag\Ui\Shared\ValueObject\Translatable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -46,7 +47,7 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * register() shares eight props into the framework InertiaManager; the four
  * closure-backed builders (navigation, auth, theme, scope, flash, errors) and the
- * lazy csrf_token/locale values are exercised by invoking the shared closures. The
+ * lazy csrfToken/locale values are exercised by invoking the shared closures. The
  * navigation builder resolves the active route through a Kernel injected via
  * reflection (mirroring the kernel test recipe), so every resolveCurrentRoute()
  * branch — matched route, null context, ResourceNotFound, generic Throwable —
@@ -118,7 +119,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         $shared = InertiaManager::getShared();
 
         self::assertSame(
-            ['navigation', 'auth', 'theme', 'scope', 'flash', 'errors', 'csrf_token', 'locale'],
+            ['navigation', 'auth', 'theme', 'scope', 'flash', 'errors', 'csrfToken', 'locale'],
             array_keys($shared),
         );
         self::assertArrayNotHasKey('version', $shared);
@@ -130,8 +131,8 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         self::assertInstanceOf(Closure::class, $shared['scope']);
         self::assertInstanceOf(Closure::class, $shared['flash']);
 
-        // csrf_token stays lazy too: it is the Moodle sesskey, read per request.
-        self::assertInstanceOf(Closure::class, $shared['csrf_token']);
+        // csrfToken stays lazy too: it is the Moodle sesskey, read per request.
+        self::assertInstanceOf(Closure::class, $shared['csrfToken']);
 
         // locale resolves through the lazy closure to the current language.
         self::assertSame('pt_br', ($shared['locale'])());
@@ -449,8 +450,36 @@ final class InertiaSharedPropsCoverageTest extends TestCase
 
         InertiaSharedProps::register();
 
-        self::assertSame(['success' => 'Saved.'], (InertiaManager::getShared()['flash'])());
+        self::assertSame(['success' => ['Saved.']], (InertiaManager::getShared()['flash'])());
         self::assertSame('legacy', $GLOBALS['SESSION']->middag_flash_success);
+    }
+
+    #[Test]
+    public function flashClosureKeepsOnlyNonBlankStringsAndDropsEmptyLevels(): void
+    {
+        $bag = new FlashBag(new ArraySession());
+        $bag->add('error', ['A', '', 3, 'B']);
+        $bag->add('info', []);
+        $bag->add('warning', '');
+        $this->injectContainer($bag);
+
+        InertiaSharedProps::register();
+
+        self::assertSame(['error' => ['A', 'B']], (InertiaManager::getShared()['flash'])());
+    }
+
+    #[Test]
+    public function everySharedPropKeyIsAKeyOfTheUiSharedPropsSchema(): void
+    {
+        InertiaSharedProps::register();
+
+        $schema = SharedProps::jsonSchema();
+        $pattern = '/' . str_replace('/', '\/', $schema['propertyNames']['pattern']) . '/';
+
+        foreach (array_keys(InertiaManager::getShared()) as $key) {
+            self::assertMatchesRegularExpression($pattern, (string) $key, sprintf('shared prop "%s" breaks the ui key pattern', $key));
+            self::assertArrayHasKey($key, $schema['properties'], sprintf('shared prop "%s" is not a ui SharedProps property', $key));
+        }
     }
 
     // --------------------------------------------------------------------- //
