@@ -15,7 +15,7 @@ filesystem, translation, HTTP/Inertia — plus stateless Moodle API wrappers
 (`Support/`), host domain services and DTOs (`Domain/`), declarative plugin
 definitions (`Definition/`), and admin settings types (`Settings/`).
 
-- **Depends on** `middag-io/framework` (`^2.0.0-rc.4`) and `middag-io/ui`
+- **Depends on** `middag-io/framework` (`>=2.0.0-rc.6 <2.0.0-rc.10`) and `middag-io/ui`
   (`^2.0.0-rc.1`; `Form/` implements the ui form contracts), on PHP 8.3 to 8.6
   (`composer.json` is the source of truth). The `1.x` line was pre-stable and is
   unsupported.
