@@ -449,7 +449,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
 
         InertiaSharedProps::register();
 
-        self::assertSame(['success' => 'Saved.'], (InertiaManager::getShared()['flash'])());
+        self::assertSame(['success' => ['Saved.']], (InertiaManager::getShared()['flash'])());
         self::assertSame('legacy', $GLOBALS['SESSION']->middag_flash_success);
     }
 

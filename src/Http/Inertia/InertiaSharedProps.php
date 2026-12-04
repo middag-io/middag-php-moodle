@@ -250,7 +250,7 @@ class InertiaSharedProps
      * Messages left in the framework FlashBag. Resolved from the container;
      * when no FlashBag is wired, returns an empty array.
      *
-     * @return array<string, string>
+     * @return array<string, list<string>>
      */
     private static function pullFrameworkFlash(): array
     {
@@ -261,8 +261,16 @@ class InertiaSharedProps
 
         $out = [];
         foreach ($bag->pull() as $key => $value) {
-            if (is_string($value) && $value !== '') {
-                $out[(string) $key] = $value;
+            // The wire carries a list of strings per level (ui FlashMessages):
+            // a single message becomes a one-item list, and a level left with
+            // no non-empty string is dropped.
+            $messages = array_values(array_filter(
+                is_array($value) ? $value : [$value],
+                static fn (mixed $message): bool => is_string($message) && $message !== '',
+            ));
+
+            if ($messages !== []) {
+                $out[(string) $key] = $messages;
             }
         }
 
