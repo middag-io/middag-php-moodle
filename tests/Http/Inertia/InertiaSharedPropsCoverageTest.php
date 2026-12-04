@@ -453,6 +453,20 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         self::assertSame('legacy', $GLOBALS['SESSION']->middag_flash_success);
     }
 
+    #[Test]
+    public function flashClosureKeepsOnlyNonBlankStringsAndDropsEmptyLevels(): void
+    {
+        $bag = new FlashBag(new ArraySession());
+        $bag->add('error', ['A', '', 3, 'B']);
+        $bag->add('info', []);
+        $bag->add('warning', '');
+        $this->injectContainer($bag);
+
+        InertiaSharedProps::register();
+
+        self::assertSame(['error' => ['A', 'B']], (InertiaManager::getShared()['flash'])());
+    }
+
     // --------------------------------------------------------------------- //
     // errors closure + buildErrors()                                        //
     // --------------------------------------------------------------------- //

@@ -262,11 +262,12 @@ class InertiaSharedProps
         $out = [];
         foreach ($bag->pull() as $key => $value) {
             // The wire carries a list of strings per level (ui FlashMessages):
-            // a single message becomes a one-item list, and a level left with
-            // no non-empty string is dropped.
+            // a single message becomes a one-item list, items that are not
+            // strings or are blank are dropped (as the ui normalizes them), and
+            // a level left with nothing is dropped.
             $messages = array_values(array_filter(
                 is_array($value) ? $value : [$value],
-                static fn (mixed $message): bool => is_string($message) && $message !== '',
+                static fn (mixed $message): bool => is_string($message) && trim($message) !== '',
             ));
 
             if ($messages !== []) {
