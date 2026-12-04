@@ -33,17 +33,21 @@ final class ErrorLogLoggerTraceTest extends TestCase
 
     private false|string $previousIgnoreArgs;
 
+    private false|string $previousParamMaxLen;
+
     protected function setUp(): void
     {
         $this->logFile = tempnam(sys_get_temp_dir(), 'middag-log');
         $this->previousLog = ini_set('error_log', $this->logFile);
         $this->previousIgnoreArgs = ini_set('zend.exception_ignore_args', '0');
+        $this->previousParamMaxLen = ini_set('zend.exception_string_param_max_len', '15');
     }
 
     protected function tearDown(): void
     {
         ini_set('error_log', (string) $this->previousLog);
         ini_set('zend.exception_ignore_args', (string) $this->previousIgnoreArgs);
+        ini_set('zend.exception_string_param_max_len', (string) $this->previousParamMaxLen);
         @unlink($this->logFile);
     }
 
@@ -61,6 +65,7 @@ final class ErrorLogLoggerTraceTest extends TestCase
 
         self::assertSame('', $echoed);
         self::assertStringNotContainsString('s3cr3t', $record);
+        self::assertStringNotContainsString('ctx-value', $record);
         self::assertStringContainsString('[middag.critical] boom', $record);
         self::assertStringContainsString(RuntimeException::class . ': failed', $record);
         self::assertStringContainsString(__FILE__ . ':', $record);

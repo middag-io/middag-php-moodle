@@ -225,7 +225,7 @@ caller riding a logged-in Moodle session; a caller with no session has nothing
 to forge. A public API route (`requiresAuthentication()` returns false, such as
 a webhook receiver) has no exemption of its own: called without a session it
 passes, and called from a browser that carries a logged-in session it needs the
-token like any other route .
+token like any other route.
 
 **Login and capability.** `preHandle()` applies the login requirement and the
 capabilities the route declares (`#[Auth]`) before the action, and verifies CSRF

@@ -25,19 +25,29 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(MoodleMucAdapter::class)]
 final class MoodleMucAdapterKeysTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $GLOBALS['__middag_test_cache_store'] = [];
+        $GLOBALS['__middag_test_cache_simple_keys'] = true;
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws']);
+    }
+
     #[Test]
     public function everyStoredKeyIsLowerHexEvenForIdsWithSeparators(): void
     {
-        $area = new FakeMucArea();
-        $adapter = new MoodleMucAdapter('local_example', 'items', 'ns', areaFactory: $area->factory());
+        $adapter = new MoodleMucAdapter('local_example', 'items', 'ns');
 
         foreach (['a.b', 'a_b', 'a-b', 'a+b', str_repeat('x', 300)] as $id) {
             $adapter->save($adapter->getItem($id)->set($id));
         }
 
-        self::assertNotSame([], $area->store);
+        self::assertNotSame([], $GLOBALS['__middag_test_cache_store']);
 
-        foreach (array_keys($area->store) as $key) {
+        foreach (array_keys($GLOBALS['__middag_test_cache_store']) as $key) {
             self::assertMatchesRegularExpression('/^[a-f0-9]+$/', (string) $key);
         }
 
@@ -48,7 +58,7 @@ final class MoodleMucAdapterKeysTest extends TestCase
     #[Test]
     public function distinctIdsDoNotCollide(): void
     {
-        $adapter = new MoodleMucAdapter('local_example', 'items', areaFactory: (new FakeMucArea())->factory());
+        $adapter = new MoodleMucAdapter('local_example', 'items');
 
         $adapter->save($adapter->getItem('a.b')->set(1));
         $adapter->save($adapter->getItem('a_b')->set(2));

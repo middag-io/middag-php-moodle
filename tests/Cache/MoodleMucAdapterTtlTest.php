@@ -26,11 +26,22 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(MoodleMucAdapter::class)]
 final class MoodleMucAdapterTtlTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $GLOBALS['__middag_test_cache_store'] = [];
+        $GLOBALS['__middag_test_cache_simple_keys'] = true;
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws']);
+    }
+
     #[Test]
     public function anExpiredEntryIsGoneFromFetchAndHave(): void
     {
         $clock = new MockClock('2026-01-01 00:00:00');
-        $adapter = new MoodleMucAdapter('local_example', 'items', areaFactory: (new FakeMucArea())->factory(), clock: $clock);
+        $adapter = new MoodleMucAdapter('local_example', 'items', clock: $clock);
 
         $short = $adapter->getItem('short')->set('a')->expiresAfter(10);
         $long = $adapter->getItem('long')->set('b')->expiresAfter(100);
@@ -52,7 +63,7 @@ final class MoodleMucAdapterTtlTest extends TestCase
     public function aLifetimeOfZeroNeverExpires(): void
     {
         $clock = new MockClock('2026-01-01 00:00:00');
-        $adapter = new MoodleMucAdapter('local_example', 'items', areaFactory: (new FakeMucArea())->factory(), clock: $clock);
+        $adapter = new MoodleMucAdapter('local_example', 'items', clock: $clock);
 
         $adapter->save($adapter->getItem('forever')->set('v'));
 
@@ -65,7 +76,7 @@ final class MoodleMucAdapterTtlTest extends TestCase
     public function theDefaultLifetimeAppliesToItemsWithoutOne(): void
     {
         $clock = new MockClock('2026-01-01 00:00:00');
-        $adapter = new MoodleMucAdapter('local_example', 'items', defaultLifetime: 5, areaFactory: (new FakeMucArea())->factory(), clock: $clock);
+        $adapter = new MoodleMucAdapter('local_example', 'items', defaultLifetime: 5, clock: $clock);
 
         $adapter->save($adapter->getItem('k')->set('v'));
 

@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Cache;
 
-use Closure;
 use core_cache\cache;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Psr\Cache\CacheItemInterface;
@@ -51,12 +50,11 @@ final class MoodleMucAdapter extends AbstractAdapter
     private ?object $area = null;
 
     /**
-     * @param string                                $component       Moodle frankenstyle component owning the area
-     * @param string                                $areaName        MUC area name
-     * @param string                                $namespace       Symfony pool namespace; empty for the whole area
-     * @param int                                   $defaultLifetime Default item lifetime in seconds; 0 for none
-     * @param null|Closure(string, string): ?object $areaFactory     Builds the MUC area from component and area; defaults to `core_cache\cache::make()`
-     * @param null|ClockInterface                   $clock           Time source for expiry; defaults to the system time
+     * @param string              $component       Moodle frankenstyle component owning the area
+     * @param string              $areaName        MUC area name
+     * @param string              $namespace       Symfony pool namespace; empty for the whole area
+     * @param int                 $defaultLifetime Default item lifetime in seconds; 0 for none
+     * @param null|ClockInterface $clock           Time source for expiry; defaults to the system time
      *
      * @throws MoodleConfigurationException when the component or the area is empty
      */
@@ -65,7 +63,6 @@ final class MoodleMucAdapter extends AbstractAdapter
         private readonly string $areaName,
         string $namespace = '',
         int $defaultLifetime = 0,
-        private readonly ?Closure $areaFactory = null,
         private readonly ?ClockInterface $clock = null,
     ) {
         if ('' === $component || '' === $areaName) {
@@ -169,14 +166,10 @@ final class MoodleMucAdapter extends AbstractAdapter
     protected function doClear(string $namespace): bool
     {
         // A namespaced pool is cleared by changing its version (see the
-        // constructor); only an unnamespaced pool owns the whole area.
-        if ('' !== $namespace) {
-            return true;
-        }
-
-        $this->area()->purge();
-
-        return true;
+        // constructor); only an unnamespaced pool owns the whole area. A prefix
+        // on a pool without namespace cannot be honoured, so it deletes nothing
+        // and reports false, like Symfony's MemcachedAdapter.
+        return '' === $namespace && (bool) $this->area()->purge();
     }
 
     protected function doDelete(array $ids): bool
@@ -247,15 +240,9 @@ final class MoodleMucAdapter extends AbstractAdapter
         }
 
         try {
-            $area = $this->areaFactory instanceof Closure
-                ? ($this->areaFactory)($this->component, $this->areaName)
-                : cache::make($this->component, $this->areaName);
+            $area = cache::make($this->component, $this->areaName);
         } catch (Throwable $throwable) {
             throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not available: %s', $this->component, $this->areaName, $throwable->getMessage()), 0, $throwable);
-        }
-
-        if (!is_object($area)) {
-            throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not available.', $this->component, $this->areaName));
         }
 
         return $this->area = $area;

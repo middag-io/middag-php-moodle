@@ -19,7 +19,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
-use RuntimeException;
 use Symfony\Component\Cache\Adapter\AbstractAdapter;
 
 /**
@@ -31,10 +30,21 @@ use Symfony\Component\Cache\Adapter\AbstractAdapter;
 #[CoversClass(MoodleMucAdapter::class)]
 final class MoodleMucAdapterConstructionTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $GLOBALS['__middag_test_cache_store'] = [];
+        $GLOBALS['__middag_test_cache_simple_keys'] = true;
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws']);
+    }
+
     #[Test]
     public function itIsAnAbstractAdapterTakingComponentAndArea(): void
     {
-        $adapter = new MoodleMucAdapter('local_example', 'items', areaFactory: (new FakeMucArea())->factory());
+        $adapter = new MoodleMucAdapter('local_example', 'items');
 
         self::assertInstanceOf(AbstractAdapter::class, $adapter);
         self::assertTrue((new ReflectionClass($adapter))->isFinal());
@@ -46,7 +56,7 @@ final class MoodleMucAdapterConstructionTest extends TestCase
     {
         $this->expectException(MoodleConfigurationException::class);
 
-        new MoodleMucAdapter($component, $area, areaFactory: (new FakeMucArea())->factory());
+        new MoodleMucAdapter($component, $area);
     }
 
     /**
@@ -62,23 +72,12 @@ final class MoodleMucAdapterConstructionTest extends TestCase
     #[Test]
     public function itThrowsForAMissingAreaOnFirstUseNotOnConstruction(): void
     {
-        $adapter = new MoodleMucAdapter('local_example', 'missing', areaFactory: static function (): never {
-            throw new RuntimeException('Invalid cache definition');
-        });
+        $GLOBALS['__middag_test_cache_make_throws'] = true;
+        $adapter = new MoodleMucAdapter('local_example', 'missing');
 
         $this->expectException(MoodleConfigurationException::class);
         $this->expectExceptionMessage('local_example/missing');
 
         $adapter->hasItem('k');
-    }
-
-    #[Test]
-    public function itNeverFallsBackToMemoryWhenTheAreaCannotBeBuilt(): void
-    {
-        $adapter = new MoodleMucAdapter('local_example', 'missing', areaFactory: static fn (): null => null);
-
-        $this->expectException(MoodleConfigurationException::class);
-
-        $adapter->getItem('k');
     }
 }

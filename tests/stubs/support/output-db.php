@@ -46,7 +46,8 @@ if (!class_exists('core_table\output\html_table', false)) {
 // __middag_test_cache_make_throws is set (covers CacheSupport::make()'s catch and,
 // downstream, every "make() returned null" guard). Each loader operation throws
 // when its own flag is set (covers the per-method catch branches) and otherwise
-// reads/writes the __middag_test_cache_store backing array.
+// reads/writes the __middag_test_cache_store backing array. __middag_test_cache_simple_keys makes
+// get/set/delete validate keys like a simpleKeys area.
 
 if (!class_exists('core_cache\cache', false)) {
     eval(<<<'PHP'
@@ -63,8 +64,18 @@ if (!class_exists('core_cache\cache', false)) {
                 return new self();
             }
 
+            // With __middag_test_cache_simple_keys set, get/set/delete refuse a key
+            // outside [a-zA-Z0-9_], as a Moodle area with simpleKeys does.
+            private static function assertSimpleKey($key): void
+            {
+                if (!empty($GLOBALS['__middag_test_cache_simple_keys']) && 1 !== \preg_match('/^[a-zA-Z0-9_]+$/', (string) $key)) {
+                    throw new \InvalidArgumentException('Invalid simpleKeys key: ' . $key);
+                }
+            }
+
             public function get($key)
             {
+                self::assertSimpleKey($key);
                 if (!empty($GLOBALS['__middag_test_cache_get_throws'])) {
                     throw new \Exception('cache get failed');
                 }
@@ -75,6 +86,7 @@ if (!class_exists('core_cache\cache', false)) {
 
             public function set($key, $value)
             {
+                self::assertSimpleKey($key);
                 if (!empty($GLOBALS['__middag_test_cache_set_throws'])) {
                     throw new \Exception('cache set failed');
                 }
@@ -94,6 +106,7 @@ if (!class_exists('core_cache\cache', false)) {
 
             public function delete($key)
             {
+                self::assertSimpleKey($key);
                 if (!empty($GLOBALS['__middag_test_cache_delete_throws'])) {
                     throw new \Exception('cache delete failed');
                 }

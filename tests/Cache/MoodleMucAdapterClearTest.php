@@ -26,33 +26,52 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(MoodleMucAdapter::class)]
 final class MoodleMucAdapterClearTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        $GLOBALS['__middag_test_cache_store'] = [];
+        $GLOBALS['__middag_test_cache_simple_keys'] = true;
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws']);
+    }
+
     #[Test]
     public function anEmptyNamespacePurgesTheArea(): void
     {
-        $area = new FakeMucArea();
-        $adapter = new MoodleMucAdapter('local_example', 'items', areaFactory: $area->factory());
+        $adapter = new MoodleMucAdapter('local_example', 'items');
         $adapter->save($adapter->getItem('k')->set('v'));
 
         self::assertTrue($adapter->clear());
 
-        self::assertSame(1, $area->purges);
         self::assertFalse($adapter->hasItem('k'));
     }
 
     #[Test]
     public function aNamespaceUsesVersioningAndLeavesAnotherNamespaceIntact(): void
     {
-        $area = new FakeMucArea();
-        $one = new MoodleMucAdapter('local_example', 'items', 'one', areaFactory: $area->factory());
-        $two = new MoodleMucAdapter('local_example', 'items', 'two', areaFactory: $area->factory());
+        $one = new MoodleMucAdapter('local_example', 'items', 'one');
+        $two = new MoodleMucAdapter('local_example', 'items', 'two');
         $one->save($one->getItem('k')->set('1'));
         $two->save($two->getItem('k')->set('2'));
 
         self::assertTrue($one->clear());
 
-        self::assertSame(0, $area->purges);
         self::assertFalse($one->hasItem('k'));
         self::assertTrue($two->hasItem('k'));
         self::assertSame('2', $two->getItem('k')->get());
+    }
+
+    #[Test]
+    public function aPrefixOnAPoolWithoutNamespaceDeletesNothingAndReportsFalse(): void
+    {
+        $adapter = new MoodleMucAdapter('local_example', 'items');
+        $adapter->save($adapter->getItem('k')->set('v'));
+
+        self::assertFalse($adapter->clear('prefix'));
+
+        self::assertTrue($adapter->hasItem('k'));
+        self::assertSame('v', $adapter->getItem('k')->get());
     }
 }
