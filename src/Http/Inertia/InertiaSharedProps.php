@@ -76,7 +76,7 @@ class InertiaSharedProps
         // shared-props contract already declares. Clients that cannot read the
         // XSRF-TOKEN cookie (plain fetch) take the token from here and send it
         // as X-CSRF-Token.
-        InertiaManager::share('csrf_token', fn (): string => SessionSupport::sesskey());
+        InertiaManager::share('csrfToken', fn (): string => SessionSupport::sesskey());
 
         InertiaManager::share('locale', fn (): string => current_language());
     }
