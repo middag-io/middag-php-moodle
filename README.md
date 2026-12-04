@@ -91,8 +91,7 @@ builder, and the refusal of a `delete()` without conditions)
 The Moodle range follows upstream support and belongs to this adapter: adding a
 Moodle version is a minor, and dropping one at the end of Moodle security
 support is not a breaking change. Moodle 5.0 is outside the range; its stubs stay in the
-PHPStan matrix while 4.5 is in range, with no support promise. The `1.x` line was
-pre-stable and is unsupported; support starts at `2.0.0` (see [Versioning and
+PHPStan matrix while 4.5 is in range, with no support promise. Support starts at `2.0.0` (see [Versioning and
 compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility)).
 
 ## Installation
@@ -231,8 +230,7 @@ See [API-STABILITY.md](API-STABILITY.md#versioning) and
 
 ## Help and status
 
-- **Status:** the `1.x` line was pre-stable and is unsupported; support starts at
-  `2.0.0`. See
+- **Status:** support starts at `2.0.0`. See
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - **Documentation:** [Reference — Moodle Adapter](https://docs.middag.dev/framework/reference/adapters/moodle/)
   on docs.middag.dev.

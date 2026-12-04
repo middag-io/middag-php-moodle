@@ -60,16 +60,6 @@ final class DiBridgeSupport
     }
 
     /**
-     * Check if the Moodle DI configuration hook is available.
-     */
-    public static function isAvailable(): bool
-    {
-        return VersionSupport::supports('moodle_di_hook', [
-            'moodle_di_hook' => ['since' => '4.4'],
-        ]) && VersionSupport::symbolExists('core\hook\di_configuration');
-    }
-
-    /**
      * Configure Moodle's DI container with framework services.
      *
      * Called via \core\hook\di_configuration hook (registered in db/hooks.php
@@ -87,15 +77,6 @@ final class DiBridgeSupport
             try {
                 $hook->add_definition($id, $factory);
                 self::$exportedIds[] = $id;
-            } catch (Throwable $throwable) {
-                Debug::traceException($throwable);
-            }
-        }
-
-        // Expose additional curated services.
-        foreach (self::getExtensionExports() as $id => $factory) {
-            try {
-                $hook->add_definition($id, $factory);
             } catch (Throwable $throwable) {
                 Debug::traceException($throwable);
             }
@@ -124,19 +105,5 @@ final class DiBridgeSupport
         }
 
         return self::$exportedIds;
-    }
-
-    /**
-     * Collect additional service exports from extensions.
-     *
-     * Reserved for future use. When @api services demonstrate external
-     * consumption need, this method will aggregate extension declarations
-     * and expose them via Moodle's DI.
-     *
-     * @return array<string, callable> map of service ID => factory callable
-     */
-    private static function getExtensionExports(): array
-    {
-        return [];
     }
 }

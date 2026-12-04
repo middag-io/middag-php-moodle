@@ -160,9 +160,8 @@ What applies in this repository:
   [release-please](https://github.com/googleapis/release-please) from
   [Conventional Commits](https://www.conventionalcommits.org/). There are no
   manual tags.
-- **The `1.x` line** was pre-stable and is unsupported; the move to `2.0.0`
-  is a clean cut. There is no supported upgrade path from `1.x` or from the
-  release candidates. [`UPGRADING.md`](UPGRADING.md) starts at `2.0.0`.
+- **Support starts at `2.0.0`**, the first supported release.
+  [`UPGRADING.md`](UPGRADING.md) starts there too.
 - **From `2.0.0`:** the open-source `middag-php-*` libraries
   (`ui`, `framework`, `moodle`, `wordpress` and the `demo-standalone` example)
   share only the MAJOR version. The MINOR is per library, and so is the PATCH:
@@ -226,7 +225,7 @@ caller riding a logged-in Moodle session; a caller with no session has nothing
 to forge. A public API route (`requiresAuthentication()` returns false, such as
 a webhook receiver) has no exemption of its own: called without a session it
 passes, and called from a browser that carries a logged-in session it needs the
-token like any other route (from `2.0.0-rc.6`).
+token like any other route.
 
 **Login and capability.** `preHandle()` applies the login requirement and the
 capabilities the route declares (`#[Auth]`) before the action, and verifies CSRF
@@ -249,7 +248,7 @@ that cannot be built are denied, never skipped. A refusal is answered by
 
 This covers Moodle's own refusals and the gate's (a missing route capability, a
 wrong CSRF token, an API caller who is not logged in), which are answered the
-same way from `2.0.0-rc.6`. A route of an `AbstractApiController` always answers
+same way. A route of an `AbstractApiController` always answers
 its refusals as JSON, whatever the caller's `Accept` header, and never records a
 return URL: an Inertia visit to an API route gets JSON 401, not 409.
 
@@ -271,7 +270,7 @@ a kernel dispatch it skips them only for the `Request` object it already
 passed. On an `AbstractApiController` the public-route mark and the web
 service token authentication are cleared too. A controller used without
 `setRequest()` is checked against the request PHP is answering, never against
-no request (from `2.0.0-rc.11`). A route's flags belong in `configureRoute()`
+no request. A route's flags belong in `configureRoute()`
 or the route attributes. A subclass that keeps its own per-request state in
 properties clears it by extending the protected `resetRequestState()` hook and
 calling the parent; a `setRequest()` override that sets flags before the parent
@@ -454,7 +453,7 @@ Fixes go to the latest MINOR of the current MAJOR, as PATCH releases. When the
 next MAJOR ships, the last MINOR of the previous MAJOR receives critical and
 high severity security fixes only, from an `N.x` branch opened at the cut, for 6
 months or until the end of life of the PHP or host version that motivated the
-new MAJOR, whichever comes first. Releases before `2.0.0` are unsupported.
+new MAJOR, whichever comes first. Support starts at `2.0.0`.
 
 ## The public surface
 
@@ -465,6 +464,17 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Bus\MoodleAdhocTransport`
 - `Middag\Moodle\Bus\MoodleHostEventBridge`
 - `Middag\Moodle\Bus\MoodleUserContext`
+
+### Cache
+
+- `Middag\Moodle\Cache\MoodleMucAdapter`
+
+`MoodleMucAdapter` is a `final` Symfony cache adapter over a Moodle MUC area.
+The component and the area are mandatory constructor arguments; without them,
+or for an area that is not defined, it throws `MoodleConfigurationException`
+and never falls back to memory. The TTL is per item, stored with the value.
+`clear()` purges the area, or bumps the version when the adapter has a
+versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 ### Config
 
@@ -689,7 +699,6 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 - `Middag\Moodle\Support\AuthSupport`
 - `Middag\Moodle\Support\CacheSupport`
-- `Middag\Moodle\Support\CacheSupportPsr16`
 - `Middag\Moodle\Support\CalendarSupport`
 - `Middag\Moodle\Support\CapabilitySupport`
 - `Middag\Moodle\Support\CategorySupport`
@@ -791,11 +800,7 @@ concrete only to wire it.
 
 - Depend only on `@api` types. If you need behaviour exposed only by an
   `@internal` symbol, open an issue to have it promoted rather than reaching in.
-- **On `1.x`:** the line is pre-stable and unsupported. It carries no
-  compatibility promise, and a `1.x` minor may carry a break (see
-  [Versioning](#versioning)). Support starts at `2.0.0`, and the move from
-  `1.x` is a clean cut.
-- **From `2.0.0`:** require `middag-io/moodle` with `^2.0`, or with the MINOR
+- **Support starts at `2.0.0`:** require `middag-io/moodle` with `^2.0`, or with the MINOR
   whose features you use.
 - The dependency direction only points downward: the adapter depends on the OSS
   framework's and ui's published `@api` and never imports the proprietary layer.

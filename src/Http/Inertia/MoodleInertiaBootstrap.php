@@ -47,7 +47,7 @@ final class MoodleInertiaBootstrap
     {
         // AMD module name is adapter-owned state, captured by the bootstrap
         // closure below (the framework no longer holds it via InertiaManager).
-        // The 1.x convention is one Inertia bundle per component: each plugin
+        // The convention is one Inertia bundle per component: each plugin
         // ships {component}/inertia_app as its standard entry point — a thin AMD
         // wrapper exposing init() (Moodle's js_call_amd contract) that side-effect
         // boots the compiled SPA bundle. The AMD namespace is the frankenstyle
@@ -115,20 +115,34 @@ final class MoodleInertiaBootstrap
         // Inertia v3 server-side bootstrap: the client reads the initial page
         // from a <script type="application/json" data-page="{id}"> element whose
         // data-page matches the createInertiaApp id, not from a div[data-page]
-        // attribute (the legacy v1/v2 convention). The mount div carries the same
+        // attribute. The mount div carries the same
         // id so createInertiaApp's getElementById(id) finds it. The id comes from
         // InertiaFactory (the product composition root sets it via setAppId),
         // keeping this generic Moodle adapter product-agnostic.
         // $json is JSON_HEX_TAG/APOS/QUOT/AMP-encoded, so '<', '>', '&', quotes are
         // \u-escaped — no </script> breakout is possible inside the JSON block.
-        $appId = InertiaFactory::getAppId();
-        $html = <<<HTML
-            {$appearance}
-            <div id="{$appId}" class="middag-root"></div>
-            <script type="application/json" data-page="{$appId}">{$json}</script>
-        HTML;
+        $html = self::mountMarkup(InertiaFactory::getAppId(), $appearance, $json);
 
         return new Response($html);
+    }
+
+    /**
+     * Assemble the mount markup around the app id.
+     *
+     * The id is escaped for both attributes it lands in; `$json` is already
+     * encoded by the caller (JSON_HEX_*) and `$appearance` is a constant script.
+     *
+     * @internal
+     */
+    public static function mountMarkup(string $appId, string $appearance, string $json): string
+    {
+        $id = htmlspecialchars($appId, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        return <<<HTML
+            {$appearance}
+            <div id="{$id}" class="middag-root"></div>
+            <script type="application/json" data-page="{$id}">{$json}</script>
+        HTML;
     }
 
     /**

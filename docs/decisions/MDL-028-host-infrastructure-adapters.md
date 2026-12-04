@@ -166,12 +166,12 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 6: hops of one call share one `max_duration` | tests/Http/Client/MoodleHttpClientTotalDurationTest | planned |
 | Item 7: `MoodleTransportException` is a `TransportExceptionInterface`; 4xx and 5xx throw at `getContent()`; no `null` return | tests/Http/Client/MoodleHttpClientFailureRulesTest | planned |
 | Item 9: destination guard conformance, `proxyActive` on | tests/Conformance/MoodleHttpClientDecoratorTest (extends `HttpClientDecoratorConformanceTestCase`) | planned |
-| Items 10 and 11: the adapter is an `AbstractAdapter`, takes component and area, throws without them and for a missing area, and never falls back to memory | tests/Cache/MoodleMucAdapterConstructionTest | planned |
+| Items 10 and 11: the adapter is an `AbstractAdapter`, takes component and area, throws without them and for a missing area, and never falls back to memory | tests/Cache/MoodleMucAdapterConstructionTest | coded |
 | Item 10: `configure()` binds no cache adapter and the consumer root defines `cache.app` with component and area | tests/Runtime/CacheAreaBindingTest (MDL-026) | planned |
 | Items 2, 16, 22 and 28: `configure()` binds the destination guard, the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | planned |
-| Item 12: per-item TTL, an expired entry is gone from `doFetch` and `doHave` | tests/Cache/MoodleMucAdapterTtlTest | planned |
-| Item 13: ids with any character map to valid MUC keys on a `simpleKeys` area | tests/Cache/MoodleMucAdapterKeysTest | planned |
-| Item 14: an empty namespace purges the area, a namespace uses versioning and leaves another namespace intact | tests/Cache/MoodleMucAdapterClearTest | planned |
+| Item 12: per-item TTL, an expired entry is gone from `doFetch` and `doHave` | tests/Cache/MoodleMucAdapterTtlTest | coded |
+| Item 13: ids with any character map to valid MUC keys on a `simpleKeys` area | tests/Cache/MoodleMucAdapterKeysTest | coded |
+| Item 14: an empty namespace purges the area, a namespace uses versioning and leaves another namespace intact | tests/Cache/MoodleMucAdapterClearTest | coded |
 | Item 15: cache adapter conformance | tests/Conformance/MoodleCacheAdapterTest (extends `CacheAdapterConformanceTestCase`) | planned |
 | Items 16 and 17: only an `Email` is sent, a Cc, a Bcc or an envelope-only recipient is refused with the address named, nothing is sent | tests/Mail/MoodleMailTransportRecipientsTest | planned |
 | Item 18: more than one attachment, a non-file, `..`, a path outside data and temp, a `cid:` part, two From and two Reply-To are refused before sending | tests/Mail/MoodleMailTransportRefusalsTest | planned |
@@ -189,7 +189,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Items 32 and 36: `ErrorListener` receives `FailSafeLogger(RedactingLogger(inner))` where `inner` is never `MoodleLogger`; a failing logger does not change the response | tests/Logging/ErrorListenerLoggerBindingTest (`theErrorListenerNeverGetsMoodleLogger`, `aFailingLoggerNeverChangesTheResponse`, `aFailedBootIsLoggedThroughErrorLogLogger`, `theVersionNoticeUsesTheContainerLogger`) | planned |
 | Item 33: a 5xx through the kernel is logged exactly once and `MoodleExceptionRenderer` writes no log line | tests/Http/MoodleExceptionRendererNoLogTest | planned |
 | Item 34: level from mapping, then `#[WithLogLevel]`, then default; the Moodle exceptions log at `notice` | tests/Logging/ErrorListenerLevelTest | planned |
-| Item 35: the trace has no argument values and nothing is echoed into the page with debugging displayed | tests/Logging/ErrorLogLoggerTraceTest | planned |
+| Item 35: the trace has no argument values and nothing is echoed into the page with debugging displayed | tests/Logging/ErrorLogLoggerTraceTest | coded |
 | Item 37: there is no after-commit hook; a side effect dispatched inside `transaction()` runs even when the outer transaction rolls back | tests/Database/NoAfterCommitTest | planned |
 | Item 38: the builder is mutable, `clone()` branches, and every query goes through `$DB` with the Moodle prefix and delegated transactions | tests/Persistence/Query/QueryBuilderMutabilityTest, tests/Database/MoodleConnectionAdapterDmlTest | planned |
 | Item 39: nothing under `src/` uses DBAL or reflects into the DML driver | tests/Architecture/NoDbalNoDriverReflectionTest | planned |

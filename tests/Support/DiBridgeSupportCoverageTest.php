@@ -70,22 +70,6 @@ final class DiBridgeSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testIsAvailableReturnsTrueOnSupportedMoodle(): void
-    {
-        $this->setMoodleBranch(404);
-
-        self::assertTrue(DiBridgeSupport::isAvailable());
-    }
-
-    #[Test]
-    public function testIsAvailableReturnsFalseOnUnsupportedMoodle(): void
-    {
-        $this->setMoodleBranch(403);
-
-        self::assertFalse(DiBridgeSupport::isAvailable());
-    }
-
-    #[Test]
     public function testConfigureRegistersExportsIntoTheHook(): void
     {
         $factory = static fn (): stdClass => new stdClass();
@@ -162,11 +146,5 @@ final class DiBridgeSupportCoverageTest extends TestCase
         (new ReflectionProperty(DiBridgeSupport::class, 'exports'))->setValue(null, []);
         (new ReflectionProperty(DiBridgeSupport::class, 'exportedIds'))->setValue(null, []);
         (new ReflectionProperty(DiBridgeSupport::class, 'configured'))->setValue(null, false);
-    }
-
-    private function setMoodleBranch(int $branch): void
-    {
-        (new ReflectionProperty(VersionSupport::class, 'bootstrapped'))->setValue(null, false);
-        $GLOBALS['CFG'] = (object) ['branch' => $branch];
     }
 }
