@@ -8,8 +8,6 @@ domains: [persistence]
 deciders: [leadership]
 decision: 'Withdrawn: merged into FW-013.'
 related: [middag-php-framework:FW-013]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

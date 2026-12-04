@@ -8,8 +8,6 @@ domains: [boundary, api]
 deciders: [leadership]
 decision: 'Typed Moodle host types live in Domain/<Subsystem> with local contracts and @api, never promoted to framework ports.'
 related: [MDL-001, MDL-003, MDL-004, MDL-005, middag-php-framework:FW-015]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

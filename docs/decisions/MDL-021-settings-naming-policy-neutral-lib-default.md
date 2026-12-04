@@ -8,8 +8,6 @@ domains: [settings]
 deciders: [leadership]
 decision: 'Withdrawn: merged into MDL-011 and FW-015.'
 related: [MDL-011, middag-php-framework:FW-015]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

@@ -8,8 +8,6 @@ domains: [boundary, api]
 deciders: [leadership]
 decision: 'One static, stateless *Support wrapper per Moodle subsystem plus an aggregator; facades belong to consumers.'
 related: [MDL-001, MDL-002, middag-php-framework:FW-016]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

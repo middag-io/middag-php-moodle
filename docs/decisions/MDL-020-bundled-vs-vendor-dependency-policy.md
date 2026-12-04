@@ -8,8 +8,6 @@ domains: [dependencies]
 deciders: [leadership]
 decision: 'Normal namespaces, no scoping; overlap with Moodle-bundled libraries is managed by major checks and a small footprint.'
 related: [MDL-001, MDL-005]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []
