@@ -64,7 +64,7 @@ one process, so two host plugins on one site would share this slot.
 |------|-------|
 | PHP | `^8.3`: 8.3 to 8.6, within the PHP versions the Moodle version supports; `ext-json` |
 | Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges): the library runs on Symfony 7.4 and 8.x; a consumer on PHP 8.3 resolves 7.4 |
-| Sibling libraries | `middag-io/framework` `^2.0.0-rc.6` and `middag-io/ui` `^2.0.0-rc.7` during the release candidates; `^2.0` from `2.0.0` |
+| Sibling libraries | `middag-io/framework` `>=2.0.0-rc.6 <2.0.0-rc.10` and `middag-io/ui` `^2.0.0-rc.7` during the release candidates; `^2.0` from `2.0.0` |
 | Moodle | 4.5, 5.1, 5.2 and 5.3, on the PHP versions of the table below |
 | Database engines | PostgreSQL, MySQL and MariaDB, as supported by the Moodle version; SQL Server and Oracle are outside the range |
 
