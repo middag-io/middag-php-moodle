@@ -41,7 +41,7 @@ if (!class_exists('core_table\output\html_table', false)) {
     eval('namespace core_table\output; class html_table { public array $head = []; public array $data = []; public string $id = ""; }');
 }
 
-// --- CacheSupport / CacheSupportPsr16 ---
+// --- CacheSupport ---
 // core_cache\cache::make() returns a recording cache loader. make() throws when
 // __middag_test_cache_make_throws is set (covers CacheSupport::make()'s catch and,
 // downstream, every "make() returned null" guard). Each loader operation throws

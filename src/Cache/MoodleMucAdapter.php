@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Cache;
+
+use Closure;
+use core_cache\cache;
+use Middag\Moodle\Exception\MoodleConfigurationException;
+use Psr\Cache\CacheItemInterface;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Cache\Adapter\AbstractAdapter;
+use Symfony\Component\Cache\CacheItem;
+use Throwable;
+
+/**
+ * Symfony cache adapter backed by a Moodle MUC area.
+ *
+ * The consumer's composition root binds it as the cache service with its own
+ * component and area; a library cannot declare a `db/caches.php` definition
+ * for the area. There is no fallback to memory: an empty component or area,
+ * or an area missing from the site's cache configuration, throws
+ * {@see MoodleConfigurationException}.
+ *
+ * - TTL is per item: the expiry is stored next to the value and the entry is
+ *   discarded on read once it has passed. A lifetime of zero never expires.
+ *   The definition's own `ttl` is not used.
+ * - Ids are hashed into keys made of `[a-f0-9]`, so the area works with
+ *   `simpleKeys` on or off.
+ * - With an empty namespace `clear()` purges the whole area; with a namespace
+ *   the adapter uses versioning, because other namespaces may share the area
+ *   and a purge would clear them.
+ *
+ * @api
+ */
+final class MoodleMucAdapter extends AbstractAdapter
+{
+    /**
+     * Resolved MUC area (a `core_cache\cache` loader), built on first use.
+     *
+     * @var null|cache
+     */
+    private ?object $area = null;
+
+    /**
+     * @param string                                $component       Moodle frankenstyle component owning the area
+     * @param string                                $areaName        MUC area name
+     * @param string                                $namespace       Symfony pool namespace; empty for the whole area
+     * @param int                                   $defaultLifetime Default item lifetime in seconds; 0 for none
+     * @param null|Closure(string, string): ?object $areaFactory     Builds the MUC area from component and area; defaults to `core_cache\cache::make()`
+     * @param null|ClockInterface                   $clock           Time source for expiry; defaults to the system time
+     *
+     * @throws MoodleConfigurationException when the component or the area is empty
+     */
+    public function __construct(
+        private readonly string $component,
+        private readonly string $areaName,
+        string $namespace = '',
+        int $defaultLifetime = 0,
+        private readonly ?Closure $areaFactory = null,
+        private readonly ?ClockInterface $clock = null,
+    ) {
+        if ('' === $component || '' === $areaName) {
+            throw new MoodleConfigurationException('MoodleMucAdapter needs a Moodle component and a MUC area; it never falls back to memory.');
+        }
+
+        parent::__construct($namespace, $defaultLifetime);
+
+        if ('' !== $namespace) {
+            $this->enableVersioning();
+        }
+    }
+
+    // Symfony's pool methods catch and log what the do*() hooks throw. The
+    // entry points below resolve the area first, so a missing area surfaces as
+    // a configuration error on first use instead of a silent miss.
+
+    public function hasItem(mixed $key): bool
+    {
+        $this->area();
+
+        return parent::hasItem($key);
+    }
+
+    public function getItem(mixed $key): CacheItem
+    {
+        $this->area();
+
+        return parent::getItem($key);
+    }
+
+    public function getItems(array $keys = []): iterable
+    {
+        $this->area();
+
+        return parent::getItems($keys);
+    }
+
+    public function save(CacheItemInterface $item): bool
+    {
+        $this->area();
+
+        return parent::save($item);
+    }
+
+    public function saveDeferred(CacheItemInterface $item): bool
+    {
+        $this->area();
+
+        return parent::saveDeferred($item);
+    }
+
+    public function deleteItem(mixed $key): bool
+    {
+        $this->area();
+
+        return parent::deleteItem($key);
+    }
+
+    public function deleteItems(array $keys): bool
+    {
+        $this->area();
+
+        return parent::deleteItems($keys);
+    }
+
+    public function clear(string $prefix = ''): bool
+    {
+        $this->area();
+
+        return parent::clear($prefix);
+    }
+
+    public function commit(): bool
+    {
+        $this->area();
+
+        return parent::commit();
+    }
+
+    protected function doFetch(array $ids): iterable
+    {
+        $values = [];
+
+        foreach ($ids as $id) {
+            $entry = $this->read((string) $id);
+
+            if (null !== $entry) {
+                $values[$id] = $entry[0];
+            }
+        }
+
+        return $values;
+    }
+
+    protected function doHave(string $id): bool
+    {
+        return null !== $this->read($id);
+    }
+
+    protected function doClear(string $namespace): bool
+    {
+        // A namespaced pool is cleared by changing its version (see the
+        // constructor); only an unnamespaced pool owns the whole area.
+        if ('' !== $namespace) {
+            return true;
+        }
+
+        $this->area()->purge();
+
+        return true;
+    }
+
+    protected function doDelete(array $ids): bool
+    {
+        $area = $this->area();
+
+        foreach ($ids as $id) {
+            $area->delete($this->key((string) $id));
+        }
+
+        return true;
+    }
+
+    protected function doSave(array $values, int $lifetime): array
+    {
+        $area = $this->area();
+        $expires = $lifetime > 0 ? $this->now() + $lifetime : 0;
+        $failed = [];
+
+        foreach ($values as $id => $value) {
+            if (!$area->set($this->key((string) $id), ['e' => $expires, 'v' => $value])) {
+                $failed[] = $id;
+            }
+        }
+
+        return $failed;
+    }
+
+    /**
+     * Returns the stored value wrapped in a one-element list, or null when the
+     * entry is absent or expired (so a stored `null` or `false` stays distinguishable).
+     *
+     * @return null|array{0: mixed}
+     */
+    private function read(string $id): ?array
+    {
+        $stored = $this->area()->get($this->key($id));
+
+        if (!is_array($stored) || !array_key_exists('v', $stored)) {
+            return null;
+        }
+
+        $expires = (int) ($stored['e'] ?? 0);
+
+        if ($expires > 0 && $expires <= $this->now()) {
+            $this->area()->delete($this->key($id));
+
+            return null;
+        }
+
+        return [$stored['v']];
+    }
+
+    private function key(string $id): string
+    {
+        return hash('sha256', $id);
+    }
+
+    private function now(): int
+    {
+        return $this->clock instanceof ClockInterface ? $this->clock->now()->getTimestamp() : time();
+    }
+
+    private function area(): object
+    {
+        if (null !== $this->area) {
+            return $this->area;
+        }
+
+        try {
+            $area = $this->areaFactory instanceof Closure
+                ? ($this->areaFactory)($this->component, $this->areaName)
+                : cache::make($this->component, $this->areaName);
+        } catch (Throwable $throwable) {
+            throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not available: %s', $this->component, $this->areaName, $throwable->getMessage()), 0, $throwable);
+        }
+
+        if (!is_object($area)) {
+            throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not available.', $this->component, $this->areaName));
+        }
+
+        return $this->area = $area;
+    }
+}
