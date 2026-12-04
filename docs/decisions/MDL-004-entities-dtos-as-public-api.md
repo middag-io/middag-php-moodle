@@ -8,8 +8,6 @@ domains: [api]
 deciders: [leadership]
 decision: 'Withdrawn: merged into MDL-002.'
 related: [MDL-002]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

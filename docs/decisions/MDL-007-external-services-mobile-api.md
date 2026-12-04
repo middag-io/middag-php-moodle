@@ -8,8 +8,6 @@ domains: [codegen]
 deciders: [leadership]
 decision: 'Withdrawn: merged into MDL-016.'
 related: [MDL-016]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

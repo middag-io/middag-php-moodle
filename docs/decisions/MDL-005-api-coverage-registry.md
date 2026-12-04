@@ -8,8 +8,6 @@ domains: [versioning, api]
 deciders: [leadership]
 decision: 'One codebase serves every supported Moodle version via version-range gates and symbol detection; no per-version branch.'
 related: [MDL-001, MDL-002, MDL-006, MDL-016, MDL-017]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

@@ -1,0 +1,211 @@
+---
+title: 'Host infrastructure adapters: HTTP guard, MUC cache, mail transport, translator, privacy provider, error log, persistence'
+status: accepted
+date: 2026-12-04
+last-updated: 2026-12-04
+lang: en
+domains: [moodle, infrastructure, http, cache, mail, translation, privacy, logging, persistence]
+deciders: [leadership]
+decision: 'Moodle supplies only the host piece behind each Symfony contract that FW-023 names (a destination guard for GuardedHttpClient, MoodleMucAdapter, MoodleMailTransport, MoodleTranslator), delegates privacy to tagged providers and lets their failures propagate, logs server errors once through Symfony ErrorListener with a PSR-3 logger that is never MoodleLogger, and keeps persistence on the Moodle DML with no after-commit hook and no DBAL.'
+related: [middag-php-framework:FW-023, middag-php-framework:FW-010, middag-php-framework:FW-013, middag-php-framework:FW-017, middag-php-framework:FW-022, middag-php-framework:FW-024, MDL-009, MDL-026, MDL-027]
+enforced_by:
+  mdgstan: []
+  docs: []
+---
+
+# MDL-028: Host infrastructure adapters: HTTP guard, MUC cache, mail transport, translator, privacy provider, error log, persistence
+
+## Context
+
+FW-023 moves password hashing, mail, HTTP, cache and translation onto the contracts of the Symfony components and leaves each host one thing to supply: a mail transport, a destination guard, a cache adapter, a translator. FW-010 makes Symfony's `ErrorListener` the one place that logs a failed request. FW-013 and FW-017 fix the persistence seam. This record says what Moodle supplies, with the Moodle behaviour that decides each rule.
+
+Moodle facts that shape the adapters:
+
+- **Outbound HTTP has a security helper, not an HTTP client.** `\core\files\curl_security_helper::url_is_blocked()` checks a URL against the site's blocked hosts, allowed ports and address ranges, and `get_resolve_info()` returns the addresses it resolved in `CURLOPT_RESOLVE` form (`lib/classes/files/curl_security_helper.php` `:86`, `:342` on 4.5 and 5.3). Moodle's own `curl` class also asks every plugin that defines `<component>_curl_security_helper()` (`lib/filelib.php` 4.5 `:3750-3783`, 5.3 `:3743-3778`) and sends a URL without the proxy when `is_proxybypass()` matches (`lib/moodlelib.php` 4.5 `:9667`, 5.3 `:9563`; `filelib.php` 4.5 `:3507`, 5.3 `:3496`).
+- **MUC areas are declared by plugins and have their own expiry.** An area is a `db/caches.php` definition read by `cache::make($component, $area)`; its `ttl` and its store are the site's choice (`cache/classes/definition.php` `:244`, `:665`; `cache/classes/ttl_wrapper.php:20-29`). The cache API has no per-item TTL.
+- **`email_to_user()` takes user objects and sends one message.** It has no Cc or Bcc, one attachment, and an attachment path it tests against a list of directories (`lib/moodlelib.php` 4.5 `:5618`, `:5875-5919`; 5.3 `:5519`, `:5814-5862`).
+- **`get_string()` has no language argument.** Its fourth parameter is `$lazyload`; the language is `current_language()`. The string manager's `get_string($identifier, $component, $a, $lang)` takes one, and `string_exists()` always looks in the current language (`lib/moodlelib.php` 4.5 `:6987`, 5.3 `:6933`; `lib/classes/string_manager_standard.php` `:278-281`, `:294`). A missing string returns `[[id]]` (`:358`).
+- **The privacy manager catches every throwable of a component** and passes it to an observer that marks the component as failed (`privacy/classes/manager.php:609-640`, same on both lines).
+- **`debugging()` prints.** `MoodleLogger` calls it, so a record written during a response is echoed into the page when debugging is displayed (`lib/weblib.php` 4.5 `:2461`, 5.3 `:2533`).
+- **The DML owns the connection.** Delegated transactions, the table prefix, query counting and the read replica live in `moodle_database`, and the driver handle is a protected property (`lib/dml/moodle_database.php` 4.5 `:182`, `:432`, `:2700`, `:2724`; 5.3 `:182`, `:432`, `:2690`, `:2714`; `mysqli_native_moodle_database.php:51`, `pgsql_native_moodle_database.php` 4.5 `:62`, 5.3 `:62`).
+
+## Decision
+
+### HTTP client
+
+1. The Moodle HTTP client is `GuardedHttpClient` (FW-023) built with a Moodle `DestinationGuardInterface`. There is no Guzzle-shaped surface and no class that wraps the client. Domain code type-hints `HttpClientInterface` or the PSR-18 `ClientInterface`.
+2. The guard is `Middag\Moodle\Http\Client\MoodleDestinationGuard` (`final`, `@internal`, bound automatically by `MoodleBootstrap::configure()`). On every hop `pin($host, $url)` asks `curl_security_helper::url_is_blocked()` for the URL, then every `<component>_curl_security_helper()` helper that plugins define. A blocked URL throws `MoodleTransportException`.
+3. With no proxy in play, `pin()` returns the first address of `get_resolve_info()` for the host. `GuardedHttpClient` puts it in the `resolve` option, so the connection goes to the address that was checked and DNS is not asked again (FW-023: DNS rebinding).
+4. **Proxy.** The client is built with `proxy` from `get_moodle_proxy_url()` (`filelib.php` 4.5 `:3087`, 5.3 `:3049`) and `no_proxy` from `$CFG->proxybypass`. For a URL that `is_proxybypass()` does not match while `$CFG->proxyhost` is set, the proxy resolves the name: `pin()` validates the URL only, and `assertConnected()` accepts the proxy's own address and refuses any other. Where the guard and the client disagree about whether a URL is proxied, the connected address does not match what `assertConnected()` expects and the request is refused.
+5. `assertConnected($ip, $url)` runs on every `primary_ip` that `on_progress` reports. Without a proxy it accepts only the address `pin()` returned for that hop.
+6. **Time.** `max_duration` bounds the whole call, redirect hops included: the hops of one call share one budget.
+7. `MoodleTransportException` (`@api`) implements `Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface`, so a refused destination and a transport failure are caught as one type. It belongs to the HTTP client only: a queue failure throws Messenger's own `TransportException` (MDL-027). A status of 400 or above throws `ClientException` or `ServerException` when the content or status is read, unless the caller passes `getContent(false)`. No Moodle code returns `null` or a decoded error body.
+8. PSR-18 is derived with `HttpClientFactory::createPsr18()`, which returns Symfony's `Psr18Client`. The Moodle composition adds nothing to it.
+9. The Moodle repository runs `HttpClientDecoratorConformanceTestCase` (FW-024) against the Moodle client, with the `proxyActive` capability on.
+
+### Cache: `MoodleMucAdapter`
+
+10. `Middag\Moodle\Cache\MoodleMucAdapter` (`final`, `@api`) extends `Symfony\Component\Cache\Adapter\AbstractAdapter` and implements `doFetch`, `doHave`, `doDelete`, `doClear` and `doSave(array $values, int $lifetime)`. The cache service `cache.app` is bound to it by the consumer's composition root, as the cache area binding (MDL-026): `MoodleBootstrap::configure()` binds no cache adapter, because the adapter needs the consumer's component and area. There is no hand-written PSR-16 class.
+11. The constructor takes the Moodle `component` and the MUC `area`. An empty `component` or `area` throws `MoodleConfigurationException`; the adapter never falls back to memory. A `db/caches.php` definition for the area is the plugin's: a library cannot declare one. The adapter refuses an area that does not exist in the site's cache configuration when it is first used, with the same exception.
+12. **TTL is per item.** `doSave` receives `$lifetime`; the adapter stores the expiry next to the value and discards the entry in `doFetch` and `doHave` once it has passed. A lifetime of zero means no expiry. The adapter does not use the definition's `ttl`.
+13. Symfony ids are hashed into MUC keys made of `[a-f0-9]`, so the area works with `simpleKeys` on or off.
+14. `clear()` on an adapter with an empty namespace purges the area (`cache::purge()`, `cache.php:1201`). With a namespace it uses `enableVersioning()` (FW-023), because other namespaces may share the area and a purge would clear them.
+15. `MoodleMucAdapter` runs `CacheAdapterConformanceTestCase`, including the `createMisconfigured()` clause for the missing area.
+
+### Mail: `MoodleMailTransport`
+
+16. `Middag\Moodle\Mail\MoodleMailTransport` (`final`, `@api`, bound automatically by `MoodleBootstrap::configure()`) extends `AbstractHostTransport` (FW-023) and implements `acceptedRecipients()` and `deliver()`. The framework's checks run first: the message must be an `Email`, every envelope recipient must be accepted, and no subject or header value contains CR or LF.
+17. `acceptedRecipients()` returns the To addresses only. A Cc, a Bcc or any envelope-only recipient throws `TransportException` naming the address, before anything is sent.
+18. `deliver()` throws `TransportException` for each of these, before anything is sent:
+    - more than one attachment (`email_to_user()` has one `$attachment`);
+    - an attachment that is not backed by a file, whose path contains `..`, or that is outside `$CFG->dataroot` and `$CFG->tempdir`;
+    - an inline part referenced as `cid:` (`email_to_user()` cannot embed);
+    - more than one From address or more than one Reply-To address (it takes one of each).
+19. Each To recipient gets its own `email_to_user()` call, with a pseudo-user cloned from the no-reply user so any address works without an account. When `email_to_user()` returns `false`, the transport throws `TransportException` naming the recipient and the number already delivered, and sends no further message.
+20. Moodle's own attachment list also allows `$CFG->dirroot`, `$CFG->cachedir`, `$CFG->localcachedir` and `$CFG->localrequestdir` (`moodlelib.php` 4.5 `:5887-5912`); the transport narrows it to the data and temp directories because the code directory holds `config.php`. Moodle silently replaces an attachment whose path contains `..` with an error attachment (`:5876-5880`); the transport refuses it instead.
+21. Mail events (`MessageEvent`, `SentMessageEvent`, `FailedMessageEvent`) come from `AbstractTransport::send()` and need no Moodle code. `MoodleMailTransport` runs `MailTransportConformanceTestCase`.
+
+### Translator: `MoodleTranslator`
+
+22. `Middag\Moodle\Translation\MoodleTranslator` (`final readonly`, `@api`, bound automatically by `MoodleBootstrap::configure()`) implements `Symfony\Contracts\Translation\TranslatorInterface` and the framework's `TranslationProbeInterface`. The Symfony `domain` is the Moodle component. A null domain, `messages` and `validators` mean the plugin's own component (`HostComponentContextInterface`); any other domain is used as the component name.
+23. `trans($id, $parameters, $domain, $locale)` first asks `has()`. When the host catalogue holds the id:
+    - with a `$locale`, it calls `get_string_manager()->get_string($id, $component, $a, $locale)`;
+    - with no `$locale`, it calls `get_string($id, $component, $a)`. The function's fourth parameter is `$lazyload`, so a locale is never passed to it.
+24. When the id is not in the catalogue, `trans()` formats the id with `TranslatorTrait` (pipe plural by `%count%`, literal placeholders) and does not call `get_string()`. The Validator passes message templates as ids; a string manager call with such an id is an invalid identifier and prints a debugging notice (`string_manager_standard.php:355`).
+25. **Parameters.** A Symfony `%name%` and a Validator `{{ name }}` become the property `name` of the `$a` object, with the delimiters removed. With no parameters `$a` is `null`.
+26. `has($id, $domain, $locale)` is `isset(get_string_manager()->load_component_strings($component, $locale ?? current_language())[$id])`. It does not call `string_exists()`, which always looks in the current language, and it never treats the `[[id]]` echo as present.
+27. `getLocale()` returns `current_language()`.
+28. `MoodleBootstrap::configure()` binds `ViolationKeyMap` and the translator to the Validator, so a violation reaches the wire as a short dotted key in the `validators` domain and Moodle resolves it as a string id of the plugin's component.
+29. `TranslatorBagInterface` is evaluated and not implemented: its `getCatalogue()` must return a `MessageCatalogueInterface`, and the host catalogue is not enumerable across components at a reasonable cost (FW-023). The standalone probe delegates to the bag; Moodle's probe is item 26.
+30. `MoodleTranslator` runs `TranslatorConformanceTestCase`.
+
+### Privacy provider
+
+31. `PrivacyProvider` collects the plugin's privacy providers from `tagged_iterator('privacy.provider')` through the `@internal` service `middag.privacy_providers`, tagged `middag.host_entry` (FW-022). A failure of the repository or of any provider is logged and rethrown, not swallowed. MDL-009 holds the rules and the tests; this record only states that the privacy provider belongs to the same adapter set.
+
+### Error log
+
+32. The kernel binds Symfony's `ErrorListener` (`controller: null`, FW-010) to `FailSafeLogger(RedactingLogger(inner))`. The `inner` logger is the PSR-3 logger the container binds, chosen by the rule of the kernel's `errorLogger()`: the container's logger unless it is `MoodleLogger`, otherwise `ErrorLogLogger`. `MoodleLogger` is never used for this record because it calls `debugging()`, which echoes the message and its trace into the page before the error response is sent. `HostCallback` (MDL-026) writes its `critical` line for a failed boot through `ErrorLogLogger`, because no container exists then, and the library version notice writes through the container's logger, never through `MoodleLogger`.
+33. `ErrorListener` writes the one log line of a failure. `MoodleExceptionRenderer` writes no log line: it carries only the rendering and the 401, 403 and refusal answers.
+34. The level is Symfony's order (FW-010): a `middag.exceptions_mapping` entry, then the nearest `#[WithLogLevel]` on the class or a parent, then `critical` for a failure without a status or with status 500 or more, `error` below that. The Moodle composition adds `required_capability_exception` (status 403) and `require_login_exception` (status 401) to the mapping, both at `notice`.
+35. `ErrorLogLogger` writes the `exception` context entry as the class, message, file and line, and a trace in `getTraceAsString()` layout **without argument values**, because a frame's arguments can carry credentials or tokens when `zend.exception_ignore_args` is off. No other part of the record carries an argument.
+36. A failing logger never changes the response (`FailSafeLogger`).
+
+### Persistence
+
+37. **After-commit is not supported.** Moodle's delegated transaction gives a plugin no commit hook (`moodle_database.php` 4.5 `:2700-2776`, 5.3 `:2690-2766`; `moodle_transaction::allow_commit()` and `rollback()`, `lib/dml/moodle_transaction.php:88`, `:101`), and the connection seam cannot promise one on every host (FW-013). Laravel's `ShouldDispatchAfterCommit` and a listener's `$afterCommit` have no Moodle counterpart. A side effect that must follow a commit is dispatched by the caller after the outer `transaction()` call returns.
+38. `MoodleConnectionAdapter`, `MoodleSqlDialect`, `TransactionManager` and `SqlGenerator` follow the mutable `QueryBuilder` of FW-013 (every fluent method changes the receiver, `clone()` branches it) and never change Moodle's DML behaviour: queries run through `$DB`, transactions through `start_delegated_transaction()`, tables carry Moodle's prefix.
+39. **Doctrine DBAL is not the connection.** Moodle's driver handle is a protected property, so DBAL could only reach it by reflection. Using it would bypass the delegated transactions Moodle tracks in PHP, the `{table}` prefix, query counting and logging, and the read replica, and DBAL's `mysqli` and `pgsql` drivers cannot reuse the `sqlsrv` and `oci` drivers Moodle also ships (FW-013). DBAL stays what FW-017 makes it: an optional standalone schema builder.
+
+## Symfony reference
+
+Versions: `symfony/http-client`, `symfony/cache`, `symfony/http-kernel` and `symfony/dependency-injection` 7.4: v7.4.25, 8.1: v8.1.13; `symfony/translation-contracts`, `symfony/http-client-contracts` and `symfony/cache-contracts` 3.8.1 on both lines; `symfony/mailer` and `symfony/translation` v7.4.24 and v8.1.12.
+
+| Behaviour used | Package path | 7.4 | 8.1 |
+|---|---|---|---|
+| `NoPrivateNetworkHttpClient`: the check and `resolve` pin of the first hop | http-client `NoPrivateNetworkHttpClient.php` | :89-109, `dnsResolve` :229-236 | :84-124 (first hop :105-110), `dnsResolve` :146-178 |
+| `primary_ip` checked from `on_progress` | same | :115-120 | :112-118 |
+| Redirect loop: inline in the class on 7.4, in an `@internal` trait on 8.1 | same; http-client `Internal/FollowRedirectsTrait.php` | :126-195, method rule :164 | trait :34-123, method rule :90, call :124 |
+| `HttpClientInterface::request()`, options `resolve`, `proxy`, `no_proxy`, `max_duration` | http-client-contracts `HttpClientInterface.php` | :66, :68, :70, :75, :113 | :66, :68, :70, :75, :113 |
+| `TransportExceptionInterface`; the client's `TransportException` | http-client-contracts `Exception/TransportExceptionInterface.php`; http-client `Exception/TransportException.php` | :19; :19 | :19; :19 |
+| 4xx and 5xx throw at `getContent()` | http-client `Response/CommonResponseTrait.php` | :41, :181-185 | :41, :181-185 |
+| `Psr18Client` | http-client `Psr18Client.php` | :51, :92 | :51, :92 |
+| `AbstractTransport::send()` dispatches the message, failure and sent events | mailer `Transport/AbstractTransport.php` | :61, :75, :92, :98 | :61, :75, :92, :98 |
+| Envelope recipients, including those taken from the headers | mailer `Envelope.php`; `DelayedEnvelope.php` | :36-41; :60-69 | :36-41; :60-69 |
+| `MessageCatalogue::has()` | translation `MessageCatalogue.php` | :86 | :86 |
+| `AbstractAdapter`, protected constructor | cache `Adapter/AbstractAdapter.php` | :27, :39 | :27, :39 |
+| `doFetch`, `doHave`, `doClear`, `doDelete`, `doSave`; `@internal` trait; `enableVersioning()` | cache `Traits/AbstractAdapterTrait.php` | :24, :56-87, :276 | :24, :56-87, :276 |
+| `Psr16Cache`, `ProxyAdapter` | cache `Psr16Cache.php`, `Adapter/ProxyAdapter.php` | :28; :27 | :28; :27 |
+| `TranslatorInterface::trans()`, `getLocale()` | translation-contracts `TranslatorInterface.php` | :64, :69 | :64, :69 |
+| `TranslatorTrait::trans()` | translation-contracts `TranslatorTrait.php` | :21, :38 | :21, :38 |
+| `ErrorListener`: constructor, `logKernelException()`, the log call with the exception in context | http-kernel `EventListener/ErrorListener.php` | :39, :48, :74, :171-177 | :39, :48, :74, :165-171 |
+| Level order: mapping, `#[WithLogLevel]`, then `critical` or `error` | same | :183-201 | :177-195 |
+| `#[WithLogLevel]` | http-kernel `Attribute/WithLogLevel.php` | :22-27 | :22-27 |
+| `tagged_iterator()`, `TaggedIteratorArgument`, `RewindableGenerator` | dependency-injection `Loader/Configurator/ContainerConfigurator.php`, `Argument/TaggedIteratorArgument.php`, `Argument/RewindableGenerator.php` | :147; :19; :17 | :152; :19; :17 |
+
+Moodle host facts, 4.5 and 5.3 (paths under the Moodle root; on 5.3 under `public/`):
+
+| Fact | File | 4.5 | 5.3 |
+|---|---|---|---|
+| `url_is_blocked()`, `get_resolve_info()` | `lib/classes/files/curl_security_helper.php` | :86, :342 | :86, :342 |
+| Plugin security helpers and resolve info used by `curl` | `lib/filelib.php` `check_securityhelper_blocklist()` | :3750-3783 | :3743-3778 |
+| Proxy URL, proxy bypass | `lib/filelib.php` `get_moodle_proxy_url()`; `lib/moodlelib.php` `is_proxybypass()` | :3087; :9667 | :3049; :9563 |
+| MUC definition `ttl`, `simplekeys`; `purge()`; key hashing | `cache/classes/definition.php`; `cache/classes/cache.php`; `cache/classes/helper.php` | :244, :665, :151; :1201; :636 | same lines |
+| `email_to_user()`, null-user refusal, attachment handling | `lib/moodlelib.php` | :5618, :5624, :5875-5919 | :5519, :5563, :5814-5862 |
+| `get_string()`, `get_string_manager()`, `current_language()` | `lib/moodlelib.php` | :6987, :6858, :6737 | :6933, :6804, :6683 |
+| String manager `get_string()`, `string_exists()`, `load_component_strings()`, missing string | `lib/classes/string_manager_standard.php` | :294, :278-281, :112, :355-358 | same lines |
+| Privacy component callbacks and failure observer | `privacy/classes/manager.php` | :575-640 | :575-640 |
+| `debugging()` | `lib/weblib.php` | :2461 | :2533 |
+| Delegated transactions, prefix, query log | `lib/dml/moodle_database.php` | :182, :432, :2700-2776 | :182, :432, :2690-2766 |
+| Driver handle is protected | `lib/dml/mysqli_native_moodle_database.php`; `lib/dml/pgsql_native_moodle_database.php` | :51; :62 | :51; :62 |
+| Read replica | `lib/dml/moodle_read_slave_trait.php`; `lib/dml/moodle_read_replica_trait.php` | :84 | :81 |
+
+## Deliberate exceptions
+
+| Exception | Reason |
+|---|---|
+| The MUC area can expire entries before the item TTL. | The area's own `ttl` and the store behind it are the site's configuration (`definition.php:665`, `ttl_wrapper.php:20-29`). The adapter stores its own expiry and honours it, but cannot keep an entry the area has dropped. This is the adapter's one documented exception (FW-023). |
+| The mail transport narrows Moodle's attachment directories to data and temp. | `email_to_user()` also accepts `$CFG->dirroot`, where `config.php` lives (`moodlelib.php:5887-5912`). A refusal is safer than the host default. |
+| `MoodleTranslator` formats an unknown id itself instead of asking Moodle. | Moodle echoes `[[id]]` and prints a debugging notice for an identifier it does not know (`string_manager_standard.php:355-358`); the Validator's templates are not identifiers. |
+| `TranslatorBagInterface` is not implemented. | The host catalogue is not enumerable across components at a reasonable cost (FW-023). |
+| With a proxy, DNS pinning has no effect. | The proxy resolves the host. `pin()` validates the URL and `assertConnected()` accepts the proxy address; the proxy must block private destinations itself (FW-023). |
+| No after-commit dispatch. | Moodle's delegated transaction offers no commit hook (FW-013). |
+| No DBAL connection. | The driver handle is reachable only by reflection and would bypass the DML (FW-013, FW-017). |
+| `MoodleDestinationGuard` is `@internal` and has no public name beyond the composition. | The guard is a binding of `GuardedHttpClient`; a product that needs a different policy writes its own `DestinationGuardInterface` and its own binding. |
+
+## Tests that prove it
+
+All tests live under `tests/` of `middag-io/moodle`. The kit classes are the ones FW-023 and FW-024 ship in `Middag\Framework\...\Conformance` namespaces.
+
+| Clause | Test | State |
+|---|---|---|
+| Items 1 and 8: the client is `GuardedHttpClient`, `createPsr18()` returns `Psr18Client`, and no other client class exists | tests/Http/Client/MoodleHttpClientBindingTest | planned |
+| Item 2: a URL blocked by `curl_security_helper` or by a plugin helper is refused on every hop with `MoodleTransportException` | tests/Http/Client/MoodleDestinationGuardTest | planned |
+| Item 3: the checked address is pinned through `resolve` on the first request and on each redirect hop | tests/Http/Client/MoodleDestinationGuardPinTest | planned |
+| Items 4 and 5: proxy configured and host outside `proxybypass`, the guard validates the URL and accepts the proxy address only; a guard and client that disagree refuse the request; `assertConnected()` runs on every reported `primary_ip` | tests/Http/Client/MoodleDestinationGuardProxyTest | planned |
+| Item 6: hops of one call share one `max_duration` | tests/Http/Client/MoodleHttpClientTotalDurationTest | planned |
+| Item 7: `MoodleTransportException` is a `TransportExceptionInterface`; 4xx and 5xx throw at `getContent()`; no `null` return | tests/Http/Client/MoodleHttpClientFailureRulesTest | planned |
+| Item 9: destination guard conformance, `proxyActive` on | tests/Conformance/MoodleHttpClientDecoratorTest (extends `HttpClientDecoratorConformanceTestCase`) | planned |
+| Items 10 and 11: the adapter is an `AbstractAdapter`, takes component and area, throws without them and for a missing area, and never falls back to memory | tests/Cache/MoodleMucAdapterConstructionTest | planned |
+| Item 10: `configure()` binds no cache adapter and the consumer root defines `cache.app` with component and area | tests/Runtime/CacheAreaBindingTest (MDL-026) | planned |
+| Items 2, 16, 22 and 28: `configure()` binds the destination guard, the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | planned |
+| Item 12: per-item TTL, an expired entry is gone from `doFetch` and `doHave` | tests/Cache/MoodleMucAdapterTtlTest | planned |
+| Item 13: ids with any character map to valid MUC keys on a `simpleKeys` area | tests/Cache/MoodleMucAdapterKeysTest | planned |
+| Item 14: an empty namespace purges the area, a namespace uses versioning and leaves another namespace intact | tests/Cache/MoodleMucAdapterClearTest | planned |
+| Item 15: cache adapter conformance | tests/Conformance/MoodleCacheAdapterTest (extends `CacheAdapterConformanceTestCase`) | planned |
+| Items 16 and 17: only an `Email` is sent, a Cc, a Bcc or an envelope-only recipient is refused with the address named, nothing is sent | tests/Mail/MoodleMailTransportRecipientsTest | planned |
+| Item 18: more than one attachment, a non-file, `..`, a path outside data and temp, a `cid:` part, two From and two Reply-To are refused before sending | tests/Mail/MoodleMailTransportRefusalsTest | planned |
+| Item 19: one `email_to_user()` call per To recipient; a `false` result throws naming the recipient and the count already delivered | tests/Mail/MoodleMailTransportDeliveryTest | planned |
+| Item 20: an attachment under `$CFG->dirroot` is refused; `..` is refused, not replaced | tests/Mail/MoodleMailTransportAttachmentPathsTest | planned |
+| Item 21: mail transport conformance | tests/Conformance/MoodleMailTransportTest (extends `MailTransportConformanceTestCase`) | planned |
+| Items 22 and 23: domain to component mapping; a known id with a locale goes to the string manager with the locale; with no locale it goes to `get_string()` | tests/Translation/MoodleTranslatorTransTest | planned |
+| Item 24: an unknown id is formatted by `TranslatorTrait` (plural by `%count%`, placeholders) and `get_string()` is not called | tests/Translation/MoodleTranslatorUnknownIdTest | planned |
+| Item 25: `%name%` and `{{ name }}` become `$a->name`; no parameters give `null` | tests/Translation/MoodleTranslatorParametersTest | planned |
+| Items 26 and 27: `has()` uses the passed locale or the current language and rejects the `[[id]]` echo; `getLocale()` | tests/Translation/MoodleTranslatorProbeTest | planned |
+| Item 28: the Validator uses the bound translator and `ViolationKeyMap` keys resolve as string ids of the plugin | tests/Translation/MoodleViolationKeyBindingTest | planned |
+| Item 29: the translator does not implement `TranslatorBagInterface` | tests/Translation/MoodleTranslatorHasNoBagTest | planned |
+| Item 30: translator conformance | tests/Conformance/MoodleTranslatorTest (extends `TranslatorConformanceTestCase`) | planned |
+| Item 31: providers come from the tagged iterator and a failure is logged and rethrown | tests/Privacy/PrivacyProviderTaggedIteratorTest (rules in MDL-009) | planned |
+| Items 32 and 36: `ErrorListener` receives `FailSafeLogger(RedactingLogger(inner))` where `inner` is never `MoodleLogger`; a failing logger does not change the response | tests/Logging/ErrorListenerLoggerBindingTest (`theErrorListenerNeverGetsMoodleLogger`, `aFailingLoggerNeverChangesTheResponse`, `aFailedBootIsLoggedThroughErrorLogLogger`, `theVersionNoticeUsesTheContainerLogger`) | planned |
+| Item 33: a 5xx through the kernel is logged exactly once and `MoodleExceptionRenderer` writes no log line | tests/Http/MoodleExceptionRendererNoLogTest | planned |
+| Item 34: level from mapping, then `#[WithLogLevel]`, then default; the Moodle exceptions log at `notice` | tests/Logging/ErrorListenerLevelTest | planned |
+| Item 35: the trace has no argument values and nothing is echoed into the page with debugging displayed | tests/Logging/ErrorLogLoggerTraceTest | planned |
+| Item 37: there is no after-commit hook; a side effect dispatched inside `transaction()` runs even when the outer transaction rolls back | tests/Database/NoAfterCommitTest | planned |
+| Item 38: the builder is mutable, `clone()` branches, and every query goes through `$DB` with the Moodle prefix and delegated transactions | tests/Persistence/Query/QueryBuilderMutabilityTest, tests/Database/MoodleConnectionAdapterDmlTest | planned |
+| Item 39: nothing under `src/` uses DBAL or reflects into the DML driver | tests/Architecture/NoDbalNoDriverReflectionTest | planned |
+
+## Consumer impact
+
+- **middag-io/moodle consumers (products):**
+  - define `cache.app` as `MoodleMucAdapter(component, area)` in the composition root (the cache area binding of MDL-026), and declare that area in their own `db/caches.php`;
+  - catch `TransportExceptionInterface` and `ClientException` or `ServerException` for HTTP calls and test no `null` result;
+  - send mail through `MailerInterface` and an `Email`; Cc, Bcc, several attachments and `cid:` images need another transport;
+  - keep their strings in the plugin's component with the dotted `validators` keys that `ViolationKeyMap` produces;
+  - do not rely on an after-commit hook; a product that must act after commit does it after the outer `transaction()` returns;
+  - read server errors from the PHP error log once per failure, with a trace that has no argument values.
+- **Moodle boilerplate:**
+  - ships the `db/caches.php` area that `MoodleMucAdapter` uses and the cache area binding in its composition root; the guard, the mail transport and the translator come from `MoodleBootstrap::configure()`;
+  - ships the conformance subclasses of items 9, 15, 21 and 30.
+- **Demo's Moodle shell:**
+  - uses the same four adapters (its composition root does the cache area binding, `configure()` binds the rest) and runs the shared `domain/` code, which type-hints Symfony contracts only;
+  - shows the refusal answers of the guard and of the mail transport.

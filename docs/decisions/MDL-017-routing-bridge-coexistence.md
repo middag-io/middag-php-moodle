@@ -1,51 +1,92 @@
 ---
-title: "The framework router is primary; Moodle's native router only gets proxies"
+title: "The framework router is primary; Moodle's native router gets a bridge that converts to HttpFoundation"
 status: accepted
 date: 2026-04-08
-last-updated: 2026-11-16
+last-updated: 2026-12-04
 lang: en
-domains: [routing]
+domains: [routing, http]
 deciders: [leadership]
-decision: "The framework router serves every controller; on Moodle 5.1+ native routes only forward to the same kernel."
-related: [MDL-001, MDL-005, MDL-006, middag-php-framework:FW-002]
-supersedes: []
-superseded_by: null
+decision: "The framework router serves every controller; on Moodle 5.1 or newer a native route forwards to the kernel of its own product, converting PSR-7 to Request with HttpFoundationFactory and Response to PSR-7 with PsrHttpFactory, and that path does not stream."
+related: ["middag-php-framework:FW-001", "middag-php-framework:FW-002", "middag-php-framework:FW-010", MDL-001, MDL-005, MDL-006, MDL-023]
 enforced_by:
   mdgstan: []
   docs: []
 ---
 
-# MDL-017: The framework router is primary; Moodle's native router only gets proxies
+# MDL-017: The framework router is primary; Moodle's native router gets a bridge that converts to HttpFoundation
 
 ## Context
 
-Moodle ships a native router (`r.php`, `core\router`) with friendly URLs and its own OpenAPI listing; a Moodle 5.0 build already contains it. The adapter gates its bridge to that router at Moodle 5.1. The framework already routes every controller through its own kernel, with attribute routes, authorization and middleware that work the same on every host. The question is how the two routers coexist.
+Moodle ships a native router (`r.php`, `core\router`) with friendly URLs and its own OpenAPI listing. A route of that router receives a PSR-7 request and returns a PSR-7 response (`core\router::handle_request()`, lib/classes/router.php:251-254 on 4.5, :343-346 on 5.3; `route_controller`, lib/classes/router/route_controller.php:50-56 on 4.5, :38-44 on 5.3). The adapter gates its bridge to that router at Moodle 5.1.
 
-## Considered Options
-
-1. Ignore Moodle's native router.
-2. Replace the framework router with Moodle's native router on Moodle.
-3. The framework router stays primary for every controller; on Moodle 5.1+ native routes are thin proxies that forward to the same kernel. ← chosen
+The framework already routes every controller through its own kernel, with attribute routes, access control and middleware that work the same on every host (middag-php-framework:FW-001, FW-002). That kernel takes an HttpFoundation `Request` and returns a `Response`; the Moodle entry speaks the same types (MDL-023). Every framework-based product boots its own kernel, and two products from different vendors can serve one site (middag-php-framework:FW-016). The question is how the two routers coexist, and where the PSR-7 type of Moodle's router is converted.
 
 ## Decision
 
-Every controller is routed by the framework router through the adapter's HTTP kernel, on every Moodle version. On Moodle 5.1 and later, routes registered with Moodle's native router are thin proxies: they forward the request to the same kernel and relay its response, so the controller, its authorization and its middleware are the same whichever router the request came through. Below Moodle 5.1 the bridge does nothing. A consumer that specifically needs Moodle's own middleware may write native routes itself and reach its services through the DI bridge (MDL-006).
+- Every controller is routed by the framework router through the kernel of its own product, on every Moodle version. Each framework-based product boots its own kernel (MDL-026), so a native route of a product reaches that product's kernel (its own `Kernel` class) and no other, also in a request that another product serves. A consumer that needs Moodle's own router middleware may write native routes itself and reach its services through the DI bridge (MDL-006).
+- Below Moodle 5.1 the bridge does nothing. On Moodle 5.1 or newer a native route calls `RouterBridgeSupport::proxyRequest()`, which forwards to the product's kernel (`Kernel::handleRequest()` on the product's own class). Only when the running script is Moodle's `r.php`, the first `proxyRequest()` whose product is the component of the declaring class of the route Moodle's router is dispatching (`core\router\util::get_route_instance_for_request()`), never a path segment or an attribute the caller set, makes that product the serving one, and that call is its host entry; any other call, and any call on another script, is a sub-request (MDL-023), so the controller, its access decision and its middleware are the same whichever router the request came through.
+- **Request.** The bridge shapes the incoming PSR-7 request into the request the kernel matches: the path becomes `/api/<path>` taken from the raw URI, the entry-script server parameters are emptied so the framework derives no base path from `r.php`, and the query is rebuilt from the URI. It then converts the result with `HttpFoundationFactory::createRequest()`, applies the scheme, host and port rules of the Moodle entry to the converted request (the origin is that of `$CFG->wwwroot`, MDL-023) and calls `handleRequest(Request): Response` on the product's kernel. Forwarding carries the whole request: method, query, headers, cookies, parsed and raw body, uploaded files, attributes, protocol version and server parameters. No PSR-7 attribute marks the converted request as a web-service-token request: only the authenticator decides that, for the main request it checked (MDL-024).
+- **Response.** The bridge converts the `Response` with `PsrHttpFactory::createResponse()` and copies it onto the response object Moodle's router passed in: status code and reason phrase, every value of every header (a header the kernel sets replaces the host's header of the same name; other host headers stay) and the body.
+- **No streaming on this path.** `PsrHttpFactory` collects a `StreamedResponse` into a memory buffer, and a `BinaryFileResponse` with a `Content-Range` too; only a `BinaryFileResponse` without `Content-Range` is handed over as a file stream. A route that must stream, send a ranged download or hold a connection open is served by the plugin entry (`Kernel::handle()` on the product's own class, MDL-023), not by the native router. This is the one documented host exception of the bridge: Moodle's router requires a PSR-7 response.
+- **Termination.** The bridge cannot terminate after emission, because Moodle's router emits after the route returns. The termination of the response is registered with Moodle's shutdown manager by the kernel's `handleRequest()` (MDL-023).
+- **Failure.** A failure inside the kernel is rendered by the framework (FW-010) and relayed like any response. A failure of the bridge itself (the PSR-7 conversion) yields the same envelope, `{"success": false, "error": "server_error", "message": "Internal Server Error"}`, with status 500 and no detail; the detail goes to the error log, never to the client.
+- **What Moodle's router does before the bridge.** It validates the request before the route runs. It drops query parameters the route does not declare and empties an undeclared body, so the bridge rebuilds the query from the URI and parses a url-encoded body again (a multipart POST falls back to `$_POST` and `$_FILES`). It decodes the path, so the bridge forwards the raw path and the framework decodes it once. These are host behaviours the bridge works around, not rules of the framework.
+- **Bearer tokens and CORS stay outside.** Moodle intercepts `Authorization: Bearer` on `r.php`, so token clients call the plugin's own endpoint. Moodle sets `Access-Control-Allow-Origin: *` and the native route has no OPTIONS method, so a CORS preflight never reaches the framework and its CORS rules do not apply on that path.
 
-## Consequences
+## Symfony reference
 
-- (+) Controllers are written once and behave the same on every Moodle version.
-- (+) On Moodle 5.1+ the consumer's API can appear in Moodle's native route and OpenAPI listings.
-- (−) A request through the native router passes through two routing layers.
-- (−) The native proxy class `MiddagProxy` is still inert. The adapter has not adopted `core\router\route_controller`, which Moodle core already ships, and the 5.1 gate may be stale.
-- (+) Forwarding carries the whole request (method, query, headers, cookies, body, uploaded files, attributes) and relays the whole response (status, every header value, body). Round-trip tests drive real PSR-7 objects through the real kernel.
-- (−) Moodle's router validates the request before the proxy runs. It drops undeclared query params and empties an undeclared body; the proxy rebuilds the query from the URI and re-parses a url-encoded body (multipart POST falls back to `$_POST`/`$_FILES`). It also decodes the path; the proxy forwards the raw path so the framework decodes it once.
-- (−) On `r.php`, Moodle core intercepts `Authorization: Bearer`, so token clients must call the plugin's own endpoint. Moodle also sets `Access-Control-Allow-Origin: *` and the native route has no OPTIONS method, so a CORS preflight never reaches the framework and its CORS rules do not apply there.
-- (−) Forwarding is not yet tested against a real Moodle 5.1 router.
+Versions checked: `symfony/psr-http-message-bridge` 7.4 v7.4.24 and 8.1 v8.1.0, `symfony/http-foundation` 7.4 v7.4.25 and 8.1 v8.1.13.
 
-## Enforcement
-
-| Decision clause | Verification | State |
+| Behaviour | Symfony 7.4 | Symfony 8.1 |
 |---|---|---|
-| The bridge is off below 5.1 | test `tests/Support/RouterBridgeSupportCoverageTest.php` | coded |
-| Forwarding keeps the full request and the full response | test `tests/Support/RouterBridgeSupportProxyTest.php` | coded |
-| Forwarding verified against a real Moodle 5.1 router | integration test | planned |
+| `HttpFoundationFactory::createRequest()` builds a `Request` from a PSR-7 request | `psr-http-message-bridge Factory/HttpFoundationFactory.php:37` | same |
+| `PsrHttpFactory::createRequest()` builds a PSR-7 request from a `Request` | `Factory/PsrHttpFactory.php:68` | same |
+| `PsrHttpFactory::createResponse()` buffers a `StreamedResponse` through `ob_start()`; a `BinaryFileResponse` with no `Content-Range` is a file stream | `Factory/PsrHttpFactory.php:153-176` | same |
+| `StreamedResponse::sendContent()` runs the callback, so the buffer receives the whole stream | `http-foundation StreamedResponse.php:113` | same |
+
+Moodle host references:
+
+| Behaviour | Moodle 4.5 | Moodle 5.3 |
+|---|---|---|
+| `r.php` serves through `core\router` | `r.php:54-55` | `public/r.php:53-54` |
+| `core\router::handle_request()` and `serve()` use PSR-7 | `lib/classes/router.php:251-254`, `:262-263` | `public/lib/classes/router.php:343-346`, `:354-355` |
+| A route controller receives and returns PSR-7 | `lib/classes/router/route_controller.php:50-56` | `public/lib/classes/router/route_controller.php:38-44` |
+
+## Deliberate exceptions
+
+| Exception | Reason |
+|---|---|
+| The native router path does not stream. | Moodle's router needs a PSR-7 response from the route, and a PSR-7 response is a stream object, not a callback. `PsrHttpFactory` buffers the callback. The plugin entry streams (MDL-023). |
+| The bridge works around Moodle's request validation instead of declaring parameters. | Moodle drops undeclared parameters and bodies before the route runs. The proxy route cannot declare the parameters of every framework route. |
+| CORS preflight and `Authorization: Bearer` are not served on the native path. | Moodle answers or intercepts them before the route. The plugin's own endpoint serves them. |
+| The bridge is gated at Moodle 5.1. | Route discovery by namespace convention for the plugin's routes is a 5.1 feature, so the bridge does not register routes below it. |
+
+## Tests that prove it
+
+| Clause | Test | State |
+|---|---|---|
+| Every controller is routed by the framework router on every Moodle version; a native route reaches the kernel of its own product, also in a request that another product serves | tests/Support/RouterBridgeSupportProxyTest (`aNativeRouteReachesTheKernelOfItsProduct`, `aSecondProductRouteReachesItsOwnKernel`) | planned |
+| The bridge is off below 5.1 | tests/Support/RouterBridgeSupportCoverageTest | coded |
+| The request is shaped for the kernel: the path becomes `/api/<path>` from the raw URI, the entry-script server parameters are emptied, the query is rebuilt from the URI | tests/Support/RouterBridgeSupportRequestShapingTest (`thePathBecomesApiPathFromTheRawUri`, `theEntryScriptParametersAreEmptied`, `theQueryIsRebuiltFromTheUri`) | planned |
+| Moodle's validation is worked around: a url-encoded body is parsed again, a multipart POST falls back to `$_POST` and `$_FILES`, the raw path is forwarded and decoded once | tests/Support/RouterBridgeSupportRequestShapingTest (`aUrlEncodedBodyIsParsedAgain`, `aMultipartPostFallsBackToTheGlobals`, `theRawPathIsDecodedOnce`) | planned |
+| Forwarding keeps the whole request and relays the whole response | tests/Support/RouterBridgeSupportProxyTest | coded |
+| The bridge converts the request with `HttpFoundationFactory` and the response with `PsrHttpFactory` | tests/Support/RouterBridgeSupportConversionTest (`requestGoesThroughHttpFoundationFactory`, `responseGoesThroughPsrHttpFactory`) | planned |
+| The converted request has the origin of `$CFG->wwwroot` whatever the `Host` header says, and a PSR-7 attribute never marks it as a web-service-token request | tests/Support/RouterBridgeSupportConversionTest (`theConvertedRequestHasTheWwwrootOrigin`, `aPsr7AttributeNeverMarksTheRequestStateless`) | planned |
+| A `StreamedResponse` and a ranged `BinaryFileResponse` arrive buffered; a `BinaryFileResponse` without `Content-Range` arrives as a file stream | tests/Support/RouterBridgeSupportConversionTest (`streamedResponseIsBufferedOnTheNativePath`, `fileResponseWithoutRangeIsAFileStream`) | planned |
+| The response is copied onto Moodle's response: status and reason, every header value (a kernel header replaces the host header of the same name, other host headers stay) and the body | tests/Support/RouterBridgeSupportProxyTest (`aKernelHeaderReplacesTheHostHeaderAndOthersStay`, `everyValueOfEveryHeaderIsCopied`, `statusReasonAndBodyAreCopied`) | planned |
+| A failure of the bridge itself (the PSR-7 conversion) uses the framework error envelope, status 500, with no detail; a failure inside the kernel is rendered by the framework and relayed | tests/Support/RouterBridgeSupportProxyTest (`aBridgeFailureUsesTheFrameworkEnvelope`) | planned |
+| The forwarded response is terminated at Moodle's shutdown, once | tests/Runtime/KernelTerminateTest (`returningEntriesTerminateAtShutdown`) | planned |
+| The proxy is exercised through the real Moodle router on 5.3 | tests/Integration/RouterBridgeMoodleRouterTest | planned |
+| Bearer and CORS stay outside: a bearer request on `r.php` is intercepted by Moodle, a CORS preflight never reaches the framework, and no bridge code handles either | tests/Integration/RouterBridgeMoodleRouterTest (`aBearerRequestIsInterceptedByMoodle`, `aPreflightNeverReachesTheFramework`), tests/Architecture/NoCorsOrBearerHandlingInTheBridgeTest | planned |
+
+## Consumer impact
+
+- **middag-io/moodle consumers (products):**
+  - a route of Moodle's native router goes to `RouterBridgeSupport::proxyRequest()` on Moodle 5.1 or newer, so the framework controller, its access decision and its middleware answer it, from the product's own kernel; below 5.1 the bridge does nothing and the plugin entry serves the route;
+  - a route that streams, sends a ranged download or holds a connection open goes through the plugin entry script (`Kernel::handle()` on the product's own class, MDL-023), never through the native router;
+  - a token client (`Authorization: Bearer`) and a CORS preflight call the plugin's own endpoint, not `r.php`.
+- **The Moodle boilerplate:**
+  - ships one native route that calls `RouterBridgeSupport::proxyRequest()` and one test that reaches a framework controller through it;
+  - serves its streamed download through the plugin entry script.
+- **The demo's Moodle shell:**
+  - shows the same controller answered through the plugin entry and through the native route on Moodle 5.1 or newer, and a streamed download that only the plugin entry serves.

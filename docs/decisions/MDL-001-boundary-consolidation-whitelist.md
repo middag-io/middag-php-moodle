@@ -8,8 +8,6 @@ domains: [adapters, boundary, runtime]
 deciders: [leadership]
 decision: 'Only this OSS adapter calls Moodle APIs; it implements framework ports and ships no identity or composition root.'
 related: [MDL-002, MDL-003, MDL-006, MDL-011, MDL-016, MDL-017, MDL-020, middag-php-framework:FW-011, middag-php-framework:FW-015, middag-php-framework:FW-016, middag-php-wordpress:WP-002]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []

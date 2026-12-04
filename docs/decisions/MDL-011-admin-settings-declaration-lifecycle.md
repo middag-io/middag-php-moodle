@@ -8,8 +8,6 @@ domains: [settings]
 deciders: [leadership]
 decision: 'Settings are a typed DSL bridged to Moodle by one resolver; key prefixes come from an injectable neutral policy.'
 related: [MDL-001, MDL-012, MDL-016, MDL-021, middag-php-framework:FW-015]
-supersedes: []
-superseded_by: null
 enforced_by:
   mdgstan: []
   docs: []
