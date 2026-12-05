@@ -42,7 +42,7 @@ final class ContainerDumpHoldsNoConfigTest extends TestCase
         $CFG->dirroot = '/cfg-marker/dirroot';
         $CFG->dataroot = '/cfg-marker/dataroot';
         $CFG->localcachedir = '/cfg-marker/localcache';
-        $CFG->debugdeveloper = true;
+        $CFG->debugdisplay = true;
     }
 
     protected function tearDown(): void
@@ -69,7 +69,7 @@ final class ContainerDumpHoldsNoConfigTest extends TestCase
         global $CFG;
 
         foreach ([true, false] as $debug) {
-            $CFG->debugdeveloper = $debug;
+            $CFG->debugdisplay = $debug;
             $builder = new ContainerBuilder();
             (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 

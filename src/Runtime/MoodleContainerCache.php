@@ -59,13 +59,18 @@ final readonly class MoodleContainerCache
     }
 
     /**
-     * The debug flag of the build: Moodle's developer debugging.
+     * The debug flag of the build: Moodle's developer debugging shown on the
+     * page. True only when `debugdisplay` is on and `debugging('', DEBUG_DEVELOPER)`
+     * is true, which holds for a `debug` level of `-1` or at least
+     * `DEBUG_DEVELOPER` and for a user listed in `debugusers`. A site that
+     * shows developer debugging already prints traces to that user, so the
+     * `debug` member of a 5xx body adds nothing Moodle does not show.
      */
     public static function debug(): bool
     {
         global $CFG;
 
-        return isset($CFG->debugdeveloper) && (bool) $CFG->debugdeveloper;
+        return !empty($CFG->debugdisplay) && debugging('', DEBUG_DEVELOPER);
     }
 
     /**

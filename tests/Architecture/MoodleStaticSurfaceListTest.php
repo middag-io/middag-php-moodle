@@ -33,7 +33,7 @@ final class MoodleStaticSurfaceListTest extends TestCase
 
     /** The closed list: class => static properties. */
     private const array BOOT_SLOTS = [
-        Kernel::class => ['booting', 'components', 'failedBoots', 'instances'],
+        Kernel::class => ['booting', 'components', 'failedBoots', 'instances', 'servingProduct', 'shutdownGuardRegistered'],
         DiBridgeSupport::class => ['exportedIds', 'exports'],
     ];
 

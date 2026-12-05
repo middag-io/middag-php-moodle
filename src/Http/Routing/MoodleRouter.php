@@ -14,11 +14,11 @@ namespace Middag\Moodle\Http\Routing;
 
 use Middag\Framework\Http\Contract\RouteLoaderInterface;
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Moodle\Shared\Util\Debug;
 use Middag\Moodle\Support\UrlSupport;
 use Psr\Container\ContainerInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGenerator;
@@ -63,17 +63,26 @@ class MoodleRouter implements RouterInterface
     }
 
     /**
-     * Initializes the Routing Context based on the current Globals.
-     * Sets the base URL specific to this Moodle plugin.
+     * Initializes the routing context from the site: the scheme, host and port
+     * of `$CFG->wwwroot` (the origin every request of the adapter has) and the
+     * base URL of this Moodle plugin.
      */
     public function initializeContext(): void
     {
-        $request = Request::createFromGlobals();
-        $this->context = (new RequestContext())->fromRequest($request);
+        $server = RequestOrigin::serverParameters();
+        $secure = ($server['HTTPS'] ?? 'off') === 'on';
+        $port = (int) ($server['SERVER_PORT'] ?? ($secure ? 443 : 80));
 
         // Entry point derived from the running host component (e.g. local_middag
         // → /local/middag/index.php), so the generic adapter never pins a product.
-        $this->context->setBaseUrl($this->entryPoint());
+        $this->context = new RequestContext(
+            $this->entryPoint(),
+            'GET',
+            (string) ($server['SERVER_NAME'] ?? 'localhost'),
+            $secure ? 'https' : 'http',
+            $secure ? 80 : $port,
+            $secure ? $port : 443,
+        );
     }
 
     /**

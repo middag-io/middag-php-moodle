@@ -36,7 +36,7 @@ contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 consumer's own user-navigation dropdown (the library ships no menu items; the
 consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
-`Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
+`Http\MoodleResponseEmitter`, the host emitter that sends a response with Moodle's headers already queued, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
 that sends Moodle's bot user agent and applies the outbound destination policy
 described below (Moodle's proxy, proxy type and proxy bypass; http and https
 only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
@@ -601,8 +601,8 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
-- `Middag\Moodle\Http\MoodleHttpKernel`
 - `Middag\Moodle\Http\Contract\RouterInterface`
+- `Middag\Moodle\Http\MoodleResponseEmitter`
 
 ### Logging
 

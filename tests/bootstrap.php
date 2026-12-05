@@ -260,8 +260,9 @@ foreach ([
 
 // Stub: debugging() — records calls in $GLOBALS['__middag_test_debugging'].
 // Answers like Moodle's: true when the site debug level
-// ($GLOBALS['__middag_test_debug_level'], default: everything) reaches the
-// level asked for.
+// ($GLOBALS['__middag_test_debug_level'], default: everything) is -1 or
+// reaches the level asked for, or when the current user's id is listed in
+// $GLOBALS['__middag_test_debugusers'] (the `debugusers` setting).
 if (!function_exists('debugging')) {
     function debugging(string $message = '', ?int $level = null, ?array $backtrace = null): bool
     {
@@ -269,7 +270,13 @@ if (!function_exists('debugging')) {
 
         $siteLevel = $GLOBALS['__middag_test_debug_level'] ?? null;
 
-        return $siteLevel === null || $siteLevel >= ($level ?? DEBUG_NORMAL);
+        if ($siteLevel === null || $siteLevel === -1 || $siteLevel >= ($level ?? DEBUG_NORMAL)) {
+            return true;
+        }
+
+        global $USER;
+
+        return isset($USER->id) && \in_array((int) $USER->id, $GLOBALS['__middag_test_debugusers'] ?? [], true);
     }
 }
 

@@ -12,13 +12,19 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Support;
 
+use core\router\util as router_util;
 use InvalidArgumentException;
+use Middag\Framework\Exception\ErrorCode;
+use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Runtime\MoodleHostContext;
-use Middag\Moodle\Shared\Util\Debug;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use ReflectionMethod;
+use Slim\Routing\RouteContext;
+use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
+use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\FileBag;
 use Throwable;
@@ -30,10 +36,13 @@ use Throwable;
  * - MIDDAG endpoints accessible via r.php (friendly URLs)
  * - MIDDAG OpenAPI spec visible in /admin/swaggerui.php
  *
- * The bridge is a thin proxy: Moodle Slim routes delegate to MIDDAG's HTTP
- * kernel with the full incoming request, and relay its full response. MIDDAG
- * keeps ownership of request handling: the same controllers, authorization and
- * middleware run whichever router the request came through.
+ * The bridge is the one place where Moodle's PSR-7 router meets the
+ * HttpFoundation kernel. A native route delegates to the product's kernel:
+ * the incoming PSR-7 request is shaped for the kernel, converted with
+ * `HttpFoundationFactory`, handled by `handleRequest()` of the product's own
+ * `Kernel` class, and the `Response` is converted back with `PsrHttpFactory`
+ * and copied onto the response Moodle passed in. The same controllers, access
+ * decision and middleware run whichever router the request came through.
  *
  * Moodle's router changes the request before the proxy sees it; the proxy
  * undoes what it can. It rebuilds the query params Moodle drops, re-parses a
@@ -41,6 +50,11 @@ use Throwable;
  * {@see self::proxyRequest()}).
  *
  * Limits on r.php that the proxy cannot lift:
+ * - The native path does not stream: Moodle's router needs a PSR-7 response,
+ *   and `PsrHttpFactory` collects a `StreamedResponse`, and a
+ *   `BinaryFileResponse` with `Content-Range`, into memory. A route that must
+ *   stream, send a ranged download or hold a connection open is served by the
+ *   plugin entry (`Kernel::handle()` on the product's own class).
  * - Moodle core intercepts `Authorization: Bearer` on r.php, so the header
  *   never reaches MIDDAG. Token clients must call the plugin's own endpoint
  *   (`<plugin>/index.php/api/...`) instead.
@@ -109,7 +123,7 @@ final class RouterBridgeSupport
     }
 
     /**
-     * Proxy a PSR-7 request from Moodle's native router to MIDDAG's HTTP kernel.
+     * Proxy a PSR-7 request from Moodle's native router to the product's kernel.
      *
      * The incoming request is forwarded whole: method, query string, headers,
      * cookies, parsed and raw body, uploaded files, attributes, protocol version
@@ -118,21 +132,32 @@ final class RouterBridgeSupport
      * with it: SCRIPT_NAME and SCRIPT_FILENAME are emptied, PHP_SELF is set to
      * the forwarded path and ORIG_SCRIPT_NAME is removed, so the framework
      * derives no base path from `r.php` and matches the forwarded path as is.
+     * An attribute whose name starts with an underscore is reserved by the
+     * kernel and is not forwarded: no PSR-7 attribute marks the converted request
+     * as a web-service-token request or steers the router, only the product's
+     * authenticator decides.
      *
-     * The kernel's response is copied onto `$response`: status code and reason
+     * The converted request gets the scheme, host and port of `$CFG->wwwroot`,
+     * whatever the `Host` header says. The kernel's response is converted with
+     * `PsrHttpFactory` and copied onto `$response`: status code and reason
      * phrase, every value of every header (a header the kernel sets replaces the
      * host's header of the same name; other host headers are kept) and the body
-     * stream. A failure inside the kernel yields a generic 500 JSON body; details
-     * go to the debug trace, never to the client.
+     * stream. A failure of the bridge itself yields the framework's error
+     * envelope with status 500 and no detail; the detail goes to the error log.
      *
-     * @param object $request  the PSR-7 ServerRequestInterface Moodle's router passes to the route
-     * @param object $response the PSR-7 ResponseInterface Moodle's router passes to the route
-     * @param string $path     the MIDDAG API path to forward to, relative to `/api/`
+     * @param class-string<Kernel> $kernel   the product's own `Kernel` class
+     * @param object               $request  the PSR-7 ServerRequestInterface Moodle's router passes to the route
+     * @param object               $response the PSR-7 ResponseInterface Moodle's router passes to the route
+     * @param string               $path     the MIDDAG API path to forward to, relative to `/api/`
      *
-     * @throws InvalidArgumentException when $request or $response is not the PSR-7 type above
+     * @throws InvalidArgumentException when $kernel is not a product kernel, or $request or $response is not the PSR-7 type above
      */
-    public static function proxyRequest(object $request, object $response, string $path = ''): ResponseInterface
+    public static function proxyRequest(string $kernel, object $request, object $response, string $path = ''): ResponseInterface
     {
+        if (!is_subclass_of($kernel, Kernel::class)) {
+            throw new InvalidArgumentException(sprintf('RouterBridgeSupport::proxyRequest() expects $kernel to be the Kernel class of a product, which extends %s, %s given.', Kernel::class, $kernel));
+        }
+
         if (!$request instanceof ServerRequestInterface) {
             throw new InvalidArgumentException(sprintf('RouterBridgeSupport::proxyRequest() expects $request to implement %s, %s given.', ServerRequestInterface::class, $request::class));
         }
@@ -142,11 +167,20 @@ final class RouterBridgeSupport
         }
 
         try {
-            $middagResponse = Kernel::handleRequest(self::forwardedRequest($request, $path));
+            $converted = (new HttpFoundationFactory())->createRequest(self::forwardedRequest($request, $path));
+            RequestOrigin::apply($converted);
 
-            return self::copyResponse($middagResponse, $response);
+            $kernel::claimNativeRoute(self::dispatchedComponent($request));
+
+            $psr17 = new Psr17Factory();
+            $psrResponse = (new PsrHttpFactory($psr17, $psr17, $psr17, $psr17))->createResponse($kernel::handleRequest($converted));
+
+            return self::copyResponse($psrResponse, $response);
         } catch (Throwable $throwable) {
-            Debug::traceException($throwable);
+            $kernel::errorLogger()->error('The native router bridge failed: {message}', [
+                'message' => $throwable->getMessage(),
+                'exception' => $throwable,
+            ]);
 
             return self::errorResponse($response);
         }
@@ -206,7 +240,10 @@ final class RouterBridgeSupport
         }
 
         foreach ($request->getAttributes() as $name => $value) {
-            $forwarded = $forwarded->withAttribute((string) $name, $value);
+            // Names that start with an underscore belong to the kernel.
+            if (!str_starts_with((string) $name, '_')) {
+                $forwarded = $forwarded->withAttribute((string) $name, $value);
+            }
         }
 
         return self::withRecoveredFormBody($forwarded);
@@ -377,11 +414,42 @@ final class RouterBridgeSupport
     }
 
     /**
-     * The generic 500 returned when the kernel fails; it carries no detail.
+     * The component of the class that declares the route Moodle's router is
+     * dispatching, such as `local_example`; an empty string when there is none.
+     * It reads the callable of the dispatched route, never a path segment or an
+     * attribute the caller set.
+     */
+    private static function dispatchedComponent(ServerRequestInterface $request): string
+    {
+        if (!class_exists(RouteContext::class) || !class_exists(router_util::class)) {
+            return '';
+        }
+
+        $route = RouteContext::fromRequest($request)->getRoute();
+
+        if ($route === null) {
+            return '';
+        }
+
+        $method = router_util::get_reflected_method_from_callable($route->getCallable());
+
+        if (!$method instanceof ReflectionMethod) {
+            return '';
+        }
+
+        return explode('\\', ltrim($method->getDeclaringClass()->getName(), '\\'))[0];
+    }
+
+    /**
+     * The framework's error envelope with status 500 and no detail.
      */
     private static function errorResponse(ResponseInterface $response): ResponseInterface
     {
-        $body = (new Psr17Factory())->createStream(json_encode(['error' => 'Internal framework error'], JSON_THROW_ON_ERROR));
+        $body = (new Psr17Factory())->createStream(json_encode([
+            'success' => false,
+            'error' => ErrorCode::SERVER_ERROR,
+            'message' => 'Internal Server Error',
+        ], JSON_THROW_ON_ERROR));
 
         return $response
             ->withBody($body)

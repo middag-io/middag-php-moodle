@@ -315,8 +315,8 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     final public function preHandle(): void
     {
-        // A controller used without setRequest() checks the request PHP is
-        // answering, so the CSRF check is never skipped for want of a request.
+        // A controller without a request has nothing to check:
+        // initializeRequest() refuses, so the CSRF check is never skipped.
         if (!$this->request instanceof Request) {
             $this->initializeRequest();
         }
@@ -1437,7 +1437,7 @@ abstract class AbstractController implements MoodleControllerInterface
         $this->captureRequestBaseline();
 
         if (!$this->request instanceof Request) {
-            $this->request = Request::createFromGlobals();
+            throw new LogicException(sprintf('%s received no request: the kernel hands it through setRequest() before the action runs.', static::class));
         }
 
         $this->params = $this->request->query->all();

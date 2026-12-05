@@ -19,8 +19,7 @@ use Attribute;
  *
  * Composes with `Middag\Framework\Http\Attribute\Auth`: the `Auth` attribute
  * declares login + capabilities (host-agnostic); `Sesskey` adds the
- * Moodle-flavored CSRF requirement. Applied on a method or class, read by
- * `MoodleHttpKernel::applyPlatformAuth()`.
+ * Moodle-flavored CSRF requirement. Applied on a method or class.
  *
  * Examples:
  *

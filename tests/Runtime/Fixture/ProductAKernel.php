@@ -39,6 +39,11 @@ final class ProductAKernel extends Kernel
         return FixtureComposition::builderFor(self::class, self::componentName());
     }
 
+    protected static function modulePlugins(): array
+    {
+        return ['local_producta_module'];
+    }
+
     protected static function modules(ContainerInterface $container): array
     {
         return FixtureComposition::modulesFor(self::class);

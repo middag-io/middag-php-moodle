@@ -36,7 +36,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Exception/` | Adapter exceptions for configuration, transport, version and host failures; each extends the framework `MiddagInfrastructureException` (FW-010) |
 | `Filesystem/` | `MoodledataFilesystem` (framework `FilesystemInterface` → dataroot) |
 | `Form/` | `MformRenderer` (ui `FormRendererInterface` → mforms), `MformFieldMapper`, `MformElementSpec` |
-| `Http/` | `MoodleHttpKernel` (extends framework `HttpKernel`; applies `#[Sesskey]`), `Client/HttpClientAdapter`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
+| `Http/` | `MoodleResponseEmitter` (host emitter), `RequestOrigin`, `EventListener/MoodlePreHandleListener`, `Client/HttpClientAdapter`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
 | `Runtime/` | `Kernel` (singleton, framework `KernelInterface`), `ContainerFactory`, `MoodleBootstrap`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `Facade/AbstractFacade`, `Loader/{FacadeLoader,MoodleHookfileLoader}` |
 | `Logging/` | `MoodleLogger` (PSR-3 `AbstractLogger`), `MoodleActorResolver`, `MoodleOriginResolver` |
 | `Mail/` | `MoodleMailer` (framework `MailerInterface` → `email_to_user`) |
@@ -76,8 +76,8 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Filesystem\Contract\FilesystemInterface` | `Filesystem\MoodledataFilesystem` |
 | `Translation\Contract\TranslatorInterface` | `Translation\MoodleTranslator` |
 | `Persistence\Contract\EntityInterface` | `Domain\AbstractMoodleEntity` |
-| `Http\HttpKernel` (extends) | `Http\MoodleHttpKernel` |
 | `Http\Contract\RouteLoaderInterface` | `Http\Routing\RouteLoader` |
+| `Http\Contract\ResponseEmitterInterface` | `Http\MoodleResponseEmitter` |
 | `Http\Contract\ControllerInterface` | `Http\Contract\MoodleControllerInterface` (extends it; implemented by `Http\Controller\AbstractController`) |
 | ui `Form\Contract\FormRendererInterface` | `Form\MformRenderer` |
 

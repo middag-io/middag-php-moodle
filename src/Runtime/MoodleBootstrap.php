@@ -14,6 +14,8 @@ namespace Middag\Moodle\Runtime;
 
 use LogicException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Http\Contract\ResponseEmitterInterface;
+use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
@@ -23,10 +25,12 @@ use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
+use Middag\Moodle\Runtime\Container\MoodleListenerPass;
 use moodle_database;
 use Psr\Log\LoggerInterface;
 use ReflectionMethod;
@@ -79,12 +83,19 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
+        // The host emitter: the first value of a header replaces what Moodle
+        // queued. It logs through the kernel's error logger, never MoodleLogger.
+        $builder->register(ResponseEmitterInterface::class, MoodleResponseEmitter::class)
+            ->setArguments([new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
         // The one build-time read of Moodle's configuration.
         $builder->setParameter('kernel.debug', MoodleContainerCache::debug());
         $builder->setParameter('middag.moodle.component', $this->component);
         $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
 
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
     }
 
     /**

@@ -29,9 +29,6 @@ use Middag\Ui\Shared\ValueObject\SharedAuth;
 use Middag\Ui\Shared\ValueObject\SharedTheme;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Routing\Exception\ResourceNotFoundException;
-use Symfony\Component\Routing\Matcher\UrlMatcher;
-use Symfony\Component\Routing\RequestContext;
 use Throwable;
 
 /**
@@ -93,7 +90,7 @@ class InertiaSharedProps
      * DI container, bound by the composition root. No library ships an
      * implementation: when the consumer binds none, the tree is empty.
      */
-    public static function buildNavigation(): NavigationTree
+    public static function buildNavigation(?Request $request = null): NavigationTree
     {
         $registry = self::navigationRegistry();
 
@@ -101,7 +98,7 @@ class InertiaSharedProps
             return new NavigationTree();
         }
 
-        return $registry->build(self::resolveCurrentRoute());
+        return $registry->build((string) ($request?->attributes->get('_route') ?? ''));
     }
 
     /**
@@ -122,39 +119,6 @@ class InertiaSharedProps
         }
 
         return Kernel::get(NavigationRegistryInterface::class);
-    }
-
-    /**
-     * Resolve the current route name from the request path.
-     *
-     * Uses the kernel router's routes and context to match the current
-     * request URI against registered routes, extracting the Symfony
-     * `_route` name. Returns empty string on non-routed requests
-     * (e.g. Moodle pages outside the MIDDAG router).
-     */
-    private static function resolveCurrentRoute(): string
-    {
-        try {
-            $router = Kernel::routing();
-            $routes = $router->getRoutes();
-            $context = $router->getContext();
-
-            if (!$context instanceof RequestContext) {
-                return '';
-            }
-
-            $request = Request::createFromGlobals();
-            $matcher = new UrlMatcher($routes, $context);
-            $parameters = $matcher->match($request->getPathInfo());
-
-            return $parameters['_route'] ?? '';
-        } catch (ResourceNotFoundException) {
-            // Current URL does not match any registered route.
-            return '';
-        } catch (Throwable) {
-            // Graceful degradation: navigation renders without active state.
-            return '';
-        }
     }
 
     /**
