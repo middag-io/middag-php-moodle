@@ -13,15 +13,19 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Architecture;
 
 use FilesystemIterator;
+use Middag\Framework\Kernel\Facade\AbstractFacade as FrameworkFacade;
+use Middag\Moodle\Runtime\Facade\AbstractFacade;
+use Middag\Moodle\Tests\ClassLoadabilityTest;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ReflectionClass;
 
 /**
- * Portability of src/ (MDL-L7 item 3).
+ * Portability of src/.
  *
  * - No lateral coupling: the only MIDDAG namespaces src/ may name are its
  *   own, the framework's and the ui's. Another host adapter, or any other
@@ -73,54 +77,31 @@ final class PortabilityTest extends TestCase
         self::assertSame([], $hits, "src/ names a MIDDAG package outside its allowlist:\n" . implode("\n", $hits));
     }
 
+    /**
+     * Reflection over every class under src/ that loads without a booted
+     * host (the classmap of ClassLoadabilityTest), so a facade that extends
+     * the base indirectly, or through an aliased import, is found too.
+     */
     #[Test]
     public function srcDeclaresNoConcreteFacade(): void
     {
         $hits = [];
 
-        foreach ($this->tokensBySourceFile() as $file => $tokens) {
-            foreach ($tokens as $index => $token) {
-                if (!$token->is(T_EXTENDS) || !$this->declaresAClass($tokens, $index)) {
-                    continue;
-                }
+        foreach (ClassLoadabilityTest::classProvider() as [$class]) {
+            if (!class_exists($class)) {
+                continue;
+            }
 
-                $parent = $tokens[$index + 1]->text ?? '';
-                $short = substr($parent, (int) strrpos('\\' . $parent, '\\'));
+            if ((new ReflectionClass($class))->isAbstract()) {
+                continue;
+            }
 
-                if ($short === 'AbstractFacade' && !$this->isAbstract($tokens, $index)) {
-                    $hits[] = sprintf('%s:%d extends %s', $file, $token->line, $parent);
-                }
+            if (is_subclass_of($class, AbstractFacade::class) || is_subclass_of($class, FrameworkFacade::class)) {
+                $hits[] = $class;
             }
         }
 
         self::assertSame([], $hits, "src/ declares a concrete facade; facades belong to the consumer plugin:\n" . implode("\n", $hits));
-    }
-
-    /**
-     * @param list<PhpToken> $tokens
-     */
-    private function declaresAClass(array $tokens, int $extends): bool
-    {
-        // "class Name extends": an interface may extend too, and is not a facade.
-        return ($tokens[$extends - 2] ?? null)?->is(T_CLASS) === true;
-    }
-
-    /**
-     * @param list<PhpToken> $tokens
-     */
-    private function isAbstract(array $tokens, int $extends): bool
-    {
-        for ($i = $extends - 3; $i >= 0; --$i) {
-            if ($tokens[$i]->is(T_ABSTRACT)) {
-                return true;
-            }
-
-            if (!$tokens[$i]->is([T_FINAL, T_READONLY, T_ATTRIBUTE]) && $tokens[$i]->text !== ']') {
-                return false;
-            }
-        }
-
-        return false;
     }
 
     /**
