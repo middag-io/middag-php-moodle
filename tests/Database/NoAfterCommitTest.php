@@ -90,8 +90,8 @@ final class NoAfterCommitTest extends TestCase
                 throw $failure;
             });
             self::fail('the outer failure must be rethrown');
-        } catch (RuntimeException $caught) {
-            self::assertSame($failure, $caught);
+        } catch (RuntimeException $runtimeException) {
+            self::assertSame($failure, $runtimeException);
         }
 
         [$outer, $inner] = $db->started;
