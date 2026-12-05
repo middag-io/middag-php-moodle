@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.0.0-rc.13](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.12...v2.0.0-rc.13) (2026-12-05)
+
+
+### Features
+
+* MoodleMucAdapter replaces CacheSupportPsr16 ([7e15333](https://github.com/middag-io/middag-php-moodle/commit/7e15333adfec71d265fe1d2f02152c7c67b85ac6))
+
+
+### Bug Fixes
+
+* CapabilityDefinition renders archetypes without the Moodle runtime ([f3f2210](https://github.com/middag-io/middag-php-moodle/commit/f3f2210dda5b1ff6c8f5e9bcd719155cc280b977))
+* **deps:** cap middag-io/framework below 2.0.0-rc.10 ([4619393](https://github.com/middag-io/middag-php-moodle/commit/46193933f69344cdacbc2d387a0a2422bf5aa780))
+* escape the Inertia app id in the bootstrap markup ([4a192ef](https://github.com/middag-io/middag-php-moodle/commit/4a192efa46d187ee17e063868a2352747c9406b4))
+* **inertia:** drop blank flash messages, as the ui normalizes them ([ad0dc66](https://github.com/middag-io/middag-php-moodle/commit/ad0dc6666b5b6b8fc4eef6fc155bc2f902a07ecd))
+* **inertia:** share the flash as a list of strings per level, as the ui rc.7 contract requires ([6ca131d](https://github.com/middag-io/middag-php-moodle/commit/6ca131d3242ea041ac7c6d133ced233e9faf22c6))
+* **inertia:** share the sesskey as csrfToken, the camelCase key the ui rc.7 shared props require ([a0357e6](https://github.com/middag-io/middag-php-moodle/commit/a0357e6100871a83f551983093f137c7453275dd))
+* keep argument values out of the ErrorLogLogger trace ([ba9f2ae](https://github.com/middag-io/middag-php-moodle/commit/ba9f2ae4dab9a9277bdc80f349c7acc161357ec3))
+* MoodleMucAdapter builds its area only through the MUC ([41ddf24](https://github.com/middag-io/middag-php-moodle/commit/41ddf24d670be28946e3901c4a5ca7ebf2166768))
+
+
+### Refactoring
+
+* drop MiddagProxy and the unused DiBridgeSupport probes ([2098a27](https://github.com/middag-io/middag-php-moodle/commit/2098a272a6ea62b0803a2712a71c1889940def43))
+
+
+### Documentation
+
+* published contacts in the README; generic site name in a DTO test ([69bdd70](https://github.com/middag-io/middag-php-moodle/commit/69bdd705fd972ecf91b73aaffa50f11d6e21a6d0))
+* support starts at 2.0.0; MoodleMucAdapter in the stability list ([5e929b4](https://github.com/middag-io/middag-php-moodle/commit/5e929b49e607728b17c108d7e026b2bc92afff95))
+
 ## [2.0.0-rc.12](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.11...v2.0.0-rc.12) (2026-12-03)
 
 
