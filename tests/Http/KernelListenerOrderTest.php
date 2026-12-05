@@ -20,6 +20,7 @@ use Middag\Moodle\Http\EventListener\MoodlePreHandleListener;
 use Middag\Moodle\Http\Security\MoodleApiFormatListener;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
+use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
@@ -36,9 +37,10 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * token share 118, route middleware 64) and the adapter's pre-handle and the
  * framework's lifecycle listeners follow at 40. No adapter listener sits at 64
  * or above, and none runs before the gate. Outside `kernel.controller` the
- * adapter has three listeners that decide no access: the authenticator marks
+ * adapter has four listeners that decide no access: the authenticator marks
  * the request its kernel handles as the main request, the API listener marks an
- * API route as JSON, and the cookie listener applies Moodle's rules to the
+ * API route as JSON, the flash listener merges Moodle's notification queue into
+ * the `flash` prop, and the cookie listener applies Moodle's rules to the
  * `XSRF-TOKEN` cookie on the response.
  *
  * @internal
@@ -51,6 +53,7 @@ final class KernelListenerOrderTest extends EntryTestCase
     private const array EVENTS = [
         MoodleAuthenticator::class => KernelEvents::REQUEST,
         MoodleApiFormatListener::class => KernelEvents::REQUEST,
+        MoodleFlashShareListener::class => KernelEvents::REQUEST,
         MoodleXsrfCookieListener::class => KernelEvents::RESPONSE,
     ];
 

@@ -34,8 +34,9 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * It is the composition root a plugin writes: the Moodle bootstrap, the
  * framework's kernel passes last, one compile. The product binds a recording
- * error logger and a mock-storage session, both public through the host entry
- * tag, so a test reads what the entry logged and what a sub-request carried.
+ * error logger and, unless the test asks for the Moodle session, a
+ * mock-storage session, both public through the host entry tag, so a test
+ * reads what the entry logged and what a sub-request carried.
  *
  * @internal
  */
@@ -66,10 +67,11 @@ final class EntryComposition
      * @param null|bool                                                                                                          $debug       `kernel.debug` when set; null leaves the value the Moodle bootstrap reads
      * @param array<string, array{0: string, 1: array{0: class-string, 1: string}, 2?: array<string, string>, 3?: list<string>}> $routes      extra routes: name to path, controller, requirements and methods
      * @param bool                                                                                                               $entryRoutes whether the routes of {@see EntryController} are served too
+     * @param bool                                                                                                               $hostSession whether the product keeps the Moodle session the bootstrap defines, instead of a mock-storage session
      */
-    public static function install(string $kernel, string $component, ?Closure $extra = null, ?bool $debug = null, array $routes = [], bool $entryRoutes = true): void
+    public static function install(string $kernel, string $component, ?Closure $extra = null, ?bool $debug = null, array $routes = [], bool $entryRoutes = true, bool $hostSession = false): void
     {
-        FixtureComposition::$builders[$kernel] = static function (RouterInterface $router) use ($component, $extra, $debug, $routes, $entryRoutes): ContainerBuilder {
+        FixtureComposition::$builders[$kernel] = static function (RouterInterface $router) use ($component, $extra, $debug, $routes, $entryRoutes, $hostSession): ContainerBuilder {
             $collection = new RouteCollection();
 
             // The plugin entry matches the plain path, the native router bridge /api/<path>.
@@ -82,7 +84,7 @@ final class EntryComposition
                 $collection->add($name, new Route($definition[0], ['_controller' => $definition[1]], $definition[2] ?? [], [], '', [], $definition[3] ?? []));
             }
 
-            $builder = FixtureComposition::compile($component, static function (ContainerBuilder $builder) use ($extra, $debug): void {
+            $builder = FixtureComposition::compile($component, static function (ContainerBuilder $builder) use ($extra, $debug, $hostSession): void {
                 if ($debug !== null) {
                     $builder->setParameter('kernel.debug', $debug);
                 }
@@ -90,9 +92,11 @@ final class EntryComposition
                 $builder->register(RouteCollection::class, RouteCollection::class)->setSynthetic(true)->setPublic(true);
                 $builder->register(EntryController::class, EntryController::class)->addTag('controller.service_arguments');
                 $builder->register(LoggerInterface::class, RecordingLogger::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
-                $builder->register(HttpKernelFactory::SESSION_ID, Session::class)
-                    ->setArguments([new Definition(MockArraySessionStorage::class)])
-                    ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+                if (!$hostSession) {
+                    $builder->register(HttpKernelFactory::SESSION_ID, Session::class)
+                        ->setArguments([new Definition(MockArraySessionStorage::class)])
+                        ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+                }
 
                 if ($extra instanceof Closure) {
                     $extra($builder);

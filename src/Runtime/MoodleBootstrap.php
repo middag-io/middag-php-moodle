@@ -20,6 +20,8 @@ use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
+use Middag\Framework\Http\Session\HostSessionStorage;
+use Middag\Framework\Http\Session\SessionTarget;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
@@ -29,12 +31,15 @@ use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleApiFormatListener;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
 use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
+use Middag\Moodle\Http\Session\MoodleFlashShareListener;
+use Middag\Moodle\Http\Session\MoodleSessionStorage;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
@@ -42,12 +47,14 @@ use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Container\MoodleListenerPass;
 use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Moodle\Security\MoodleCapabilityMap;
+use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Log\LoggerInterface;
 use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\Session\Flash\FlashBag;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
@@ -74,9 +81,16 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 final readonly class MoodleBootstrap implements BootstrapInterface
 {
+    /**
+     * @param string $component    the product's component, such as `local_example`
+     * @param string $failureTable the product's messenger failure table
+     * @param string $flashBag     `FlashBag::class` (a message lives until it is read) or
+     *                             `AutoExpireFlashBag::class` (a message lives exactly one request)
+     */
     public function __construct(
         private string $component,
         private string $failureTable,
+        private string $flashBag = FlashBag::class,
     ) {
         if ($failureTable === '') {
             throw new LogicException(sprintf('The product %s declares no messenger failure table.', $component));
@@ -103,6 +117,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(ViewAdapterInterface::class, MoodleView::class);
 
         $this->configureAccess($builder);
+        $this->configureSession($builder);
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
@@ -190,6 +205,41 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         }
 
         return $DB;
+    }
+
+    /**
+     * The product's `Session`: a `HostSession` over its {@see MoodleSessionStorage},
+     * with bag keys of the product, the framework's session listeners (no save
+     * listener: Moodle writes and closes the session) and the merge of Moodle's
+     * notification queue into the `flash` prop.
+     */
+    private function configureSession(ContainerBuilder $builder): void
+    {
+        $builder->register(MoodleSessionStorage::class, MoodleSessionStorage::class)
+            ->setArguments([$this->component]);
+        $builder->setAlias(HostSessionStorage::class, MoodleSessionStorage::class);
+
+        HttpKernelFactory::registerSession($builder, SessionTarget::Host, [
+            'attributes_key' => MoodleSessionStorage::bagKey($this->component, 'attributes'),
+            'flash_key' => MoodleSessionStorage::bagKey($this->component, 'flashes'),
+            'flash_bag' => $this->flashBag,
+            'host_storage' => MoodleSessionStorage::class,
+        ]);
+
+        $builder->register(MoodleFlashShareListener::class, MoodleFlashShareListener::class)
+            ->setArguments([new Reference(MoodleSessionStorage::class)])
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::REQUEST,
+                'method' => '__invoke',
+                'priority' => MoodleFlashShareListener::PRIORITY,
+            ]);
+
+        $builder->register(InertiaSharedProps::class, InertiaSharedProps::class)
+            ->setArguments([
+                new Reference(HttpKernelFactory::REQUEST_STACK_ID),
+                new Reference(MoodleCapabilityMap::class),
+                new Reference(NavigationRegistryInterface::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+            ]);
     }
 
     /**

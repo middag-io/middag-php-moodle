@@ -16,21 +16,21 @@ use Composer\InstalledVersions;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
-use Middag\Moodle\Runtime\ContainerFactory;
-use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Security\MoodleCapabilityMap;
+use Middag\Ui\Form\FormErrors;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Middag\Ui\Navigation\NavigationTree;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Contract test: the default shared props match the ui shared-props schema.
  *
- * Renders a real X-Inertia JSON response with only the props register() shares
+ * Renders a real X-Inertia JSON response with only the default props
  * (no theme string overrides, no validation errors, no scope data) and checks
  * the encoded page props against the SharedProps definition shipped by
  * middag-io/ui. Guards the empty-map shape: theme.strings, errors and scope
@@ -125,17 +125,20 @@ final class InertiaSharedPropsContractTest extends TestCase
     }
 
     /**
-     * Register the default shared props and render an X-Inertia JSON page.
+     * Share the default props as a page sees them (the Moodle props, and the
+     * empty `errors` the framework's flash share step leaves) and render an
+     * X-Inertia JSON page.
      */
     private function renderDefaultPageJson(): string
     {
-        $this->injectKernel();
-
         $registry = self::createStub(NavigationRegistryInterface::class);
         $registry->method('build')->willReturn(new NavigationTree([], ''));
-        Kernel::swap(NavigationRegistryInterface::class, $registry);
 
-        InertiaSharedProps::register();
+        foreach ((new InertiaSharedProps(new RequestStack(), new MoodleCapabilityMap(), $registry))->props() as $key => $value) {
+            InertiaManager::share($key, $value);
+        }
+
+        InertiaManager::share('errors', new FormErrors());
 
         $request = Request::create('/', 'GET', server: ['HTTP_X_INERTIA' => 'true']);
         $json = InertiaFactory::render('Page', [], $request)->toResponse()->getContent();
@@ -190,23 +193,8 @@ final class InertiaSharedPropsContractTest extends TestCase
         return $definitions[$name];
     }
 
-    private function injectKernel(): void
-    {
-        $reflection = new ReflectionClass(Kernel::class);
-        $kernel = $reflection->newInstanceWithoutConstructor();
-        $reflection->getProperty('booted')->setValue($kernel, true);
-        $reflection->getProperty('instance')->setValue(null, $kernel);
-    }
-
     private function resetKernelWorld(): void
     {
-        Kernel::shutdown();
-
-        $factory = new ReflectionClass(ContainerFactory::class);
-        $factory->setStaticPropertyValue('container', null);
-        $factory->setStaticPropertyValue('builder', null);
-        $factory->setStaticPropertyValue('resetCallbacks', []);
-
         InertiaManager::flush();
     }
 }

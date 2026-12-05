@@ -109,12 +109,29 @@ if (!function_exists('get_admin')) {
     }
 }
 
-// --- core\session\manager (SessionSupport::destroyUserSessions / setUser) ---
+// --- core\session\manager (SessionSupport::destroyUserSessions / setUser, and
+// the session state MoodleSessionStorage reads: is_session_active() answers
+// $GLOBALS['__middag_test_session_active'], true unless a test closes it;
+// write_close() closes it; login_user() regenerates the id; init_empty_session()
+// keeps $SESSION->notifications and replaces the rest of $_SESSION) ---
 
 if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
         public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; }
         public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
+        public static function is_session_active() { return $GLOBALS["__middag_test_session_active"] ?? true; }
+        public static function write_close() { $GLOBALS["__middag_test_session_active"] = false; }
+        public static function login_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_id"] = "regenerated-" . $user->id; }
+        public static function init_empty_session() {
+            $notifications = $GLOBALS["SESSION"]->notifications ?? [];
+            $_SESSION = [];
+            $_SESSION["SESSION"] = new \stdClass();
+            $_SESSION["SESSION"]->notifications = $notifications;
+            $_SESSION["USER"] = new \stdClass();
+            $_SESSION["USER"]->id = 0;
+            $GLOBALS["SESSION"] = $_SESSION["SESSION"];
+            $GLOBALS["USER"] = $_SESSION["USER"];
+        }
     }');
 }
 

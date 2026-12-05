@@ -45,6 +45,16 @@ if (!class_exists('core\output\notification', false)) {
             public bool $closebutton = true
         ) {}
 
+        public function get_message(): string
+        {
+            return $this->message;
+        }
+
+        public function get_message_type(): string
+        {
+            return $this->messagetype;
+        }
+
         public function get_template_name(): string
         {
             return 'core/notification_' . $this->messagetype;

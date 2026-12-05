@@ -49,7 +49,6 @@ use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\TerminableInterface;
@@ -553,10 +552,11 @@ abstract class Kernel implements HostKernelInterface
         $logger = static::errorLogger();
         $isEntry = $instance->takesEntry($entryPoint);
 
+        // The framework's RequestSessionListener attaches this product's own
+        // session to the main request and to a sub-request alike, and only
+        // while Moodle's session is open.
         if ($isEntry) {
             self::registerShutdownGuard();
-        } else {
-            $instance->attachSession($request);
         }
 
         $response = $httpKernel->handle($request, $isEntry ? HttpKernelInterface::MAIN_REQUEST : HttpKernelInterface::SUB_REQUEST);
@@ -712,24 +712,6 @@ abstract class Kernel implements HostKernelInterface
         $real = realpath($script);
 
         return $real === false ? null : $real;
-    }
-
-    /**
-     * Attach this product's own session to a sub-request: whoever creates the
-     * sub-request does, and a guest product's request is not a copy of the
-     * serving product's.
-     */
-    private function attachSession(Request $request): void
-    {
-        if ($request->hasSession() || !$this->container instanceof ContainerInterface || !$this->container->has(HttpKernelFactory::SESSION_ID)) {
-            return;
-        }
-
-        $session = $this->container->get(HttpKernelFactory::SESSION_ID);
-
-        if ($session instanceof SessionInterface) {
-            $request->setSession($session);
-        }
     }
 
     /**
