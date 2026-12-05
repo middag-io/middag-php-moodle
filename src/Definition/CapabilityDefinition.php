@@ -24,6 +24,13 @@ use Middag\Moodle\Security\Enum\CapabilityType;
  */
 final readonly class CapabilityDefinition implements DefinitionInterface
 {
+    /**
+     * Value of Moodle's CAP_ALLOW (lib/accesslib.php). Kept as a literal so
+     * the definition renders in a db/access.php file, and in a test, without
+     * the Moodle runtime (MDL-016 item 6).
+     */
+    private const int CAP_ALLOW = 1;
+
     public function __construct(
         public string $name,
         public array $archetypes = [],
@@ -45,7 +52,7 @@ final readonly class CapabilityDefinition implements DefinitionInterface
         ];
 
         foreach ($this->archetypes as $role) {
-            $entry['archetypes'][$role] = CAP_ALLOW;
+            $entry['archetypes'][$role] = self::CAP_ALLOW;
         }
 
         if ($this->cloneFrom !== null) {
