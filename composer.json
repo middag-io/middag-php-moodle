@@ -28,7 +28,7 @@
   "require": {
     "php": "^8.3",
     "ext-json": "*",
-    "middag-io/framework": ">=2.0.0-rc.6 <2.0.0-rc.10",
+    "middag-io/framework": "dev-exec-code/fw-a3b as 2.0.0-rc.10",
     "middag-io/ui": "^2.0.0-rc.7",
     "nyholm/psr7": "^1.8",
     "psr/clock": "^1.0",
@@ -111,5 +111,11 @@
     "test:no-host": "phpunit --configuration=phpunit.no-host.xml",
     "test:no-host:cov": "XDEBUG_MODE=coverage phpunit --configuration=phpunit.no-host.xml --coverage-text",
     "lint:php83": "bin/lint-php83.sh"
-  }
+  },
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/middag-io/middag-php-framework"
+    }
+  ]
 }
