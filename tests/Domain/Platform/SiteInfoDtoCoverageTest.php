@@ -50,8 +50,8 @@ final class SiteInfoDtoCoverageTest extends TestCase
     {
         $dto = new SiteInfoDto(
             id: 1,
-            fullname: 'Helico Site',
-            shortname: 'helico',
+            fullname: 'Example Site',
+            shortname: 'example',
             summary: '<p>Welcome</p>',
             summaryformat: TextFormat::Markdown,
             format: 'topics',
@@ -61,8 +61,8 @@ final class SiteInfoDtoCoverageTest extends TestCase
             timemodified: 1_700_100_000,
         );
 
-        self::assertSame('Helico Site', $dto->fullname);
-        self::assertSame('helico', $dto->shortname);
+        self::assertSame('Example Site', $dto->fullname);
+        self::assertSame('example', $dto->shortname);
         self::assertSame('<p>Welcome</p>', $dto->summary);
         self::assertSame(TextFormat::Markdown, $dto->summaryformat);
         self::assertSame('topics', $dto->format);
@@ -76,8 +76,8 @@ final class SiteInfoDtoCoverageTest extends TestCase
     public function testToArrayFlattensTheEnumToItsBackingValue(): void
     {
         $dto = new SiteInfoDto(
-            fullname: 'Helico Site',
-            shortname: 'helico',
+            fullname: 'Example Site',
+            shortname: 'example',
             summary: '<p>Welcome</p>',
             summaryformat: TextFormat::Markdown,
             format: 'topics',
@@ -89,8 +89,8 @@ final class SiteInfoDtoCoverageTest extends TestCase
 
         self::assertSame([
             'id' => 1,
-            'fullname' => 'Helico Site',
-            'shortname' => 'helico',
+            'fullname' => 'Example Site',
+            'shortname' => 'example',
             'summary' => '<p>Welcome</p>',
             'summaryformat' => TextFormat::Markdown->value,
             'format' => 'topics',
@@ -104,7 +104,7 @@ final class SiteInfoDtoCoverageTest extends TestCase
     #[Test]
     public function testJsonSerializeDelegatesToToArray(): void
     {
-        $dto = new SiteInfoDto(fullname: 'Helico Site', summaryformat: TextFormat::Plain);
+        $dto = new SiteInfoDto(fullname: 'Example Site', summaryformat: TextFormat::Plain);
 
         self::assertSame($dto->toArray(), $dto->jsonSerialize());
         self::assertSame(TextFormat::Plain->value, $dto->toArray()['summaryformat']);

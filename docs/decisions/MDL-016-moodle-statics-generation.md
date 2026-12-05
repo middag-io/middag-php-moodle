@@ -122,15 +122,15 @@ All tests live under `tests/` of `middag-io/moodle`.
 
 | Clause | Test | State |
 |---|---|---|
-| Item 1: the ten classes exist, are `final readonly`, `@api` and implement `DefinitionInterface` | tests/Definition/DefinitionSurfaceTest | planned |
+| Item 1: the ten classes exist, are `final readonly`, `@api` and implement `DefinitionInterface` | tests/Definition/DefinitionSurfaceTest | coded |
 | Item 2: each definition renders the array of its table row | tests/Definition/CapabilityDefinitionTest, tests/Definition/CacheDefinitionCoverageTest, tests/Definition/HookDefinitionCoverageTest, tests/Definition/MessageDefinitionCoverageTest, tests/Definition/ServiceDefinitionTest, tests/Definition/WebServiceDefinitionCoverageTest, tests/Definition/LangDefinitionTest, tests/Definition/CheckDefinitionCoverageTest, tests/Definition/EventDefinitionCoverageTest, tests/Definition/FileAreaDefinitionCoverageTest | coded |
-| Item 3: the library writes no plugin file (no class under `src/` writes into a plugin directory) | tests/Architecture/NoPluginFileWriterTest | planned |
+| Item 3: the library writes no plugin file (no class under `src/` writes into a plugin directory) | tests/Architecture/NoPluginFileWriterTest | coded |
 | Item 4: the `db/access.php` example loads in a Moodle test site and its `$capabilities` equals the array shown | tests/Definition/AccessFileExampleTest | planned |
-| Item 5: `isCompatible()` honours `minMoodle` and `maxMoodle` | tests/Definition/DefinitionVersionRangeTest | planned |
-| Item 6: definitions run without a Moodle bootstrap | tests/NoHost/DefinitionsWithoutMoodleTest | planned |
+| Item 5: `isCompatible()` honours `minMoodle` and `maxMoodle` | tests/Definition/DefinitionVersionRangeTest | coded |
+| Item 6: definitions run without a Moodle bootstrap | tests/NoHost/DefinitionsWithoutMoodleTest | coded |
 | Item 3: no `db/*.php` file of a plugin calls its kernel, and each loads with no composition (MDL-026) | tests/Integration/DbFilesNeverBootTest | planned |
 | Item 7: the plugin's file-serving callback checks access before it serves anything, and a refused request serves nothing | tests/Integration/PluginfileGateTest | planned |
-| Item 8: settings are resolved at run time, not from a definition | tests/Settings/SettingsResolverRuntimeTest | planned |
+| Item 8: settings are resolved at run time, not from a definition | tests/Settings/SettingsResolverRuntimeTest | coded |
 
 ## Consumer impact
 

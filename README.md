@@ -235,8 +235,10 @@ See [API-STABILITY.md](API-STABILITY.md#versioning) and
 - **Documentation:** [Reference — Moodle Adapter](https://docs.middag.dev/framework/reference/adapters/moodle/)
   on docs.middag.dev.
 - **Questions and bugs:** [GitHub issues](https://github.com/middag-io/middag-php-moodle/issues).
-- **Security reports:** see [`SECURITY.md`](SECURITY.md). Do not open a public
-  issue.
+- **Security reports:** see [`SECURITY.md`](SECURITY.md) (security@middag.io).
+  Do not open a public issue.
+- **Contact:** opensource@middag.io for open-source questions and
+  contributions; services@middag.io for services around these libraries.
 - **Changes:** [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
