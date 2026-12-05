@@ -60,6 +60,7 @@
       "Middag\\Moodle\\": "src/"
     },
     "exclude-from-classmap": [
+      "/tests/fixtures/",
       "/tests/phpstan/",
       "/tests/stubs/"
     ]
