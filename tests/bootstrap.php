@@ -409,12 +409,15 @@ if (!class_exists('core\exception\require_login_exception', false)) {
 // (default true). Throws a moodle_exception when $GLOBALS['__middag_test_throw_has_capability']
 // is set, so CapabilitySupport's catch/trace branch is reachable.
 // CapabilitySupport wraps it for the Output/NavbarService checks. The last
-// capability asked is kept in $GLOBALS['__middag_test_last_capability'].
+// capability asked is kept in $GLOBALS['__middag_test_last_capability'], and
+// each capability with the class and id of its context in
+// $GLOBALS['__middag_test_capability_contexts'].
 if (!function_exists('has_capability')) {
     function has_capability($capability, $context, $user = null, $doanything = true): bool
     {
         $GLOBALS['__middag_test_last_capability'] = $capability;
         $GLOBALS['__middag_test_capabilities_asked'][] = $capability;
+        $GLOBALS['__middag_test_capability_contexts'][] = [$capability, is_object($context) ? $context::class : null, $context->id ?? null];
 
         if (!empty($GLOBALS['__middag_test_throw_has_capability'])) {
             throw new moodle_exception('nopermissions');

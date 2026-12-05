@@ -175,8 +175,12 @@ abstract class Kernel implements HostKernelInterface
     public static function decideForAction(string $class, string $method): AccessOutcome
     {
         $instance = self::instance();
-        $reader = static::get(AccessRequirementReader::class);
-        $gate = static::get(AccessGate::class);
+        $reader = static::get(HttpKernelFactory::ACCESS_READER_ID);
+        $gate = static::get(HttpKernelFactory::ACCESS_GATE_ID);
+
+        if (!$reader instanceof AccessRequirementReader || !$gate instanceof AccessGate) {
+            throw new LogicException(sprintf("The access gate of %s is not the framework's.", static::class));
+        }
         $stack = static::get(HttpKernelFactory::REQUEST_STACK_ID);
 
         if (!$stack instanceof RequestStack) {

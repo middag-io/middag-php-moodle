@@ -19,6 +19,7 @@ use Middag\Framework\Kernel\Contract\ModuleInterface;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -93,6 +94,9 @@ final class FixtureComposition
         $builder->register(RouterInterface::class)->setSynthetic(true);
 
         $facades = FrameworkDefaults::register($builder);
+        // The product's capability map comes before the bootstrap; a fixture
+        // product maps nothing, so every capability is denied.
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
         (new MoodleBootstrap($component, $component . '_failed'))->configure($builder);
 
         $builder->register(FixtureGreeter::class, FixtureGreeter::class)

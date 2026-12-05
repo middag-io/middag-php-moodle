@@ -15,20 +15,24 @@ namespace Middag\Moodle\Security\Attribute;
 use Attribute;
 
 /**
- * Requires sesskey validation (Moodle CSRF) on non-idempotent requests.
+ * The Moodle spelling of the CSRF declaration of a route.
  *
- * Composes with `Middag\Framework\Http\Attribute\Auth`: the `Auth` attribute
- * declares login + capabilities (host-agnostic); `Sesskey` adds the
- * Moodle-flavored CSRF requirement. Applied on a method or class.
+ * The framework's gate checks the sesskey of every unsafe request by default,
+ * so `#[Sesskey]` and `#[Sesskey(require: true)]` only restate the check;
+ * they count wherever they stand on the path of the action. The opt-out
+ * `#[Sesskey(require: false)]` counts only in the body of the concrete
+ * controller class, with the path rule of `#[Auth(login: false)]`: on the
+ * executed method it wins, on the class it yields to any declaration of the
+ * action that requires the check. It is the Moodle twin of the host-neutral
+ * `#[Csrf(disabled: true)]`.
  *
- * Examples:
+ * It is read only for a controller that extends the adapter's
+ * `AbstractController`; anywhere else the request is refused with a
+ * `LogicException` that names the controller and the action.
  *
- *   #[Auth(capabilities: ['local/myplugin:manage'])]
- *   #[Sesskey]
- *   public function update(): JsonResponse { ... }
- *
- *   #[Sesskey]
- *   class my_mutation_controller extends api_controller { ... }
+ *   #[Auth(login: false)]
+ *   #[Sesskey(require: false)]
+ *   public function receive(): JsonResponse { ... }
  *
  * @api
  */

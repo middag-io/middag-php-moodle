@@ -19,22 +19,14 @@ use core\output\renderable;
 use core\url as moodle_url;
 use Exception;
 use LogicException;
-use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
-use Middag\Framework\Http\Auth\CapabilityRequirement;
-use Middag\Framework\Http\Auth\DeclarationScope;
-use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
-use Middag\Moodle\Domain\Context\Enum\ContextLevel;
-use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
 use Middag\Moodle\Output\Widget;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Runtime\MoodleHostContext;
-use Middag\Moodle\Security\Contract\AuthenticationInterface;
-use Middag\Moodle\Security\Contract\CapabilityInterface;
 use Middag\Moodle\Shared\Util\Debug;
 use Middag\Moodle\Support\ContextSupport;
 use Middag\Moodle\Support\LangSupport;
@@ -45,28 +37,26 @@ use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
-use ReflectionClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Service\Attribute\Required;
-use Throwable;
 
 /**
  * Base Controller.
  *
  * Provides common functionality for all controllers:
  * - Dependency Injection Container access.
- * - Moodle Page/Auth setup (inlined from former traits).
+ * - Moodle page setup and the course enrolment check.
  * - Form handling.
  * - Response helpers (HTML, JSON, Redirects).
  *
- * Login, CSRF and capability checks run in {@see self::preHandle()} before the
- * action. The CSRF helpers and the capability check are final; a subclass
- * that overrides {@see self::verifyCsrf()} or {@see self::requireLogin()}
- * takes over that gate.
+ * The base carries no access step: login, capability and CSRF are decided by
+ * the framework's access gate from `#[Auth]`, `#[Csrf]` and `#[Sesskey]`
+ * before the controller runs. {@see self::preHandle()} carries only the
+ * course and enrolment check of `require_login($course, $cm)`.
  *
  * @api
  *
@@ -79,34 +69,16 @@ abstract class AbstractController implements MoodleControllerInterface
     // =========================================================================
 
     /**
-     * Methods that cannot change state, so they never carry a CSRF token.
-     *
-     * Untyped on purpose: a subclass may redeclare it, and typing it here
-     * would make an untyped redeclaration a fatal error.
-     *
-     * @var list<string>
-     */
-    protected const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'OPTIONS'];
-
-    /**
      * Per-request state that is restored when the controller is bound to
-     * another request: the route flags (login, capabilities, CSRF), the
-     * handled mark, the form and the page settings.
+     * another request: the course of the enrolment check, the handled mark,
+     * the form and the page settings.
      *
      * @var list<string>
      */
     private const array REQUEST_STATE = [
         'course',
         'cm',
-        'requireLogin',
-        'requireSesskey',
-        'requiredLogin',
         'handled',
-        'capabilities',
-        'capabilityContextLevel',
-        'capabilityInstanceId',
-        'capabilityRequirements',
-        'capabilityContextUnknown',
         'form',
         'formparams',
         'context',
@@ -128,34 +100,15 @@ abstract class AbstractController implements MoodleControllerInterface
     /** @var array<string, mixed> POST/JSON payload */
     protected array $payload = [];
 
-    // --- Auth (from former interacts_with_auth) ---
+    // --- Enrolment check ---
 
+    /** The course of the enrolment check of {@see self::preHandle()}; null runs none. */
     protected mixed $course = null;
 
+    /** The course module of the enrolment check, with {@see self::$course}. */
     protected mixed $cm = null;
 
-    protected bool $requireLogin = false;
-
-    /**
-     * CSRF (sesskey) verification for non-idempotent requests, ON by default.
-     *
-     * Opt out per route or per class with `#[Sesskey(require: false)]`, which
-     * the kernel forwards through {@see self::setRequireSesskey()}.
-     */
-    protected bool $requireSesskey = true;
-
-    protected bool $requiredLogin = false;
-
     protected bool $handled = false;
-
-    protected array $capabilities = [];
-
-    protected ?ContextLevel $capabilityContextLevel = null;
-
-    protected int $capabilityInstanceId = 0;
-
-    /** @var list<CapabilityRequirement> Rich requirements from #[Auth], resolved per-requirement */
-    protected array $capabilityRequirements = [];
 
     // --- Forms (from former interacts_with_forms) ---
 
@@ -198,9 +151,6 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     private ?array $requestBaseline = null;
 
-    /** True when the class-wide context was given but resolves to no context level. */
-    private bool $capabilityContextUnknown = false;
-
     // =========================================================================
     // Container & Request
     // =========================================================================
@@ -232,14 +182,9 @@ abstract class AbstractController implements MoodleControllerInterface
      * A controller can be shared across requests (one container service, a
      * long-lived process). Binding it to another Request object restores the
      * per-request state to what it was before the first route configured it:
-     * the route flags the kernel forwards from `#[Auth]` and `#[Sesskey]` and
-     * the ones configureRoute() sets, the handled mark, the form and the page
-     * settings. preHandle() then runs its checks again for the new request.
+     * the course that configureRoute() sets, the handled mark, the form and
+     * the page settings. preHandle() then runs again for the new request.
      * Binding the same Request object again changes nothing.
-     *
-     * The kernel calls setContainer(), then setRequest(), then forwards the
-     * route flags, then calls preHandle(): the flags of the new request are set
-     * after this reset.
      *
      * @param Request $request current request to hydrate controller state
      */
@@ -257,10 +202,9 @@ abstract class AbstractController implements MoodleControllerInterface
      * Start a route dispatch: restore the per-request state and forget which
      * request preHandle() passed for, even when the Request object is the same.
      *
-     * The Moodle kernel calls it before it forwards the route's `#[Auth]` and
-     * `#[Sesskey]` flags, so one Request object dispatched twice (an internal
-     * forward to another action of a shared controller) runs configureRoute()
-     * and every check of the second route instead of reusing the first one's.
+     * One Request object dispatched twice (an internal forward to another
+     * action of a shared controller) runs configureRoute() and the enrolment
+     * check of the second route instead of reusing the first one's.
      *
      * @internal called by the kernel, not by actions
      */
@@ -274,10 +218,10 @@ abstract class AbstractController implements MoodleControllerInterface
     // =========================================================================
 
     /**
-     * Lifecycle Hook: Execute common setup logic.
-     * Handle the execution of the controller (login, permissions, page settings).
+     * Lifecycle Hook: resolve the context and set up the Moodle page.
      *
-     * @throws moodle_exception if login, sesskey, or capabilities checks fail
+     * Login, capability and CSRF are decided by the framework's access gate
+     * before the controller runs; this method decides no access.
      */
     public function handle(): void
     {
@@ -286,128 +230,52 @@ abstract class AbstractController implements MoodleControllerInterface
         }
         $this->handled = true;
 
-        // 1. Resolve Context and Layout ($PAGE) - from interacts_with_page
-        $this->resolveContext(); // Ensures context is set before auth checks
-
-        // 2. Auth Guard & Authentication Checks - from interacts_with_auth
-        $this->requireLogin();
-        $this->checkCapabilities();
-
-        // 3. Setup Moodle Page - from interacts_with_page
+        $this->resolveContext();
         $this->setupMoodlePage();
     }
 
     /**
-     * Lifecycle hook run automatically by the kernel before the action.
+     * Lifecycle hook run by the adapter's pre-handle listener on
+     * `kernel.controller` at priority 40, after the access gate (128) and the
+     * route middleware (64), before the arguments and the action.
      *
-     * The sequence is fixed: {@see self::configureRoute()} sets the flags of
-     * the route, then the request is authenticated, then the login and
-     * capabilities the route declared (the kernel forwards `#[Auth]` before
-     * calling it, and configureRoute() may add more) are applied, then CSRF is
-     * verified. An action that writes and returns a redirect or a JSON
-     * response never reaches render(), so handle() cannot be the only place
-     * these checks run.
-     *
-     * Flags a page action sets itself, inside the action, are still applied by
-     * handle() at render time.
-     *
-     * @throws MiddagAuthorizationException when a capability or CSRF check fails
+     * It runs {@see self::configureRoute()}, then the course and enrolment
+     * check of `require_login($course, $cm)` when the route named a course
+     * with {@see self::setCourse()}, then {@see self::completeRoute()}. It
+     * decides nothing that the gate decides: there is no login, capability or
+     * CSRF flag on the controller.
      */
     final public function preHandle(): void
     {
-        // A controller without a request has nothing to check:
-        // initializeRequest() refuses, so the CSRF check is never skipped.
         if (!$this->request instanceof Request) {
             $this->initializeRequest();
         }
 
-        // Once per request: the kernel runs it before the action, and setForm()
-        // runs it again for a form built outside a kernel route. Only the same
-        // Request object skips the checks; another request runs them again.
+        // Once per request: only the same Request object skips the step.
         if ($this->preHandledRequest === $this->request) {
             return;
         }
 
         $this->configureRoute();
-        $this->authenticateRoute();
 
-        // Login and capabilities first: verifyCsrf() returns early for a
-        // caller without a session, which must be refused here, not waved through.
-        $this->enforceRouteAuth();
-
-        // CSRF cannot wait for the lazy pattern either: inertiaRedirect(), the
-        // return of every Inertia mutation, never reaches handle().
-        $this->verifyCsrf();
+        if ($this->course !== null) {
+            require_login($this->course, false, $this->cm);
+        }
 
         $this->completeRoute();
 
-        // Marked only once every check passed: after a refusal, a later call
-        // runs the checks again instead of skipping them.
         $this->preHandledRequest = $this->request;
     }
 
-    // =========================================================================
-    // Auth (inlined from former interacts_with_auth)
-    // =========================================================================
-
     /**
-     * Set if login is required and set related options.
+     * Name the course, and optionally the course module, whose enrolment
+     * {@see self::preHandle()} checks with `require_login($course, $cm)`.
+     * Call it from {@see self::configureRoute()}.
      */
-    public function setRequireLogin(mixed $course = null, mixed $cm = null): void
+    public function setCourse(mixed $course, mixed $cm = null): void
     {
-        $this->requireLogin = true;
         $this->course = $course;
         $this->cm = $cm;
-    }
-
-    /**
-     * Define the requirement of sesskey validation for non-idempotent requests.
-     */
-    public function setRequireSesskey(bool $require = true): void
-    {
-        $this->requireSesskey = $require;
-    }
-
-    /**
-     * Define the capabilities that the user must have.
-     *
-     * @param array<string>            $capabilities required capability names
-     * @param null|ContextLevel|string $context      Moodle context level when relevant. Widens the
-     *                                               framework contract's platform-agnostic
-     *                                               `string $context`: a {@see ContextLevel} is kept
-     *                                               as-is and a name string is resolved via
-     *                                               {@see ContextLevel::fromString()} (so
-     *                                               `#[Auth(context: 'course')]` reaches the check
-     *                                               instead of silently degrading to SYSTEM). Only
-     *                                               null means SYSTEM: an unknown name, or any
-     *                                               other value, denies every capability check.
-     */
-    public function setRequireCapabilities(array $capabilities, mixed $context = null, int $instanceId = 0): void
-    {
-        $this->capabilities = $capabilities;
-        $this->capabilityContextLevel = match (true) {
-            $context instanceof ContextLevel => $context,
-            is_string($context) => ContextLevel::fromString($context),
-            default => null,
-        };
-        $this->capabilityContextUnknown = $context !== null && !$this->capabilityContextLevel instanceof ContextLevel;
-        $this->capabilityInstanceId = $instanceId;
-    }
-
-    /**
-     * Receive the rich #[Auth] requirements forwarded by the kernel.
-     *
-     * Each requirement can carry its own context level and instance ID (via its
-     * `options`), so authorization is resolved per-requirement instead of with
-     * the single class-wide context of {@see self::setRequireCapabilities()}.
-     * The string-surface call still runs and sets the class-wide fallback these
-     * requirements default to when they carry no `contextlevel`/`instanceid`.
-     *
-     * @param list<CapabilityRequirement> $requirements
-     */
-    public function setRequireCapabilityRequirements(array $requirements): void
-    {
-        $this->capabilityRequirements = $requirements;
     }
 
     // =========================================================================
@@ -433,10 +301,9 @@ abstract class AbstractController implements MoodleControllerInterface
             throw new coding_exception('Invalid form provided. Must be an object or a class string.');
         }
 
-        // The route's checks run before the form is built: preHandle() runs
-        // configureRoute(), authenticateRoute(), the login and capability
-        // checks, the CSRF check and completeRoute(). It runs once per request,
-        // so after the kernel ran it this call does nothing.
+        // The route's setup runs before the form is built: preHandle() runs
+        // configureRoute(), the enrolment check and completeRoute(). It runs
+        // once per request, so after the kernel ran it this call does nothing.
         $this->preHandle();
 
         $this->form = is_object($form) ? $form : new $form(null, $formparams);
@@ -528,21 +395,13 @@ abstract class AbstractController implements MoodleControllerInterface
     protected function resetRequestState(): void {}
 
     /**
-     * Configure the route before its checks run: set login, capabilities,
-     * context or page flags here. The checks that follow apply them.
+     * Configure the route before the enrolment check runs: set the course,
+     * the context or page settings here.
      */
     protected function configureRoute(): void {}
 
     /**
-     * Authenticate the request before the route's checks. Page controllers
-     * rely on the Moodle session; the API base authenticates tokens here.
-     *
-     * @internal
-     */
-    protected function authenticateRoute(): void {}
-
-    /**
-     * Run after the route's checks pass, before the action.
+     * Run after the enrolment check, before the action.
      *
      * @internal
      */
@@ -577,146 +436,6 @@ abstract class AbstractController implements MoodleControllerInterface
         }
 
         return $this->container;
-    }
-
-    /**
-     * Ensure the user is logged in if required.
-     */
-    protected function requireLogin(): void
-    {
-        if ($this->requireLogin) {
-            // No redirect from inside Moodle: the refusal reaches the kernel's
-            // renderer, which answers it for the kind of request (a login
-            // redirect, an Inertia full visit, the error page or JSON).
-            $this->authentication()->requireLogin(
-                $this->course?->get_id(),
-                true,
-                true,
-            );
-            $this->requiredLogin = true;
-        }
-
-        // Sesskey is NOT verified here: it moved to preHandle() via
-        // verifyCsrf(), which the kernel always reaches — handle() does not run
-        // on the mutation routes this protects.
-    }
-
-    /**
-     * Verify the CSRF token (Moodle sesskey) for a non-idempotent request.
-     *
-     * Runs from preHandle(), before the action. Skipped for idempotent methods,
-     * when the route opted out via `#[Sesskey(require: false)]`, and for callers
-     * that do not ride a Moodle session (nothing to forge).
-     *
-     * @throws MiddagAuthorizationException (403) when the token is absent or wrong
-     */
-    protected function verifyCsrf(): void
-    {
-        if (!$this->requireSesskey || !$this->request instanceof Request) {
-            return;
-        }
-
-        if (in_array(strtoupper($this->request->getMethod()), self::IDEMPOTENT_METHODS, true)) {
-            return;
-        }
-
-        if (!$this->csrfProtectsCurrentCaller()) {
-            return;
-        }
-
-        $token = $this->csrfTokenFromRequest();
-
-        if ($token === null || !$this->authentication()->confirmSesskey($token)) {
-            throw new InvalidSesskeyException(
-                LangSupport::getString('invalidsesskey', 'error'),
-            );
-        }
-    }
-
-    /**
-     * Whether the current caller is exposed to CSRF at all.
-     *
-     * Only a request riding a Moodle session cookie can be forged by a third
-     * party, so that is the condition. Guests count: a guest session is still a
-     * session the browser attaches automatically.
-     */
-    final protected function csrfProtectsCurrentCaller(): bool
-    {
-        return $this->authentication()->isLoggedIn();
-    }
-
-    /**
-     * Read the CSRF token from the request, in transport order.
-     *
-     * 1. `X-CSRF-Token` — the header the SPA interceptors send.
-     * 2. `X-XSRF-TOKEN` — what axios echoes back from the `XSRF-TOKEN` cookie,
-     *    which is why Inertia visits need no client change.
-     * 3. `sesskey` in the payload/query — Moodle's own transport, posted by
-     *    every formslib form and by links that carry `?sesskey=`.
-     * 4. `_token` in the payload — the framework's host-agnostic field name.
-     *
-     * Moodle's own `require_sesskey()` reads (3) alone, via `required_param()`,
-     * which is why a header or a JSON body never reached it.
-     */
-    final protected function csrfTokenFromRequest(): ?string
-    {
-        if (!$this->request instanceof Request) {
-            return null;
-        }
-
-        $header = $this->request->headers->get('X-CSRF-Token');
-
-        if (is_string($header) && trim($header) !== '') {
-            return trim($header);
-        }
-
-        $header = $this->request->headers->get('X-XSRF-TOKEN');
-
-        if (is_string($header) && trim($header) !== '') {
-            return rawurldecode(trim($header));
-        }
-
-        foreach (['sesskey', '_token'] as $field) {
-            $value = $this->payload[$field] ?? $this->request->query->get($field);
-
-            if (is_string($value) && trim($value) !== '') {
-                return trim($value);
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Check if the user has the required capabilities.
-     *
-     * Checks each rich requirement the kernel forwarded in the scope it
-     * resolves to, then every string-surface capability that no requirement
-     * covers under the single class-wide context.
-     *
-     * @throws MiddagAuthorizationException
-     */
-    final protected function checkCapabilities(): void
-    {
-        // Each rich requirement is checked in its own scope. A string
-        // capability that no requirement covers (one a subclass added through
-        // setRequireCapabilities()) is checked too, in the class-wide context.
-        $covered = $this->capabilityRequirements !== [] ? $this->checkCapabilityRequirements() : [];
-        $remaining = array_values(array_diff($this->capabilities, $covered));
-
-        if ($remaining === []) {
-            return;
-        }
-
-        if ($this->capabilityContextUnknown) {
-            throw $this->unresolvableRequirement();
-        }
-
-        $contextlevel = $this->capabilityContextLevel ?? ContextLevel::System;
-
-        foreach ($remaining as $capability) {
-            $this->capability()->authorize($capability, $contextlevel, $this->capabilityInstanceId);
-        }
     }
 
     /**
@@ -1228,14 +947,6 @@ abstract class AbstractController implements MoodleControllerInterface
     // =========================================================================
 
     /**
-     * Resolve the authentication adapter from the container.
-     */
-    protected function authentication(): AuthenticationInterface
-    {
-        return $this->container()->get(AuthenticationInterface::class);
-    }
-
-    /**
      * The component context of the product that owns the controller.
      */
     private function hostComponent(): HostComponentContextInterface
@@ -1244,22 +955,6 @@ abstract class AbstractController implements MoodleControllerInterface
             "%s has no host component: it is resolved as a service of its product's container, which autowires setHostComponent().",
             static::class,
         ));
-    }
-
-    /**
-     * Apply the login and capability checks the route declared, before the action.
-     *
-     * A route that declared neither (no `#[Auth]`, or `#[Auth(login: false)]`)
-     * leaves every flag unset and stays open. Any missing service surfaces as an
-     * exception: the action is denied, never run unchecked.
-     */
-    private function enforceRouteAuth(): void
-    {
-        $this->requireLogin();
-
-        if ($this->capabilities !== [] || $this->capabilityRequirements !== []) {
-            $this->checkCapabilities();
-        }
     }
 
     /**
@@ -1274,125 +969,6 @@ abstract class AbstractController implements MoodleControllerInterface
         }
 
         return $request->query->all()[$key] ?? $request->request->all()[$key] ?? null;
-    }
-
-    /**
-     * Authorize each rich requirement under the scope it resolves to.
-     *
-     * The framework resolves the scope as one pair, level and instance id,
-     * from the highest source that sets a level: the requirement's options,
-     * then its definition's options, then the scope of the #[Auth] declaration
-     * that brought it, then system/0 ({@see CapabilityRequirement::scope()}).
-     * A pair from mixed sources, or a level that is not a Moodle context level,
-     * is denied. A requirement given as a definition class is built first
-     * (container, then a constructor without arguments); one that cannot be
-     * built is denied, never skipped.
-     *
-     * A requirement that did not come through the kernel's join (no
-     * declaration scope) and states no scope of its own takes the class-wide
-     * context set by {@see self::setRequireCapabilities()}, which stands for
-     * its declaration. One that came through the join never does: the
-     * class-wide context is the nearest declaration's, not its own.
-     *
-     * @return list<string> the capability keys the requirements checked
-     *
-     * @throws MiddagAuthorizationException
-     */
-    private function checkCapabilityRequirements(): array
-    {
-        $checked = [];
-
-        foreach ($this->capabilityRequirements as $requirement) {
-            $definition = $requirement->definition;
-
-            if ($requirement->key() === null && $definition === null) {
-                $definition = $this->resolveDefinitionClass($requirement->definitionClass);
-            }
-
-            $capability = $requirement->key() ?? $definition?->capabilityReference()->key;
-
-            if ($capability === null) {
-                throw $this->unresolvableRequirement();
-            }
-
-            [$contextlevel, $instanceid] = $this->requirementScope($requirement, $definition);
-
-            $this->capability()->authorize($capability, $contextlevel, $instanceid);
-            $checked[] = $capability;
-        }
-
-        return $checked;
-    }
-
-    /**
-     * The context level and instance id to check a requirement in.
-     *
-     * @return array{0: ContextLevel, 1: int}
-     *
-     * @throws MiddagAuthorizationException when the scope is refused or names no context level
-     */
-    private function requirementScope(CapabilityRequirement $requirement, ?CapabilityDefinitionInterface $definition): array
-    {
-        $statesScope = static fn (array $options): bool => array_key_exists('contextlevel', $options) || array_key_exists('instanceid', $options);
-
-        if (!$requirement->declarationScope() instanceof DeclarationScope
-            && !$statesScope($requirement->options)
-            && !$statesScope($definition?->capabilityOptions() ?? [])) {
-            if ($this->capabilityContextUnknown) {
-                throw $this->unresolvableRequirement();
-            }
-
-            return [$this->capabilityContextLevel ?? ContextLevel::System, $this->capabilityInstanceId];
-        }
-
-        $scope = $requirement->scope($definition) ?? throw $this->unresolvableRequirement();
-
-        return [ContextLevel::fromString($scope->context) ?? throw $this->unresolvableRequirement(), $scope->instanceId];
-    }
-
-    /**
-     * Resolve a capability definition class from the container, or by
-     * constructing it when it needs no arguments.
-     *
-     * @throws MiddagAuthorizationException when the class cannot be resolved
-     */
-    private function resolveDefinitionClass(?string $class): CapabilityDefinitionInterface
-    {
-        if ($class === null || !is_a($class, CapabilityDefinitionInterface::class, true)) {
-            throw $this->unresolvableRequirement();
-        }
-
-        $instance = null;
-
-        try {
-            if ($this->container()->has($class)) {
-                $instance = $this->container()->get($class);
-            } elseif ((new ReflectionClass($class))->isInstantiable()
-                && ((new ReflectionClass($class))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0) {
-                $instance = new $class();
-            }
-        } catch (Throwable) {
-            $instance = null;
-        }
-
-        if (!$instance instanceof CapabilityDefinitionInterface) {
-            throw $this->unresolvableRequirement();
-        }
-
-        return $instance;
-    }
-
-    private function unresolvableRequirement(): MiddagAuthorizationException
-    {
-        return new MiddagAuthorizationException(LangSupport::getString('nopermissions', 'error', 'capability'));
-    }
-
-    /**
-     * Resolve the capability adapter from the container.
-     */
-    private function capability(): CapabilityInterface
-    {
-        return $this->container()->get(CapabilityInterface::class);
     }
 
     /**

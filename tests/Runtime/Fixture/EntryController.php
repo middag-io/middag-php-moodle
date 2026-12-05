@@ -13,6 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime\Fixture;
 
 use Closure;
+use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Attribute\Csrf;
 use Middag\Framework\Http\Session\SessionCacheControlListener;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -25,8 +27,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * The actions the entry tests reach through the kernel.
  *
+ * The entry tests prove emission and request handling, not access: the
+ * fixture is public and opts out of the CSRF check in its own body.
+ *
  * @internal
  */
+#[Auth(login: false)]
+#[Csrf(disabled: true)]
 final class EntryController
 {
     /** @var list<string> what the actions saw, in order */

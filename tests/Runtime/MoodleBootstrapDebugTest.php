@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Runtime\MoodleContainerCache;
+use Middag\Moodle\Security\MoodleCapabilityMap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -73,6 +74,7 @@ final class MoodleBootstrapDebugTest extends TestCase
         $GLOBALS['__middag_test_debugusers'] = $debugUsers;
 
         $builder = new ContainerBuilder();
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertSame($expected, $builder->getParameter('kernel.debug'));
@@ -105,6 +107,7 @@ final class MoodleBootstrapDebugTest extends TestCase
     public function noDisplaySettingMeansNoDebug(): void
     {
         $builder = new ContainerBuilder();
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertFalse($builder->getParameter('kernel.debug'));

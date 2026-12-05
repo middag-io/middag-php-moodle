@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Security\MoodleCapabilityMap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -32,6 +33,7 @@ final class MoodleBootstrapVisibilityTest extends TestCase
     public function everyBindingIsPrivate(): void
     {
         $builder = new ContainerBuilder();
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         foreach ($builder->getDefinitions() as $id => $definition) {
@@ -51,6 +53,7 @@ final class MoodleBootstrapVisibilityTest extends TestCase
     public function theLoggerKeepsTheHostEntryTag(): void
     {
         $builder = new ContainerBuilder();
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertTrue($builder->getDefinition(LoggerInterface::class)->hasTag(HostVisibilityPass::HOST_ENTRY_TAG));

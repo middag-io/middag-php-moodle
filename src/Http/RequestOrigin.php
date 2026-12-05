@@ -55,6 +55,21 @@ final class RequestOrigin
     }
 
     /**
+     * The scheme, host and port of `$CFG->wwwroot`, without a path: the prefix
+     * of an absolute URL that must never come from the `Host` header.
+     */
+    public static function origin(): string
+    {
+        $wwwroot = self::wwwroot();
+
+        if ($wwwroot === null) {
+            return '';
+        }
+
+        return ($wwwroot['scheme'] ?? 'https') . '://' . self::hostHeader($wwwroot);
+    }
+
+    /**
      * Give a request built from a PSR-7 request the origin of the site: the
      * server parameters and the `Host` header that `Request::getHost()` reads.
      */

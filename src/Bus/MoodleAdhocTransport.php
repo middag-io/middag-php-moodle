@@ -83,12 +83,12 @@ final readonly class MoodleAdhocTransport implements TransportInterface
         throw new MoodleTransportException('Moodle cron owns the receive side; draining this transport is unsupported.');
     }
 
-    public function ack(Envelope $envelope): void
+    public function ack(Envelope $envelope): never
     {
         throw new MoodleTransportException('Moodle cron owns the receive side; ack is unsupported.');
     }
 
-    public function reject(Envelope $envelope): void
+    public function reject(Envelope $envelope): never
     {
         throw new MoodleTransportException('Moodle cron owns the receive side; reject is unsupported.');
     }

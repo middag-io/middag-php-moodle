@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support\Fixture;
 
+use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Attribute\Csrf;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -23,8 +25,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * The actions the native router bridge tests reach through a product's kernel.
  *
+ * The bridge tests prove the request shape, not access: the fixture is
+ * public and opts out of the CSRF check in its own body.
+ *
  * @internal
  */
+#[Auth(login: false)]
+#[Csrf(disabled: true)]
 final class ProxyController
 {
     /** The file the `file` action serves. */

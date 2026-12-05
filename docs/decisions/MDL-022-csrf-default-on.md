@@ -98,41 +98,41 @@ All tests are under `tests/` of middag-io/moodle.
 
 | Clause | Test | State |
 |---|---|---|
-| 1 The verifier is bound on the framework port and the controller bases verify nothing | tests/Runtime/MoodleBootstrapAccessWiringTest (registerBindsAuthenticatorCheckerVerifierAndRequireLogin) | planned |
-| 1 The controller bases have no `$requireSesskey`, `setRequireSesskey()` or `verifyCsrf()` | tests/Http/Contract/MoodleControllerInterfaceTest (theControllerContractHasNoAccessFlags) | planned |
-| 2 Safe methods are exempt; a POST overridden to a safe method is checked | tests/Http/Security/MoodleSesskeyVerifierTest (safeMethodsAreExemptAndAnOverriddenPostIsNot) | planned |
-| 3 The token is read from both headers, `_token`, and `sesskey` in the payload and the query; any valid candidate wins | tests/Http/Security/MoodleSesskeyVerifierTest (candidatesAndConstantTimeComparison) | planned |
-| 3 An automatic `X-XSRF-TOKEN` does not hide a correct `sesskey` field | tests/Http/Security/MoodleSesskeyVerifierTest (anAutomaticXsrfHeaderDoesNotMaskTheSesskeyField) | planned |
-| 4 The comparison is constant time; an empty candidate and an empty sesskey never validate | tests/Http/Security/MoodleSesskeyVerifierTest (candidatesAndConstantTimeComparison) | planned |
-| 4 A visitor who is not logged in validates with the sesskey of their session; an entry without a session never validates | tests/Http/Security/MoodleSesskeyVerifierTest (anAnonymousSessionValidatesWithItsSesskey, anEntryWithoutASessionNeverValidates) | planned |
-| 4 `$USER->ignoresesskey` is not honoured | tests/Http/Security/MoodleSesskeyVerifierTest (ignoresesskeyIsNotHonoured) | planned |
-| 5 A cross-site request with a valid sesskey is refused | tests/Http/Security/MoodleSesskeyVerifierTest (aCrossSiteRequestWithAValidSesskeyIsRefused) | planned |
-| 5 A same-origin request without a token is refused | tests/Http/Security/MoodleSesskeyVerifierTest (aSameOriginRequestWithoutATokenIsRefused) | planned |
-| 5 A same-origin POST behind a reverse proxy is accepted, because the request origin is that of `wwwroot` | tests/Http/Security/MoodleSesskeyVerifierTest (aSameOriginPostBehindAReverseProxyIsAccepted) | planned |
-| 6 A refusal is 403 with `error = csrf_token_mismatch` in JSON, Inertia and browser formats | tests/Http/Security/AccessThroughKernelTest (aRefusedSesskeyIs403CsrfTokenMismatch) | planned |
-| 6 A page request keeps Moodle's `invalidsesskey` text in the body of the 403 | tests/Http/Security/AccessThroughKernelTest (aRefusedPageRequestKeepsTheInvalidsesskeyText) | planned |
-| 6 A forged mutation that returns through a redirect is refused before the action | tests/Http/Security/AccessThroughKernelTest (aRedirectingMutationIsCheckedBeforeTheAction) | planned |
-| 7 A public route needs the sesskey for a POST unless it opts out | tests/Http/Security/AccessThroughKernelTest (aPublicRoutePostNeedsTheSesskeyUnlessOptedOut) | planned |
-| 7 A session request with a junk `Authorization` header is not exempt | tests/Http/Security/MoodleWebServiceEntryTest (aSessionRequestIgnoresAnAuthorizationHeader) | planned |
-| 8 A stateless POST passes without a token and the verifier reads no sesskey | tests/Http/Security/MoodleSesskeyVerifierTest (aStatelessRequestNeedsNoSesskey) | planned |
-| 8 Only an accepted token makes the request stateless | tests/Http/Security/MoodleWebServiceEntryTest (onlyAnAcceptedTokenMakesTheRequestStateless) | planned |
-| 8 A preset attribute on a public route does not skip the sesskey | tests/Http/Security/MoodleWebServiceEntryTest (aPresetAttributeOnAPublicRouteDoesNotSkipTheSesskey) | planned |
-| 8 A second `check()` for the same `Request` keeps the stateless state | tests/Http/Security/MoodleWebServiceEntryTest (aSecondCheckKeepsTheStatelessState) | planned |
-| 8 A sub-request has the state of its main request, and the state is keyed by the main request of the `RequestStack`; an empty stack throws `LogicException` | tests/Http/Security/MoodleWebServiceEntryTest (aSubRequestSharesTheMainRequestState, anEmptyRequestStackThrows) | planned |
-| Deliberate exception: the verifier answers valid for a stateless request before the origin check; every other request uses the framework method unchanged | tests/Http/Security/MoodleSesskeyVerifierTest (onlyAStatelessRequestSkipsTheOriginCheck) | planned |
-| 8 A stateless request without the capability gets 403 | tests/Http/Security/AccessThroughKernelTest (aStatelessRequestStillGetsTheCapabilityCheck) | planned |
-| 9 `#[Sesskey]` opt-out counts only in the concrete body; outside the base it throws `LogicException` | tests/Http/Security/SesskeyAttributeResolutionTest (theOptOutCountsOnlyInTheConcreteBody) | planned |
-| 9 `#[Sesskey]` outside the adapter base throws `LogicException` | tests/Http/Security/SesskeyAttributeResolutionTest (aDeclarationOutsideTheBaseThrowsALogicException) | planned |
-| 10 The prop is `csrfToken` and the cookie carries the same sesskey | tests/Http/Inertia/InertiaSharedPropsTest (theCsrfPropIsCsrfToken) | planned |
-| 10 An Inertia visit satisfies the gate with the echoed cookie | tests/Http/Security/XsrfCookieTest (theEchoedCookieSatisfiesTheGate) | planned |
-| 11 `Secure` follows `wwwroot` and `sslproxy` | tests/Http/Security/XsrfCookieTest (secureFollowsWwwrootAndSslproxy) | planned |
-| 11 Path, `SameSite=Lax` and no `HttpOnly` | tests/Http/Security/XsrfCookieTest (pathSameSiteAndHttpOnly) | planned |
-| 11 No cookie on a 5xx response or without a sesskey, and the request attribute `_middag_csrf_token` is never removed | tests/Http/Security/XsrfCookieTest (noCookieOnServerErrorOrWithoutSesskey) | planned |
-| 11 A `public` or `s-maxage` response that shares the token leaves `private`; a route with `#[Csrf(disabled: true)]` shares no token and writes no cookie | tests/Http/Security/XsrfCookieTest (aPublicResponseThatSharesTheTokenLeavesPrivate) | planned |
-| 11 The opt-out header on a route that shares the token is removed, the response leaves `private` and the cookie stays | tests/Http/Security/XsrfCookieTest (theOptOutHeaderIsRemovedOnATokenRouteAndTheResponseLeavesPrivate) | planned |
-| 11 A response that embeds the token and used no `Session` is `private` | tests/Http/Security/XsrfCookieTest (aResponseWithTheTokenIsPrivate) | planned |
+| 1 The verifier is bound on the framework port and the controller bases verify nothing | tests/Runtime/MoodleBootstrapAccessWiringTest (configureBindsAuthenticatorCheckerVerifierAndRequireLogin) | coded |
+| 1 The controller bases have no `$requireSesskey`, `setRequireSesskey()` or `verifyCsrf()` | tests/Http/Contract/MoodleControllerInterfaceTest (theControllerContractHasNoAccessFlags) | coded |
+| 2 Safe methods are exempt; a POST overridden to a safe method is checked | tests/Http/Security/MoodleSesskeyVerifierTest (safeMethodsAreExemptAndAnOverriddenPostIsNot) | coded |
+| 3 The token is read from both headers, `_token`, and `sesskey` in the payload and the query; any valid candidate wins | tests/Http/Security/MoodleSesskeyVerifierTest (candidatesAndConstantTimeComparison) | coded |
+| 3 An automatic `X-XSRF-TOKEN` does not hide a correct `sesskey` field | tests/Http/Security/MoodleSesskeyVerifierTest (anAutomaticXsrfHeaderDoesNotMaskTheSesskeyField) | coded |
+| 4 The comparison is constant time; an empty candidate and an empty sesskey never validate | tests/Http/Security/MoodleSesskeyVerifierTest (candidatesAndConstantTimeComparison) | coded |
+| 4 A visitor who is not logged in validates with the sesskey of their session; an entry without a session never validates | tests/Http/Security/MoodleSesskeyVerifierTest (anAnonymousSessionValidatesWithItsSesskey, anEntryWithoutASessionNeverValidates) | coded |
+| 4 `$USER->ignoresesskey` is not honoured | tests/Http/Security/MoodleSesskeyVerifierTest (ignoresesskeyIsNotHonoured) | coded |
+| 5 A cross-site request with a valid sesskey is refused | tests/Http/Security/MoodleSesskeyVerifierTest (aCrossSiteRequestWithAValidSesskeyIsRefused) | coded |
+| 5 A same-origin request without a token is refused | tests/Http/Security/MoodleSesskeyVerifierTest (aSameOriginRequestWithoutATokenIsRefused) | coded |
+| 5 A same-origin POST behind a reverse proxy is accepted, because the request origin is that of `wwwroot` | tests/Http/Security/MoodleSesskeyVerifierTest (aSameOriginPostBehindAReverseProxyIsAccepted) | coded |
+| 6 A refusal is 403 with `error = csrf_token_mismatch` in JSON, Inertia and browser formats | tests/Http/Security/AccessThroughKernelTest (aRefusedSesskeyIs403CsrfTokenMismatch) | coded |
+| 6 A page request keeps Moodle's `invalidsesskey` text in the body of the 403 | tests/Http/Security/AccessThroughKernelTest (aRefusedPageRequestKeepsTheInvalidsesskeyText) | coded |
+| 6 A forged mutation that returns through a redirect is refused before the action | tests/Http/Security/AccessThroughKernelTest (aRedirectingMutationIsCheckedBeforeTheAction) | coded |
+| 7 A public route needs the sesskey for a POST unless it opts out | tests/Http/Security/AccessThroughKernelTest (aPublicRoutePostNeedsTheSesskeyUnlessOptedOut) | coded |
+| 7 A session request with a junk `Authorization` header is not exempt | tests/Http/Security/MoodleWebServiceEntryTest (aSessionRequestIgnoresAnAuthorizationHeader) | coded |
+| 8 A stateless POST passes without a token and the verifier reads no sesskey | tests/Http/Security/MoodleSesskeyVerifierTest (aStatelessRequestNeedsNoSesskey) | coded |
+| 8 Only an accepted token makes the request stateless | tests/Http/Security/MoodleWebServiceEntryTest (onlyAnAcceptedTokenMakesTheRequestStateless) | coded |
+| 8 A preset attribute on a public route does not skip the sesskey | tests/Http/Security/MoodleWebServiceEntryTest (aPresetAttributeOnAPublicRouteDoesNotSkipTheSesskey) | coded |
+| 8 A second `check()` for the same `Request` keeps the stateless state | tests/Http/Security/MoodleWebServiceEntryTest (aSecondCheckKeepsTheStatelessState) | coded |
+| 8 A sub-request has the state of its main request, and the state is keyed by the main request of the `RequestStack`; an empty stack throws `LogicException` | tests/Http/Security/MoodleWebServiceEntryTest (aSubRequestSharesTheMainRequestState, anEmptyRequestStackThrows) | coded |
+| Deliberate exception: the verifier answers valid for a stateless request before the origin check; every other request uses the framework method unchanged | tests/Http/Security/MoodleSesskeyVerifierTest (onlyAStatelessRequestSkipsTheOriginCheck) | coded |
+| 8 A stateless request without the capability gets 403 | tests/Http/Security/AccessThroughKernelTest (aStatelessRequestStillGetsTheCapabilityCheck) | coded |
+| 9 `#[Sesskey]` opt-out counts only in the concrete body; outside the base it throws `LogicException` | tests/Http/Security/SesskeyAttributeResolutionTest (theOptOutCountsOnlyInTheConcreteBody) | coded |
+| 9 `#[Sesskey]` outside the adapter base throws `LogicException` | tests/Http/Security/SesskeyAttributeResolutionTest (aDeclarationOutsideTheBaseThrowsALogicException) | coded |
+| 10 The prop is `csrfToken` and the cookie carries the same sesskey | tests/Http/Inertia/InertiaSharedPropsTest (theCsrfPropIsCsrfToken) | coded |
+| 10 An Inertia visit satisfies the gate with the echoed cookie | tests/Http/Security/XsrfCookieTest (theEchoedCookieSatisfiesTheGate) | coded |
+| 11 `Secure` follows `wwwroot` and `sslproxy` | tests/Http/Security/XsrfCookieTest (secureFollowsWwwrootAndSslproxy) | coded |
+| 11 Path, `SameSite=Lax` and no `HttpOnly` | tests/Http/Security/XsrfCookieTest (pathSameSiteAndHttpOnly) | coded |
+| 11 No cookie on a 5xx response or without a sesskey, and the request attribute `_middag_csrf_token` is never removed | tests/Http/Security/XsrfCookieTest (noCookieOnServerErrorOrWithoutSesskey) | coded |
+| 11 A `public` or `s-maxage` response that shares the token leaves `private`; a route with `#[Csrf(disabled: true)]` shares no token and writes no cookie | tests/Http/Security/XsrfCookieTest (aPublicResponseThatSharesTheTokenLeavesPrivate) | coded |
+| 11 The opt-out header on a route that shares the token is removed, the response leaves `private` and the cookie stays | tests/Http/Security/XsrfCookieTest (theOptOutHeaderIsRemovedOnATokenRouteAndTheResponseLeavesPrivate) | coded |
+| 11 A response that embeds the token and used no `Session` is `private` | tests/Http/Security/XsrfCookieTest (aResponseWithTheTokenIsPrivate) | coded |
 | 1 Two products on one site: each verifies with its own authenticator and container, and both accept the one Moodle sesskey; neither reads the other's stateless state | tests/Integration/TwoProductsOneProcessTest (theSesskeyIsSharedAndEachProductVerifiesWithItsOwnAuthenticator) | planned |
-| The framework verifier kit passes on the Moodle verifier, with `honoursTokenId()` false | tests/Conformance/MoodleCsrfTokenVerifierConformanceTest | planned |
+| The framework verifier kit passes on the Moodle verifier, with `honoursTokenId()` false | tests/Conformance/MoodleCsrfTokenVerifierConformanceTest | coded |
 
 ## Consumer impact
 

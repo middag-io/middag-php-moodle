@@ -15,10 +15,11 @@ namespace Middag\Moodle\Http;
 use core\exception\moodle_exception;
 use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
+use Middag\Framework\Exception\ErrorCode;
 use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Framework\Exception\MiddagAuthorizationException;
+use Middag\Framework\Exception\MiddagCsrfTokenMismatchException;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
-use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Support\AuthSupport;
 use Middag\Moodle\Support\OutputSupport;
 use Middag\Moodle\Support\SessionSupport;
@@ -191,7 +192,7 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         if (!$isJson) {
             $page = match (true) {
                 $throwable instanceof moodle_exception => $throwable,
-                $throwable instanceof InvalidSesskeyException => new moodle_exception('invalidsesskey', 'error', '', null, $throwable->getMessage()),
+                $throwable instanceof MiddagCsrfTokenMismatchException => new moodle_exception('invalidsesskey', 'error', '', null, $throwable->getMessage()),
                 default => new moodle_exception('accessdenied', 'admin', '', null, $throwable->getMessage()),
             };
 
@@ -202,6 +203,9 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
             }
         }
 
-        return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, 'forbidden', 'Forbidden', $isJson);
+        // A CSRF refusal keeps its envelope code, `csrf_token_mismatch`.
+        $code = $throwable instanceof MiddagCsrfTokenMismatchException ? ErrorCode::CSRF_TOKEN_MISMATCH : 'forbidden';
+
+        return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, $code, 'Forbidden', $isJson);
     }
 }

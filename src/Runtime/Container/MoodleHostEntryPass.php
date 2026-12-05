@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -33,8 +34,14 @@ final class MoodleHostEntryPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
-        if ($container->hasDefinition(CommandSerializer::class)) {
-            $definition = $container->getDefinition(CommandSerializer::class);
+        // The access gate and its reader: Kernel::decideForAction() reads them
+        // for a callback outside the kernel.
+        foreach ([CommandSerializer::class, HttpKernelFactory::ACCESS_GATE_ID, HttpKernelFactory::ACCESS_READER_ID] as $id) {
+            if (!$container->hasDefinition($id)) {
+                continue;
+            }
+
+            $definition = $container->getDefinition($id);
 
             if (!$definition->hasTag(HostVisibilityPass::HOST_ENTRY_TAG)) {
                 $definition->addTag(HostVisibilityPass::HOST_ENTRY_TAG);

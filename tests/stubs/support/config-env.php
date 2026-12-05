@@ -68,6 +68,13 @@ if (!function_exists('require_login')) {
     function require_login(mixed $courseorid = null, bool $autologinguest = true, mixed $cm = null, bool $setwantsurltome = true, bool $preventredirect = false): void
     {
         $GLOBALS['__middag_test_require_login'] = [$courseorid, $autologinguest, $cm, $setwantsurltome, $preventredirect];
+        $GLOBALS['__middag_test_require_login_calls'] = ($GLOBALS['__middag_test_require_login_calls'] ?? 0) + 1;
+
+        // A refusal or a failure the test chooses (a moodle_exception with a
+        // code, a dml_exception), thrown as Moodle would.
+        if (($GLOBALS['__middag_test_require_login_throws'] ?? null) instanceof Throwable) {
+            throw $GLOBALS['__middag_test_require_login_throws'];
+        }
 
         // As Moodle does for a caller who is not logged in: throw when asked
         // not to redirect, otherwise the redirect would end the request.

@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Security\MoodleCapabilityMap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -33,6 +34,7 @@ final class CacheAreaBindingTest extends TestCase
     public function configureBindsNoCacheAdapter(): void
     {
         $builder = new ContainerBuilder();
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertFalse($builder->has('cache.app'));
@@ -47,6 +49,7 @@ final class CacheAreaBindingTest extends TestCase
     public function theRootDefinesCacheAppWithComponentAndArea(): void
     {
         $builder = new ContainerBuilder();
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         // The consumer root, after the bootstrap configuration.

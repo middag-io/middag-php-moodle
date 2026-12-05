@@ -14,8 +14,12 @@ namespace Middag\Moodle\Runtime;
 
 use LogicException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Http\Contract\AuthenticatorInterface;
+use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
+use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
@@ -26,17 +30,25 @@ use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Http\MoodleResponseEmitter;
+use Middag\Moodle\Http\Security\MoodleApiFormatListener;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Http\Security\MoodleLoginPolicy;
+use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
+use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Container\MoodleListenerPass;
+use Middag\Moodle\Security\MoodleCapabilityChecker;
+use Middag\Moodle\Security\MoodleCapabilityMap;
 use moodle_database;
 use Psr\Log\LoggerInterface;
 use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * The Moodle bindings of the framework's ports, for one product.
@@ -47,6 +59,16 @@ use Symfony\Component\DependencyInjection\Reference;
  * only facade accessors and ids tagged `middag.host_entry`, and the library
  * adds no visibility pass of its own. No `moodle.*` synthetic service exists:
  * adapters read Moodle's globals themselves.
+ *
+ * The access ports are bound always, with no option to skip them: the
+ * authenticator ({@see MoodleAuthenticator}), the capability checker over the
+ * {@see MoodleCapabilityMap} that the composition registered before the call,
+ * the sesskey verifier and the login policy. With the authenticator always
+ * bound, the framework derives `AccessDefault::RequireLogin`, and a
+ * composition that drops the authenticator fails its boot naming the route.
+ * The framework's gate receives them by constructor. A composition that
+ * exposes an API to web-service tokens sets `$acceptedTokenServices` on the
+ * `MoodleAuthenticator` definition after this call.
  *
  * @api
  */
@@ -79,6 +101,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
         $builder->register(ViewAdapterInterface::class, MoodleView::class);
+
+        $this->configureAccess($builder);
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
@@ -166,5 +190,52 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         }
 
         return $DB;
+    }
+
+    /**
+     * The Moodle strategies of the framework's access gate.
+     */
+    private function configureAccess(ContainerBuilder $builder): void
+    {
+        if (!$builder->has(MoodleCapabilityMap::class)) {
+            throw new LogicException(sprintf(
+                'The product %s registers no %s: register the map of its capabilities before MoodleBootstrap::configure().',
+                $this->component,
+                MoodleCapabilityMap::class,
+            ));
+        }
+
+        $builder->register(MoodleAuthenticator::class, MoodleAuthenticator::class)
+            ->setArguments([
+                '$requests' => new Reference(HttpKernelFactory::REQUEST_STACK_ID),
+                '$acceptedTokenServices' => [],
+            ])
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::REQUEST,
+                'method' => 'markEntry',
+                'priority' => MoodleAuthenticator::ENTRY_PRIORITY,
+            ]);
+        $builder->setAlias(AuthenticatorInterface::class, MoodleAuthenticator::class);
+
+        $builder->register(CapabilityCheckerInterface::class, MoodleCapabilityChecker::class)
+            ->setArguments([new Reference(MoodleCapabilityMap::class)]);
+        $builder->register(CsrfTokenVerifierInterface::class, MoodleSesskeyVerifier::class)
+            ->setArguments([new Reference(MoodleAuthenticator::class)]);
+        $builder->register(HostLoginPolicyInterface::class, MoodleLoginPolicy::class)
+            ->setArguments([new Reference(MoodleAuthenticator::class)]);
+
+        $builder->register(MoodleApiFormatListener::class, MoodleApiFormatListener::class)
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::REQUEST,
+                'method' => '__invoke',
+                'priority' => MoodleApiFormatListener::PRIORITY,
+            ]);
+
+        $builder->register(MoodleXsrfCookieListener::class, MoodleXsrfCookieListener::class)
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::RESPONSE,
+                'method' => '__invoke',
+                'priority' => MoodleXsrfCookieListener::PRIORITY,
+            ]);
     }
 }

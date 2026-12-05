@@ -17,6 +17,9 @@ use Middag\Framework\Http\EventListener\RouteAccessListener;
 use Middag\Framework\Http\EventListener\RouteMiddlewareListener;
 use Middag\Framework\Http\Security\CsrfTokenShareListener;
 use Middag\Moodle\Http\EventListener\MoodlePreHandleListener;
+use Middag\Moodle\Http\Security\MoodleApiFormatListener;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
@@ -32,7 +35,11 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * listeners of `kernel.controller` run in the framework's order (gate 128,
  * token share 118, route middleware 64) and the adapter's pre-handle and the
  * framework's lifecycle listeners follow at 40. No adapter listener sits at 64
- * or above, and none runs before the gate.
+ * or above, and none runs before the gate. Outside `kernel.controller` the
+ * adapter has three listeners that decide no access: the authenticator marks
+ * the request its kernel handles as the main request, the API listener marks an
+ * API route as JSON, and the cookie listener applies Moodle's rules to the
+ * `XSRF-TOKEN` cookie on the response.
  *
  * @internal
  */
@@ -40,6 +47,13 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[RunTestsInSeparateProcesses]
 final class KernelListenerOrderTest extends EntryTestCase
 {
+    /** The adapter listeners outside kernel.controller, none of which decides access. */
+    private const array EVENTS = [
+        MoodleAuthenticator::class => KernelEvents::REQUEST,
+        MoodleApiFormatListener::class => KernelEvents::REQUEST,
+        MoodleXsrfCookieListener::class => KernelEvents::RESPONSE,
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -80,7 +94,7 @@ final class KernelListenerOrderTest extends EntryTestCase
                 $object = $listener[0] ?? null;
 
                 if (\is_object($object) && str_starts_with($object::class, 'Middag\Moodle\\')) {
-                    self::assertSame(KernelEvents::CONTROLLER, $event, $object::class . ' listens to ' . $event);
+                    self::assertSame(self::EVENTS[$object::class] ?? KernelEvents::CONTROLLER, $event, $object::class . ' listens to ' . $event);
                     self::assertLessThan(64, $dispatcher->getListenerPriority((string) $event, $listener), $object::class);
                 }
             }
@@ -107,9 +121,9 @@ final class KernelListenerOrderTest extends EntryTestCase
             [],
             array_filter(
                 array_map(static fn (array $listener): mixed => \is_object($listener[0] ?? null) ? $listener[0]::class : null, $dispatcher->getListeners(KernelEvents::REQUEST)),
-                static fn (mixed $class): bool => \is_string($class) && str_starts_with($class, 'Middag\Moodle\\'),
+                static fn (mixed $class): bool => \is_string($class) && str_starts_with($class, 'Middag\Moodle\\') && (self::EVENTS[$class] ?? null) !== KernelEvents::REQUEST,
             ),
-            'The adapter registers no listener on kernel.request: the token step is inside the authenticator.',
+            'The adapter decides nothing on kernel.request: the token step is inside the authenticator.',
         );
     }
 
