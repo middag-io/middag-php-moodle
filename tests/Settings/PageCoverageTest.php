@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Settings;
 
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Settings\Page;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -23,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Settings-page grouper. resolveId() derives a conventional admin page id from
  * the plugin short name + extension + page name (or uses an explicit id);
- * resolveLabel() resolves the lang key. Plugin defaults to ComponentContext.
+ * resolveLabel() resolves the lang key. The plugin is always given.
  *
  * @internal
  */
@@ -55,15 +54,11 @@ final class PageCoverageTest extends TestCase
     }
 
     #[Test]
-    public function resolveIdFallsBackToComponentContextPlugin(): void
+    public function resolveIdUsesTheGivenPlugin(): void
     {
         $page = new Page('general');
 
-        // ComponentContext::name() is 'local_example' in the test bootstrap.
-        $plugin = (string) ComponentContext::name();
-        $expectedShort = substr($plugin, (int) strpos($plugin, '_') + 1);
-
-        $this->assertSame($expectedShort . '_core_general', $page->resolveId('core'));
+        $this->assertSame('example_core_general', $page->resolveId('core', 'local_example'));
     }
 
     #[Test]

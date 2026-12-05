@@ -14,7 +14,6 @@ namespace Middag\Moodle\Support;
 
 use core\lock\lock;
 use core\lock\lock_config;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Shared\Util\Debug;
 use Throwable;
 
@@ -41,6 +40,7 @@ final class LockSupport
      *
      * @template T
      *
+     * @param string        $component   the plugin component, such as `local_example`
      * @param string        $resource    unique resource identifier (e.g. 'job_processing_42')
      * @param callable(): T $callback    the work to execute while holding the lock
      * @param int           $timeout     seconds to wait for lock acquisition (0 = fail immediately)
@@ -57,9 +57,9 @@ final class LockSupport
      *                use a non-nullable T (e.g. wrap the result), or acquire()/
      *                release() manually and branch on the lock handle.
      */
-    public static function execute(string $resource, callable $callback, int $timeout = 0, int $maxlifetime = 86400): mixed
+    public static function execute(string $component, string $resource, callable $callback, int $timeout = 0, int $maxlifetime = 86400): mixed
     {
-        $lock = self::acquire($resource, $timeout, $maxlifetime);
+        $lock = self::acquire($component, $resource, $timeout, $maxlifetime);
 
         if (!$lock instanceof lock) {
             return null;
@@ -78,6 +78,7 @@ final class LockSupport
      * Caller is responsible for releasing via release(). Prefer execute()
      * for automatic release.
      *
+     * @param string $component   the plugin component, such as `local_example`
      * @param string $resource    unique resource identifier
      * @param int    $timeout     seconds to wait for lock acquisition (0 = fail immediately)
      * @param int    $maxlifetime seconds before the lock is treated as stale (default
@@ -86,14 +87,13 @@ final class LockSupport
      *
      * @return null|lock the lock handle, or null if acquisition failed
      */
-    public static function acquire(string $resource, int $timeout = 0, int $maxlifetime = 86400): ?lock
+    public static function acquire(string $component, string $resource, int $timeout = 0, int $maxlifetime = 86400): ?lock
     {
-        // Resolve the component (ComponentContext) and lock factory OUTSIDE the
-        // try. A MoodleConfigurationException (adapter not configured) or a
+        // Resolve the lock factory OUTSIDE the try. A
         // coding_exception (bad $CFG->lock_factory) is misconfiguration that
         // must fail loud, not be swallowed into the same null as ordinary lock
         // contention. Only the acquisition itself may degrade to null.
-        $factory = lock_config::get_lock_factory(self::lockType());
+        $factory = lock_config::get_lock_factory($component);
 
         try {
             $lock = $factory->get_lock($resource, $timeout, $maxlifetime);
@@ -118,11 +118,5 @@ final class LockSupport
         } catch (Throwable $throwable) {
             Debug::traceException($throwable);
         }
-    }
-
-    /** Lock factory type identifier (resolved from the {@see ComponentContext} seam). */
-    private static function lockType(): string
-    {
-        return ComponentContext::name();
     }
 }

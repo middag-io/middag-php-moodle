@@ -13,8 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
-use Middag\Framework\Kernel\HostContext;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Runtime\MoodleHostContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,16 +26,12 @@ final class MoodleHostContextTest extends TestCase
 {
     protected function setUp(): void
     {
-        // The test bootstrap configures the component seam; re-assert for isolation.
-        ComponentContext::configure('local_example', 'local_example_autoload');
         unset($GLOBALS['__middag_test_config'], $GLOBALS['__middag_test_component_dir']);
-        HostContext::reset();
     }
 
     protected function tearDown(): void
     {
         unset($GLOBALS['__middag_test_config'], $GLOBALS['__middag_test_component_dir']);
-        HostContext::reset();
     }
 
     // ── DTO accessors (explicit values) ──────────────────────────────────────
@@ -67,60 +61,43 @@ final class MoodleHostContextTest extends TestCase
         self::assertNull((new MoodleHostContext('local_example', '2024010100'))->basePath());
     }
 
-    // ── resolve() factory (live Moodle environment) ──────────────────────────
+    // ── fromComponent() factory (live Moodle environment) ──────────────────────────
 
     #[Test]
-    public function resolveDelegatesComponentNameToComponentContext(): void
+    public function fromComponentKeepsTheGivenComponent(): void
     {
-        self::assertSame('local_example', MoodleHostContext::resolve()->componentName());
+        self::assertSame('local_example', MoodleHostContext::fromComponent('local_example')->componentName());
     }
 
     #[Test]
-    public function resolveReadsAssetVersionFromTheInstalledPluginVersion(): void
+    public function fromComponentReadsAssetVersionFromTheInstalledPluginVersion(): void
     {
         $GLOBALS['__middag_test_config']['version'] = 2024062200;
 
-        self::assertSame('2024062200', MoodleHostContext::resolve()->assetVersion());
+        self::assertSame('2024062200', MoodleHostContext::fromComponent('local_example')->assetVersion());
     }
 
     #[Test]
-    public function resolveFallsBackToAStableAssetVersionWhenUninstalled(): void
+    public function fromComponentFallsBackToAStableAssetVersionWhenUninstalled(): void
     {
         // No version config set → degrade to the stable fallback, never throw.
-        self::assertSame('0', MoodleHostContext::resolve()->assetVersion());
+        self::assertSame('0', MoodleHostContext::fromComponent('local_example')->assetVersion());
     }
 
     #[Test]
-    public function resolveReadsBasePathFromCoreComponent(): void
+    public function fromComponentReadsBasePathFromCoreComponent(): void
     {
         $GLOBALS['__middag_test_component_dir'] = '/var/www/moodle/local/example';
 
-        self::assertSame('/var/www/moodle/local/example', MoodleHostContext::resolve()->basePath());
+        self::assertSame('/var/www/moodle/local/example', MoodleHostContext::fromComponent('local_example')->basePath());
     }
 
     #[Test]
-    public function resolveDegradesBasePathToNullWhenCoreComponentCannotResolveIt(): void
+    public function fromComponentDegradesBasePathToNullWhenCoreComponentCannotResolveIt(): void
     {
         // core\component returns null for an unknown/uninstalled component.
-        self::assertNull(MoodleHostContext::resolve()->basePath());
+        self::assertNull(MoodleHostContext::fromComponent('local_example')->basePath());
     }
 
     // ── boot wiring round-trip ────────────────────────────────────────────────
-
-    #[Test]
-    public function registersThroughHostContextLikeKernelBoot(): void
-    {
-        // Mirrors Kernel::boot(): HostContext::set(MoodleHostContext::resolve()).
-        $GLOBALS['__middag_test_config']['version'] = 2024062200;
-        $GLOBALS['__middag_test_component_dir'] = '/var/www/moodle/local/example';
-
-        HostContext::set(MoodleHostContext::resolve());
-
-        $context = HostContext::get();
-
-        self::assertInstanceOf(HostComponentContextInterface::class, $context);
-        self::assertSame('local_example', $context->componentName());
-        self::assertSame('2024062200', $context->assetVersion());
-        self::assertSame('/var/www/moodle/local/example', $context->basePath());
-    }
 }

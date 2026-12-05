@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Translation;
 
 use Middag\Framework\Translation\Contract\TranslatorInterface;
-use Middag\Moodle\Config\ComponentContext;
 use stdClass;
 
 /**
@@ -22,7 +21,7 @@ use stdClass;
  *
  * The `$component` maps to the Moodle frankenstyle component; an empty
  * component falls back to the running plugin resolved through
- * {@see ComponentContext::name()}. Framework `$params` become the `$a`
+ * the product's own component, given to the constructor. Framework `$params` become the `$a`
  * placeholder object: each entry turns into a property of `$a`, with
  * Symfony-style `%name%` delimiters stripped (`'%count%'` → `$a->count`).
  *
@@ -37,16 +36,20 @@ use stdClass;
  */
 final readonly class MoodleTranslator implements TranslatorInterface
 {
+    public function __construct(
+        private string $component,
+    ) {}
+
     public function get(string $key, string $component = '', array $params = []): string
     {
-        $component = $component !== '' ? $component : ComponentContext::name();
+        $component = $component !== '' ? $component : $this->component;
 
         return get_string($key, $component, $this->toPlaceholder($params));
     }
 
     public function has(string $key, string $component = ''): bool
     {
-        $component = $component !== '' ? $component : ComponentContext::name();
+        $component = $component !== '' ? $component : $this->component;
 
         return get_string_manager()->string_exists($key, $component);
     }

@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Routing;
 
-use Middag\Moodle\Config\ComponentContext;
 use Symfony\Component\Routing\Generator\UrlGenerator;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
@@ -35,17 +34,12 @@ use Symfony\Component\Routing\RouteCollection;
  */
 final class PluginAwareUrlGenerator extends UrlGenerator
 {
-    /** @var string Default entry point for routes that declare no `_plugin_base`. */
-    private readonly string $defaultBaseUrl;
-
     public function __construct(
         RouteCollection $routes,
         RequestContext $context,
-        ?string $defaultBaseUrl = null,
+        /** @var string Default entry point for routes that declare no `_plugin_base`. */
+        private readonly string $defaultBaseUrl,
     ) {
-        // Derive from the running host component (e.g. local_middag →
-        // /local/middag/index.php) when the caller doesn't pin an entry point.
-        $this->defaultBaseUrl = $defaultBaseUrl ?? ComponentContext::baseUrlPath() . '/index.php';
         parent::__construct($routes, $context);
     }
 

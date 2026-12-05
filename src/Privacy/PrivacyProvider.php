@@ -17,7 +17,6 @@ use core_privacy\local\metadata\collection;
 use core_privacy\local\metadata\provider;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\contextlist;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Kernel;
@@ -35,6 +34,9 @@ use Throwable;
  */
 final class PrivacyProvider implements provider, \core_privacy\local\request\plugin\provider
 {
+    /** The tag of the product's privacy providers. */
+    public const string PROVIDER_TAG = 'privacy.provider';
+
     /**
      * @var array<string, array{fields: array<string, string>, summary: string}>
      *                                                                           Product-registered privacy table descriptors
@@ -138,7 +140,7 @@ final class PrivacyProvider implements provider, \core_privacy\local\request\plu
      * Resolve extension-provided privacy implementations.
      *
      * Extensions that store personal data register implementations of
-     * PrivacyProviderInterface in the container tagged ComponentContext::PRIVACY_PROVIDER_TAG.
+     * PrivacyProviderInterface in the container tagged self::PROVIDER_TAG.
      *
      * @return PrivacyProviderInterface[]
      */
@@ -153,7 +155,7 @@ final class PrivacyProvider implements provider, \core_privacy\local\request\plu
 
             $providers = [];
 
-            foreach (array_keys($container->findTaggedServiceIds(ComponentContext::PRIVACY_PROVIDER_TAG)) as $id) {
+            foreach (array_keys($container->findTaggedServiceIds(self::PROVIDER_TAG)) as $id) {
                 $provider = $container->get($id);
 
                 if ($provider instanceof PrivacyProviderInterface) {

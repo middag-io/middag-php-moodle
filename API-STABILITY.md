@@ -41,7 +41,7 @@ that sends Moodle's bot user agent and applies the outbound destination policy
 described below (Moodle's proxy, proxy type and proxy bypass; http and https
 only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
 security helpers, on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
-`Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
+`Security\MoodleCapabilityChecker`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
 extension base a plugin's UI blocks/widgets subclass; `Form\DraftFileValueMapper`,
@@ -51,12 +51,16 @@ cleared field leaves the stored files in place); and the `WebService\AbstractExt
 external classes subclass.
 
 **Composition-root concretes are public too.** This adapter deliberately ships
-no container builder: whoever starts the kernel supplies its own
-via `Runtime\ContainerFactory::setBuilder()`. A consumer therefore *has* to name
-the host-bridge concretes it registers or instantiates at boot, so those are
-`@api` — `Runtime\Kernel`, `Runtime\ContainerFactory`,
+no composition root: each product declares its own `Kernel` over the base
+`Runtime\Kernel` and its own root, which builds the container with
+`Runtime\MoodleBootstrap` and loads or dumps it with `Runtime\MoodleContainerCache`.
+A consumer therefore *has* to name the host-bridge concretes it registers or
+instantiates at boot, so those are `@api` — `Runtime\Kernel`,
+`Runtime\MoodleBootstrap`, `Runtime\MoodleContainerCache`,
+`Runtime\HostCallback`, `Runtime\MoodleEnvironmentHint`,
+`Exception\KernelBootException`,
 `Runtime\MoodleComponentNameResolver`, `Runtime\Loader\FacadeLoader`,
-`Config\ComponentContext`, `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
+`Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Logging\MoodleLogger`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
@@ -70,7 +74,7 @@ the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentServi
 `Runtime\MoodleHostContext`, `Runtime\Loader\MoodleHookfileLoader`,
 `Bus\MoodleAdhocTransport`, `Mail\MoodleMailer`, `Filesystem\MoodledataFilesystem`,
 `Shared\Enum\TextFormat`, `Shared\Util\Debug`,
-`Shared\Util\Environment`, `Settings\SettingsResolver`,
+`Settings\SettingsResolver`,
 `Support\DiBridgeSupport` (the composition root lists the services it exports
 to Moodle's DI container with `registerExport()`) and
 `Http\Contract\RouterInterface`. Prefer the **framework** contract as the type in
@@ -107,7 +111,7 @@ it is not runtime API of this adapter.
   optional parameter is a MINOR change only on a `final` class, its constructor
   included.
 - **Extension points carry the full promise.** The classes open to extension
-  are the abstract bases (the controller bases, `Runtime\Facade\AbstractFacade`,
+  are the abstract bases (the controller bases,
   `Domain\AbstractMoodleEntity`, `WebService\AbstractExternal` and the other
   `Abstract*` types) and four host wrappers extended in production:
   `Runtime\Kernel`, `Support\SettingsSupport`, `Support\NotificationSupport`
@@ -476,10 +480,6 @@ and never falls back to memory. The TTL is per item, stored with the value.
 `clear()` purges the area, or bumps the version when the adapter has a
 versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
-### Config
-
-- `Middag\Moodle\Config\ComponentContext`
-
 ### Database
 
 - `Middag\Moodle\Database\Schema\XmldbSchemaAdapter`
@@ -581,6 +581,7 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 ### Exception
 
 - `Middag\Moodle\Exception\EmailNotSentException`
+- `Middag\Moodle\Exception\KernelBootException`
 - `Middag\Moodle\Exception\MoodleAdapterException`
 - `Middag\Moodle\Exception\MoodleConfigurationException`
 - `Middag\Moodle\Exception\MoodleTransportException`
@@ -637,13 +638,27 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 ### Runtime
 
-- `Middag\Moodle\Runtime\ContainerFactory`
-- `Middag\Moodle\Runtime\Facade\AbstractFacade`
+- `Middag\Moodle\Runtime\HostCallback`
 - `Middag\Moodle\Runtime\Kernel`
 - `Middag\Moodle\Runtime\Loader\FacadeLoader`
 - `Middag\Moodle\Runtime\Loader\MoodleHookfileLoader`
+- `Middag\Moodle\Runtime\MoodleBootstrap`
 - `Middag\Moodle\Runtime\MoodleComponentNameResolver`
+- `Middag\Moodle\Runtime\MoodleContainerCache`
+- `Middag\Moodle\Runtime\MoodleEnvironmentHint`
 - `Middag\Moodle\Runtime\MoodleHostContext`
+
+The base `Kernel` is abstract and keeps one instance per product class; its
+static methods are the whole host API (`init()`, `container()`, `component()`,
+`get()`, `decideForAction()`, `request()`, `dispatch()`, `swap()`, `handle()`,
+`handleReturning()`, `handleRequest()`, `errorLogger()`, `resetAll()`), and a
+static call on the base class throws `LogicException`. Every service is private
+except the facade accessors and the ids tagged `middag.host_entry`, which only
+the framework's `HostVisibilityPass` publishes; `get()` of a private id throws
+`ServiceNotFoundException` naming the tag. `swap()` rebinds a facade accessor
+for the resolutions after it; an object built before keeps the original.
+`FacadeLoader` reads only the directories it is given under `classes/`
+(default `classes/facade`).
 
 ### Security
 
@@ -693,7 +708,6 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 - `Middag\Moodle\Shared\Enum\TextFormat`
 - `Middag\Moodle\Shared\Util\Debug`
-- `Middag\Moodle\Shared\Util\Environment`
 
 ### Support
 
@@ -763,7 +777,7 @@ declared in `middag-io/framework`. Depend on the **framework**
 | `ConfigResolverInterface` | `Middag\Moodle\Config\MoodleConfigResolver` | `@internal` |
 | `UserContextResolverInterface` | `Middag\Moodle\Bus\MoodleUserContext` | `@api` |
 | `MaintenanceGateInterface` | `Middag\Moodle\Runtime\MoodleMaintenanceGate` | `@internal` |
-| `BootstrapInterface` | `Middag\Moodle\Runtime\MoodleBootstrap` | `@internal` |
+| `BootstrapInterface` | `Middag\Moodle\Runtime\MoodleBootstrap` | `@api`, `final` |
 | `TransactionManagerInterface` | `Middag\Moodle\Database\TransactionManager` | `@api`, `final` |
 
 The domain service contracts are declared here, in `Domain\*\Contract`, and

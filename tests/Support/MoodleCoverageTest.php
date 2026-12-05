@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
-use Middag\Moodle\Config\ComponentContext;
+use Middag\Moodle\Support\EventSupport;
 use Middag\Moodle\Support\Moodle;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,8 +37,6 @@ final class MoodleCoverageTest extends TestCase
             'dirroot' => $GLOBALS['__middag_test_moodleroot'],
             'wwwroot' => 'https://moodle.test',
         ];
-
-        ComponentContext::configure('local_example', 'local_example_autoload');
     }
 
     protected function tearDown(): void
@@ -80,9 +78,7 @@ final class MoodleCoverageTest extends TestCase
             'course' => ['course', $base . 'CourseSupport'],
             'customField' => ['customField', $base . 'CustomFieldSupport'],
             'db' => ['db', $base . 'DbSupport'],
-            'diBridge' => ['diBridge', $base . 'DiBridgeSupport'],
             'enrol' => ['enrol', $base . 'EnrolSupport'],
-            'event' => ['event', $base . 'EventSupport'],
             'file' => ['file', $base . 'FileSupport'],
             'grade' => ['grade', $base . 'GradeSupport'],
             'group' => ['group', $base . 'GroupSupport'],
@@ -108,5 +104,12 @@ final class MoodleCoverageTest extends TestCase
             'userField' => ['userField', $base . 'UserFieldSupport'],
             'version' => ['version', $base . 'VersionSupport'],
         ];
+    }
+
+    #[Test]
+    public function testEventFactoryTakesTheComponent(): void
+    {
+        self::assertInstanceOf(EventSupport::class, Moodle::event('local_example'));
+        self::assertNotSame(Moodle::event('local_example'), Moodle::event('local_example'));
     }
 }

@@ -12,98 +12,104 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Support;
 
+use Closure;
 use Middag\Moodle\Shared\Util\Debug;
 use Throwable;
 
 /**
- * DI bridge for exposing framework services to Moodle's PSR-11 container.
+ * Exports a product's services to Moodle's DI container.
  *
- * Listens to \core\hook\di_configuration and registers selected @api services
- * from the framework container into Moodle's DI. This enables:
- * - Moodle-native route controllers (MDL-017) to inject MIDDAG services
- * - External plugins to consume MIDDAG services via \core\di::get()
+ * A product's `di_configuration` callback registers each export under its
+ * component with a factory that calls its own product's `Kernel::get($id)`,
+ * then calls {@see configure()} for that component. Registering boots
+ * nothing: the factory builds the product's kernel when Moodle first
+ * resolves the id. Every exported id carries `middag.host_entry` in the
+ * product's composition root; an untagged export fails at the first
+ * resolution with the tag in the message.
  *
- * Only services classified as @api are exposed (MDL-006).
- * The framework container is not altered.
+ * With two products in one process each configure() adds only its own
+ * component's exports, and an id exported twice keeps the first
+ * registration; the trace names the id and the product that kept it. A
+ * rejected export is traced and skipped, so one bad export never hides the
+ * others. The adapter ships no export of its own.
  *
  * References Moodle DI classes (\core\di, \core\hook\di_configuration) via
- * strings only, never via use statements or docblock @see tags (php-cs-fixer
- * would import those), so the class stays loadable on hosts where the hook
- * does not exist (Moodle < 4.4).
+ * strings only, so the class stays loadable on hosts without the hook.
  *
  * @api
  */
 final class DiBridgeSupport
 {
-    /** @var array<string, callable> Product-supplied service ID => factory map to expose in Moodle's DI container. */
+    /** @var array<string, array<string, Closure(): object>> exports by component, then by service id */
     private static array $exports = [];
 
-    /** @var string[] Product export ids individually confirmed in Moodle's DI builder by configure(). */
+    /** @var array<string, string> ids already added to Moodle's DI, with the component that added each */
     private static array $exportedIds = [];
 
-    /** @var bool Whether configure() has actually pushed the exports into Moodle's DI builder. */
-    private static bool $configured = false;
+    private function __construct() {}
 
     /**
-     * Register a service export supplied by the product composition root.
+     * Register an export of a product. It boots nothing.
      *
-     * The adapter is product-agnostic and ships no exports by default; the
-     * product (e.g. its plugin bootstrap) registers the @api services — including
-     * its own facade — it wants exposed via Moodle's \core\di container.
-     *
-     * @param string   $id      fully qualified service/class id
-     * @param callable $factory factory producing the service instance
+     * @param Closure(): object $factory calls the product's own `Kernel::get($id)`
      */
-    public static function registerExport(string $id, callable $factory): void
+    public static function registerExport(string $component, string $id, Closure $factory): void
     {
-        self::$exports[$id] = $factory;
+        self::$exports[$component][$id] ??= $factory;
     }
 
     /**
-     * Configure Moodle's DI container with framework services.
+     * Add a product's exports to Moodle's DI builder.
      *
-     * Called via \core\hook\di_configuration hook (registered in db/hooks.php
-     * via build_statics with min_moodle: '4.4').
-     *
-     * @param object $hook the di_configuration hook instance
+     * @param object $hook the `\core\hook\di_configuration` instance
      */
-    public static function configure(object $hook): void
+    public static function configure(object $hook, string $component): void
     {
-        // Per-id isolation: one export the DI builder rejects must not abort
-        // the registration of every export after it in iteration order.
+        foreach (self::$exports[$component] ?? [] as $id => $factory) {
+            if (isset(self::$exportedIds[$id])) {
+                Debug::trace(sprintf(
+                    'DI export "%s" of %s skipped: %s already exported it and keeps it.',
+                    $id,
+                    $component,
+                    self::$exportedIds[$id],
+                ));
 
-        // Expose product-registered @api services (including the product facade).
-        foreach (self::$exports as $id => $factory) {
+                continue;
+            }
+
             try {
                 $hook->add_definition($id, $factory);
-                self::$exportedIds[] = $id;
+                self::$exportedIds[$id] = $component;
             } catch (Throwable $throwable) {
                 Debug::traceException($throwable);
             }
         }
-
-        // Only now are the (surviving) exports genuinely present in Moodle's DI builder.
-        self::$configured = true;
     }
 
     /**
-     * Get the list of service IDs actually exposed to Moodle's DI.
+     * The ids added to Moodle's DI, for one component or for all.
      *
-     * Returns the ids only after configure() has pushed them into the DI
-     * builder; an id merely registered via registerExport() is NOT reported,
-     * because core\di::get() cannot resolve it until configure() runs — and an
-     * id the DI builder rejected during configure() is not reported either.
-     * Empty on hosts where the DI hook is unavailable (configure() never
-     * fires there).
-     *
-     * @return string[] list of fully qualified class/interface names confirmed in Moodle's DI
+     * @return list<string>
      */
-    public static function getExportedServiceIds(): array
+    public static function getExportedServiceIds(?string $component = null): array
     {
-        if (!self::$configured) {
-            return [];
+        $ids = [];
+
+        foreach (self::$exportedIds as $id => $owner) {
+            if ($component === null || $owner === $component) {
+                $ids[] = $id;
+            }
         }
 
-        return self::$exportedIds;
+        return $ids;
+    }
+
+    /**
+     * Forget every registration. Only a test may call it.
+     */
+    public static function reset(): void
+    {
+        self::$exports = [];
+        self::$exportedIds = [];
     }
 }

@@ -23,11 +23,15 @@ use Middag\Moodle\Support\ConfigSupport;
  *
  * @internal
  */
-final class MoodleConfigResolver implements ConfigResolverInterface
+final readonly class MoodleConfigResolver implements ConfigResolverInterface
 {
+    public function __construct(
+        private string $component,
+    ) {}
+
     public function get(string $key, ?string $entitySlug = null, string $default = ''): string
     {
-        $value = ConfigSupport::get($key);
+        $value = ConfigSupport::get($this->component, $key);
 
         if (in_array($value, [false, null, ''], true)) {
             return $default;
@@ -38,7 +42,7 @@ final class MoodleConfigResolver implements ConfigResolverInterface
 
     public function has(string $key, ?string $entitySlug = null): bool
     {
-        $value = ConfigSupport::get($key);
+        $value = ConfigSupport::get($this->component, $key);
 
         return $value !== false && $value !== null;
     }

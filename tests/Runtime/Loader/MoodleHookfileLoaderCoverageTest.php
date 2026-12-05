@@ -85,7 +85,7 @@ final class MoodleHookfileLoaderCoverageTest extends TestCase
         // degrade gracefully to an empty result rather than abort the boot.
         $GLOBALS['__middag_test_plugin_functions'][self::CALLBACK] = 'not-an-array';
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
 
         self::assertSame([], $loader->discover());
     }
@@ -99,7 +99,7 @@ final class MoodleHookfileLoaderCoverageTest extends TestCase
             'local' => ['partner' => static fn (): array => [$hook]],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
 
         self::assertSame([$hook], $loader->discover());
     }
@@ -115,7 +115,7 @@ final class MoodleHookfileLoaderCoverageTest extends TestCase
             ],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
 
         self::assertSame([$hook], $loader->discover());
     }
@@ -134,7 +134,7 @@ final class MoodleHookfileLoaderCoverageTest extends TestCase
             ],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
 
         self::assertSame([$hook], $loader->discover());
     }

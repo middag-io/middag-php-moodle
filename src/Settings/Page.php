@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Settings;
 
-use Middag\Moodle\Config\ComponentContext;
-
 /**
  * Settings page grouper (rendered as tab in admin UI).
  *
@@ -34,13 +32,11 @@ final readonly class Page
      * When an explicit id is set, it is used directly. Otherwise the
      * resolver builds a conventional id from extension name + page name.
      */
-    public function resolveId(string $extensionName, ?string $pluginName = null): string
+    public function resolveId(string $extensionName, string $pluginName): string
     {
         if ($this->id !== null) {
             return $this->id;
         }
-
-        $pluginName ??= ComponentContext::name();
 
         // Extract short name: "local_example" → "example", "local_yourplugin" → "yourplugin".
         $short = str_contains($pluginName, '_')

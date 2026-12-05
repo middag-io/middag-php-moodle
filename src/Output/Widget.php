@@ -16,16 +16,14 @@ use core\output\html_writer;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
-use Middag\Moodle\Config\ComponentContext;
 
 /**
  * Generic MIDDAG widget renderable.
  *
  * Mounts a front-end widget into a Moodle page via the
  * {@code {component}/launcher} AMD module. Product-agnostic port of the former
- * plugin {@code output\widget}: the owning frankenstyle component defaults to
- * the composition-root {@see ComponentContext} when not supplied, so the adapter
- * carries no hard-coded plugin reference.
+ * plugin {@code output\widget}: the caller names the owning frankenstyle
+ * component, so the adapter carries no plugin reference.
  *
  * @internal
  */
@@ -34,21 +32,16 @@ class Widget implements renderable, templatable
     /** @var string Unique DOM id for this widget mount point. */
     public string $moduleId;
 
-    /** @var string Frankenstyle owning component for the launcher AMD module. */
-    public string $component;
-
     /**
      * @param string               $widget    front-end widget name to mount
+     * @param string               $component frankenstyle owning component
      * @param array<string, mixed> $params    props passed to the widget
-     * @param null|string          $component frankenstyle owning component;
-     *                                        defaults to {@see ComponentContext::name()}
      */
     public function __construct(
         public string $widget,
+        public string $component,
         public array $params = [],
-        ?string $component = null,
     ) {
-        $this->component = $component ?? ComponentContext::name();
         $this->moduleId = html_writer::random_id('middag-module-');
     }
 

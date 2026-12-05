@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Support;
 use core\lang_string;
 use core_string_manager;
 use Exception;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Support\LangSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,8 +28,6 @@ final class LangSupportCoverageTest extends TestCase
 {
     protected function setUp(): void
     {
-        ComponentContext::configure('local_example', 'local_example_autoload');
-
         unset(
             $GLOBALS['__middag_test_get_string'],
             $GLOBALS['__middag_test_string_exists'],
@@ -49,26 +46,24 @@ final class LangSupportCoverageTest extends TestCase
             $GLOBALS['__middag_test_current_language'],
             $GLOBALS['__middag_test_throw_current_language'],
         );
-
-        ComponentContext::configure('local_example', 'local_example_autoload');
     }
 
     #[Test]
     public function testGetReturnsTheLocalizedString(): void
     {
-        self::assertSame('[local_example/greeting]', LangSupport::get('greeting', null, false, 'local_example'));
+        self::assertSame('[local_example/greeting]', LangSupport::get('greeting', 'local_example'));
     }
 
     #[Test]
     public function testGetResolvesTheComponentFromContextWhenNull(): void
     {
-        self::assertSame('[local_example/greeting]', LangSupport::get('greeting'));
+        self::assertSame('[local_example/greeting]', LangSupport::get('greeting', 'local_example'));
     }
 
     #[Test]
     public function testGetReturnsALangStringObjectWhenLazyloaded(): void
     {
-        $result = LangSupport::get('greeting', null, true, 'local_example');
+        $result = LangSupport::get('greeting', 'local_example', null, true);
 
         self::assertInstanceOf(lang_string::class, $result);
     }
@@ -80,7 +75,7 @@ final class LangSupportCoverageTest extends TestCase
             throw new Exception('missing string');
         };
 
-        self::assertSame('[[greeting]]', LangSupport::get('greeting', null, false, 'local_example'));
+        self::assertSame('[[greeting]]', LangSupport::get('greeting', 'local_example'));
     }
 
     #[Test]
@@ -96,7 +91,7 @@ final class LangSupportCoverageTest extends TestCase
         // omitted component stays '' (core), whereas get() resolves it via
         // ComponentContext to the plugin. Core-string call sites rely on this.
         self::assertSame('[/id]', LangSupport::getString('id'));
-        self::assertSame('[local_example/id]', LangSupport::get('id'));
+        self::assertSame('[local_example/id]', LangSupport::get('id', 'local_example'));
     }
 
     #[Test]
@@ -123,20 +118,7 @@ final class LangSupportCoverageTest extends TestCase
         // identifier leaks through instead of the translation.
         $GLOBALS['__middag_test_string_exists'] = static fn (): bool => true;
 
-        self::assertSame('[local_example/id]', LangSupport::getStringOrIdentifier('id'));
-    }
-
-    #[Test]
-    public function testGetStringOrIdentifierReturnsTheIdentifierWhenComponentContextThrows(): void
-    {
-        // stringExists() resolves an omitted $component via ComponentContext::name()
-        // *before* its own try/catch, so an unconfigured adapter throws
-        // MoodleConfigurationException there — this is the one path that reaches
-        // getStringOrIdentifier()'s own catch (it never comes from get_string()
-        // itself, since get()/getString() always swallow that internally).
-        ComponentContext::reset();
-
-        self::assertSame('id', LangSupport::getStringOrIdentifier('id'));
+        self::assertSame('[local_example/id]', LangSupport::getStringOrIdentifier('id', 'local_example'));
     }
 
     #[Test]
@@ -152,7 +134,7 @@ final class LangSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_string_exists'] = static fn (): bool => true;
 
-        self::assertTrue(LangSupport::stringExists('id'));
+        self::assertTrue(LangSupport::stringExists('id', 'local_example'));
     }
 
     #[Test]
@@ -199,6 +181,6 @@ final class LangSupportCoverageTest extends TestCase
     #[Test]
     public function testPluginnameReturnsThePluginNameString(): void
     {
-        self::assertSame('[local_example/pluginname]', LangSupport::pluginname());
+        self::assertSame('[local_example/pluginname]', LangSupport::pluginname('local_example'));
     }
 }

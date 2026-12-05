@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Support;
 
 use InvalidArgumentException;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Moodle\Shared\Util\Debug;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
@@ -156,22 +156,26 @@ final class RouterBridgeSupport
      * Get the URL to MIDDAG's OpenAPI spec (JSON format).
      *
      * Can be used to configure Swagger UI or external documentation tools.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function getOpenapiJsonUrl(): string
+    public static function getOpenapiJsonUrl(string $component): string
     {
         global $CFG;
 
-        return $CFG->wwwroot . ComponentContext::baseUrlPath() . '/index.php/api/openapi.json';
+        return $CFG->wwwroot . '/' . MoodleHostContext::slashed($component) . '/index.php/api/openapi.json';
     }
 
     /**
      * Get the URL to MIDDAG's OpenAPI spec (YAML format).
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function getOpenapiYamlUrl(): string
+    public static function getOpenapiYamlUrl(string $component): string
     {
         global $CFG;
 
-        return $CFG->wwwroot . ComponentContext::baseUrlPath() . '/index.php/api/openapi.yaml';
+        return $CFG->wwwroot . '/' . MoodleHostContext::slashed($component) . '/index.php/api/openapi.yaml';
     }
 
     /**

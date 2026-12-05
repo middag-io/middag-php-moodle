@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Support;
 
 use core_cache\cache as moodle_cache;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Support\CacheSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,32 +30,24 @@ final class CacheSupportCoverageTest extends TestCase
 {
     protected function setUp(): void
     {
-        ComponentContext::configure('local_example', 'local_example_autoload');
         $this->resetCacheGlobals();
     }
 
     protected function tearDown(): void
     {
         $this->resetCacheGlobals();
-        ComponentContext::configure('local_example', 'local_example_autoload');
-    }
-
-    #[Test]
-    public function testPluginNameReturnsTheConfiguredComponent(): void
-    {
-        self::assertSame('local_example', CacheSupport::pluginName());
     }
 
     #[Test]
     public function testMakeReturnsACacheLoader(): void
     {
-        self::assertInstanceOf(moodle_cache::class, CacheSupport::make());
+        self::assertInstanceOf(moodle_cache::class, CacheSupport::make('local_example'));
     }
 
     #[Test]
     public function testMakeAcceptsAnExplicitComponentAndArea(): void
     {
-        self::assertInstanceOf(moodle_cache::class, CacheSupport::make('mine', 'local_other'));
+        self::assertInstanceOf(moodle_cache::class, CacheSupport::make('local_other', 'mine'));
     }
 
     #[Test]
@@ -64,7 +55,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertNull(CacheSupport::make());
+        self::assertNull(CacheSupport::make('local_example'));
     }
 
     #[Test]
@@ -77,7 +68,7 @@ final class CacheSupportCoverageTest extends TestCase
             return 'resolved';
         };
 
-        self::assertSame('resolved', CacheSupport::getOrSet('k', $resolver));
+        self::assertSame('resolved', CacheSupport::getOrSet('local_example', 'k', $resolver));
         self::assertTrue($called);
         self::assertSame('resolved', $GLOBALS['__middag_test_cache_store']['k']);
     }
@@ -88,7 +79,7 @@ final class CacheSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_cache_store']['k'] = 'cached';
         $called = false;
 
-        $value = CacheSupport::getOrSet('k', function () use (&$called): string {
+        $value = CacheSupport::getOrSet('local_example', 'k', function () use (&$called): string {
             $called = true;
 
             return 'fresh';
@@ -103,7 +94,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::getOrSet('k', fn (): string => 'x'));
+        self::assertFalse(CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
     }
 
     #[Test]
@@ -119,8 +110,8 @@ final class CacheSupportCoverageTest extends TestCase
             return false;
         };
 
-        self::assertFalse(CacheSupport::getOrSet('flag', $resolver));
-        self::assertFalse(CacheSupport::getOrSet('flag', $resolver));
+        self::assertFalse(CacheSupport::getOrSet('local_example', 'flag', $resolver));
+        self::assertFalse(CacheSupport::getOrSet('local_example', 'flag', $resolver));
         self::assertSame(1, $calls);
     }
 
@@ -131,7 +122,7 @@ final class CacheSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_cache_store']['k'] = 'v';
         $GLOBALS['__middag_test_cache_get_throws'] = true;
 
-        self::assertFalse(CacheSupport::getOrSet('k', fn (): string => 'x'));
+        self::assertFalse(CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
     }
 
     #[Test]
@@ -139,7 +130,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_store']['k'] = 'v';
 
-        self::assertSame('v', CacheSupport::get('k'));
+        self::assertSame('v', CacheSupport::get('local_example', 'k'));
     }
 
     #[Test]
@@ -147,7 +138,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::get('k'));
+        self::assertFalse(CacheSupport::get('local_example', 'k'));
     }
 
     #[Test]
@@ -155,13 +146,13 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_get_throws'] = true;
 
-        self::assertFalse(CacheSupport::get('k'));
+        self::assertFalse(CacheSupport::get('local_example', 'k'));
     }
 
     #[Test]
     public function testSetStoresTheValueAndReturnsTrue(): void
     {
-        self::assertTrue(CacheSupport::set('k', 'v'));
+        self::assertTrue(CacheSupport::set('local_example', 'k', 'v'));
         self::assertSame('v', $GLOBALS['__middag_test_cache_store']['k']);
     }
 
@@ -170,7 +161,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::set('k', 'v'));
+        self::assertFalse(CacheSupport::set('local_example', 'k', 'v'));
     }
 
     #[Test]
@@ -178,7 +169,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_set_throws'] = true;
 
-        self::assertFalse(CacheSupport::set('k', 'v'));
+        self::assertFalse(CacheSupport::set('local_example', 'k', 'v'));
     }
 
     #[Test]
@@ -186,7 +177,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_store']['k'] = 'v';
 
-        self::assertTrue(CacheSupport::has('k'));
+        self::assertTrue(CacheSupport::has('local_example', 'k'));
     }
 
     #[Test]
@@ -194,7 +185,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::has('k'));
+        self::assertFalse(CacheSupport::has('local_example', 'k'));
     }
 
     #[Test]
@@ -202,7 +193,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_has_throws'] = true;
 
-        self::assertFalse(CacheSupport::has('k'));
+        self::assertFalse(CacheSupport::has('local_example', 'k'));
     }
 
     #[Test]
@@ -210,7 +201,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_store']['k'] = 'v';
 
-        self::assertTrue(CacheSupport::delete('k'));
+        self::assertTrue(CacheSupport::delete('local_example', 'k'));
         self::assertArrayNotHasKey('k', $GLOBALS['__middag_test_cache_store']);
     }
 
@@ -219,7 +210,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::delete('k'));
+        self::assertFalse(CacheSupport::delete('local_example', 'k'));
     }
 
     #[Test]
@@ -227,7 +218,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_delete_throws'] = true;
 
-        self::assertFalse(CacheSupport::delete('k'));
+        self::assertFalse(CacheSupport::delete('local_example', 'k'));
     }
 
     #[Test]
@@ -235,7 +226,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_store'] = ['a' => 1, 'b' => 2, 'c' => 3];
 
-        self::assertTrue(CacheSupport::deleteMany(['a', 'b']));
+        self::assertTrue(CacheSupport::deleteMany('local_example', ['a', 'b']));
         self::assertSame(['c' => 3], $GLOBALS['__middag_test_cache_store']);
     }
 
@@ -244,7 +235,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::deleteMany(['a']));
+        self::assertFalse(CacheSupport::deleteMany('local_example', ['a']));
     }
 
     #[Test]
@@ -252,7 +243,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_delete_many_throws'] = true;
 
-        self::assertFalse(CacheSupport::deleteMany(['a']));
+        self::assertFalse(CacheSupport::deleteMany('local_example', ['a']));
     }
 
     #[Test]
@@ -262,7 +253,7 @@ final class CacheSupportCoverageTest extends TestCase
         // not read as success.
         $GLOBALS['__middag_test_cache_delete_many_result'] = 1;
 
-        self::assertFalse(CacheSupport::deleteMany(['a', 'b']));
+        self::assertFalse(CacheSupport::deleteMany('local_example', ['a', 'b']));
     }
 
     #[Test]
@@ -270,7 +261,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_get_many'] = ['a' => 1, 'b' => 2];
 
-        self::assertSame(['a' => 1, 'b' => 2], CacheSupport::getMany(['a', 'b']));
+        self::assertSame(['a' => 1, 'b' => 2], CacheSupport::getMany('local_example', ['a', 'b']));
     }
 
     #[Test]
@@ -278,7 +269,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::getMany(['a']));
+        self::assertFalse(CacheSupport::getMany('local_example', ['a']));
     }
 
     #[Test]
@@ -286,13 +277,13 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_get_many_throws'] = true;
 
-        self::assertFalse(CacheSupport::getMany(['a']));
+        self::assertFalse(CacheSupport::getMany('local_example', ['a']));
     }
 
     #[Test]
     public function testSetManyStoresTheEntriesAndReturnsTrue(): void
     {
-        self::assertTrue(CacheSupport::setMany(['a' => 1, 'b' => 2]));
+        self::assertTrue(CacheSupport::setMany('local_example', ['a' => 1, 'b' => 2]));
         self::assertSame(1, $GLOBALS['__middag_test_cache_store']['a']);
         self::assertSame(2, $GLOBALS['__middag_test_cache_store']['b']);
     }
@@ -302,7 +293,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::setMany(['a' => 1]));
+        self::assertFalse(CacheSupport::setMany('local_example', ['a' => 1]));
     }
 
     #[Test]
@@ -310,7 +301,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_set_many_throws'] = true;
 
-        self::assertFalse(CacheSupport::setMany(['a' => 1]));
+        self::assertFalse(CacheSupport::setMany('local_example', ['a' => 1]));
     }
 
     #[Test]
@@ -320,7 +311,7 @@ final class CacheSupportCoverageTest extends TestCase
         // read as success.
         $GLOBALS['__middag_test_cache_set_many_result'] = 1;
 
-        self::assertFalse(CacheSupport::setMany(['a' => 1, 'b' => 2]));
+        self::assertFalse(CacheSupport::setMany('local_example', ['a' => 1, 'b' => 2]));
     }
 
     #[Test]
@@ -328,7 +319,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_store'] = ['a' => 1];
 
-        self::assertTrue(CacheSupport::purge());
+        self::assertTrue(CacheSupport::purge('local_example'));
         self::assertSame([], $GLOBALS['__middag_test_cache_store']);
     }
 
@@ -337,7 +328,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::purge());
+        self::assertFalse(CacheSupport::purge('local_example'));
     }
 
     #[Test]
@@ -345,7 +336,7 @@ final class CacheSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_cache_purge_throws'] = true;
 
-        self::assertFalse(CacheSupport::purge());
+        self::assertFalse(CacheSupport::purge('local_example'));
     }
 
     private function resetCacheGlobals(): void

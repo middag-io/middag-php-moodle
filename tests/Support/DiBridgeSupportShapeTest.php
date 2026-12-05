@@ -12,12 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
+use Closure;
 use Middag\Moodle\Support\DiBridgeSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
-use ReflectionProperty;
 
 /**
  * The adapter ships no export of its own and carries no extension-export or
@@ -45,13 +45,13 @@ final class DiBridgeSupportShapeTest extends TestCase
             /** @var array<string, callable> */
             public array $defs = [];
 
-            public function add_definition(string $id, callable $factory): void
+            public function add_definition(string $id, Closure $factory): void
             {
                 $this->defs[$id] = $factory;
             }
         };
 
-        DiBridgeSupport::configure($hook);
+        DiBridgeSupport::configure($hook, 'local_example');
 
         self::assertSame([], $hook->defs);
         self::assertSame([], DiBridgeSupport::getExportedServiceIds());
@@ -71,8 +71,6 @@ final class DiBridgeSupportShapeTest extends TestCase
 
     private function reset(): void
     {
-        (new ReflectionProperty(DiBridgeSupport::class, 'exports'))->setValue(null, []);
-        (new ReflectionProperty(DiBridgeSupport::class, 'exportedIds'))->setValue(null, []);
-        (new ReflectionProperty(DiBridgeSupport::class, 'configured'))->setValue(null, false);
+        DiBridgeSupport::reset();
     }
 }

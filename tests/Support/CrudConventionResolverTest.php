@@ -96,7 +96,7 @@ final class CrudConventionResolverTest extends TestCase
     #[Test]
     public function testCapabilityFollowsHostComponentConvention(): void
     {
-        self::assertSame('local/example:manage_invoice', CrudConventionResolver::capability('App\Entity\Invoice'));
+        self::assertSame('local/example:manage_invoice', CrudConventionResolver::capability('local_example', 'App\Entity\Invoice'));
     }
 
     #[Test]
@@ -104,8 +104,8 @@ final class CrudConventionResolverTest extends TestCase
     {
         // Entities whose basename natively ends in 's' (Status, Address) must
         // not be over-stripped to manage_statu / manage_addre.
-        self::assertSame('local/example:manage_status', CrudConventionResolver::capability('App\Entity\Status'));
-        self::assertSame('local/example:manage_address', CrudConventionResolver::capability('App\Entity\Address'));
+        self::assertSame('local/example:manage_status', CrudConventionResolver::capability('local_example', 'App\Entity\Status'));
+        self::assertSame('local/example:manage_address', CrudConventionResolver::capability('local_example', 'App\Entity\Address'));
     }
 
     #[Test]

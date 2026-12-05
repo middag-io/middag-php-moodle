@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Output;
 
 use core\output\renderer_base;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Output\AbstractBlock;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -129,8 +128,8 @@ final class AbstractBlockCoverageTest extends TestCase
 
         $result = $block->render();
 
-        $this->assertSame('RENDERED:' . ComponentContext::name() . '/widget', $result);
-        $this->assertSame(ComponentContext::name() . '/widget', $this->output->rendered[0][0]);
+        $this->assertSame('RENDERED:local_example/widget', $result);
+        $this->assertSame('local_example/widget', $this->output->rendered[0][0]);
         $this->assertArrayHasKey('modules', $this->output->rendered[0][1]);
     }
 
@@ -159,6 +158,11 @@ final class AbstractBlockCoverageTest extends TestCase
     public function renderKeepsAPresetTitleInContent(): void
     {
         $block = new class extends AbstractBlock {
+            protected function component(): string
+            {
+                return 'local_example';
+            }
+
             public const TEMPLATE = 'block-tpl';
 
             public function setTitle(): void
@@ -173,7 +177,7 @@ final class AbstractBlockCoverageTest extends TestCase
         };
 
         // Should not throw and should render through $OUTPUT.
-        $this->assertSame('RENDERED:' . ComponentContext::name() . '/widget', $block->render());
+        $this->assertSame('RENDERED:local_example/widget', $block->render());
     }
 
     #[Test]
@@ -198,6 +202,11 @@ final class AbstractBlockCoverageTest extends TestCase
     private function makeBlock(): AbstractBlock
     {
         return new class extends AbstractBlock {
+            protected function component(): string
+            {
+                return 'local_example';
+            }
+
             public const TEMPLATE = 'block-tpl';
 
             public int $processCalls = 0;

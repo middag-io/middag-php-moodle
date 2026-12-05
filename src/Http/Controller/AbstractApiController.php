@@ -183,7 +183,7 @@ abstract class AbstractApiController extends AbstractController
         if ($this->requireLogin) {
             if (!$this->authentication()->isLoggedIn() || $this->authentication()->isGuest()) {
                 throw new MiddagAuthenticationException(
-                    LangSupport::get('api_unauthorized'),
+                    LangSupport::getString('accessdenied', 'admin'),
                 );
             }
             $this->requiredLogin = true;
@@ -281,7 +281,7 @@ abstract class AbstractApiController extends AbstractController
         // Moodle cookies. On the browser session, accepting it would switch
         // that session to the token owner.
         if (!$this->runsWithoutMoodleCookies()) {
-            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+            throw new MiddagAuthenticationException(LangSupport::getString('accessdenied', 'admin'));
         }
 
         // Deny by default: with no external service declared, no token is a
@@ -289,7 +289,7 @@ abstract class AbstractApiController extends AbstractController
         $services = $this->acceptedTokenServices();
 
         if ($services === []) {
-            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+            throw new MiddagAuthenticationException(LangSupport::getString('accessdenied', 'admin'));
         }
 
         // Moodle switches the session to the token owner before most of its
@@ -308,7 +308,7 @@ abstract class AbstractApiController extends AbstractController
         } catch (Throwable $throwable) {
             $this->restoreSessionUser($previous);
 
-            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'), $throwable->getCode(), previous: $throwable);
+            throw new MiddagAuthenticationException(LangSupport::getString('accessdenied', 'admin'), $throwable->getCode(), previous: $throwable);
         }
 
         // A token Moodle accepts may belong to any enabled external service
@@ -320,7 +320,7 @@ abstract class AbstractApiController extends AbstractController
         if (!is_string($shortname) || $shortname === '' || !in_array($shortname, $services, true)) {
             $this->restoreSessionUser($previous);
 
-            throw new MiddagAuthenticationException(LangSupport::get('api_unauthorized'));
+            throw new MiddagAuthenticationException(LangSupport::getString('accessdenied', 'admin'));
         }
 
         $this->authenticatedByToken = true;

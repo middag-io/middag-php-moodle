@@ -20,34 +20,29 @@ It binds the framework to a Moodle site. A Moodle plugin provides the
 composition root that wires it in; any `local_*` or `mod_*` plugin can play that
 role.
 
-### One host plugin per site
+### One kernel per product
 
-One host plugin per site; other plugins contribute through the host's
-`extend_<component>_hookfiles` callback. The host plugin's component lives in
-one process-wide slot
-(`Middag\Moodle\Config\ComponentContext`), a single-host model like the
-framework's `Middag\Framework\Kernel\HostContext`, except that here the first
-write wins and a different one throws. Moodle includes the `lib.php`
-of every plugin with a callback in use, and cron runs every plugin's tasks in
-one process, so two host plugins on one site would share this slot.
+Each plugin built on the adapter is a product with its own kernel. The plugin
+declares `final class Kernel extends \Middag\Moodle\Runtime\Kernel`, names its
+component, its facade base, its Model base and its composition root, and every
+entry point (`index.php`, `lib.php` callbacks, tasks, the privacy provider)
+calls a static method of that class. The base kernel keeps one instance per
+product class, so two framework-based plugins on one site never share a
+container, a facade slot, a Model slot or a component identity, and a static
+call on the base class throws.
 
-- The first `ComponentContext::configure()` of the process stays. The same
-  component and autoload function again is a no-op.
-- Another component, or the same component with another autoload function,
-  throws `MoodleConfigurationException` instead of silently scoping capability
-  checks, base URLs and config, cache and string access to the other plugin.
-- Call `configure()` first in every entry point (page, task, CLI script,
-  upgrade step, web service function, event observer) and let the exception
-  surface there. Code that skips it runs with whatever component the process
-  already holds.
-- Code Moodle runs on every request is different: a fatal there breaks the
-  whole site. If `lib.php` or a site-wide hook callback such as `after_config`
-  configures the adapter, catch the exception, set a local flag, log one
-  warning, and make that code skip the adapter while the flag is set.
-  `isConfigured()` is true there: the slot belongs to the other plugin.
-- In cron, the first plugin whose task runs holds the slot. The other plugin's
-  tasks then fail on every run and show the exception in the task logs.
-- `reset()` is for test isolation only; production code never calls it.
+- Services are private by default. Code outside the container reads only the
+  ids tagged `middag.host_entry` and the facade accessors, which the
+  framework's `HostVisibilityPass` makes public.
+- The composition root builds the container with `Middag\Moodle\Runtime\MoodleBootstrap`
+  and lets `Middag\Moodle\Runtime\MoodleContainerCache` dump it under
+  `$CFG->localcachedir`, keyed by the component, the plugin version on disk,
+  the environment and the debug flag.
+- A boot failure throws `Middag\Moodle\Exception\KernelBootException` and is remembered for
+  the process. Interface callbacks and event observers wrap their body in
+  `Middag\Moodle\Runtime\HostCallback`, which logs one critical line and returns the neutral
+  value; every other callback lets the exception propagate.
+- `Kernel::resetAll()` is for tests only and throws outside PHPUnit and Behat.
 
 ### What it does not include
 

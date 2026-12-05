@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Support;
 
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Platform\SiteInfoDto;
 use Middag\Moodle\Shared\Enum\TextFormat;
 use Middag\Moodle\Shared\Util\Debug;
@@ -42,31 +41,21 @@ use Throwable;
 final class ConfigSupport
 {
     /**
-     * Component name used for plugin configuration.
+     * Retrieves a configuration value of a component.
      *
-     * Resolved from the composition-root {@see ComponentContext} seam instead of
-     * a hard-coded plugin constant, keeping the adapter product-agnostic.
-     */
-    public static function pluginName(): string
-    {
-        return ComponentContext::name();
-    }
-
-    /**
-     * Retrieves a configuration value for this plugin.
-     *
-     * @param null|string $name the config key name
+     * @param string      $component the component, such as `local_example`
+     * @param null|string $name      the config key name
      *
      * @return mixed the value if found, null if not set, or false on error
      */
-    public static function get(?string $name = null): mixed
+    public static function get(string $component, ?string $name = null): mixed
     {
         try {
             if (is_null($name)) {
-                return get_config(self::pluginName());
+                return get_config($component);
             }
 
-            $value = get_config(self::pluginName(), $name);
+            $value = get_config($component, $name);
 
             // Moodle's get_config() yields false (never null) for an absent
             // key. Normalise that to null so an absent key is distinguishable
@@ -106,16 +95,16 @@ final class ConfigSupport
     /**
      * Sets a configuration value for a specific plugin or component.
      *
-     * @param string      $name   the config key name
-     * @param mixed       $value  The value to set. Will be converted to string by Moodle.
-     * @param null|string $plugin Component name; defaults to this plugin when null
+     * @param string $name   the config key name
+     * @param mixed  $value  The value to set. Will be converted to string by Moodle.
+     * @param string $plugin component name
      *
      * @return bool True on success, false on failure
      */
-    public static function setConfig(string $name, mixed $value, ?string $plugin = null): bool
+    public static function setConfig(string $name, mixed $value, string $plugin): bool
     {
         try {
-            return set_config($name, $value, $plugin ?? self::pluginName());
+            return set_config($name, $value, $plugin);
         } catch (Throwable $throwable) {
             Debug::traceException($throwable);
 
@@ -126,15 +115,15 @@ final class ConfigSupport
     /**
      * Unsets (removes) a configuration value.
      *
-     * @param string      $name   the config key name to remove
-     * @param null|string $plugin Component name; defaults to this plugin when null
+     * @param string $name   the config key name to remove
+     * @param string $plugin component name
      *
      * @return bool True on success, false on failure
      */
-    public static function unsetConfig(string $name, ?string $plugin = null): bool
+    public static function unsetConfig(string $name, string $plugin): bool
     {
         try {
-            return unset_config($name, $plugin ?? self::pluginName());
+            return unset_config($name, $plugin);
         } catch (Throwable $throwable) {
             Debug::traceException($throwable);
 

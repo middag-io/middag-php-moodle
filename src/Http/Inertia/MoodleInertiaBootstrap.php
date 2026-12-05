@@ -16,7 +16,6 @@ use core\component as core_component;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaVersionManager;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -42,8 +41,10 @@ final class MoodleInertiaBootstrap
 {
     /**
      * Register every host hook the framework Inertia runtime expects.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function registerHooks(RouterInterface $router): void
+    public static function registerHooks(RouterInterface $router, string $component): void
     {
         // AMD module name is adapter-owned state, captured by the bootstrap
         // closure below (the framework no longer holds it via InertiaManager).
@@ -52,7 +53,7 @@ final class MoodleInertiaBootstrap
         // wrapper exposing init() (Moodle's js_call_amd contract) that side-effect
         // boots the compiled SPA bundle. The AMD namespace is the frankenstyle
         // component (Moodle resolves local_middag/* to local/middag/amd/build/*).
-        $amdModule = ComponentContext::name() . '/inertia_app';
+        $amdModule = $component . '/inertia_app';
 
         // Moodle plugin compiled frontend bundle, used for cache-busting Inertia
         // version. Path is derived from the component directory (correct for any
@@ -60,7 +61,7 @@ final class MoodleInertiaBootstrap
         // inertia_app entry so the lib stays product-agnostic.
         global $CFG;
         InertiaVersionManager::setBundlePath(
-            $CFG->dirroot . self::componentWebBase() . '/amd/build/inertia_app.min.js'
+            $CFG->dirroot . self::componentWebBase($component) . '/amd/build/inertia_app.min.js'
         );
 
         InertiaAdapter::setUrlGenerator(
@@ -85,7 +86,7 @@ final class MoodleInertiaBootstrap
     public static function htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response
     {
         global $CFG, $PAGE;
-        $webBase = self::componentWebBase();
+        $webBase = self::componentWebBase(strstr($amdModule, '/', true) ?: $amdModule);
         $PAGE->requires->js_call_amd($amdModule, 'init');
 
         // These two paths are a CONVENTION, not a guarantee: nothing requires a
@@ -151,11 +152,13 @@ final class MoodleInertiaBootstrap
      * component directory so it is correct for any plugin type (local, mod,
      * block, …) and never doubles the type prefix the way `'/local/' . component`
      * would for a frankenstyle name like `local_middag`.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    private static function componentWebBase(): string
+    private static function componentWebBase(string $component): string
     {
         global $CFG;
-        $dir = core_component::get_component_directory(ComponentContext::name());
+        $dir = core_component::get_component_directory($component);
 
         return substr((string) $dir, strlen($CFG->dirroot));
     }

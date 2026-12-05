@@ -11,7 +11,6 @@ declare(strict_types=1);
  */
 
 use Middag\Framework\Bus\Contract\UserContextResolverInterface;
-use Middag\Moodle\Config\ComponentContext;
 
 /*
  * No-host PHPUnit bootstrap (tests/NoHost suite, phpunit.no-host.xml).
@@ -32,9 +31,6 @@ putenv('APP_ENV');
 unset($_ENV['MIDDAG_ENV'], $_ENV['APP_ENV'], $_SERVER['MIDDAG_ENV'], $_SERVER['APP_ENV']);
 
 require_once __DIR__ . '/../vendor/autoload.php';
-
-// Mirror the product composition root (same seam as tests/bootstrap.php).
-ComponentContext::configure('local_example', 'local_example_autoload');
 
 // Framework interface stubs if not resolved by the autoloader.
 if (!interface_exists(UserContextResolverInterface::class, false)) {

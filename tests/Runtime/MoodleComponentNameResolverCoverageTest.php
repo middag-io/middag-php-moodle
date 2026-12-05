@@ -13,66 +13,30 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Runtime\MoodleComponentNameResolver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * MoodleComponentNameResolver is a one-line delegation: nativeComponent() returns
- * the frankenstyle component the product wired via ComponentContext::configure().
- * The resolver holds no state of its own, so the tests drive the seam and assert
- * the resolver mirrors whatever the composition root configured — never a
- * hard-coded literal.
+ * The resolver answers the component its product's container gave it, so two
+ * products in one process each answer their own.
  *
  * @internal
  */
 #[CoversClass(MoodleComponentNameResolver::class)]
 final class MoodleComponentNameResolverCoverageTest extends TestCase
 {
-    protected function setUp(): void
-    {
-        // The test bootstrap configures the component seam; re-assert for isolation.
-        ComponentContext::reset();
-        ComponentContext::configure('local_example', 'local_example_autoload');
-    }
-
-    protected function tearDown(): void
-    {
-        // Restore the bootstrap default so sibling suites relying on the seam
-        // (and this class's own instantiation) are not affected by reconfigures.
-        ComponentContext::reset();
-        ComponentContext::configure('local_example', 'local_example_autoload');
-    }
-
     #[Test]
     public function implementsTheFrameworkContract(): void
     {
-        self::assertInstanceOf(
-            ComponentNameResolverInterface::class,
-            new MoodleComponentNameResolver(),
-        );
+        self::assertInstanceOf(ComponentNameResolverInterface::class, new MoodleComponentNameResolver('local_example'));
     }
 
     #[Test]
-    public function nativeComponentReturnsTheConfiguredComponent(): void
+    public function eachInstanceAnswersItsOwnComponent(): void
     {
-        $resolver = new MoodleComponentNameResolver();
-
-        self::assertSame('local_example', $resolver->nativeComponent());
-    }
-
-    #[Test]
-    public function nativeComponentDelegatesToComponentContextRatherThanAHardCodedLiteral(): void
-    {
-        // Reconfigure the seam to a distinct component; the resolver must reflect
-        // it, proving it reads ComponentContext::name() live on every call.
-        ComponentContext::reset();
-        ComponentContext::configure('mod_widget', 'mod_widget_autoload');
-
-        $resolver = new MoodleComponentNameResolver();
-
-        self::assertSame('mod_widget', $resolver->nativeComponent());
+        self::assertSame('local_example', (new MoodleComponentNameResolver('local_example'))->nativeComponent());
+        self::assertSame('mod_widget', (new MoodleComponentNameResolver('mod_widget'))->nativeComponent());
     }
 }

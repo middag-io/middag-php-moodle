@@ -59,7 +59,7 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     public function testDiscoverReturnsEmptyWhenNoFilesExist(): void
     {
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
         self::assertSame([], $loader->discover());
     }
 
@@ -76,7 +76,7 @@ final class MoodleHookfileLoaderTest extends TestCase
             ],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
         $discovered = $loader->discover();
 
         self::assertSame(
@@ -93,7 +93,7 @@ final class MoodleHookfileLoaderTest extends TestCase
         $theme_hook = $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/acme_hooks.php');
         $this->writeHook($this->dataroot . '/middaglib_hooks.php');
 
-        $loader = new MoodleHookfileLoader(hookfileName: 'acme_hooks.php');
+        $loader = new MoodleHookfileLoader('local_example', hookfileName: 'acme_hooks.php');
 
         self::assertSame([$dataroot_hook, $local_hook, $theme_hook], $loader->discover());
     }
@@ -112,7 +112,7 @@ final class MoodleHookfileLoaderTest extends TestCase
             ],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
         self::assertSame([$real_hook], $loader->discover());
     }
 
@@ -126,7 +126,7 @@ final class MoodleHookfileLoaderTest extends TestCase
             ],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
         self::assertSame([], $loader->discover(), 'Failing plugin callbacks must not abort discovery.');
     }
 
@@ -140,13 +140,13 @@ final class MoodleHookfileLoaderTest extends TestCase
             ],
         ];
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
         self::assertSame([$shared_hook], $loader->discover());
     }
 
     public function testDiscoverLooksUpTheExtendFunctionByPrefixAndFile(): void
     {
-        (new MoodleHookfileLoader())->discover();
+        (new MoodleHookfileLoader('local_example'))->discover();
 
         self::assertContains(['extend_local_example_hookfiles', 'lib.php'], $GLOBALS['__middag_test_plugin_function_requests']);
         // Moodle prepends the plugin name, so a plugin implements
@@ -173,7 +173,7 @@ final class MoodleHookfileLoaderTest extends TestCase
         $this->writeHook($this->dirroot . '/theme/' . $this->themeName . '/middaglib_hooks.php');
         unset($GLOBALS['CFG']->theme);
 
-        $loader = new MoodleHookfileLoader();
+        $loader = new MoodleHookfileLoader('local_example');
         self::assertSame([$local_hook], $loader->discover());
     }
 

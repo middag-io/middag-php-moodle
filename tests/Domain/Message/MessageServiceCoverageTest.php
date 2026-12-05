@@ -97,22 +97,15 @@ final class MessageServiceCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testComponentResolvesFromComponentContext(): void
-    {
-        self::assertSame('local_example', MessageService::component());
-        self::assertSame('system_message', MessageService::NAME);
-    }
-
-    #[Test]
     public function testProviderNameDefaultsToTheNameConstant(): void
     {
-        self::assertSame(MessageService::NAME, (new MessageService())->providerName());
+        self::assertSame(MessageService::NAME, (new MessageService('local_example'))->providerName());
     }
 
     #[Test]
     public function testProviderNameAcceptsAValidCustomName(): void
     {
-        self::assertSame('order_paid_2', (new MessageService(providerName: 'order_paid_2'))->providerName());
+        self::assertSame('order_paid_2', (new MessageService('local_example', providerName: 'order_paid_2'))->providerName());
     }
 
     #[Test]
@@ -121,7 +114,7 @@ final class MessageServiceCoverageTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Message provider name must be non-empty');
 
-        new MessageService(providerName: '');
+        new MessageService('local_example', providerName: '');
     }
 
     #[Test]
@@ -131,7 +124,7 @@ final class MessageServiceCoverageTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('/^[a-z0-9_]+$/');
 
-        new MessageService(providerName: $name);
+        new MessageService('local_example', providerName: $name);
     }
 
     /**
@@ -159,7 +152,7 @@ final class MessageServiceCoverageTest extends TestCase
     #[Test]
     public function testEmailSendsSubjectAndBodyWithoutSubstitutingPlaceholders(): void
     {
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $service->email($this->makeUser(2), $this->makeUser(20), 'Hello [[firstname]]', 'Body for [[sitelink]]');
 
         self::assertArrayHasKey('__middag_test_emails', $GLOBALS);
@@ -179,7 +172,7 @@ final class MessageServiceCoverageTest extends TestCase
 
         $this->expectException(EmailNotSentException::class);
 
-        (new MessageService())->email($this->makeUser(2), $this->makeUser(20), 'Subject', 'Body');
+        (new MessageService('local_example'))->email($this->makeUser(2), $this->makeUser(20), 'Subject', 'Body');
     }
 
     #[Test]
@@ -189,7 +182,7 @@ final class MessageServiceCoverageTest extends TestCase
 
         $file = new stored_file(['filename' => 'report.pdf', 'content' => 'PDF-BYTES']);
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $service->email($this->makeUser(21), $this->makeUser(2), 'Subject', 'Body', 5, [$file]);
 
         $sent = $GLOBALS['__middag_test_emails'][0];
@@ -203,7 +196,7 @@ final class MessageServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $service->email($this->makeUser(22), $this->makeUser(2), 'Subject', 'Body', 0, []);
 
         $sent = $GLOBALS['__middag_test_emails'][0];
@@ -217,7 +210,7 @@ final class MessageServiceCoverageTest extends TestCase
         $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
         $GLOBALS['__middag_test_message_send_result'] = 4242;
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $result = $service->message($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body');
 
         self::assertSame(4242, $result);
@@ -237,7 +230,7 @@ final class MessageServiceCoverageTest extends TestCase
 
         $url = new moodle_url('/mod/unidade/view.php');
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $result = $service->notification($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body', 1, $url, 'Open unit');
 
         self::assertSame(999, $result);
@@ -253,7 +246,7 @@ final class MessageServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $service->notification($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body', 1, 'https://external.test/x');
 
         $msg = $GLOBALS['__middag_test_sent_message'];
@@ -266,7 +259,7 @@ final class MessageServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $service->notification($this->makeUser(20), $this->makeUser(2), 'Subject', 'Body');
 
         $msg = $GLOBALS['__middag_test_sent_message'];
@@ -278,7 +271,7 @@ final class MessageServiceCoverageTest extends TestCase
     #[Test]
     public function testPrepareBuildsCoreMessageWithSiteCourseWhenCourseidIsZero(): void
     {
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $msg = $service->prepare($this->makeUser(20), $this->makeUser(2), 'The subject', 'The body');
 
         self::assertInstanceOf(core_message::class, $msg);
@@ -293,7 +286,7 @@ final class MessageServiceCoverageTest extends TestCase
     #[Test]
     public function testProviderNameDefaultsToSystemMessage(): void
     {
-        $service = new MessageService();
+        $service = new MessageService('local_example');
 
         self::assertSame('system_message', $service->providerName());
         self::assertSame(MessageService::NAME, $service->providerName());
@@ -304,7 +297,7 @@ final class MessageServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
 
-        $service = new MessageService(providerName: 'customsender');
+        $service = new MessageService('local_example', providerName: 'customsender');
 
         self::assertSame('customsender', $service->providerName());
 
@@ -322,7 +315,7 @@ final class MessageServiceCoverageTest extends TestCase
     #[Test]
     public function testGetConversationIdCreatesIndividualConversationForDistinctUsers(): void
     {
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $message = $this->makeMessage(2, 3);
 
         // No existing conversation between users → create_conversation(INDIVIDUAL=1) → id 901.
@@ -334,7 +327,7 @@ final class MessageServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_conversation_between'] = 555;
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $message = $this->makeMessage(2, 3);
 
         self::assertSame(555, $service->getConversationId($message));
@@ -345,7 +338,7 @@ final class MessageServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_self_conversation'] = (object) ['id' => 777];
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $message = $this->makeMessage(9, 9);
 
         self::assertSame(777, $service->getConversationId($message));
@@ -354,7 +347,7 @@ final class MessageServiceCoverageTest extends TestCase
     #[Test]
     public function testGetConversationIdCreatesSelfConversationWhenNoneExists(): void
     {
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $message = $this->makeMessage(9, 9);
 
         // No self conversation → create_conversation(SELF=3) → id 903.
@@ -369,7 +362,7 @@ final class MessageServiceCoverageTest extends TestCase
         $course = (object) ['id' => 3, 'fullname' => 'My Course'];
         $user = $this->makeUser(2);
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $data = $service->prepareText($course, $user);
 
         self::assertSame('jdoe2', $data['[[username]]']);
@@ -389,7 +382,7 @@ final class MessageServiceCoverageTest extends TestCase
         $GLOBALS['CFG']->forgottenpasswordurl = 'https://moodle.test/forgot';
         $GLOBALS['__middag_test_site_course'] = (object) ['id' => 1, 'fullname' => 'Front Page'];
 
-        $service = new MessageService();
+        $service = new MessageService('local_example');
         $data = $service->prepareText(null, $this->makeUser(2));
 
         // Null course → get_site() front-page record supplies [[coursename]].

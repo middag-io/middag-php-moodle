@@ -15,7 +15,6 @@ namespace Middag\Moodle\Support;
 use core\lang_string;
 use core_string_manager;
 use Exception;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Shared\Util\Debug;
 
 /**
@@ -35,10 +34,8 @@ final class LangSupport
      *
      * @return lang_string|string the localized string or object
      */
-    public static function get(string $identifier, mixed $a = null, bool $lazyload = false, ?string $component = null): lang_string|string
+    public static function get(string $identifier, string $component, mixed $a = null, bool $lazyload = false): lang_string|string
     {
-        $component ??= ComponentContext::name();
-
         try {
             if ($lazyload) {
                 return new lang_string($identifier, $component, $a);
@@ -56,7 +53,7 @@ final class LangSupport
      * Retrieves a core (Moodle-native) localized string.
      *
      * This is NOT an alias for {@see get()}: get() defaults an omitted component
-     * to the plugin (via ComponentContext), whereas getString() leaves it '',
+     * to the given plugin component, whereas getString() leaves it '',
      * which Moodle normalises to core. Use getString() for core strings; for a
      * plugin-defined string pass the component explicitly, or use get().
      *
@@ -71,7 +68,7 @@ final class LangSupport
     public static function getString(string $identifier, string $component = '', mixed $a = null, bool $lazyload = false): lang_string|string
     {
         try {
-            return self::get($identifier, $a, $lazyload, $component);
+            return self::get($identifier, $component, $a, $lazyload);
         } catch (Exception $exception) {
             Debug::traceException($exception);
 
@@ -82,18 +79,18 @@ final class LangSupport
     /**
      * Retrieves a localized string if it exists, otherwise returns the identifier.
      *
-     * @param string      $identifier the string identifier
-     * @param null|string $component  Component name; resolves via ComponentContext when null
-     * @param mixed       $a          variable to replace in the string
-     * @param bool        $lazyload   whether to return a lang_string object
+     * @param string $identifier the string identifier
+     * @param string $component  Component name
+     * @param mixed  $a          variable to replace in the string
+     * @param bool   $lazyload   whether to return a lang_string object
      *
      * @return lang_string|string the localized string or the identifier
      */
-    public static function getStringOrIdentifier(string $identifier, ?string $component = null, mixed $a = null, bool $lazyload = false): lang_string|string
+    public static function getStringOrIdentifier(string $identifier, string $component, mixed $a = null, bool $lazyload = false): lang_string|string
     {
         try {
             if (self::stringExists($identifier, $component)) {
-                return self::get($identifier, $a, $lazyload, $component);
+                return self::get($identifier, $component, $a, $lazyload);
             }
 
             return $identifier;
@@ -112,10 +109,8 @@ final class LangSupport
      *
      * @return bool True if string exists, false otherwise
      */
-    public static function stringExists(string $identifier, ?string $component = null): bool
+    public static function stringExists(string $identifier, string $component): bool
     {
-        $component ??= ComponentContext::name();
-
         try {
             $stringmanager = get_string_manager();
 
@@ -150,10 +145,12 @@ final class LangSupport
     /**
      * Retrieves the plugin name from language strings.
      *
+     * @param string $component the plugin component, such as `local_example`
+     *
      * @return string The plugin name
      */
-    public static function pluginname(): string
+    public static function pluginname(string $component): string
     {
-        return self::get('pluginname');
+        return self::get('pluginname', $component);
     }
 }

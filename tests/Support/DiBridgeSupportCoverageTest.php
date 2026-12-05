@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
+use Closure;
 use Middag\Moodle\Support\DiBridgeSupport;
 use Middag\Moodle\Support\VersionSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -50,7 +51,7 @@ final class DiBridgeSupportCoverageTest extends TestCase
         // registerExport() only records locally; core\di::get() cannot resolve
         // the id until configure() pushes it into Moodle's DI builder, so the
         // getter must not report it as exposed yet.
-        DiBridgeSupport::registerExport('svc.x', static fn (): stdClass => new stdClass());
+        DiBridgeSupport::registerExport('local_example', 'svc.x', static fn (): stdClass => new stdClass());
 
         self::assertSame([], DiBridgeSupport::getExportedServiceIds());
     }
@@ -58,13 +59,13 @@ final class DiBridgeSupportCoverageTest extends TestCase
     #[Test]
     public function testGetExportedServiceIdsListsIdsAfterConfigure(): void
     {
-        DiBridgeSupport::registerExport('svc.x', static fn (): stdClass => new stdClass());
-        DiBridgeSupport::registerExport('svc.y', static fn (): stdClass => new stdClass());
+        DiBridgeSupport::registerExport('local_example', 'svc.x', static fn (): stdClass => new stdClass());
+        DiBridgeSupport::registerExport('local_example', 'svc.y', static fn (): stdClass => new stdClass());
 
         $hook = new class {
-            public function add_definition(string $id, callable $factory): void {}
+            public function add_definition(string $id, Closure $factory): void {}
         };
-        DiBridgeSupport::configure($hook);
+        DiBridgeSupport::configure($hook, 'local_example');
 
         self::assertSame(['svc.x', 'svc.y'], DiBridgeSupport::getExportedServiceIds());
     }
@@ -73,19 +74,19 @@ final class DiBridgeSupportCoverageTest extends TestCase
     public function testConfigureRegistersExportsIntoTheHook(): void
     {
         $factory = static fn (): stdClass => new stdClass();
-        DiBridgeSupport::registerExport('svc.a', $factory);
+        DiBridgeSupport::registerExport('local_example', 'svc.a', $factory);
 
         $hook = new class {
             /** @var array<string, callable> */
             public array $defs = [];
 
-            public function add_definition(string $id, callable $factory): void
+            public function add_definition(string $id, Closure $factory): void
             {
                 $this->defs[$id] = $factory;
             }
         };
 
-        DiBridgeSupport::configure($hook);
+        DiBridgeSupport::configure($hook, 'local_example');
 
         self::assertArrayHasKey('svc.a', $hook->defs);
     }
@@ -93,12 +94,12 @@ final class DiBridgeSupportCoverageTest extends TestCase
     #[Test]
     public function testConfigureSwallowsHookErrors(): void
     {
-        DiBridgeSupport::registerExport('svc.b', static fn (): stdClass => new stdClass());
+        DiBridgeSupport::registerExport('local_example', 'svc.b', static fn (): stdClass => new stdClass());
 
         $hook = new class {
             public bool $called = false;
 
-            public function add_definition(string $id, callable $factory): never
+            public function add_definition(string $id, Closure $factory): never
             {
                 $this->called = true;
 
@@ -108,7 +109,7 @@ final class DiBridgeSupportCoverageTest extends TestCase
 
         // Must not propagate: the loop body ran (called === true) and the
         // Throwable was caught + traced rather than surfaced to the caller.
-        DiBridgeSupport::configure($hook);
+        DiBridgeSupport::configure($hook, 'local_example');
 
         self::assertTrue($hook->called);
     }
@@ -119,14 +120,14 @@ final class DiBridgeSupportCoverageTest extends TestCase
         // One export the DI builder rejects must not abort the registration
         // of every export after it in iteration order — and the rejected id
         // must not be reported as exposed.
-        DiBridgeSupport::registerExport('svc.bad', static fn (): stdClass => new stdClass());
-        DiBridgeSupport::registerExport('svc.good', static fn (): stdClass => new stdClass());
+        DiBridgeSupport::registerExport('local_example', 'svc.bad', static fn (): stdClass => new stdClass());
+        DiBridgeSupport::registerExport('local_example', 'svc.good', static fn (): stdClass => new stdClass());
 
         $hook = new class {
             /** @var array<string, callable> */
             public array $defs = [];
 
-            public function add_definition(string $id, callable $factory): void
+            public function add_definition(string $id, Closure $factory): void
             {
                 if ($id === 'svc.bad') {
                     throw new RuntimeException('hook rejected definition');
@@ -135,7 +136,7 @@ final class DiBridgeSupportCoverageTest extends TestCase
             }
         };
 
-        DiBridgeSupport::configure($hook);
+        DiBridgeSupport::configure($hook, 'local_example');
 
         self::assertArrayHasKey('svc.good', $hook->defs);
         self::assertSame(['svc.good'], DiBridgeSupport::getExportedServiceIds());
@@ -143,8 +144,6 @@ final class DiBridgeSupportCoverageTest extends TestCase
 
     private function resetExports(): void
     {
-        (new ReflectionProperty(DiBridgeSupport::class, 'exports'))->setValue(null, []);
-        (new ReflectionProperty(DiBridgeSupport::class, 'exportedIds'))->setValue(null, []);
-        (new ReflectionProperty(DiBridgeSupport::class, 'configured'))->setValue(null, false);
+        DiBridgeSupport::reset();
     }
 }

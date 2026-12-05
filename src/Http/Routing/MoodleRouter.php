@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Routing;
 
 use Middag\Framework\Http\Contract\RouteLoaderInterface;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Moodle\Shared\Util\Debug;
 use Middag\Moodle\Support\UrlSupport;
 use Psr\Container\ContainerInterface;
@@ -48,11 +48,17 @@ class MoodleRouter implements RouterInterface
     /** @var null|UrlGenerator Lazy-loaded URL generator */
     private ?UrlGenerator $generator = null;
 
+    private readonly RouteLoaderInterface $loader;
+
     /**
-     * @param null|RouteLoaderInterface $loader Optional loader. Defaults to concrete RouteLoader.
+     * @param string                    $component the product's component, such as `local_example`
+     * @param null|RouteLoaderInterface $loader    optional loader; defaults to the concrete RouteLoader
      */
-    public function __construct(private readonly ?RouteLoaderInterface $loader = new RouteLoader())
-    {
+    public function __construct(
+        private readonly string $component,
+        ?RouteLoaderInterface $loader = null,
+    ) {
+        $this->loader = $loader ?? new RouteLoader($component);
         $this->routes = new RouteCollection();
     }
 
@@ -182,10 +188,10 @@ class MoodleRouter implements RouterInterface
 
     /**
      * The plugin's web entry-point script, derived from the running host
-     * component via {@see ComponentContext} (e.g. /local/middag/index.php).
+     * component (e.g. /local/middag/index.php).
      */
     private function entryPoint(): string
     {
-        return ComponentContext::baseUrlPath() . '/index.php';
+        return '/' . MoodleHostContext::slashed($this->component) . '/index.php';
     }
 }

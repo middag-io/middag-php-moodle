@@ -16,8 +16,8 @@ use core\context\system;
 use core\output\user_picture;
 use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Framework\Http\Session\FlashBag;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Moodle\Support\SessionSupport;
 use Middag\Ui\Form\FormErrorBags;
 use Middag\Ui\Form\FormErrors;
@@ -27,8 +27,6 @@ use Middag\Ui\Shared\ValueObject\FlashMessages;
 use Middag\Ui\Shared\ValueObject\Identity;
 use Middag\Ui\Shared\ValueObject\SharedAuth;
 use Middag\Ui\Shared\ValueObject\SharedTheme;
-use Psr\Container\NotFoundExceptionInterface;
-use RuntimeException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
@@ -48,14 +46,16 @@ class InertiaSharedProps
 {
     /**
      * Register all default shared props.
+     *
+     * @param string $component the serving product's component, such as `local_example`
      */
-    public static function register(): void
+    public static function register(string $component): void
     {
         // Navigation — resolved from the DI container where extensions register items during boot().
         InertiaManager::share('navigation', fn (): array => self::buildNavigation()->jsonSerialize());
 
         // Auth — current user + capabilities.
-        InertiaManager::share('auth', fn (): array => self::buildAuth()->jsonSerialize());
+        InertiaManager::share('auth', fn (): array => self::buildAuth($component)->jsonSerialize());
 
         // Theme — appearance preference + string overrides.
         InertiaManager::share('theme', fn (): array => self::buildTheme()->jsonSerialize());
@@ -115,20 +115,13 @@ class InertiaSharedProps
      */
     private static function navigationRegistry(): ?NavigationRegistryInterface
     {
-        try {
-            $registry = Kernel::get(NavigationRegistryInterface::class);
-        } catch (RuntimeException $runtimeException) {
-            if (
-                $runtimeException->getPrevious() instanceof NotFoundExceptionInterface
-                && !Kernel::container()->has(NavigationRegistryInterface::class)
-            ) {
-                return null;
-            }
-
-            throw $runtimeException;
+        // A registry the root did not bind, or did not tag as a host entry, is
+        // not public: the product then has no navigation registry.
+        if (!Kernel::container()->has(NavigationRegistryInterface::class)) {
+            return null;
         }
 
-        return $registry instanceof NavigationRegistryInterface ? $registry : null;
+        return Kernel::get(NavigationRegistryInterface::class);
     }
 
     /**
@@ -170,7 +163,7 @@ class InertiaSharedProps
      * The id is the string form of the Moodle user id. Email and avatar are
      * left off the wire when absent (never an empty string or null).
      */
-    private static function buildAuth(): SharedAuth
+    private static function buildAuth(string $component): SharedAuth
     {
         global $USER, $PAGE;
 
@@ -178,9 +171,9 @@ class InertiaSharedProps
 
         // Check the running host plugin's conventional capabilities in the
         // system context, deriving the component prefix (e.g. local/middag)
-        // from ComponentContext so the adapter stays product-agnostic.
+        // from the serving product's component.
         $context = system::instance();
-        $host = ComponentContext::capabilityComponent();
+        $host = MoodleHostContext::slashed($component);
         $host_caps = [
             $host . ':manage',
             $host . ':moderate',

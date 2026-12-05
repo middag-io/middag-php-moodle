@@ -14,7 +14,6 @@ namespace Middag\Moodle\Output;
 
 use core\context\system as context_system;
 use core\exception\moodle_exception;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Support\CapabilitySupport;
 use Middag\Moodle\Support\VersionSupport;
 
@@ -71,6 +70,7 @@ final class NavbarService
      * `dropdown_toggle_attr`, `dropdown_menu_align`, `aria_label_user`,
      * `toggle_id`, `menu_id`) take precedence over the same keys in it.
      *
+     * @param string                           $component       the plugin component, such as `local_example`
      * @param array<int, array<string, mixed>> $items           the menu items, in display order
      * @param array<string, mixed>             $templateContext extra template data, merged into the context
      * @param string                           $ariaLabel       ARIA label of the dropdown toggle
@@ -83,6 +83,7 @@ final class NavbarService
      * @throws moodle_exception
      */
     public static function render(
+        string $component,
         array $items,
         array $templateContext = [],
         string $ariaLabel = self::DEFAULT_ARIA_LABEL,
@@ -120,6 +121,6 @@ final class NavbarService
             'menu_id' => $menuId,
         ];
 
-        return $OUTPUT->render_from_template(ComponentContext::name() . '/navbar-usernavigation', $templatecontext);
+        return $OUTPUT->render_from_template($component . '/navbar-usernavigation', $templatecontext);
     }
 }

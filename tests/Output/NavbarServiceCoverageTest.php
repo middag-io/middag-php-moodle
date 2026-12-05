@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Output;
 
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Output\NavbarService;
 use Middag\Moodle\Support\VersionSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -76,28 +75,28 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = false;
 
-        $this->assertSame('', NavbarService::render($this->items()));
+        $this->assertSame('', NavbarService::render('local_example', $this->items()));
         $this->assertSame([], $this->output->rendered);
     }
 
     #[Test]
     public function returnsEmptyWhenTheConsumerPassesNoItems(): void
     {
-        $this->assertSame('', NavbarService::render([]));
+        $this->assertSame('', NavbarService::render('local_example', []));
         $this->assertSame([], $this->output->rendered);
     }
 
     #[Test]
     public function returnsEmptyWhenNoItemIsValid(): void
     {
-        $this->assertSame('', NavbarService::render([['name' => 'No url'], ['url' => '/no-name']]));
+        $this->assertSame('', NavbarService::render('local_example', [['name' => 'No url'], ['url' => '/no-name']]));
         $this->assertSame([], $this->output->rendered);
     }
 
     #[Test]
     public function rendersOnlyTheConsumerItemsInOrder(): void
     {
-        NavbarService::render($this->items());
+        NavbarService::render('local_example', $this->items());
 
         $this->assertSame(
             [
@@ -113,7 +112,7 @@ final class NavbarServiceCoverageTest extends TestCase
     #[Test]
     public function dropsInvalidItemsAndKeepsSeparators(): void
     {
-        NavbarService::render([
+        NavbarService::render('local_example', [
             ['name' => 'No url'],
             ['separator' => true],
             ['url' => '/ok', 'name' => 'Ok'],
@@ -127,7 +126,7 @@ final class NavbarServiceCoverageTest extends TestCase
     public function passesItemUrlsThroughUnfiltered(): void
     {
         // URLs are the consumer's responsibility: render() does not filter them.
-        NavbarService::render([['url' => 'javascript:alert(1)', 'name' => 'Trusted by consumer']]);
+        NavbarService::render('local_example', [['url' => 'javascript:alert(1)', 'name' => 'Trusted by consumer']]);
 
         $this->assertSame(
             [['url' => 'javascript:alert(1)', 'name' => 'Trusted by consumer']],
@@ -140,9 +139,9 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $this->setMoodleBranch(500);
 
-        $result = NavbarService::render($this->items());
+        $result = NavbarService::render('local_example', $this->items());
 
-        $this->assertSame('NAV:' . ComponentContext::name() . '/' . self::TEMPLATE, $result);
+        $this->assertSame('NAV:local_example/' . self::TEMPLATE, $result);
         $context = $this->lastContext();
         $this->assertSame('data-bs-toggle="dropdown"', $context['dropdown_toggle_attr']);
         $this->assertSame('dropdown-menu-end', $context['dropdown_menu_align']);
@@ -153,7 +152,7 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $this->setMoodleBranch(404);
 
-        NavbarService::render($this->items());
+        NavbarService::render('local_example', $this->items());
 
         $context = $this->lastContext();
         $this->assertSame('data-toggle="dropdown"', $context['dropdown_toggle_attr']);
@@ -165,7 +164,7 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $badge = ['text' => '3', 'color' => 'warning'];
 
-        NavbarService::render($this->items(), ['badge' => $badge]);
+        NavbarService::render('local_example', $this->items(), ['badge' => $badge]);
 
         $this->assertSame($badge, $this->lastContext()['badge']);
     }
@@ -173,7 +172,7 @@ final class NavbarServiceCoverageTest extends TestCase
     #[Test]
     public function libraryKeysTakePrecedenceOverTheConsumerTemplateContext(): void
     {
-        NavbarService::render($this->items(), ['hasitems' => 0, 'menu_id' => 'overridden', 'extra' => 'kept']);
+        NavbarService::render('local_example', $this->items(), ['hasitems' => 0, 'menu_id' => 'overridden', 'extra' => 'kept']);
 
         $context = $this->lastContext();
         $this->assertSame(3, $context['hasitems']);
@@ -184,7 +183,7 @@ final class NavbarServiceCoverageTest extends TestCase
     #[Test]
     public function checksSiteConfigByDefault(): void
     {
-        NavbarService::render($this->items());
+        NavbarService::render('local_example', $this->items());
 
         $this->assertSame('moodle/site:config', $GLOBALS['__middag_test_last_capability']);
     }
@@ -192,10 +191,10 @@ final class NavbarServiceCoverageTest extends TestCase
     #[Test]
     public function checksTheCapabilityTheConsumerNames(): void
     {
-        $result = NavbarService::render($this->items(), capability: 'local/example:viewmenu');
+        $result = NavbarService::render('local_example', $this->items(), capability: 'local/example:viewmenu');
 
         $this->assertSame('local/example:viewmenu', $GLOBALS['__middag_test_last_capability']);
-        $this->assertSame('NAV:' . ComponentContext::name() . '/' . self::TEMPLATE, $result);
+        $this->assertSame('NAV:local_example/' . self::TEMPLATE, $result);
     }
 
     #[Test]
@@ -203,14 +202,14 @@ final class NavbarServiceCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_has_capability'] = false;
 
-        $this->assertSame('', NavbarService::render($this->items(), capability: 'local/example:viewmenu'));
+        $this->assertSame('', NavbarService::render('local_example', $this->items(), capability: 'local/example:viewmenu'));
         $this->assertSame([], $this->output->rendered);
     }
 
     #[Test]
     public function usesNeutralDefaultsForTheLabelAndTheIds(): void
     {
-        NavbarService::render($this->items());
+        NavbarService::render('local_example', $this->items());
 
         $context = $this->lastContext();
         $this->assertSame('Menu', $context['aria_label_user']);
@@ -222,7 +221,7 @@ final class NavbarServiceCoverageTest extends TestCase
     #[Test]
     public function passesTheConsumerLabelAndIdsToTheTemplate(): void
     {
-        NavbarService::render($this->items(), ariaLabel: 'Example menu', toggleId: 'example-toggle', menuId: 'example-menu');
+        NavbarService::render('local_example', $this->items(), ariaLabel: 'Example menu', toggleId: 'example-toggle', menuId: 'example-menu');
 
         $context = $this->lastContext();
         $this->assertSame('Example menu', $context['aria_label_user']);

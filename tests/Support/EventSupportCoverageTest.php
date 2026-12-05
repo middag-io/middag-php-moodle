@@ -115,7 +115,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testGetAllEventsReturnsRequestLevelCacheWhenPopulated(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
         $cached = [new EventDto(fqcn: 'req-cached', displayname: 'Cached', edulevel: 5)];
         (new ReflectionProperty(EventSupport::class, 'cachedEvents'))->setValue($support, $cached);
 
@@ -131,7 +131,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testGetAllEventsReturnsPersistentCacheHitWhenNotDevelopment(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
         $cached = [new EventDto(fqcn: 'persist-hit', displayname: 'Hit', edulevel: 3)];
         $GLOBALS['__middag_test_cache_store'] = ['events' => $cached];
 
@@ -146,7 +146,7 @@ final class EventSupportCoverageTest extends TestCase
     {
         $this->requirePluginTypeStub();
 
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
         $GLOBALS['__middag_test_cache_store'] = [];
 
         $result = $support->getAllEvents();
@@ -164,11 +164,17 @@ final class EventSupportCoverageTest extends TestCase
     {
         $this->requirePluginTypeStub();
 
-        $support = new EventSupport();
-        $GLOBALS['CFG']->debug = DEBUG_DEVELOPER;
+        $support = new EventSupport('local_example');
         $GLOBALS['__middag_test_cache_store'] = ['events' => [new EventDto(fqcn: 'SENTINEL', displayname: 'S')]];
 
-        $result = $support->getAllEvents();
+        // The framework's environment reads MIDDAG_ENV before any host hint.
+        putenv('MIDDAG_ENV=dev');
+
+        try {
+            $result = $support->getAllEvents();
+        } finally {
+            putenv('MIDDAG_ENV');
+        }
 
         $fqcns = array_map(static fn (EventDto $e): string => $e->fqcn, $result);
 
@@ -181,7 +187,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testGetEventsByLevelFiltersByEducationLevel(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
         $events = [
             new EventDto(fqcn: 'a', displayname: 'A', edulevel: base::LEVEL_TEACHING),
             new EventDto(fqcn: 'b', displayname: 'B', edulevel: base::LEVEL_PARTICIPATING),
@@ -204,7 +210,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testLoadCoreEventsReturnsValidEventsOnly(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         /** @var EventDto[] $events */
         $events = $this->invokePrivate($support, 'loadCoreEvents');
@@ -236,7 +242,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testLoadCoreEventsSurvivesAThrowingGetName(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         // middag_test_throwname has valid static info but a get_name() that
         // throws. It must not abort the whole catalog: the event is kept with
@@ -259,7 +265,7 @@ final class EventSupportCoverageTest extends TestCase
     {
         $this->requirePluginTypeStub();
 
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         /** @var EventDto[] $events */
         $events = $this->invokePrivate($support, 'loadPluginEvents');
@@ -277,7 +283,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testScanEventFilesReturnsEmptyForMissingDirectory(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         self::assertSame([], $this->invokePrivate($support, 'scanEventFiles', ['/no/such/middag/dir']));
     }
@@ -285,7 +291,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testScanEventFilesStripsPhpExtensionFromEntries(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         /** @var string[] $names */
         $names = $this->invokePrivate($support, 'scanEventFiles', [self::$coreEventDir]);
@@ -299,7 +305,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testIsValidEventCoversEveryGuard(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         // class_exists() false — no class backs the ghost file.
         self::assertFalse($this->invokePrivate($support, 'isValidEvent', ['\core\event\middag_test_ghost']));
@@ -316,7 +322,7 @@ final class EventSupportCoverageTest extends TestCase
     #[Test]
     public function testGetStaticInfoSafeCoversEveryBranch(): void
     {
-        $support = new EventSupport();
+        $support = new EventSupport('local_example');
 
         // No get_static_info() method → [].
         self::assertSame([], $this->invokePrivate($support, 'getStaticInfoSafe', [stdClass::class]));

@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 use core\exception\moodle_exception;
 use Middag\Framework\Bus\Contract\UserContextResolverInterface;
-use Middag\Moodle\Config\ComponentContext;
 
 /*
  * PHPUnit bootstrap for middag-io/moodle tests.
@@ -581,11 +580,6 @@ require_once __DIR__ . '/stubs/external-api-stubs.php';
 
 // Composer autoloader (loads moodle-stubs + framework deps)
 require_once __DIR__ . '/../vendor/autoload.php';
-
-// Configure the adapter component seam for the test runtime (mirrors the product
-// composition root). Adapter helpers resolve the running component via
-// ComponentContext::name(), which throws when the adapter is unconfigured.
-ComponentContext::configure('local_example', 'local_example_autoload');
 
 // Post-autoload: framework interface stubs if not resolved by autoloader
 if (!interface_exists(UserContextResolverInterface::class, false)) {

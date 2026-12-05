@@ -41,16 +41,18 @@ class SettingsSupport
     /**
      * Read a setting value.
      *
-     * @param BackedEnum                $key    a string-backed enum case from a {slug}_config enum
-     * @param null|SettingsNamingPolicy $policy naming policy for the config key (null = library default `mdglib_`)
+     * @param string                    $component the plugin component, such as `local_example`
+     * @param BackedEnum                $key       a string-backed enum case from a {slug}_config enum
+     * @param null|SettingsNamingPolicy $policy    naming policy for the config key (null = library default `mdglib_`)
      *
      * @return mixed the stored value, or false if not found
      */
-    public static function get(BackedEnum $key, ?SettingsNamingPolicy $policy = null): mixed
+    public static function get(string $component, BackedEnum $key, ?SettingsNamingPolicy $policy = null): mixed
     {
         [$name, $extension] = self::resolve($key);
 
         return ConfigSupport::get(
+            $component,
             ($policy ?? new SettingsNamingPolicy())->configKey($name, $extension),
         );
     }
@@ -58,36 +60,40 @@ class SettingsSupport
     /**
      * Write a setting value.
      *
-     * @param BackedEnum                $key    a string-backed enum case
-     * @param mixed                     $value  the value to store
-     * @param null|SettingsNamingPolicy $policy naming policy for the config key (null = library default `mdglib_`)
+     * @param string                    $component the plugin component, such as `local_example`
+     * @param BackedEnum                $key       a string-backed enum case
+     * @param mixed                     $value     the value to store
+     * @param null|SettingsNamingPolicy $policy    naming policy for the config key (null = library default `mdglib_`)
      *
      * @return bool true on success
      */
-    public static function set(BackedEnum $key, mixed $value, ?SettingsNamingPolicy $policy = null): bool
+    public static function set(string $component, BackedEnum $key, mixed $value, ?SettingsNamingPolicy $policy = null): bool
     {
         [$name, $extension] = self::resolve($key);
 
         return ConfigSupport::setConfig(
             ($policy ?? new SettingsNamingPolicy())->configKey($name, $extension),
             $value,
+            $component,
         );
     }
 
     /**
      * Remove a setting value.
      *
-     * @param BackedEnum                $key    a string-backed enum case
-     * @param null|SettingsNamingPolicy $policy naming policy for the config key (null = library default `mdglib_`)
+     * @param string                    $component the plugin component, such as `local_example`
+     * @param BackedEnum                $key       a string-backed enum case
+     * @param null|SettingsNamingPolicy $policy    naming policy for the config key (null = library default `mdglib_`)
      *
      * @return bool true on success
      */
-    public static function unset(BackedEnum $key, ?SettingsNamingPolicy $policy = null): bool
+    public static function unset(string $component, BackedEnum $key, ?SettingsNamingPolicy $policy = null): bool
     {
         [$name, $extension] = self::resolve($key);
 
         return ConfigSupport::unsetConfig(
             ($policy ?? new SettingsNamingPolicy())->configKey($name, $extension),
+            $component,
         );
     }
 

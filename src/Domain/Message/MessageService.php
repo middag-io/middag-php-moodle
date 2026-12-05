@@ -16,7 +16,6 @@ use core\exception\moodle_exception;
 use core\message\message;
 use core\url as moodle_url;
 use InvalidArgumentException;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Message\Contract\MessageServiceInterface;
 use Middag\Moodle\Exception\EmailNotSentException;
 use Middag\Moodle\Support\ConfigSupport;
@@ -60,6 +59,7 @@ final readonly class MessageService implements MessageServiceInterface
      *                                  character outside `[a-z0-9_]`
      */
     public function __construct(
+        private string $component,
         private string $providerName = self::NAME,
     ) {
         if (preg_match('/^[a-z0-9_]+$/D', $providerName) !== 1) {
@@ -76,17 +76,6 @@ final readonly class MessageService implements MessageServiceInterface
     public function providerName(): string
     {
         return $this->providerName;
-    }
-
-    /**
-     * Component name used as the message provider component.
-     *
-     * Resolved from the composition-root {@see ComponentContext} seam instead of
-     * a hard-coded plugin constant, keeping the adapter product-agnostic.
-     */
-    public static function component(): string
-    {
-        return ComponentContext::name();
     }
 
     /**
@@ -225,7 +214,7 @@ final readonly class MessageService implements MessageServiceInterface
         }
 
         $message = MessageSupport::createMessage();
-        $message->component = self::component();
+        $message->component = $this->component;
         $message->name = $this->providerName;
         $message->userfrom = $from;
         $message->userto = $to;
@@ -285,7 +274,7 @@ final readonly class MessageService implements MessageServiceInterface
             '[[courseurl]]' => UrlSupport::get('/course/view.php', ['id' => $course->id])->out(false),
             '[[sitename]]' => $site_info->fullname,
             '[[sitelink]]' => HtmlWriterSupport::link(UrlSupport::get('/'), $site_info->fullname),
-            '[[forgotpasswordlink]]' => HtmlWriterSupport::link($forgotpasswordurl, LangSupport::get('forgotpassword', ComponentContext::name())),
+            '[[forgotpasswordlink]]' => HtmlWriterSupport::link($forgotpasswordurl, LangSupport::get('forgotpassword', $this->component)),
             '[[forgotpasswordurl]]' => $forgotpasswordurl instanceof moodle_url ? $forgotpasswordurl->out() : $forgotpasswordurl,
             '[[supportemail]]' => $supportemail,
             '[[supportemailmailto]]' => $mailto->out(),

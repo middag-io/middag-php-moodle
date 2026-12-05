@@ -35,7 +35,7 @@ final class MoodleConfigResolverTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->resolver = new MoodleConfigResolver();
+        $this->resolver = new MoodleConfigResolver('local_example');
         // Reset stub return value
         $GLOBALS['__middag_test_config'] = [];
     }

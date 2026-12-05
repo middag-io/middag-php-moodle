@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Support;
 
 use Middag\Framework\Shared\Util\Inflector;
-use Middag\Moodle\Config\ComponentContext;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use ReflectionClass;
 use ReflectionProperty;
 
@@ -107,15 +107,17 @@ final class CrudConventionResolver
      *
      * Convention: {host}:manage_{singular}, where {host} is the running host
      * component's capability prefix (e.g. local/middag for local_middag).
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function capability(string $entity_class): string
+    public static function capability(string $component, string $entity_class): string
     {
         // The suffix is the singular lowercase basename. Do NOT rtrim 's' off
         // the pluralised slug: rtrim strips every trailing 's', so a basename
         // that natively ends in 's' (Status -> slug "statuss") over-strips to
         // "statu". The basename is already singular by convention, so lowercase
         // it directly — identical to the old result for every other name.
-        return ComponentContext::capabilityComponent() . ':manage_' . strtolower(self::basename($entity_class));
+        return MoodleHostContext::slashed($component) . ':manage_' . strtolower(self::basename($entity_class));
     }
 
     /**

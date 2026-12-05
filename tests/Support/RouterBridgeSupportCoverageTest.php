@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
-use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Support\VersionSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -36,14 +35,10 @@ final class RouterBridgeSupportCoverageTest extends TestCase
         $this->prevCfg = $GLOBALS['CFG'] ?? null;
         $this->prevServer = $_SERVER;
         $GLOBALS['CFG'] = (object) ['wwwroot' => 'https://moodle.test'];
-
-        Kernel::shutdown();
     }
 
     protected function tearDown(): void
     {
-        Kernel::shutdown();
-
         $GLOBALS['CFG'] = $this->prevCfg;
         $_SERVER = $this->prevServer;
 
@@ -89,7 +84,7 @@ final class RouterBridgeSupportCoverageTest extends TestCase
     {
         self::assertSame(
             'https://moodle.test/local/example/index.php/api/openapi.json',
-            RouterBridgeSupport::getOpenapiJsonUrl(),
+            RouterBridgeSupport::getOpenapiJsonUrl('local_example'),
         );
     }
 
@@ -98,7 +93,7 @@ final class RouterBridgeSupportCoverageTest extends TestCase
     {
         self::assertSame(
             'https://moodle.test/local/example/index.php/api/openapi.yaml',
-            RouterBridgeSupport::getOpenapiYamlUrl(),
+            RouterBridgeSupport::getOpenapiYamlUrl('local_example'),
         );
     }
 

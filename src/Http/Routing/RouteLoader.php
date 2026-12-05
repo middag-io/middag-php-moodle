@@ -14,7 +14,6 @@ namespace Middag\Moodle\Http\Routing;
 
 use Middag\Framework\Http\Contract\RouteLoaderInterface;
 use Middag\Framework\Kernel\Contract\LoaderFailurePolicyInterface;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
@@ -36,6 +35,10 @@ use Symfony\Component\Routing\RouteCollection;
  */
 class RouteLoader implements RouteLoaderInterface
 {
+    public function __construct(
+        private readonly string $component,
+    ) {}
+
     /**
      * Scan a specific class for Route attributes and add them to the collection.
      *
@@ -126,15 +129,15 @@ class RouteLoader implements RouteLoaderInterface
     /**
      * Resolve the plugin base URL from a controller's FQCN.
      *
-     * Returns null for local_example classes (uses the default entry point).
+     * Returns null for the product's own classes (uses the default entry point).
      * For external plugin classes, returns:
      *   - `/local/{plugin}/ajax.php`  for api_controller subclasses (JSON endpoints)
      *   - `/local/{plugin}/index.php` for all other controllers (web/Inertia)
      */
     private function resolvePluginBase(string $class): ?string
     {
-        // local_example classes use the default entry point — no override needed.
-        if (str_starts_with($class, ComponentContext::name() . '\\')) {
+        // The product's own classes use the default entry point — no override needed.
+        if (str_starts_with($class, $this->component . '\\')) {
             return null;
         }
 

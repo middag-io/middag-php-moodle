@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Support;
 
 use ArrayAccess;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Shared\Enum\TextFormat;
 use Middag\Moodle\Support\ConfigSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -41,7 +40,6 @@ final class ConfigSupportCoverageTest extends TestCase
         $this->prevSite = $GLOBALS['SITE'] ?? null;
 
         $GLOBALS['__middag_test_config'] = [];
-        ComponentContext::configure('local_example', 'local_example_autoload');
     }
 
     protected function tearDown(): void
@@ -51,13 +49,6 @@ final class ConfigSupportCoverageTest extends TestCase
         $GLOBALS['SITE'] = $this->prevSite;
 
         // Restore the composition-root seam that some tests deliberately reset.
-        ComponentContext::configure('local_example', 'local_example_autoload');
-    }
-
-    #[Test]
-    public function testPluginNameReturnsConfiguredComponent(): void
-    {
-        self::assertSame('local_example', ConfigSupport::pluginName());
     }
 
     #[Test]
@@ -65,7 +56,7 @@ final class ConfigSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_config'] = ['alpha' => '1', 'beta' => '2'];
 
-        $result = ConfigSupport::get();
+        $result = ConfigSupport::get('local_example');
 
         self::assertInstanceOf(stdClass::class, $result);
         self::assertSame('1', $result->alpha);
@@ -76,7 +67,7 @@ final class ConfigSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_config']['foo'] = 'bar';
 
-        self::assertSame('bar', ConfigSupport::get('foo'));
+        self::assertSame('bar', ConfigSupport::get('local_example', 'foo'));
     }
 
     #[Test]
@@ -85,15 +76,7 @@ final class ConfigSupportCoverageTest extends TestCase
         // get_config() returns false for a key that was never set; the getter
         // normalises that to null so callers can use `?? $default`, and only a
         // read failure yields false.
-        self::assertNull(ConfigSupport::get('never_set'));
-    }
-
-    #[Test]
-    public function testGetReturnsFalseWhenComponentResolutionThrows(): void
-    {
-        ComponentContext::reset();
-
-        self::assertFalse(ConfigSupport::get('foo'));
+        self::assertNull(ConfigSupport::get('local_example', 'never_set'));
     }
 
     #[Test]
@@ -141,16 +124,8 @@ final class ConfigSupportCoverageTest extends TestCase
     #[Test]
     public function testSetConfigStoresTheValue(): void
     {
-        self::assertTrue(ConfigSupport::setConfig('greeting', 'hello'));
+        self::assertTrue(ConfigSupport::setConfig('greeting', 'hello', 'local_example'));
         self::assertSame('hello', $GLOBALS['__middag_test_config']['greeting']);
-    }
-
-    #[Test]
-    public function testSetConfigReturnsFalseWhenComponentResolutionThrows(): void
-    {
-        ComponentContext::reset();
-
-        self::assertFalse(ConfigSupport::setConfig('greeting', 'hello'));
     }
 
     #[Test]
@@ -158,16 +133,8 @@ final class ConfigSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_config']['greeting'] = 'hello';
 
-        self::assertTrue(ConfigSupport::unsetConfig('greeting'));
+        self::assertTrue(ConfigSupport::unsetConfig('greeting', 'local_example'));
         self::assertArrayNotHasKey('greeting', $GLOBALS['__middag_test_config']);
-    }
-
-    #[Test]
-    public function testUnsetConfigReturnsFalseWhenComponentResolutionThrows(): void
-    {
-        ComponentContext::reset();
-
-        self::assertFalse(ConfigSupport::unsetConfig('greeting'));
     }
 
     #[Test]

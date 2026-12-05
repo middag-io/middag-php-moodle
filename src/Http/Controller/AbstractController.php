@@ -18,19 +18,21 @@ use core\exception\moodle_exception;
 use core\output\renderable;
 use core\url as moodle_url;
 use Exception;
+use LogicException;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
 use Middag\Framework\Http\Auth\DeclarationScope;
 use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
-use Middag\Moodle\Config\ComponentContext;
+use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
 use Middag\Moodle\Output\Widget;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
 use Middag\Moodle\Shared\Util\Debug;
@@ -49,6 +51,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Service\Attribute\Required;
 use Throwable;
 
 /**
@@ -177,6 +180,9 @@ abstract class AbstractController implements MoodleControllerInterface
 
     protected string $adminSection = '';
 
+    /** The component of the product that owns the controller, set by autowiring. */
+    private ?HostComponentContextInterface $hostComponent = null;
+
     /**
      * The request preHandle() last passed for, compared by identity: the checks
      * are skipped only for that same Request object.
@@ -209,6 +215,15 @@ abstract class AbstractController implements MoodleControllerInterface
     {
         $this->container = $container;
         $this->initializeRequest();
+    }
+
+    /**
+     * Receive the component context of the product that owns the controller.
+     */
+    #[Required]
+    public function setHostComponent(HostComponentContextInterface $hostComponent): void
+    {
+        $this->hostComponent = $hostComponent;
     }
 
     /**
@@ -989,9 +1004,9 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     protected function renderFromWidget(string $widget, array $props = [], ?string $component = null): Response
     {
-        $component ??= ComponentContext::name();
+        $component ??= $this->hostComponent()->componentName();
 
-        return $this->render(new Widget($widget, $props, $component), $component);
+        return $this->render(new Widget($widget, $component, $props), $component);
     }
 
     /**
@@ -1066,7 +1081,7 @@ abstract class AbstractController implements MoodleControllerInterface
      */
     protected function renderFromRenderer(renderable $widget, ?string $component = null): Response
     {
-        return $this->render($widget, $component ?? ComponentContext::name());
+        return $this->render($widget, $component ?? $this->hostComponent()->componentName());
     }
 
     /**
@@ -1173,9 +1188,9 @@ abstract class AbstractController implements MoodleControllerInterface
             }
         }
 
-        // Ultimate fallback if even 'error' route is missing — derive the host
-        // plugin's entry point (e.g. /local/middag/index.php) from ComponentContext.
-        return $this->redirect(ComponentContext::baseUrlPath() . '/index.php', $status);
+        // Ultimate fallback if even 'error' route is missing — the owning
+        // plugin's entry point (e.g. /local/middag/index.php).
+        return $this->redirect('/' . MoodleHostContext::slashed($this->hostComponent()->componentName()) . '/index.php', $status);
     }
 
     // =========================================================================
@@ -1218,6 +1233,17 @@ abstract class AbstractController implements MoodleControllerInterface
     protected function authentication(): AuthenticationInterface
     {
         return $this->container()->get(AuthenticationInterface::class);
+    }
+
+    /**
+     * The component context of the product that owns the controller.
+     */
+    private function hostComponent(): HostComponentContextInterface
+    {
+        return $this->hostComponent ?? throw new LogicException(sprintf(
+            "%s has no host component: it is resolved as a service of its product's container, which autowires setHostComponent().",
+            static::class,
+        ));
     }
 
     /**

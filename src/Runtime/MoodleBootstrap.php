@@ -12,47 +12,104 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime;
 
-use core_renderer;
-use Middag\Framework\Bus\Contract\UserContextResolverInterface;
+use LogicException;
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
-use Middag\Framework\Translation\Contract\TranslatorInterface;
-use Middag\Moodle\Bus\MoodleUserContext;
+use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
+use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
+use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Moodle\Config\MoodleConfigResolver;
+use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
-use Middag\Moodle\Translation\MoodleTranslator;
+use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use moodle_database;
-use moodle_page;
 use Psr\Log\LoggerInterface;
-use stdClass;
+use ReflectionMethod;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Moodle platform bootstrap.
+ * The Moodle bindings of the framework's ports, for one product.
  *
- * Configures the DI container with Moodle-specific synthetic services
- * and platform adapter bindings. Called by ContainerFactory during init.
+ * The consumer's composition root builds it with its component and its
+ * messenger failure table and calls {@see configure()} on a fresh builder.
+ * Every binding is private; the framework's `HostVisibilityPass` publishes
+ * only facade accessors and ids tagged `middag.host_entry`, and the library
+ * adds no visibility pass of its own. No `moodle.*` synthetic service exists:
+ * adapters read Moodle's globals themselves.
  *
- * @internal
+ * @api
  */
-final class MoodleBootstrap implements BootstrapInterface
+final readonly class MoodleBootstrap implements BootstrapInterface
 {
+    public function __construct(
+        private string $component,
+        private string $failureTable,
+    ) {
+        if ($failureTable === '') {
+            throw new LogicException(sprintf('The product %s declares no messenger failure table.', $component));
+        }
+    }
+
     public function configure(ContainerBuilder $builder): void
     {
-        // Synthetic services — injected at runtime from Moodle globals
-        $builder->register('moodle.db', moodle_database::class)->setSynthetic(true);
-        $builder->register('moodle.cfg', stdClass::class)->setSynthetic(true);
-        $builder->register('moodle.page', moodle_page::class)->setSynthetic(true);
-        $builder->register('moodle.output', core_renderer::class)->setSynthetic(true);
-        $builder->register('moodle.user', stdClass::class)->setSynthetic(true);
+        $builder->register(HostComponentContextInterface::class, MoodleHostContext::class)
+            ->setFactory([MoodleHostContext::class, 'fromComponent'])
+            ->setArguments([$this->component]);
 
-        // Platform adapters → framework contracts
-        $builder->register(LoggerInterface::class, MoodleLogger::class)->setPublic(true);
-        $builder->register(TranslatorInterface::class, MoodleTranslator::class)->setPublic(true);
-        $builder->register(ViewAdapterInterface::class, MoodleView::class)->setPublic(true);
+        $builder->register(ComponentNameResolverInterface::class, MoodleComponentNameResolver::class)
+            ->setArguments([$this->component]);
 
-        // Bus adapters → framework contracts
-        $builder->register(UserContextResolverInterface::class, MoodleUserContext::class)->setPublic(true);
+        $builder->register(ConfigResolverInterface::class, MoodleConfigResolver::class);
+
+        $builder->register(moodle_database::class, moodle_database::class)
+            ->setFactory([self::class, 'database']);
+        $builder->register(ConnectionAdapterInterface::class, MoodleConnectionAdapter::class)
+            ->setArguments([new Reference(moodle_database::class)]);
+
+        $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
+        $builder->register(ViewAdapterInterface::class, MoodleView::class);
+
+        $builder->register(LoggerInterface::class, MoodleLogger::class)
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // The one build-time read of Moodle's configuration.
+        $builder->setParameter('kernel.debug', MoodleContainerCache::debug());
+        $builder->setParameter('middag.moodle.component', $this->component);
+        $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
+
+        $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
+    }
+
+    /**
+     * Refuse a facade class on the default slot, the product's `HookFacade`
+     * subclass included, before anything is bound.
+     *
+     * @param iterable<class-string> $facades
+     */
+    public function checkFacadeSlots(iterable $facades): void
+    {
+        foreach ($facades as $facade) {
+            if (!is_subclass_of($facade, AbstractFacade::class)) {
+                continue;
+            }
+
+            $declaring = (new ReflectionMethod($facade, 'facadeSlot'))->getDeclaringClass()->getName();
+
+            if ($declaring === AbstractFacade::class) {
+                throw new LogicException(sprintf(
+                    "The facade %s of %s is on the default slot: extend the product's own facade base, which declares facadeSlot().",
+                    $facade,
+                    $this->component,
+                ));
+            }
+        }
     }
 
     public function platform(): string
@@ -62,11 +119,41 @@ final class MoodleBootstrap implements BootstrapInterface
 
     public function getProjectRoot(): string
     {
-        return '';
+        return MoodleHostContext::fromComponent($this->component)->basePath()
+            ?? throw new LogicException(sprintf('Moodle knows no directory for the component %s.', $this->component));
     }
 
+    /**
+     * @return array{component: string, failure_table: string}
+     */
     public function getOptions(): array
     {
-        return [];
+        return ['component' => $this->component, 'failure_table' => $this->failureTable];
+    }
+
+    public function component(): string
+    {
+        return $this->component;
+    }
+
+    public function failureTable(): string
+    {
+        return $this->failureTable;
+    }
+
+    /**
+     * The factory of Moodle's database handle; the definition holds no `$CFG` value.
+     *
+     * @internal
+     */
+    public static function database(): moodle_database
+    {
+        global $DB;
+
+        if (!$DB instanceof moodle_database) {
+            throw new LogicException('Moodle\'s $DB is not set up.');
+        }
+
+        return $DB;
     }
 }

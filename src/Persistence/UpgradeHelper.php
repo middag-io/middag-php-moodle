@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Persistence;
 
-use Middag\Moodle\Config\ComponentContext;
 use moodle_database;
 use Throwable;
 
@@ -30,18 +29,22 @@ final class UpgradeHelper
 
     /**
      * Return true when the named step has already been executed.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function stepCompleted(string $step): bool
+    public static function stepCompleted(string $component, string $step): bool
     {
-        return (bool) get_config(self::component(), self::STEP_PREFIX . $step);
+        return (bool) get_config($component, self::STEP_PREFIX . $step);
     }
 
     /**
      * Mark a step as done so it is skipped on subsequent upgrade runs.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function stepComplete(string $step): void
+    public static function stepComplete(string $component, string $step): void
     {
-        set_config(self::STEP_PREFIX . $step, time(), self::component());
+        set_config(self::STEP_PREFIX . $step, time(), $component);
     }
 
     /**
@@ -75,16 +78,5 @@ final class UpgradeHelper
         }
 
         return ['migrated' => $migrated, 'errors' => $errors];
-    }
-
-    /**
-     * Component used to persist upgrade-step markers.
-     *
-     * Resolved from the composition-root {@see ComponentContext} seam; the
-     * consumer plugin must configure it before its upgrade.php runs.
-     */
-    private static function component(): string
-    {
-        return ComponentContext::name();
     }
 }

@@ -15,7 +15,6 @@ namespace Middag\Moodle\Support;
 use core\exception\moodle_exception;
 use core\url as moodle_url;
 use Exception;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Shared\Util\Debug;
 
 /**
@@ -182,12 +181,12 @@ final class UrlSupport
      *
      * @throws Exception if image retrieval fails
      */
-    public static function imageUrl(string $imagename, ?string $component = null): moodle_url
+    public static function imageUrl(string $imagename, string $component): moodle_url
     {
         global $OUTPUT;
 
         try {
-            return $OUTPUT->image_url($imagename, $component ?? ComponentContext::name());
+            return $OUTPUT->image_url($imagename, $component);
         } catch (Exception $exception) {
             Debug::traceException($exception);
 

@@ -98,19 +98,14 @@ final class Moodle
         return new DbSupport();
     }
 
-    public static function diBridge(): DiBridgeSupport
-    {
-        return new DiBridgeSupport();
-    }
-
     public static function enrol(): EnrolSupport
     {
         return new EnrolSupport();
     }
 
-    public static function event(): EventSupport
+    public static function event(string $component): EventSupport
     {
-        return new EventSupport();
+        return new EventSupport($component);
     }
 
     public static function file(): FileSupport

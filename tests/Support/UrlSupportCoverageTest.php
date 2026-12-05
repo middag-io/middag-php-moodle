@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Support;
 
 use core\url as moodle_url;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Support\UrlSupport;
 use moodle_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -33,8 +32,6 @@ final class UrlSupportCoverageTest extends TestCase
 
     protected function setUp(): void
     {
-        ComponentContext::configure('local_example', 'local_example_autoload');
-
         $this->prevOutput = $GLOBALS['OUTPUT'] ?? null;
         $this->prevCfg = $GLOBALS['CFG'] ?? null;
 
@@ -49,8 +46,6 @@ final class UrlSupportCoverageTest extends TestCase
         $GLOBALS['CFG'] = $this->prevCfg;
 
         unset($GLOBALS['__middag_test_redirect']);
-
-        ComponentContext::configure('local_example', 'local_example_autoload');
     }
 
     #[Test]
@@ -167,7 +162,7 @@ final class UrlSupportCoverageTest extends TestCase
             }
         };
 
-        $url = UrlSupport::imageUrl('logo');
+        $url = UrlSupport::imageUrl('logo', 'local_example');
 
         self::assertSame('/theme/image/logo', $url->out());
     }

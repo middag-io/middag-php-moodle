@@ -34,7 +34,7 @@ final class MoodleTranslatorTest extends TestCase
     #[Test]
     public function implementsTheFrameworkTranslatorContract(): void
     {
-        self::assertInstanceOf(TranslatorInterface::class, new MoodleTranslator());
+        self::assertInstanceOf(TranslatorInterface::class, new MoodleTranslator('local_example'));
     }
 
     #[Test]
@@ -47,10 +47,10 @@ final class MoodleTranslatorTest extends TestCase
             return 'Hello';
         };
 
-        $result = (new MoodleTranslator())->get('greeting');
+        $result = (new MoodleTranslator('local_example'))->get('greeting');
 
         self::assertSame('Hello', $result);
-        // tests/bootstrap.php configures ComponentContext with 'local_example'.
+        // An empty component falls back to the product's own component.
         self::assertSame(['greeting', 'local_example', null], $seen);
     }
 
@@ -64,7 +64,7 @@ final class MoodleTranslatorTest extends TestCase
             return 'Oi';
         };
 
-        (new MoodleTranslator())->get('greeting', 'mod_unidade');
+        (new MoodleTranslator('local_example'))->get('greeting', 'mod_unidade');
 
         self::assertSame(['greeting', 'mod_unidade', null], $seen);
     }
@@ -79,7 +79,7 @@ final class MoodleTranslatorTest extends TestCase
             return 'ok';
         };
 
-        (new MoodleTranslator())->get('items', 'local_example', [
+        (new MoodleTranslator('local_example'))->get('items', 'local_example', [
             '%count%' => 3,
             'name' => 'Ana',
         ]);
@@ -99,7 +99,7 @@ final class MoodleTranslatorTest extends TestCase
             return $identifier === 'known';
         };
 
-        $translator = new MoodleTranslator();
+        $translator = new MoodleTranslator('local_example');
 
         self::assertTrue($translator->has('known'));
         self::assertFalse($translator->has('unknown', 'mod_unidade'));
@@ -116,7 +116,7 @@ final class MoodleTranslatorTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid get_string() identifier');
 
-        (new MoodleTranslator())->get('missing');
+        (new MoodleTranslator('local_example'))->get('missing');
     }
 
     #[Test]
@@ -128,6 +128,6 @@ final class MoodleTranslatorTest extends TestCase
 
         $this->expectException(RuntimeException::class);
 
-        (new MoodleTranslator())->has('anything');
+        (new MoodleTranslator('local_example'))->has('anything');
     }
 }

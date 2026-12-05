@@ -17,7 +17,6 @@ use core\context;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\contextlist;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Privacy\PrivacyProvider;
@@ -45,7 +44,7 @@ use Symfony\Component\DependencyInjection\TaggedContainerInterface;
 #[CoversClass(PrivacyProvider::class)]
 final class PrivacyProviderCoverageTest extends TestCase
 {
-    private const string TAG = ComponentContext::PRIVACY_PROVIDER_TAG;
+    private const string TAG = PrivacyProvider::PROVIDER_TAG;
 
     private ArrayObject $log;
 
@@ -60,8 +59,6 @@ final class PrivacyProviderCoverageTest extends TestCase
         Kernel::shutdown();
         (new ReflectionProperty(PrivacyProvider::class, 'dataTables'))->setValue(null, []);
     }
-
-    // --- get_metadata ---------------------------------------------------
 
     #[Test]
     public function getMetadataAddsRegisteredTablesToTheCollection(): void
@@ -83,8 +80,6 @@ final class PrivacyProviderCoverageTest extends TestCase
 
         $this->assertSame([], PrivacyProvider::get_metadata($collection)->tables);
     }
-
-    // --- get_contexts_for_userid ---------------------------------------
 
     #[Test]
     public function getContextsDelegatesToRepositoryAndTaggedProviders(): void
@@ -113,8 +108,6 @@ final class PrivacyProviderCoverageTest extends TestCase
         $this->assertArrayNotHasKey('repo.add', $this->log);
     }
 
-    // --- export_user_data ----------------------------------------------
-
     #[Test]
     public function exportDelegatesToRepositoryAndProviders(): void
     {
@@ -138,8 +131,6 @@ final class PrivacyProviderCoverageTest extends TestCase
 
         $this->assertArrayNotHasKey('repo.export', $this->log);
     }
-
-    // --- delete_data_for_all_users_in_context --------------------------
 
     #[Test]
     public function deleteForAllUsersDelegatesToRepositoryAndProviders(): void
@@ -165,8 +156,6 @@ final class PrivacyProviderCoverageTest extends TestCase
         $this->assertArrayNotHasKey('repo.delAll', $this->log);
     }
 
-    // --- delete_data_for_user ------------------------------------------
-
     #[Test]
     public function deleteForUserDelegatesToRepositoryAndProviders(): void
     {
@@ -190,8 +179,6 @@ final class PrivacyProviderCoverageTest extends TestCase
 
         $this->assertArrayNotHasKey('repo.delUser', $this->log);
     }
-
-    // --- getExtensionProviders branches --------------------------------
 
     #[Test]
     public function nonTaggedContainerYieldsNoExtensionProviders(): void
@@ -220,8 +207,6 @@ final class PrivacyProviderCoverageTest extends TestCase
         $this->assertSame(3, $this->log['repo.add']);
         $this->assertArrayNotHasKey('ext.add', $this->log);
     }
-
-    // --- helpers --------------------------------------------------------
 
     private function injectKernel(?ContainerInterface $container, array $runtime = []): void
     {

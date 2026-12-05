@@ -12,191 +12,90 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime\Loader;
 
-use FilesystemIterator;
+use LogicException;
+use Middag\Framework\Kernel\Contract\FacadeInterface;
 use Middag\Framework\Kernel\Contract\FacadeLoaderInterface;
-use Middag\Moodle\Config\ComponentContext;
-use Middag\Moodle\Runtime\Kernel;
-use Middag\Moodle\Shared\Util\Environment;
-use Middag\Moodle\Support\CacheSupport;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use ReflectionClass;
 
 /**
- * Facade Loader.
+ * Finds the product's facade classes in the directories it declares.
  *
- * Scans the `facade/` directories (Core and Extensions) to verify availability.
- * While Facades are static and autoloaded by Composer/Moodle, this loader can perform
- * warm-up tasks like checking if the service linked to the facade is active.
- *
- * WARM-UP ONLY: facades resolve at runtime via
- * autoload + the product container — nothing consumes the map returned by
- * {@see self::getDefinitions()} today; {@see self::load()} exists to warm the
- * discovery cache. Callers wanting the host plugin scanned must construct
- * with a null root (resolved through Kernel::hostDirectory()), not a vendor
- * package root.
- *
- * Public surface: the facade mechanism is OSS-generic and bootless by design
- * — a third-party plugin instantiates the loader itself, with a
- * null root, to scan its own `/facade` directory.
+ * Each directory is relative to the plugin directory and lives under
+ * `classes/`, so Moodle's autoloader maps it to the component's namespace
+ * (`classes/facade` → `{component}\facade`). The default is `classes/facade`.
+ * There is no fixed scan of other directories and no cache: the result goes
+ * into the compiled container, which is the cache.
  *
  * @api
- *
- * @see FacadeLoaderInterface
  */
 final readonly class FacadeLoader implements FacadeLoaderInterface
 {
-    private const string CACHE_AREA = 'loader';
-
-    private const string CACHE_KEY = 'facades';
+    public const string DEFAULT_DIRECTORY = 'classes/facade';
 
     /**
-     * Map of core subdirectories to scan.
-     *
-     * Matches the current consumer layout: `{root}/facade/*.php` resolving to
-     * `{component}\facade\{Basename}` (root = the plugin's `classes/` dir).
-     */
-    private const array CORE_PATHS = [
-        ['/facade', 'facade'],
-    ];
-
-    /**
-     * Constructor.
-     *
-     * @param null|string $projectRoot host plugin directory to scan; null
-     *                                 resolves it through {@see Kernel::hostDirectory()}
+     * @param string       $projectRoot the plugin directory
+     * @param string       $component   the plugin's component, the root of its namespace
+     * @param list<string> $directories directories under `classes/`, relative to the plugin directory
      */
     public function __construct(
-        private ?string $projectRoot = null
-    ) {}
+        private string $projectRoot,
+        private string $component,
+        private array $directories = [self::DEFAULT_DIRECTORY],
+    ) {
+        foreach ($directories as $directory) {
+            if ($directory !== 'classes' && !str_starts_with($directory, 'classes/')) {
+                throw new LogicException(sprintf('The facade directory "%s" of %s is not under classes/.', $directory, $component));
+            }
+        }
+    }
 
-    /**
-     * Load facades.
-     * Since Facades are static, "loading" here mostly means discovery/validation.
-     */
     public function load(): void
     {
-        // Discovery trigger
-        $this->discoverFacades();
+        $this->getDefinitions();
     }
 
     /**
-     * Discover facade classes.
-     *
-     * @return array<string, string> Map of ShortName => FQCN
+     * @return array<string, class-string<FacadeInterface>> short name to class
      */
     public function getDefinitions(): array
     {
-        return $this->discoverFacades();
-    }
-
-    /**
-     * Discover all facade classes in core and extensions.
-     *
-     * @return array|string[]
-     */
-    private function discoverFacades(): array
-    {
-        if (!Environment::isDevelopment()) {
-            $cached = CacheSupport::get(self::CACHE_KEY, self::CACHE_AREA);
-            if ($cached !== false && is_array($cached)) {
-                return $cached;
-            }
-        }
-
         $map = [];
 
-        // 1. Core Facades
-        foreach (self::CORE_PATHS as [$path, $ns_suffix]) {
-            $map += $this->scanDirectory(
-                $this->root() . $path,
-                ComponentContext::name() . '\\' . $ns_suffix
-            );
-        }
+        foreach ($this->directories as $directory) {
+            $path = rtrim($this->projectRoot, '/') . '/' . $directory;
+            $relative = trim(substr($directory, \strlen('classes')), '/');
+            $namespace = $this->component . ($relative === '' ? '' : '\\' . str_replace('/', '\\', $relative));
 
-        // 2. Extension Facades — suffix pattern (*_facade.php anywhere in extensions/)
-        $extensions_dir = $this->root() . '/extensions/';
-        if (is_dir($extensions_dir)) {
-            $map += $this->scanSuffixFacades($extensions_dir);
+            $map += $this->scan($path, $namespace);
         }
-
-        CacheSupport::set(self::CACHE_KEY, $map, self::CACHE_AREA);
 
         return $map;
     }
 
     /**
-     * The directory to scan: the injected root, or the host plugin directory
-     * resolved through Moodle's component registry.
+     * @return array<string, class-string<FacadeInterface>>
      */
-    private function root(): string
+    private function scan(string $path, string $namespace): array
     {
-        return $this->projectRoot ?? Kernel::hostDirectory();
-    }
-
-    /**
-     * Scan a given directory for concrete facade classes.
-     *
-     * @param string $path      absolute directory path
-     * @param string $namespace namespace prefix to prepend
-     *
-     * @return array<string, string>
-     */
-    private function scanDirectory(string $path, string $namespace): array
-    {
-        $map = [];
-
         if (!is_dir($path)) {
             return [];
         }
 
-        foreach (glob($path . '/*.php') as $file) {
-            $class_name = basename($file, '.php');
-            $fqcn = $namespace . '\\' . $class_name;
-
-            if (class_exists($fqcn)) {
-                $ref = new ReflectionClass($fqcn);
-                // Ensure it's not an abstract base class
-                if (!$ref->isAbstract()) {
-                    $map[$class_name] = $fqcn;
-                }
-            }
-        }
-
-        return $map;
-    }
-
-    /**
-     * Recursively discover *_facade.php files in extensions.
-     *
-     * @param string $extensions_dir absolute path to extensions/ directory
-     *
-     * @return array<string, string>
-     */
-    private function scanSuffixFacades(string $extensions_dir): array
-    {
         $map = [];
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($extensions_dir, FilesystemIterator::SKIP_DOTS),
-        );
 
-        foreach ($iterator as $file) {
-            if (!$file->isFile()) {
+        foreach (glob($path . '/*.php') ?: [] as $file) {
+            $short = basename($file, '.php');
+            $class = $namespace . '\\' . $short;
+
+            if (!class_exists($class) || !is_subclass_of($class, FacadeInterface::class)) {
                 continue;
             }
-            if (!str_ends_with($file->getFilename(), '_facade.php')) {
+
+            if ((new ReflectionClass($class))->isAbstract()) {
                 continue;
             }
-            $relative = str_replace($this->root() . '/', '', $file->getPathname());
-            $relative = preg_replace('/\.php$/', '', $relative);
-            $fqcn = ComponentContext::name() . '\\' . str_replace('/', '\\', $relative);
 
-            if (class_exists($fqcn)) {
-                $ref = new ReflectionClass($fqcn);
-                if (!$ref->isAbstract()) {
-                    $map[$ref->getShortName()] = $fqcn;
-                }
-            }
+            $map[$short] = $class;
         }
 
         return $map;

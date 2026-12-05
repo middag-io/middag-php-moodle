@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Message\NotificationDto;
 use Middag\Moodle\Support\NotificationSupport;
 use moodle_database;
@@ -32,8 +31,6 @@ final class NotificationSupportCoverageTest extends TestCase
     protected function setUp(): void
     {
         $this->prevDb = $GLOBALS['DB'] ?? null;
-
-        ComponentContext::configure('local_example', 'local_example_autoload');
 
         foreach ([
             '__middag_test_message_send_result',
@@ -172,7 +169,7 @@ final class NotificationSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_message_send_result'] = 202;
 
-        self::assertSame(202, NotificationSupport::sendSimple(10, 'Subject', '<p>Message</p>', 'https://moodle.test/x'));
+        self::assertSame(202, NotificationSupport::sendSimple('local_example', 10, 'Subject', '<p>Message</p>', 'https://moodle.test/x'));
     }
 
     #[Test]
@@ -180,7 +177,7 @@ final class NotificationSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_message_send_result'] = 202;
 
-        NotificationSupport::sendSimple(10, 'Subject', '<p>Message</p>');
+        NotificationSupport::sendSimple('local_example', 10, 'Subject', '<p>Message</p>');
 
         self::assertSame('system_notification', $GLOBALS['__middag_test_sent_message']->name);
     }
@@ -193,7 +190,7 @@ final class NotificationSupportCoverageTest extends TestCase
         // provider its product actually registers in db/messages.php.
         $GLOBALS['__middag_test_message_send_result'] = 202;
 
-        NotificationSupportWithCustomMessageName::sendSimple(10, 'Subject', '<p>Message</p>');
+        NotificationSupportWithCustomMessageName::sendSimple('local_example', 10, 'Subject', '<p>Message</p>');
 
         self::assertSame('custom_provider', $GLOBALS['__middag_test_sent_message']->name);
     }
