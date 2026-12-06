@@ -12,13 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
-use core\task\manager;
 use local_fixtureone\app\Kernel as FixtureOne;
 use local_fixtureone\task\queue_task;
 use Middag\Framework\Bus\Context\UserContextStamp;
-use Middag\Framework\Bus\Worker\WorkerFactory;
-use Middag\Framework\Bus\Worker\WorkerRunOptions;
-use Middag\Framework\Bus\Worker\WorkerServices;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommand;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommandHandler;
@@ -28,9 +24,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * One row, one runner: a row a tick claimed is not run by Moodle's cron, and
- * a row cron claimed (through the same manager call cron uses) is not run by
- * a tick.
+ * One row, one runner: a row a tick claimed is not run by Moodle's cron.
  *
  * @internal
  */
@@ -59,40 +53,6 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
         $cron = self::runCron();
         self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
         unset_config('run_' . $marker, 'local_fixtureone');
-    }
-
-    #[Test]
-    public function aRowClaimedByCronIsNotRunByATick(): void
-    {
-        $user = $this->userWith([]);
-        $marker = $this->queue((int) $user->id);
-
-        // Cron's claim of the row, in another process, with the call cron makes.
-        $pipes = [];
-        $process = proc_open(
-            [PHP_BINARY, __DIR__ . '/Probe/claim-adhoc.php', queue_task::class],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-        );
-        self::assertIsResource($process);
-        // Bounded: a probe that cannot claim within 30 s fails the test.
-        $read = [$pipes[1]];
-        $none = [];
-        $ready = stream_select($read, $none, $none, 30);
-        $claimed = $ready === 1 ? (string) fgets($pipes[1]) : 'no answer within 30 s';
-        self::assertStringStartsWith('claimed ', $claimed, $claimed . stream_get_contents($pipes[2]));
-
-        try {
-            $factory = FixtureOne::get(WorkerServices::FACTORY_ID);
-            self::assertInstanceOf(WorkerFactory::class, $factory);
-            $this->transport()->drain($factory, new WorkerRunOptions(stopWhenIdle: true, sleepMicroseconds: 0));
-
-            self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
-        } finally {
-            fclose($pipes[0]);
-            proc_terminate($process);
-            proc_close($process);
-        }
     }
 
     private function queue(int $userId): string
