@@ -24,6 +24,8 @@ use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\AccessGate;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Framework\Http\Security\AccessRequirementReader;
+use Middag\Framework\Http\Security\AccessRequirements;
+use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Session\SessionCacheControlListener;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
@@ -39,6 +41,7 @@ use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Http\Security\SesskeyDeclarationReader;
@@ -189,6 +192,12 @@ abstract class Kernel implements HostKernelInterface
             throw new LogicException(sprintf('The "%s" service of %s is not a request stack.', HttpKernelFactory::REQUEST_STACK_ID, static::class));
         }
 
+        $loginPolicy = static::get(HostLoginPolicyInterface::class);
+
+        if (!$loginPolicy instanceof HostLoginPolicyInterface) {
+            throw new LogicException(sprintf('The "%s" service of %s is not a login policy.', HostLoginPolicyInterface::class, static::class));
+        }
+
         $requirements = $reader->forAction($class, $method);
 
         // The sesskey opt-out of the decided action, never of the request's route.
@@ -196,17 +205,18 @@ abstract class Kernel implements HostKernelInterface
             $requirements = $requirements->withCsrf(true, $requirements->csrfTokenId);
         }
 
+        $page = !is_subclass_of($class, AbstractApiController::class);
         $main = $stack->getMainRequest();
 
         if ($main instanceof Request) {
-            return $gate->decide($requirements, $main);
+            return self::decide($gate, $loginPolicy, $requirements, $main, $page);
         }
 
         $request = $instance->callbackRequest();
         $stack->push($request);
 
         try {
-            return $gate->decide($requirements, $request);
+            return self::decide($gate, $loginPolicy, $requirements, $request, $page);
         } finally {
             $stack->pop();
         }
@@ -466,6 +476,22 @@ abstract class Kernel implements HostKernelInterface
     protected static function modules(ContainerInterface $container): array
     {
         return [];
+    }
+
+    /**
+     * The gate's decision, then for a page the host's login policy, as the
+     * framework's route access listener applies it: `forcelogin` refuses a
+     * granted page to a visitor.
+     */
+    private static function decide(AccessGate $gate, HostLoginPolicyInterface $loginPolicy, AccessRequirements $requirements, Request $request, bool $page): AccessOutcome
+    {
+        $outcome = $gate->decide($requirements, $request);
+
+        if ($outcome === AccessOutcome::Granted && $page && $loginPolicy->loginRequired($request)) {
+            return AccessOutcome::LoginRequired;
+        }
+
+        return $outcome;
     }
 
     /**

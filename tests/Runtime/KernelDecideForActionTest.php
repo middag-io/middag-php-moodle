@@ -16,6 +16,7 @@ use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Security\MoodleCapabilityMap;
+use Middag\Moodle\Tests\Http\Security\Fixture\AccessApiController;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessPageController;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
@@ -115,6 +116,25 @@ final class KernelDecideForActionTest extends AccessTestCase
         // A POST without a sesskey: refused unless the action itself opted out.
         self::assertSame(AccessOutcome::CsrfRejected, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
         self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'openOptOut'));
+    }
+
+    #[Test]
+    public function forceloginRefusesAGrantedPageToAVisitor(): void
+    {
+        $GLOBALS['CFG']->forcelogin = 1;
+        $GLOBALS['__middag_test_require_login_refuses'] = true;
+
+        self::assertSame(AccessOutcome::LoginRequired, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
+        // An API stays open, as on its route.
+        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessApiController::class, 'hook'));
+    }
+
+    #[Test]
+    public function withoutForceloginAPublicPageIsGrantedToAVisitor(): void
+    {
+        $GLOBALS['__middag_test_require_login_refuses'] = true;
+
+        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
     }
 
     private function stack(): RequestStack
