@@ -370,9 +370,25 @@ the `shared-props.json` schema published by `middag-io/ui`
 value beyond that shape. `csrfToken` is the Moodle sesskey, to send back as
 `X-CSRF-Token`. `navigation` comes from the `NavigationRegistryInterface`
 (`middag-io/ui`) the consumer binds in its container; no library ships one, and
-without it the prop is an empty tree. This release does not deliver these props
-yet: they reach the pages through the shared-prop provider services of the
-framework rc.11.
+without it the prop is an empty tree. `auth` carries the Moodle user and the
+capabilities of the product's map the user holds; Moodle's notification queue is
+merged into `flash`. The host props come from one private provider service per
+product (`InertiaSharedProps`, a `SharedPropsProviderInterface` tagged
+`middag.inertia.shared_props`), which the framework's `InertiaRequestListener`
+calls on the main request; it never returns the framework's reserved keys
+`flash`, `errors` and `csrfToken`, and its costly values (`auth`, `navigation`)
+are closures resolved after the gate.
+
+**Validation keys.** The framework's `ViolationKeyMap` is a private service under
+its class id in every product container; a product swaps it by redefining that
+id in its composition root. The adapter keeps the framework's default table.
+
+**Facade slot.** A product's facade base must declare its own slot:
+`AbstractFacade::slotOf()` of the base answers the base itself, never the
+default slot, or the first boot fails with a `LogicException` before anything is
+built or bound. The product's composition calls
+`FrameworkDefaults::register($builder, $facades, false)`, so the framework hands
+it no `HookFacade` on the default slot.
 
 **API envelope.** `AbstractApiController` answers JSON only. A success carries
 `success: true` and the payload (a non-array value is wrapped as `data`), unless

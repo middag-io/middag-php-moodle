@@ -168,7 +168,8 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 9: destination guard conformance, `proxyActive` on | tests/Conformance/MoodleHttpClientDecoratorTest (extends `HttpClientDecoratorConformanceTestCase`) | planned |
 | Items 10 and 11: the adapter is an `AbstractAdapter`, takes component and area, throws without them and for a missing area, and never falls back to memory | tests/Cache/MoodleMucAdapterConstructionTest | coded |
 | Item 10: `configure()` binds no cache adapter and the consumer root defines `cache.app` with component and area | tests/Runtime/CacheAreaBindingTest (MDL-026) | coded |
-| Items 2, 16, 22 and 28: `configure()` binds the destination guard, the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | planned |
+| Items 16, 22 and 28: `configure()` binds the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | coded |
+| Item 2: `configure()` binds the destination guard | tests/Runtime/MoodleBootstrapRegisterTest (lot MDL-HTTP) | planned |
 | Item 12: per-item TTL, an expired entry is gone from `doFetch` and `doHave` | tests/Cache/MoodleMucAdapterTtlTest | coded |
 | Item 13: ids with any character map to valid MUC keys on a `simpleKeys` area | tests/Cache/MoodleMucAdapterKeysTest | coded |
 | Item 14: an empty namespace purges the area, a namespace uses versioning and leaves another namespace intact | tests/Cache/MoodleMucAdapterClearTest | coded |

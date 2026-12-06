@@ -282,7 +282,7 @@ All tests are under `tests/` of middag-io/moodle.
 | 26a A callback of the second product decides on its own gate inside the first product's request | tests/Http/HostCallbackGateTest (aCallbackOfTheSecondProductDecidesOnItsOwnGate) | coded |
 | 26a A boot failure inside a `lib.php` callback is logged at `critical` and the callback returns its neutral value; the first product's page is unaffected | tests/Integration/TwoProductsOneProcessTest (aBrokenProductDoesNotBreakAnotherProductsPage) | planned |
 | 26 Entry points call only static methods of the product's `Kernel`, read ids tagged `middag.host_entry` through its `get()`, and `db/*.php` boots nothing | tests/Runtime/HostEntryAccessTest (entryPointsHoldNoAccessCode, entryPointsCallOnlyTheProductKernel) | coded |
-| 27 The framework kit passes on the Moodle ports | tests/Conformance/MoodleAccessConformanceTest | planned |
+| 27 The framework kit passes on the Moodle ports, through `createKernel()` with the Moodle login policy on the route listener; the UUID case does not apply (a Moodle user id is an integer) | tests/Conformance/MoodleAccessConformanceTest | coded |
 | 27 Order and status codes hold through the kernel's `handleRequest()` | tests/Http/Security/AccessThroughKernelTest (loginThenCapabilityThenCsrfThroughTheKernel) | coded |
 | 4a With `forcelogin` on, a public page asks for the login with the refusal of rule 8 and `wantsurl` on the `wwwroot` origin | tests/Http/Security/PublicRouteForceloginTest (aPublicPageAsksForLoginWhenForceloginIsOn) | coded |
 | 4a With `forcelogin` on, the guest is refused on a public page | tests/Http/Security/PublicRouteForceloginTest (theGuestIsRefusedOnAPublicPageWhenForceloginIsOn) | coded |
