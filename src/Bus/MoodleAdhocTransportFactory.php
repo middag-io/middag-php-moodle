@@ -26,18 +26,24 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  * The option `task` names the {@see AbstractMessengerAdhocTask} subclass that
  * runs one envelope; the Symfony option `transport_name` is the name the
  * transport is registered under, and the host part of the DSN must equal it.
+ * Each transport needs its own task class: the factory refuses a task class
+ * that another transport already uses, so two transports never claim each
+ * other's rows.
  *
  * @implements TransportFactoryInterface<MoodleAdhocTransport>
  *
  * @internal registered by MoodleBootstrap::configure()
  */
-final readonly class MoodleAdhocTransportFactory implements TransportFactoryInterface
+final class MoodleAdhocTransportFactory implements TransportFactoryInterface
 {
     public const string SCHEME = 'moodle-adhoc://';
 
+    /** @var array<class-string<AbstractMessengerAdhocTask>, string> the transport name that owns each task class */
+    private array $owners = [];
+
     public function __construct(
-        private AdhocServiceInterface $adhocService,
-        private ?LoggerInterface $logger = null,
+        private readonly AdhocServiceInterface $adhocService,
+        private readonly ?LoggerInterface $logger = null,
     ) {}
 
     public function createTransport(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options, SerializerInterface $serializer): TransportInterface
@@ -61,6 +67,19 @@ final readonly class MoodleAdhocTransportFactory implements TransportFactoryInte
                 AbstractMessengerAdhocTask::class,
             ));
         }
+
+        $owner = $this->owners[$task] ?? $name;
+
+        if ($owner !== $name) {
+            throw new InvalidArgumentException(sprintf(
+                'The transports "%s" and "%s" share the task %s; each transport needs its own task class.',
+                $owner,
+                $name,
+                $task,
+            ));
+        }
+
+        $this->owners[$task] = $name;
 
         return new MoodleAdhocTransport($this->adhocService, $task, $name, $serializer, $this->logger);
     }

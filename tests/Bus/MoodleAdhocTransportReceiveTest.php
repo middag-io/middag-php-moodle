@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
@@ -101,6 +102,19 @@ final class MoodleAdhocTransportReceiveTest extends TransportTestCase
         self::assertStringContainsString('"async"', $this->log[0]['message']);
         self::assertStringContainsString((string) $id, $this->log[0]['message']);
         self::assertStringNotContainsString('SECRET-PAYLOAD', $this->log[0]['message']);
+    }
+
+    #[Test]
+    public function aRowOfAnotherTransportIsRefused(): void
+    {
+        $task = new QueueTask();
+        $task->set_custom_data_as_string((string) json_encode((new CommandSerializer())->encode(new Envelope(new QueuedCommand('x'))) + [MoodleAdhocTransport::TRANSPORT_KEY => 'slow']));
+        LiveAdhocQueue::queue($task);
+
+        self::assertSame([], iterator_to_array($this->transport()->get(), false));
+        self::assertSame([], LiveAdhocQueue::ids(), 'the refused row is completed, not yielded');
+        self::assertCount(1, $this->log);
+        self::assertStringContainsString('another transport', $this->log[0]['message']);
     }
 
     #[Test]

@@ -107,8 +107,8 @@ final class MoodleAdhocTransport implements TransportInterface
     /**
      * Claim the next due row of the task class and yield its envelope.
      *
-     * A row the transport refuses (it cannot be decoded, or its user stamp
-     * differs from the task's user) is logged and completed, and the next due
+     * A row the transport refuses (it cannot be decoded, its `transport` key
+     * names another transport, or its user stamp differs from the task's user) is logged and completed, and the next due
      * row is claimed in its place: a poison row never ends a tick.
      *
      * @return iterable<Envelope>
@@ -216,6 +216,16 @@ final class MoodleAdhocTransport implements TransportInterface
                 $this->name,
                 $id,
                 $throwable::class,
+            ));
+
+            return null;
+        }
+
+        if (($data[self::TRANSPORT_KEY] ?? null) !== $this->name) {
+            $this->logger()->error(sprintf(
+                'The transport "%s" rejected the adhoc row %d: the row belongs to another transport.',
+                $this->name,
+                $id,
             ));
 
             return null;

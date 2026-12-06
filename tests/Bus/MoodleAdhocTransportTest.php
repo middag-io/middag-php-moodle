@@ -127,4 +127,17 @@ final class MoodleAdhocTransportTest extends TransportTestCase
 
         $factory->createTransport('moodle-adhoc://async', ['task' => stdClass::class, 'transport_name' => 'async'], new Serializer());
     }
+
+    #[Test]
+    public function twoTransportsCannotShareATaskClass(): void
+    {
+        $factory = new MoodleAdhocTransportFactory($this->adhoc);
+        $factory->createTransport('moodle-adhoc://async', ['task' => QueueTask::class, 'transport_name' => 'async'], new Serializer());
+        $factory->createTransport('moodle-adhoc://async', ['task' => QueueTask::class, 'transport_name' => 'async'], new Serializer());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('share the task');
+
+        $factory->createTransport('moodle-adhoc://slow', ['task' => QueueTask::class, 'transport_name' => 'slow'], new Serializer());
+    }
 }
