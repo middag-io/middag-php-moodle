@@ -18,6 +18,7 @@ use Middag\Framework\Http\Session\FlashShareListener;
 use Middag\Framework\Http\Session\HostSessionStorage;
 use Middag\Ui\Shared\ValueObject\FlashMessages;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Flash\AutoExpireFlashBag;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBagInterface;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -29,12 +30,14 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
  *
  * The framework's {@see FlashShareListener} (`kernel.request`, 120) shares the
  * `flash` prop from the `FlashBag`, and reads the bag to do so. This listener
- * runs after it, at {@see self::PRIORITY}: it puts those messages back in the
- * bag and shares the `flash` prop as a closure. Both queues are read and
- * cleared only when the prop is resolved, so a response that does not resolve
- * it (a redirect, a JSON error, a partial reload that excludes `flash`)
- * leaves them for the next page. Nothing runs when the host session is not
- * open.
+ * runs after it, at {@see self::PRIORITY}, and shares the `flash` prop as a
+ * closure. With a `FlashBag` it puts the messages read back in the bag, so
+ * both queues are read and cleared only when the prop is resolved, and a
+ * response that does not resolve it (a redirect, a JSON error, a partial
+ * reload that excludes `flash`) leaves them for the next page. An
+ * `AutoExpireFlashBag` gives its messages to this request alone: putting them
+ * back would queue them for the next request, so the closure carries the
+ * messages read instead. Nothing runs when the host session is not open.
  *
  * Moodle's notification types map to the four levels (`success`, `error`,
  * `info`, `warning`); any other type is `info`. The message text is passed
@@ -61,28 +64,42 @@ final readonly class MoodleFlashShareListener
         $bag = $this->flashBag($event->getRequest());
         $shared = InertiaManager::getShared()['flash'] ?? null;
 
+        $read = [];
+
         if ($bag instanceof FlashBagInterface && $shared instanceof FlashMessages) {
             foreach (self::LEVELS as $level) {
                 foreach ($shared->{$level} as $message) {
-                    $bag->add($level, $message);
+                    if ($bag instanceof AutoExpireFlashBag) {
+                        $read[$level][] = $message;
+                    } else {
+                        $bag->add($level, $message);
+                    }
                 }
             }
         }
 
-        InertiaManager::share('flash', fn (): FlashMessages => $this->resolve($bag));
+        InertiaManager::share('flash', fn (): FlashMessages => $this->resolve($bag, $read));
     }
 
     /**
-     * The `flash` prop: the `FlashBag` first, then Moodle's queue, each in
+     * The `flash` prop: the bag's messages first, then Moodle's queue, each in
      * queue order. Both are cleared here, and only here.
+     *
+     * @param array<string, list<string>> $read the messages of an `AutoExpireFlashBag` already read this request
      */
-    private function resolve(?FlashBagInterface $bag): FlashMessages
+    private function resolve(?FlashBagInterface $bag, array $read): FlashMessages
     {
         if (!$this->host->hostSessionActive()) {
             return FlashMessages::fromArray([]);
         }
 
-        $levels = $bag instanceof FlashBagInterface ? $bag->all() : [];
+        $levels = $read;
+
+        foreach ($bag instanceof FlashBagInterface ? $bag->all() : [] as $level => $messages) {
+            foreach ($messages as $message) {
+                $levels[$level][] = $message;
+            }
+        }
 
         foreach (notification::fetch() as $message) {
             $levels[$this->level((string) $message->get_message_type())][] = $message->get_message();

@@ -16,16 +16,20 @@ use Closure;
 use core\notification;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaManager;
+use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionEntryTestCase;
+use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use Middag\Ui\Shared\ValueObject\FlashMessages;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use stdClass;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Flash\AutoExpireFlashBag;
 
 /**
  * Moodle's `\core\notification` queue joins the `flash` prop: each message
@@ -80,6 +84,21 @@ final class MoodleNotificationMergeTest extends SessionEntryTestCase
         }
 
         self::assertSame(['success' => ['bag-saved', 'moodle-saved']], $this->page());
+    }
+
+    #[Test]
+    public function anAutoExpireFlashBagShowsItsMessagesOnTheNextPageOnce(): void
+    {
+        self::installSessionProduct(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+            $builder->getDefinition(HttpKernelFactory::SESSION_FLASH_BAG_ID)->setClass(AutoExpireFlashBag::class);
+        });
+        notification::add('moodle-saved', notification::SUCCESS);
+
+        $this->serveMain('/flash');
+
+        self::assertSame(['success' => ['one', 'two', 'moodle-saved']], $this->page());
+        self::assertSame([], $this->page());
+        self::assertSame(['display' => [], 'new' => []], $_SESSION[self::FLASHES]);
     }
 
     #[Test]
