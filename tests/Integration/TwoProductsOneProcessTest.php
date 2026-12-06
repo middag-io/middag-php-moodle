@@ -237,6 +237,11 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
             set_config('version', (string) ((int) $versions[$component] - 1), $component);
         }
 
+        // Moodle skips the per-plugin check while the hash of every
+        // version.php matches the one it stored.
+        $hash = (string) get_config('core', 'allversionshash');
+        set_config('allversionshash', '');
+
         $script = $CFG->dirroot . '/admin/cli/upgrade.php';
 
         if (!is_file($script)) {
@@ -260,6 +265,10 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
                 if ($this->versionOnTheSite($component) !== $version) {
                     set_config('version', $version, $component);
                 }
+            }
+
+            if ((string) get_config('core', 'allversionshash') === '') {
+                set_config('allversionshash', $hash);
             }
         }
     }
