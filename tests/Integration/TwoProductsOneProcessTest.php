@@ -21,7 +21,9 @@ use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Shared\Util\Environment;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
@@ -191,5 +193,81 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         self::assertFileExists($log);
         $written = (string) file_get_contents($log, false, null, $logSize);
         self::assertMatchesRegularExpression('/critical.*local_fixturetwo|local_fixturetwo.*critical/i', $written);
+    }
+
+    #[Test]
+    public function twoComponentsLoadTwoDumpedClasses(): void
+    {
+        // Both products booted once, so both dumps are on disk.
+        FixtureOne::container();
+        FixtureTwo::container();
+
+        $one = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());
+        $two = new MoodleContainerCache('local_fixturetwo', Environment::getEnvironment(), MoodleContainerCache::debug());
+        self::assertNotSame($one->className(), $two->className());
+        self::assertNotSame($one->path(), $two->path());
+
+        $first = $one->load();
+        $second = $two->load();
+        self::assertInstanceOf($one->className(), $first);
+        self::assertInstanceOf($two->className(), $second);
+    }
+
+    #[Test]
+    public function theScheduledTaskPageListsBothProducts(): void
+    {
+        $page = $this->browserAs(['moodle/site:config'])->get('/admin/tool/task/scheduledtasks.php');
+
+        self::assertSame(200, $page->status, substr($page->body, 0, 400));
+        self::assertStringContainsString('local_fixtureone\task\recurring_task', $page->body);
+        self::assertStringContainsString('local_fixturetwo\task\recurring_task', $page->body);
+    }
+
+    #[Test]
+    public function anUpgradeOfBothProductsCompletes(): void
+    {
+        global $CFG;
+
+        $versions = [];
+
+        // Both plugins one step behind their version.php: Moodle's upgrade
+        // runs both, and reloads their db files, in one process.
+        foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
+            $versions[$component] = (string) get_config($component, 'version');
+            set_config('version', (string) ((int) $versions[$component] - 1), $component);
+        }
+
+        $script = $CFG->dirroot . '/admin/cli/upgrade.php';
+
+        if (!is_file($script)) {
+            $script = dirname($CFG->dirroot) . '/admin/cli/upgrade.php';
+        }
+
+        try {
+            $pipes = [];
+            $process = proc_open(['timeout', '300', PHP_BINARY, $script, '--non-interactive'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            self::assertIsResource($process);
+            $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+            $status = proc_close($process);
+
+            self::assertSame(0, $status, (string) $output);
+
+            foreach ($versions as $component => $version) {
+                self::assertSame($version, (string) $this->versionOnTheSite($component), $component . ': ' . $output);
+            }
+        } finally {
+            foreach ($versions as $component => $version) {
+                if ($this->versionOnTheSite($component) !== $version) {
+                    set_config('version', $version, $component);
+                }
+            }
+        }
+    }
+
+    private function versionOnTheSite(string $component): false|string
+    {
+        global $DB;
+
+        return $DB->get_field('config_plugins', 'value', ['plugin' => $component, 'name' => 'version']);
     }
 }
