@@ -118,7 +118,7 @@ final class TransactionManagerCoverageTest extends TestCase
         } catch (Error $caught) {
             $this->assertSame($error, $caught);
             $this->assertInstanceOf(moodle_exception::class, $txn->rolledback);
-            $this->assertSame('transactionerror', $txn->rolledback->getMessage());
+            $this->assertSame('dmltransactionexception', $txn->rolledback->getMessage());
         }
     }
 

@@ -168,7 +168,7 @@ public function execute(): void {
 }
 ```
 
-`Middag\Moodle\Runtime\Kernel` is `@experimental` and `abstract`: it implements the framework's `HostKernelInterface` (FW-024), which the framework marks `@experimental`. Its public methods are static, read the instance of `static::class` through `static::`, never `self::`, and are the whole host API:
+`Middag\Moodle\Runtime\Kernel` is `@api` and `abstract`: it implements the framework's `HostKernelInterface` (FW-024), which the framework marks `@api`. Its public methods are static, read the instance of `static::class` through `static::`, never `self::`, and are the whole host API:
 
 ```php
 public static function init(): void;                     // boots this product's kernel; nothing once it is booted
@@ -517,7 +517,7 @@ Versions: 7.4 is `symfony/dependency-injection`, `symfony/http-kernel` and `symf
 | No definition argument holds a `$CFG` value; `kernel.debug` is the one build-time read and it comes from `MoodleContainerCache::debug()` | `Runtime/ContainerDumpHoldsNoConfigTest` (`noDefinitionArgumentHoldsAConfigValue`, `kernelDebugComesFromTheCache`) | coded |
 | `KernelPasses::register()` reaches the event registrar; `Kernel::dispatch()` without `event_dispatcher` throws `LogicException` naming the registrar and the exception is not wrapped | `Runtime/KernelDispatchTest` (`aMissingDispatcherNamesTheRegistrar`, `theLogicExceptionIsNotWrapped`), `Runtime/EventRegistrarWiringTest` | coded |
 | Kernel creation binds the facade slot and then runs each module's `register()` and `boot()` | `Runtime/KernelInitOrderTest` | coded |
-| `FacadeLoader` reads the declared directories, defaults to `classes/facade` and has no fixed `extensions/` scan or cache | `Runtime/Loader/FacadeLoaderDirectoriesTest` (`readsOnlyTheDeclaredDirectories`, `defaultsToClassesFacade`, `thereIsNoFixedExtensionsScan`) | coded |
+| `FacadeLoader` reads the declared directories, defaults to `classes/facade` and has no fixed `extensions/` scan or cache; it keys by the declared short name, counts the same class once and refuses two classes with one short name | `Runtime/Loader/FacadeLoaderDirectoriesTest` (`readsOnlyTheDeclaredDirectories`, `defaultsToClassesFacade`, `thereIsNoFixedExtensionsScan`, `refusesTwoClassesWithTheSameShortName`, `theSameClassFoundTwiceCountsOnce`, `keysByTheDeclaredShortNameNotTheFileName`) | coded |
 | The library ships no concrete facade and no facade base | `Architecture/NoConcreteFacadeTest`, `Architecture/NoFacadeBaseInTheLibraryTest` | coded |
 | Each product's facade base has its own slot, bound after the compile; no code reads or writes `HostContext` | `Runtime/Facade/MoodleFacadeSlotTest`, `Architecture/NoHostContextAccessTest` | coded |
 | `swap()` and `Kernel::swap()` rebind the facade root, `get()` and an action argument; they refuse a non-accessor and a wrong type; an object built before the swap keeps the original | `Runtime/Facade/MoodleFacadeSwapTest` (`aSwapReachesTheFacadeAndKernelGet`, `aSwapReachesAnActionArgument`, `aNonAccessorIsRefused`, `aWrongTypeIsRefused`, `aServiceBuiltBeforeKeepsTheOriginal`), `Runtime/KernelSwapTest` | coded |
@@ -553,3 +553,9 @@ Versions: 7.4 is `symfony/dependency-injection`, `symfony/http-kernel` and `symf
 - **The demo's Moodle shell:**
   - shows the composition root, the build order, the cache area binding and the entry lines of this record in one page, and the closed table of callbacks with one gated user callback and one system task;
   - shows `get()` of a private id failing with the tag in the message, a facade swap in a test and a two-products-in-one-process test.
+
+## Amendments
+
+- **2026-12-06.** `Runtime\Kernel`, `Runtime\Loader\FacadeLoader` and `Runtime\MoodleComponentNameResolver` are `@api`, no longer `@experimental`: middag-io/framework 2.0.0-rc.14 promotes their ports to `@api` and retires the experimental tier (MDL-002).
+- **2026-12-06.** `FacadeLoader::getDefinitions()` keys each facade by the short name its class declares (`ReflectionClass::getShortName()`), not by the file name. The same class found twice counts once; two different facade classes with the same short name, across the declared directories, throw `LogicException` naming both, as the framework's `FacadeLoaderInterface` requires since 2.0.0-rc.14. Before, the first class found was kept in silence.
+- **2026-12-06.** For the lifecycle points `HostKernelInterface` leaves host-defined in framework 2.0.0-rc.14, Moodle's choice is: `init()` throws `KernelBootException` on a boot failure and keeps it for the process, so a later call of that product rethrows the same exception (`isRepeat()` true); `container()` before `init()` boots the kernel lazily; `handle()` runs only from the serving product's host entry, once, and throws `LogicException` anywhere else. The `Runtime\Kernel` docblock states the same.

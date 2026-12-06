@@ -72,7 +72,23 @@ use Throwable;
  * framework's {@see HostVisibilityPass} made public: facade accessors and the
  * ids tagged `middag.host_entry`.
  *
- * @experimental
+ * Moodle's choice for each lifecycle point {@see HostKernelInterface} leaves
+ * host-defined:
+ *
+ * - a boot failure: {@see init()} throws {@see KernelBootException}, which
+ *   wraps the cause, and the kernel keeps it for the process, so every later
+ *   call of the same product ({@see init()}, {@see container()}, {@see get()},
+ *   an entry) rethrows the same exception without building again, with
+ *   {@see KernelBootException::isRepeat()} true. A call that reaches the
+ *   product's kernel from inside its own boot throws `LogicException`;
+ * - {@see container()} before {@see init()} boots the kernel lazily, so a
+ *   consumer need not call {@see init()} first;
+ * - {@see handle()} runs only from the serving product's host entry, once per
+ *   request, and throws `LogicException` anywhere else. It boots the kernel
+ *   before it checks the entry. {@see handleReturning()} and
+ *   {@see handleRequest()} are the calls for any other place.
+ *
+ * @api
  */
 abstract class Kernel implements HostKernelInterface
 {
@@ -110,12 +126,20 @@ abstract class Kernel implements HostKernelInterface
 
     /**
      * Boot this product's kernel. Nothing happens once it is booted.
+     *
+     * @throws KernelBootException when the boot failed, now or earlier in the process
      */
     public static function init(): void
     {
         self::instance();
     }
 
+    /**
+     * The product's container. The first call boots the kernel when
+     * {@see init()} did not.
+     *
+     * @throws KernelBootException when the boot failed, now or earlier in the process
+     */
     public static function container(): ContainerInterface
     {
         $instance = self::instance();

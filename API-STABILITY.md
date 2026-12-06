@@ -22,12 +22,17 @@ Every type carries a class-level annotation that states its stability:
 |---|---|
 | `@api` | **Public, supported surface.** Consumer plugins may call, instantiate, type-hint and catch these, implement an `@api` interface, and extend the named extension points. Changes follow [Versioning](#versioning); [Extending](#extending) says what each use is promised. |
 | `@internal` | **Implementation detail.** May change or be removed in any release, including patches. Do not depend on these from outside the package. |
-| `@experimental` | **Public and documented, without the full promise.** A type that implements a framework port the framework marks `@experimental` is `@experimental` here too. Consumers use it; its shape may change in a MINOR release, never in a PATCH, as the port's may. It is not covered by [Deprecation](#deprecation), and the parameter names of its methods are not part of the contract. The types are a closed list: [Experimental types](#experimental-types). |
 
 A type with no annotation is `@internal`. Every type in `src/` carries exactly
-one of the three tags: `tests/Tooling/ApiStabilityTagTest.php` fails on a type
-with none or with two, and on an `@experimental` type that the closed list does
-not name, or a listed type that is not `@experimental`.
+one of the two tags: `tests/Tooling/ApiStabilityTagTest.php` fails on a type
+with none or with both.
+
+There is no `@experimental` tier. Framework 2.0.0-rc.14 promoted every port to
+`@api` and retired its own experimental tier, so the four types that implemented
+an experimental port (`Runtime\Kernel`, `Runtime\Loader\FacadeLoader`,
+`Runtime\MoodleComponentNameResolver` and `Database\TransactionManager`) are
+`@api` with the full promise. `tests/Architecture/NoExperimentalTagTest.php`
+fails on an `@experimental` tag anywhere in `src/`.
 
 The public surface is the set of `@api`-annotated types: the adapter's
 consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
@@ -82,8 +87,7 @@ proves the rule: nothing binds `ConditionCompilerInterface` on Moodle, so a
 container autowires the concrete off the type-hint itself.) The base
 `Runtime\Kernel`, `Runtime\Loader\FacadeLoader`,
 `Runtime\MoodleComponentNameResolver` and `Database\TransactionManager` are
-named at boot too, and are `@experimental`
-([Experimental types](#experimental-types)).
+named at boot too, and are `@api`.
 
 Registering this package's `src/` by scanning the directory is not supported:
 register by name the services you use. Classes such as
@@ -102,26 +106,6 @@ route proxy classes call it to forward Moodle's native router requests to the
 kernel. Static `db/*.php` generation belongs to internal development tooling;
 it is not runtime API of this adapter.
 
-## Experimental types
-
-The `@experimental` types are a closed list: the types of this adapter that
-implement a framework port the framework marks `@experimental`. Each is public
-and documented, and each may change in an incompatible way in a MINOR release,
-never in a PATCH.
-
-- `Middag\Moodle\Database\TransactionManager`: `TransactionManagerInterface`, a host port with one implementation.
-- `Middag\Moodle\Runtime\Kernel`: `HostKernelInterface`, asymmetric between hosts.
-- `Middag\Moodle\Runtime\Loader\FacadeLoader`: `FacadeLoaderInterface`, a host port with one implementation.
-- `Middag\Moodle\Runtime\MoodleComponentNameResolver`: `ComponentNameResolverInterface`, a host port with one implementation.
-
-A product names these types to boot: its `final class Kernel` extends
-`Runtime\Kernel`, and its composition root registers the other three. That use
-is supported; what may change in a MINOR is the shape, and the CHANGELOG of that
-release says what changed and what a consumer does. A type leaves the list, to
-`@api`, in the MINOR in which the framework promotes its port. Entering or
-leaving the list is announced in the CHANGELOG. `tests/Tooling/ApiStabilityTagTest.php`
-fails when this list and the tags in `src/` differ.
-
 ## Extending
 
 - **Using never breaks in a MINOR.** Calling, instantiating, type-hinting and
@@ -138,8 +122,8 @@ fails when this list and the tags in `src/` differ.
   `Support\SettingsSupport`, `Support\NotificationSupport` and
   `Support\ThemeSupport`. Their overridable signatures change only in a
   MAJOR. `Runtime\Kernel` is extended too, by each product's
-  `final class Kernel`, and is `@experimental`: its members may change in a
-  MINOR, as the framework's host kernel port may.
+  `final class Kernel`, and is `@api`: its overridable signatures change
+  only in a MAJOR, as the other extension points'.
 - **`Output\AbstractBlock`.** A subclass must implement `setTitle(): void`
   (assign `$this->title`) and `processContent(): array` (return the template
   data), may override the `TEMPLATE` constant and declare its own constructor,
@@ -704,6 +688,7 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 ### Database
 
 - `Middag\Moodle\Database\Schema\XmldbSchemaAdapter`
+- `Middag\Moodle\Database\TransactionManager`
 
 ### Definition
 
@@ -869,7 +854,10 @@ a `cid:` part, and more than one From or Reply-To address. A `false` result of
 ### Runtime
 
 - `Middag\Moodle\Runtime\HostCallback`
+- `Middag\Moodle\Runtime\Kernel`
+- `Middag\Moodle\Runtime\Loader\FacadeLoader`
 - `Middag\Moodle\Runtime\Loader\MoodleHookfileLoader`
+- `Middag\Moodle\Runtime\MoodleComponentNameResolver`
 - `Middag\Moodle\Runtime\MoodleBootstrap`
 - `Middag\Moodle\Runtime\MoodleContainerCache`
 - `Middag\Moodle\Runtime\MoodleEnvironmentHint`
@@ -886,7 +874,10 @@ the framework's `HostVisibilityPass` publishes; `get()` of a private id throws
 `ServiceNotFoundException` naming the tag. `swap()` rebinds a facade accessor
 for the resolutions after it; an object built before keeps the original.
 `FacadeLoader` reads only the directories it is given under `classes/`
-(default `classes/facade`).
+(default `classes/facade`). It keys each facade by the short name the class
+declares; the same class found twice counts once, and two different facade
+classes with the same short name make `getDefinitions()` throw
+`LogicException` naming both.
 
 **Entries.** `Kernel::handle(?string $baseUrl = null)` builds the request with
 `Kernel::request($baseUrl)`, runs the product's `http_kernel` as the main
@@ -1056,8 +1047,9 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
   contract is `@api` with the full promise, and the Moodle concrete keeps its
   own tag (`@api` when a consumer names it at boot, `@internal` otherwise).
 - **B1**, host ports with one implementation, and **E**, ports asymmetric
-  between hosts: the contract is `@experimental`, and so is the Moodle type
-  that implements it ([Experimental types](#experimental-types)).
+  between hosts: the contract is `@api` with the full promise since framework
+  2.0.0-rc.14, and so is the Moodle type that implements it. The points the
+  framework leaves host-defined are stated by the Moodle type's docblock.
 - **C**, services the standalone provides: the adapter implements the ones the
   host has an answer for, with the same promise.
 - **D**, concepts the hosts share with no framework port: the interface is
@@ -1094,10 +1086,10 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
 | `HostSessionStorage` | B | `Middag\Moodle\Http\Session\MoodleSessionStorage` | `@api`, `final` |
 | `HostEventBridgeInterface` | B | `Middag\Moodle\Bus\MoodleHostEventBridge` | `@api`, `final` |
 | `ConditionCompilerInterface` | B | `Middag\Moodle\Persistence\Query\SqlGenerator` | `@api`, `final` |
-| `TransactionManagerInterface` | B1 | `Middag\Moodle\Database\TransactionManager` | `@experimental`, `final` |
-| `ComponentNameResolverInterface` | B1 | `Middag\Moodle\Runtime\MoodleComponentNameResolver` | `@experimental`, `final` |
-| `FacadeLoaderInterface` | B1 | `Middag\Moodle\Runtime\Loader\FacadeLoader` | `@experimental`, `final` |
-| `HostKernelInterface` | E | `Middag\Moodle\Runtime\Kernel` | `@experimental`, abstract |
+| `TransactionManagerInterface` | B1 | `Middag\Moodle\Database\TransactionManager` | `@api`, `final` |
+| `ComponentNameResolverInterface` | B1 | `Middag\Moodle\Runtime\MoodleComponentNameResolver` | `@api`, `final` |
+| `FacadeLoaderInterface` | B1 | `Middag\Moodle\Runtime\Loader\FacadeLoader` | `@api`, `final` |
+| `HostKernelInterface` | E | `Middag\Moodle\Runtime\Kernel` | `@api`, abstract |
 | `ActorResolverInterface` | C | `Middag\Moodle\Logging\MoodleActorResolver` | `@api`, `final` |
 | `OriginResolverInterface` | C | `Middag\Moodle\Logging\MoodleOriginResolver` | `@api`, `final` |
 | Symfony Messenger `TransportInterface` | C | `Middag\Moodle\Bus\MoodleAdhocTransport`, `Middag\Moodle\Bus\MoodleFailureTransport` | `@api`, `final` |
@@ -1185,7 +1177,7 @@ The name must be non-empty and match `/^[a-z0-9_]+$/`; any other value makes
 the constructor throw `InvalidArgumentException`.
 
 The boot-time seams a consumer instantiates and registers (for example
-`MoodleHostContext`) are `@api`, or `@experimental` when their port is, by the
+`MoodleHostContext`) are `@api`, by the
 same rule that makes the rows above public. Type-hint the framework contract;
 name the concrete only to wire it.
 

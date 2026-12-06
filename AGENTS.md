@@ -60,13 +60,12 @@ it current when a class starts or stops implementing a port.
 
 ## Stability tags
 
-- Every type in `src/` carries exactly one of `@api`, `@internal` or
-  `@experimental` (`tests/Tooling/ApiStabilityTagTest.php`). A type with no tag
+- Every type in `src/` carries exactly one of `@api` or `@internal`
+  (`tests/Tooling/ApiStabilityTagTest.php`). A type with no tag
   would be `@internal`, but the test refuses it.
 - `@api` types are listed in "The public surface" of `API-STABILITY.md`
-  (`tests/Tooling/ApiStabilityListTest.php`). `@experimental` types are the
-  closed list of "Experimental types": a type is `@experimental` when it
-  implements a framework port the framework marks `@experimental`.
+  (`tests/Tooling/ApiStabilityListTest.php`). There is no `@experimental`
+  tier: `tests/Architecture/NoExperimentalTagTest.php` refuses the tag in `src/`.
 - A security guarantee names its test in "Security guarantees"
   (`tests/Tooling/SecurityGuaranteeIndexTest.php`). Renaming such a test means
   updating the table in the same change.

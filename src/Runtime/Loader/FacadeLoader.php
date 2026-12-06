@@ -26,7 +26,7 @@ use ReflectionClass;
  * There is no fixed scan of other directories and no cache: the result goes
  * into the compiled container, which is the cache.
  *
- * @experimental
+ * @api
  */
 final readonly class FacadeLoader implements FacadeLoaderInterface
 {
@@ -55,7 +55,19 @@ final readonly class FacadeLoader implements FacadeLoaderInterface
     }
 
     /**
+     * The facade classes found in the declared directories, keyed by the
+     * short name each class declares (`ReflectionClass::getShortName()`),
+     * compared byte for byte.
+     *
+     * The same class found twice (a directory declared twice, or two file
+     * names that resolve to one class) counts once. Two different facade
+     * classes with the same short name, across directories, are refused with
+     * a `LogicException` that names both: the facade a product reaches would
+     * otherwise depend on the scan order.
+     *
      * @return array<string, class-string<FacadeInterface>> short name to class
+     *
+     * @throws LogicException when two facade classes share a short name
      */
     public function getDefinitions(): array
     {
@@ -66,14 +78,29 @@ final readonly class FacadeLoader implements FacadeLoaderInterface
             $relative = trim(substr($directory, \strlen('classes')), '/');
             $namespace = $this->component . ($relative === '' ? '' : '\\' . str_replace('/', '\\', $relative));
 
-            $map += $this->scan($path, $namespace);
+            foreach ($this->scan($path, $namespace) as $class) {
+                $short = (new ReflectionClass($class))->getShortName();
+                $known = $map[$short] ?? null;
+
+                if ($known !== null && $known !== $class) {
+                    throw new LogicException(sprintf(
+                        'The facades %s and %s of %s share the short name "%s": rename one of them.',
+                        $known,
+                        $class,
+                        $this->component,
+                        $short,
+                    ));
+                }
+
+                $map[$short] = $class;
+            }
         }
 
         return $map;
     }
 
     /**
-     * @return array<string, class-string<FacadeInterface>>
+     * @return list<class-string<FacadeInterface>> the concrete facade classes of the directory
      */
     private function scan(string $path, string $namespace): array
     {
@@ -81,23 +108,24 @@ final readonly class FacadeLoader implements FacadeLoaderInterface
             return [];
         }
 
-        $map = [];
+        $classes = [];
 
         foreach (glob($path . '/*.php') ?: [] as $file) {
-            $short = basename($file, '.php');
-            $class = $namespace . '\\' . $short;
+            $class = $namespace . '\\' . basename($file, '.php');
 
             if (!class_exists($class) || !is_subclass_of($class, FacadeInterface::class)) {
                 continue;
             }
 
-            if ((new ReflectionClass($class))->isAbstract()) {
+            $reflection = new ReflectionClass($class);
+
+            if ($reflection->isAbstract()) {
                 continue;
             }
 
-            $map[$short] = $class;
+            $classes[] = $reflection->getName();
         }
 
-        return $map;
+        return $classes;
     }
 }
