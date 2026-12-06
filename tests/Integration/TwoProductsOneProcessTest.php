@@ -201,7 +201,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         // Both products boot in a new process, which dumps both containers
         // (a purge in this process may have removed them).
         $script = 'define("CLI_SCRIPT", true); require getenv("MIDDAG_MOODLE_ROOT") . "/config.php"; '
-            . '\local_fixtureone\app\Kernel::container(); \local_fixturetwo\app\Kernel::container(); echo "booted";';
+            . '\\' . FixtureOne::class . '::container(); \\' . FixtureTwo::class . '::container(); echo "booted";';
         $pipes = [];
         $process = proc_open(['timeout', '120', PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
