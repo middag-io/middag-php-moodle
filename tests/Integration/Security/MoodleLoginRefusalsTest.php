@@ -40,12 +40,11 @@ final class MoodleLoginRefusalsTest extends MoodleSiteTestCase
     #[Test]
     public function passwordChangeProfilePolicyAndLoginAsAreFalse(): void
     {
-        // The forced password change, read from the user's preferences on each request.
+        // The forced password change, set before the login as an
+        // administrator's "force password change" does.
         $user = $this->userWith([self::CAPABILITY]);
-        $browser = $this->browserLoggedInAs($user);
-        $this->assertOpens($browser);
         set_user_preference('auth_forcepasswordchange', 1, $user);
-        $this->assertRefused($browser->get(self::PAGE), '/login/change_password.php');
+        $this->assertRefused($this->browserLoggedInAs($user)->get(self::PAGE), '/login/change_password.php');
 
         // An incomplete profile, as Moodle reads it at login.
         $user = $this->userWith([self::CAPABILITY]);
