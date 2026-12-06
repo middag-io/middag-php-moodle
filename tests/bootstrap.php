@@ -105,10 +105,11 @@ if (!function_exists('get_string')) {
 }
 
 // Stub: core_string_manager — the interface LangSupport::stringExists() checks
-// via instanceof before calling string_exists(). Only string_exists() is used
-// anywhere in src/, so the stub interface declares just that.
+// via instanceof before calling string_exists(). The translator also reads
+// load_component_strings() and get_string() with a language, so the stub
+// declares those three.
 if (!interface_exists('core_string_manager', false)) {
-    eval('interface core_string_manager { public function string_exists($identifier, $component): bool; }');
+    eval('interface core_string_manager { public function string_exists($identifier, $component): bool; public function get_string($identifier, $component = "", $a = null, $lang = null); public function load_component_strings($component, $lang, $disablecache = false, $disablelocal = false); }');
 }
 
 // Stub: get_string_manager()->string_exists() — delegates to
@@ -132,12 +133,31 @@ if (!function_exists('get_string_manager')) {
 
                 return false;
             }
+
+            // The catalogue of a component in a language, from
+            // $GLOBALS['__middag_test_strings'][$lang][$component] (id => text).
+            public function load_component_strings($component, $lang, $disablecache = false, $disablelocal = false)
+            {
+                $GLOBALS['__middag_test_string_loads'][] = [$component, $lang];
+
+                return $GLOBALS['__middag_test_strings'][$lang][$component] ?? [];
+            }
+
+            // The string manager's own get_string(): it takes a language, and
+            // records the call. A missing string echoes [[id]] like Moodle.
+            public function get_string($identifier, $component = '', $a = null, $lang = null)
+            {
+                $GLOBALS['__middag_test_manager_get_string'][] = [$identifier, $component, $a, $lang];
+
+                return $GLOBALS['__middag_test_strings'][$lang ?? 'en'][$component][$identifier] ?? '[[' . $identifier . ']]';
+            }
         };
     }
 }
 
 // Stub: email_to_user() — records calls in $GLOBALS['__middag_test_emails'];
 // return value controlled via $GLOBALS['__middag_test_email_result'] (default true)
+// or call by call through the list $GLOBALS['__middag_test_email_results']
 if (!function_exists('email_to_user')) {
     function email_to_user(object $user, $from, string $subject, string $messagetext, string $messagehtml = '', $attachment = '', $attachname = '', bool $usetrueaddress = true, $replyto = '', $replytoname = '', int $wordwrapwidth = 79): bool
     {
@@ -152,6 +172,11 @@ if (!function_exists('email_to_user')) {
             'replyto' => $replyto,
             'replytoname' => $replytoname,
         ];
+
+        // A list in __middag_test_email_results answers call by call.
+        if (!empty($GLOBALS['__middag_test_email_results'])) {
+            return array_shift($GLOBALS['__middag_test_email_results']);
+        }
 
         return $GLOBALS['__middag_test_email_result'] ?? true;
     }

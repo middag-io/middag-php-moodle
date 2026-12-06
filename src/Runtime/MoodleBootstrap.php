@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime;
 
+use core\exception\require_login_exception;
+use core\exception\required_capability_exception;
 use LogicException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
@@ -29,6 +31,7 @@ use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
@@ -46,14 +49,17 @@ use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
 use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Http\Session\MoodleSessionStorage;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
 use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
+use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Container\MoodleListenerPass;
 use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Support\TaskSupport;
+use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Log\LoggerInterface;
@@ -61,8 +67,13 @@ use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBag;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Mailer\Mailer;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * The Moodle bindings of the framework's ports, for one product.
@@ -80,7 +91,12 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * the sesskey verifier and the login policy. With the authenticator always
  * bound, the framework derives `AccessDefault::RequireLogin`, and a
  * composition that drops the authenticator fails its boot naming the route.
- * The framework's gate receives them by constructor. A composition that
+ * The framework's gate receives them by constructor.
+ *
+ * The ports bind here too: the mail transport ({@see MoodleMailTransport}) with
+ * a `MailerInterface` over it, and the translator with its probe. The cache
+ * service `cache.app` is the composition root's: the adapter needs the
+ * product's own component and MUC area. A composition that
  * exposes an API to web-service tokens sets `$acceptedTokenServices` on the
  * `MoodleAuthenticator` definition after this call.
  *
@@ -125,6 +141,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $this->configureAccess($builder);
         $this->configureSession($builder);
+        $this->configurePorts($builder);
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
@@ -144,6 +161,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
     }
 
@@ -250,6 +268,44 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 new Reference(MoodleCapabilityMap::class),
                 new Reference(NavigationRegistryInterface::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
             ]);
+    }
+
+    /**
+     * The mail transport and the mailer over it, the translator and its probe,
+     * and the Moodle refusals in the error listener's mapping.
+     *
+     * The framework builds the `ErrorListener` logger itself; the
+     * {@see MoodleErrorLoggerPass} keeps `MoodleLogger` out of it. The cache
+     * service `cache.app` is not bound here: the adapter needs the product's own
+     * component and MUC area, so the composition root defines it.
+     */
+    private function configurePorts(ContainerBuilder $builder): void
+    {
+        $dispatcher = new Reference('event_dispatcher', ContainerBuilder::NULL_ON_INVALID_REFERENCE);
+
+        $builder->register(MoodleMailTransport::class, MoodleMailTransport::class)
+            ->setArguments([$dispatcher]);
+        $builder->setAlias(TransportInterface::class, MoodleMailTransport::class);
+        $builder->register(MailerInterface::class, Mailer::class)
+            ->setArguments([new Reference(MoodleMailTransport::class), null, $dispatcher]);
+
+        $builder->register(MoodleTranslator::class, MoodleTranslator::class)
+            ->setArguments([new Reference(HostComponentContextInterface::class)]);
+        $builder->setAlias(TranslatorInterface::class, MoodleTranslator::class);
+        $builder->setAlias(TranslationProbeInterface::class, MoodleTranslator::class);
+
+        // Moodle's own refusals are not server errors: they log at notice with the status they answer.
+        $mapping = $builder->hasParameter('middag.exceptions_mapping') ? $builder->getParameter('middag.exceptions_mapping') : [];
+        $mapping = is_array($mapping) ? $mapping : [];
+
+        foreach ([
+            required_capability_exception::class => Response::HTTP_FORBIDDEN,
+            require_login_exception::class => Response::HTTP_UNAUTHORIZED,
+        ] as $class => $status) {
+            $mapping[$class] ??= ['log_level' => 'notice', 'status_code' => $status, 'log_channel' => null];
+        }
+
+        $builder->setParameter('middag.exceptions_mapping', $mapping);
     }
 
     /**

@@ -74,7 +74,7 @@ the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentServi
 `Database\Schema\XmldbSchemaAdapter`, `Persistence\VersionTracker`,
 `Persistence\Query\SqlGenerator`, `Persistence\UpgradeHelper`,
 `Runtime\MoodleHostContext`, `Runtime\Loader\MoodleHookfileLoader`,
-`Bus\MoodleAdhocTransport`, `Mail\MoodleMailer`, `Filesystem\MoodledataFilesystem`,
+`Bus\MoodleAdhocTransport`, `Mail\MoodleMailTransport`, `Filesystem\MoodledataFilesystem`,
 `Shared\Enum\TextFormat`, `Shared\Util\Debug`,
 `Settings\SettingsResolver`,
 `Support\DiBridgeSupport` (the composition root lists the services it exports
@@ -308,13 +308,20 @@ as typed with no default: the first bind fails reading it. `beginRoute()` is
 without `preHandle()`, applies the login and capability flags but not the CSRF
 check or the API authentication, as before.
 
-**Server errors.** An error the kernel answers with 500 or more is logged at
-error level, with its trace (frames only, no argument values), through the
-PSR-3 logger the container binds. When none is bound, or the bound one is
-`Logging\MoodleLogger` (whose `debugging()` call would print into the error
-response), it goes only to the PHP error log. The default error page shows the
-exception and its trace only when Moodle displays developer debugging
-(`debugdisplay` on and the debug level at `DEBUG_DEVELOPER`).
+**Server errors.** Symfony's `ErrorListener` writes the one log line of a failed
+request, with the trace (frames only, no argument values), through
+`FailSafeLogger(RedactingLogger(inner))`: a record never reaches the logger with
+a secret and a failing logger never changes the response. `inner` is the PSR-3
+logger the container binds; when that is `Logging\MoodleLogger`, whose
+`debugging()` call would print the message and its trace into the error
+response, it is the PHP error log instead. `Http\MoodleExceptionRenderer` writes
+no log line. The level follows Symfony's order: an entry of
+`middag.exceptions_mapping`, then the nearest `#[WithLogLevel]`, then `critical`
+for a failure without a status or with 500 or more, `error` below that;
+Moodle's `required_capability_exception` (403) and `require_login_exception`
+(401) are mapped to `notice`. The default error page shows the exception and its
+trace only when Moodle displays developer debugging (`debugdisplay` on and the
+debug level at `DEBUG_DEVELOPER`).
 
 **Shared props.** The props the adapter shares with every Inertia page (`auth`,
 `theme`, `flash`, `errors`, `csrf_token`, `locale`, `scope`, `navigation`) follow
@@ -507,7 +514,10 @@ The component and the area are mandatory constructor arguments; without them,
 or for an area that is not defined, it throws `MoodleConfigurationException`
 and never falls back to memory. The TTL is per item, stored with the value.
 `clear()` purges the area, or bumps the version when the adapter has a
-versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
+versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view. `configure()`
+binds no cache adapter, because the adapter needs the product's own component and
+MUC area: the composition root defines `cache.app` as `MoodleMucAdapter(component, area)`
+after the bootstrap configuration and declares the area in its own `db/caches.php`.
 
 ### Database
 
@@ -641,7 +651,16 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 ### Mail
 
-- `Middag\Moodle\Mail\MoodleMailer`
+- `Middag\Moodle\Mail\MoodleMailTransport`
+
+`MoodleMailTransport` is a `final` Symfony mailer transport over
+`email_to_user()`, bound by `MoodleBootstrap::configure()` with a `MailerInterface`
+over it. It sends one `email_to_user()` call per To recipient and refuses, before
+anything is sent and with a `TransportException`, a Cc, a Bcc, an envelope-only
+recipient, more than one attachment, an attachment that is not backed by a file,
+whose path contains `..` or that lies outside `$CFG->dataroot` and `$CFG->tempdir`,
+a `cid:` part, and more than one From or Reply-To address. A `false` result of
+`email_to_user()` throws naming the recipient and the number already delivered.
 
 ### Output
 
@@ -788,6 +807,16 @@ for the resolutions after it; an object built before keeps the original.
 
 - `Middag\Moodle\Translation\MoodleTranslator`
 
+`MoodleTranslator` is a `final readonly` Symfony Contracts translator and the
+framework's `TranslationProbeInterface`, bound by `MoodleBootstrap::configure()`.
+The Symfony domain is the Moodle component (a null domain, `messages` and
+`validators` mean the product's own). A known id is resolved by Moodle: with a
+locale through the string manager, without one through `get_string()`. An id the
+host catalogue does not hold is formatted by Symfony's `TranslatorTrait`
+(pipe plurals by `%count%`, literal placeholders), so a Validator message
+template never reaches Moodle. `%name%` and `{{ name }}` become `$a->name`.
+`TranslatorBagInterface` is not implemented.
+
 ### WebService
 
 - `Middag\Moodle\WebService\AbstractExternal`
@@ -802,7 +831,8 @@ declared in `middag-io/framework`. Depend on the **framework**
 |---|---|---|
 | `ConnectionAdapterInterface` | `Middag\Moodle\Database\MoodleConnectionAdapter` | `@internal` |
 | `SqlDialectInterface` | `Middag\Moodle\Database\MoodleSqlDialect` | `@internal` |
-| `TranslatorInterface` | `Middag\Moodle\Translation\MoodleTranslator` | `@api` |
+| Symfony `TranslatorInterface` and `TranslationProbeInterface` | `Middag\Moodle\Translation\MoodleTranslator` | `@api`, `final` |
+| Symfony `TransportInterface` (through `AbstractHostTransport`) | `Middag\Moodle\Mail\MoodleMailTransport` | `@api`, `final` |
 | `ConfigResolverInterface` | `Middag\Moodle\Config\MoodleConfigResolver` | `@internal` |
 | `UserContextResolverInterface` | `Middag\Moodle\Bus\MoodleUserContext` | `@api` |
 | `MaintenanceGateInterface` | `Middag\Moodle\Runtime\MoodleMaintenanceGate` | `@internal` |
