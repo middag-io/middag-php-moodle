@@ -112,7 +112,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     private const string MSSQL_UPSERT = '~\A\s*INSERT\s+INTO\s+(\{\w+\})\s*\(\s*(\w+(?:\s*,\s*\w+)*)\s*\)\s*VALUES\s*(.+?)\s+ON CONFLICT \((\w+(?:, \w+)*)\) DO (?:NOTHING|UPDATE SET (\w+ = excluded\.\w+(?:, \w+ = excluded\.\w+)*))\s*\z~s';
 
     /** Words that end a table reference instead of naming its alias. */
-    private const string NOT_AN_ALIAS = 'WHERE|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|OUTER|APPLY|ORDER|GROUP|HAVING|UNION|EXCEPT|INTERSECT|OFFSET|ON|WITH';
+    private const string NOT_AN_ALIAS = 'AS|WHERE|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|OUTER|APPLY|ORDER|GROUP|HAVING|UNION|EXCEPT|INTERSECT|OFFSET|ON|WITH';
 
     /** Moodle's own margin when it compares a query time with `logslow`. */
     private const float LOGSLOW_MARGIN = 0.00001;
@@ -313,7 +313,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         if (preg_match(self::MSSQL_UPSERT, $sql, $upsert) === 1 && $this->db->get_dbfamily() === 'mssql') {
             $merge = $this->mergeBatch($upsert);
 
-            return $this->inTransaction(fn (): int => max(0, (int) $this->db->get_field_sql($merge, $params)));
+            return $this->inTransaction(fn (): int => $this->runMerge($merge, $params));
         }
 
         if (!\in_array($this->firstKeyword($sql), self::COUNTED, true)) {
@@ -434,7 +434,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         $start = $from[0][1];
         $end = preg_match('~\b(?:WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|OFFSET)\b~i', $masked, $stop, PREG_OFFSET_CAPTURE, $start) === 1 ? $stop[0][1] : \strlen($masked);
         $sources = substr($masked, $start, $end - $start);
-        $pattern = '~(?:\bFROM|\bJOIN|,)\s+(?:(\{\w+\}(?:\s+(?:AS\s+)?(?!(?:' . self::NOT_AN_ALIAS . ')\b)[A-Za-z_]\w*)?)|(\S*))~i';
+        $pattern = '~(?:\bFROM|\bJOIN|,)\s*(?:(\{\w+\}(?:\s+(?:AS\s+)?(?!(?:' . self::NOT_AN_ALIAS . ')\b)[A-Za-z_]\w*)?)|(\S*))~i';
         preg_match_all($pattern, $sources, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         $positions = [];
@@ -444,7 +444,15 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
                 throw $refuse('every source of the top-level FROM to be a {table}');
             }
 
-            $positions[] = $start + $match[1][1] + \strlen($match[1][0]);
+            $position = $start + $match[1][1] + \strlen($match[1][0]);
+
+            // What follows the table and its plain alias must not be a quoted
+            // or bracketed alias, a dangling AS, or a hint already written.
+            if (preg_match('~\G\s*(?:["\[(]|(?:AS|WITH)\b)~i', $sql, $next, 0, $position) === 1) {
+                throw $refuse('each {table} with a plain alias or none, and no table hint of its own');
+            }
+
+            $positions[] = $position;
         }
 
         foreach (array_reverse($positions) as $position) {
@@ -465,7 +473,8 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
      *
      * With DO NOTHING and several rows, the source keeps the first row of each
      * key, in VALUES order, as postgres does: a later row with the same key is
-     * skipped instead of hitting a duplicate key.
+     * skipped instead of hitting a duplicate key. A row with a NULL key is
+     * always kept: NULLs never conflict, on postgres or in the MERGE.
      *
      * @param array<int, string> $upsert the MSSQL_UPSERT match
      */
@@ -485,10 +494,11 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
                 array_keys($rows),
             ));
             $using = \sprintf(
-                '(SELECT %1$s FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY %2$s ORDER BY middag_row) AS middag_rank FROM (VALUES %3$s) AS middag_rows (%1$s, middag_row)) AS middag_ranked WHERE middag_rank = 1)',
+                '(SELECT %1$s FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY %2$s ORDER BY middag_row) AS middag_rank FROM (VALUES %3$s) AS middag_rows (%1$s, middag_row)) AS middag_ranked WHERE middag_rank = 1 OR %4$s)',
                 implode(', ', $columns),
                 implode(', ', $keys),
                 $numbered,
+                implode(' OR ', array_map(static fn (string $key): string => $key . ' IS NULL', $keys)),
             );
         } else {
             $using = \sprintf('(VALUES %s)', $values);
@@ -512,6 +522,34 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             . ' BEGIN TRY ' . $merge . ' SET @middag_count = @@ROWCOUNT; END TRY'
             . ' BEGIN CATCH IF @middag_nocount = 0 SET NOCOUNT OFF; THROW; END CATCH;'
             . ' IF @middag_nocount = 0 SET NOCOUNT OFF; SELECT @middag_count AS n';
+    }
+
+    /**
+     * Run a MERGE batch. The batch puts NOCOUNT back itself, in its CATCH, but
+     * an error that aborts the batch before TRY runs (a missing table, found
+     * only at execution by deferred name resolution) skips the CATCH; so when
+     * the batch fails and NOCOUNT was off before it, this sets it off again,
+     * best effort, and rethrows the original error.
+     *
+     * @param null|array<int|string, mixed> $params
+     */
+    private function runMerge(string $merge, ?array $params): int
+    {
+        $nocountWasOff = (int) $this->db->get_field_sql('SELECT @@OPTIONS & 512 AS n') === 0;
+
+        try {
+            return max(0, (int) $this->db->get_field_sql($merge, $params));
+        } catch (Throwable $throwable) {
+            if ($nocountWasOff) {
+                try {
+                    $this->db->execute('SET NOCOUNT OFF');
+                } catch (Throwable) {
+                    // Best effort: the original error is the one to report.
+                }
+            }
+
+            throw $throwable;
+        }
     }
 
     /**

@@ -78,6 +78,37 @@ final class MoodleUpsertAndLockTest extends TestCase
     }
 
     #[Test]
+    public function anUpsertIntoAMissingTableIsAnExceptionAndLeavesTheSessionAsItWas(): void
+    {
+        $mssql = $this->db->get_dbfamily() === 'mssql';
+        $nocount = $mssql ? $this->nocount() : null;
+        $sql = 'INSERT INTO {middag_kit_missing} (id, name) VALUES (?, ?)' . $this->adapter->dialect()->upsertClause(['id'], []);
+
+        try {
+            $this->adapter->execute($sql, [1, 'x']);
+            $this->fail('An upsert into a missing table succeeded.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertNotNull($middagPersistenceException->getPrevious());
+        }
+
+        if ($mssql) {
+            $this->assertSame($nocount, $this->nocount(), 'NOCOUNT is back to what it was.');
+        }
+    }
+
+    #[Test]
+    public function doNothingKeepsEveryRowWithANullKey(): void
+    {
+        $this->db->execute('DROP TABLE IF EXISTS {' . self::NOTES . '}');
+        $this->db->execute('CREATE TABLE {' . self::NOTES . '} (id INTEGER NULL, note VARCHAR(50) NOT NULL)');
+        $this->db->execute('CREATE UNIQUE INDEX middag_kit_notes_id ON {' . self::NOTES . '} (id)' . ($this->db->get_dbfamily() === 'mssql' ? ' WHERE id IS NOT NULL' : ''));
+
+        QueryBuilder::on($this->adapter, self::NOTES)->upsert([['id' => null, 'note' => 'a'], ['id' => null, 'note' => 'b']], 'id', []);
+
+        $this->assertSame(2, (int) $this->db->count_records_sql('SELECT COUNT(*) FROM {' . self::NOTES . '}'));
+    }
+
+    #[Test]
     public function doNothingKeepsTheFirstOfTwoRowsWithTheSameKey(): void
     {
         QueryBuilder::on($this->adapter, self::ITEMS)->upsert([['id' => 1, 'name' => 'first'], ['id' => 1, 'name' => 'second'], ['id' => 2, 'name' => 'other']], 'id', []);

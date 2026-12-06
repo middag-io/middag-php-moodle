@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Database;
 
+use dml_read_exception;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use moodle_database;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * On mssql the adapter finishes what the dialect appends: the ORDER BY that
@@ -104,6 +106,21 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
             'SELECT * FROM {t} a WITH (HOLDLOCK, ROWLOCK) LEFT JOIN {u} AS b WITH (HOLDLOCK, ROWLOCK) ON b.id = a.id, {v} WITH (HOLDLOCK, ROWLOCK) WHERE a.id = 1',
         ];
 
+        yield 'comma with no space' => [
+            'SELECT * FROM {a} a,{b} b WHERE a.id = b.id WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK),{b} b WITH (UPDLOCK, ROWLOCK) WHERE a.id = b.id',
+        ];
+
+        yield 'space before the comma only' => [
+            'SELECT * FROM {a} a ,{b} b WHERE a.id = b.id WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK) ,{b} b WITH (UPDLOCK, ROWLOCK) WHERE a.id = b.id',
+        ];
+
+        yield 'JOIN with no space' => [
+            'SELECT * FROM {a} a CROSS JOIN{b} b WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK) CROSS JOIN{b} b WITH (UPDLOCK, ROWLOCK)',
+        ];
+
         yield 'lock before the pagination' => [
             'SELECT * FROM {t} ORDER BY id WITH (UPDLOCK, ROWLOCK) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
             'SELECT * FROM {t} WITH (UPDLOCK, ROWLOCK) ORDER BY id OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
@@ -168,6 +185,14 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         yield 'apply' => ['SELECT * FROM {t} a CROSS APPLY (SELECT 1 AS x) b WITH (UPDLOCK, ROWLOCK)'];
 
         yield 'no FROM' => ['SELECT 1 WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'quoted alias' => ['SELECT * FROM {a} a JOIN {b} "b" ON "b".id = a.id WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'bracketed alias' => ['SELECT * FROM {a} [a] WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'AS before a quoted alias' => ['SELECT * FROM {a} AS "a" WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'a hint already written on a source' => ['SELECT * FROM {a} a WITH (NOLOCK) JOIN {b} b ON b.id = a.id WITH (UPDLOCK, ROWLOCK)'];
     }
 
     #[Test]
@@ -191,7 +216,17 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $transaction = new moodle_transaction();
         $db = $this->db('mssql', $transaction);
         $db->expects($this->never())->method('execute');
-        $db->expects($this->once())->method('get_field_sql')->with($batch, [1, 'a'])->willReturn('1');
+        $db->expects($this->exactly(2))->method('get_field_sql')
+            ->willReturnCallback(function (string $query, ?array $params) use ($batch): string {
+                if ($query === 'SELECT @@OPTIONS & 512 AS n') {
+                    return '0';
+                }
+
+                $this->assertSame($batch, $query);
+                $this->assertSame([1, 'a'], $params);
+
+                return '1';
+            });
 
         $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql, [1, 'a']));
         $this->assertTrue($transaction->committed);
@@ -218,10 +253,65 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         yield 'nothing to update, two rows, two keys: the first row of a key wins' => [
             "INSERT INTO {t} (a, b, c) VALUES (1, 'x, (y)', 3), (?, COALESCE(?, 'z'), ?) ON CONFLICT (a, b) DO NOTHING",
             'MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (SELECT a, b, c FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY a, b ORDER BY middag_row) AS middag_rank'
-            . " FROM (VALUES (1, 'x, (y)', 3, 1), (?, COALESCE(?, 'z'), ?, 2)) AS middag_rows (a, b, c, middag_row)) AS middag_ranked WHERE middag_rank = 1) AS middag_source (a, b, c)"
+            . " FROM (VALUES (1, 'x, (y)', 3, 1), (?, COALESCE(?, 'z'), ?, 2)) AS middag_rows (a, b, c, middag_row)) AS middag_ranked WHERE middag_rank = 1 OR a IS NULL OR b IS NULL) AS middag_source (a, b, c)"
             . ' ON middag_target.a = middag_source.a AND middag_target.b = middag_source.b'
             . ' WHEN NOT MATCHED THEN INSERT (a, b, c) VALUES (middag_source.a, middag_source.b, middag_source.c);',
         ];
+    }
+
+    #[Test]
+    #[DataProvider('nocountBefore')]
+    public function aFailedMergeBatchPutsNocountBackAndRethrowsTheOriginal(string $before, bool $restored): void
+    {
+        $failure = new dml_read_exception('invalid object name');
+        $db = $this->db('mssql');
+        $db->method('get_field_sql')->willReturnCallback(static function (string $query) use ($before, $failure): string {
+            if ($query === 'SELECT @@OPTIONS & 512 AS n') {
+                return $before;
+            }
+
+            throw $failure;
+        });
+        $db->method('rollback_delegated_transaction')->willThrowException($failure);
+        $db->expects($restored ? $this->once() : $this->never())->method('execute')->with('SET NOCOUNT OFF', null);
+
+        try {
+            (new MoodleConnectionAdapter($db, null, []))->execute('INSERT INTO {missing} (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
+            $this->fail('No exception.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($failure, $middagPersistenceException->getPrevious());
+        }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function nocountBefore(): iterable
+    {
+        yield 'off before: set off again' => ['0', true];
+
+        yield 'on before: left alone' => ['512', false];
+    }
+
+    #[Test]
+    public function aFailingNocountResetDoesNotHideTheOriginalError(): void
+    {
+        $failure = new dml_read_exception('invalid object name');
+        $db = $this->db('mssql');
+        $db->method('get_field_sql')->willReturnCallback(static function (string $query) use ($failure): string {
+            if ($query === 'SELECT @@OPTIONS & 512 AS n') {
+                return '0';
+            }
+
+            throw $failure;
+        });
+        $db->method('rollback_delegated_transaction')->willThrowException($failure);
+        $db->method('execute')->willThrowException(new RuntimeException('connection gone'));
+
+        try {
+            (new MoodleConnectionAdapter($db, null, []))->execute('INSERT INTO {missing} (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
+            $this->fail('No exception.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($failure, $middagPersistenceException->getPrevious());
+        }
     }
 
     #[Test]
