@@ -15,6 +15,10 @@ namespace Middag\Moodle\Tests\Runtime\Fixture;
 namespace Middag\Moodle\Tests\Runtime;
 
 use LogicException;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Kernel\Facade\HookFacade;
+use Middag\Framework\Kernel\FrameworkDefaults;
+use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Kernel;
@@ -51,6 +55,34 @@ final class KernelSlotsTest extends KernelTestCase
         self::assertInstanceOf(LogicException::class, $cause);
         self::assertStringContainsString(SharedSlotModel::class, $cause->getMessage());
         self::assertStringContainsString('OwnsModelSlot', $cause->getMessage());
+    }
+
+    #[Test]
+    public function aProductOnTheDefaultFacadeSlotIsRefusedAtBoot(): void
+    {
+        ProductCKernel::$facade = AbstractFacade::class;
+        $bound = false;
+        FixtureComposition::$builders[ProductCKernel::class] = static function () use (&$bound): ContainerBuilder {
+            $bound = true;
+
+            return FixtureComposition::compile('local_productc');
+        };
+
+        $cause = $this->bootFailure();
+
+        self::assertInstanceOf(LogicException::class, $cause);
+        self::assertStringContainsString('facadeSlot()', $cause->getMessage());
+        self::assertFalse($bound, 'Nothing was built or bound before the refusal.');
+    }
+
+    #[Test]
+    public function aHookFacadeWithoutSubclassIsNotHandedToAProductComposition(): void
+    {
+        $builder = new ContainerBuilder();
+
+        // Off the default slot, the framework defaults hand a product no HookFacade.
+        self::assertSame([], FrameworkDefaults::register($builder, [], false));
+        self::assertNotContains(HookFacade::class, FrameworkDefaults::register(new ContainerBuilder(), [ProductAGreeterFacade::class], false));
     }
 
     #[Test]

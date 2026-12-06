@@ -749,6 +749,7 @@ abstract class Kernel implements HostKernelInterface
         try {
             MoodleEnvironmentHint::report();
             $this->assertOwnModelSlot($modelBase);
+            $this->assertOwnFacadeSlot(static::facadeBase());
 
             $this->router = new MoodleRouter(static::component()->componentName());
             $this->container = $this->factory->build($this->router);
@@ -859,6 +860,27 @@ abstract class Kernel implements HostKernelInterface
     /**
      * @param class-string<Model> $modelBase
      */
+    /**
+     * The product's facade base declares its own slot: `slotOf()` answers the
+     * base itself, never the default slot of the standalone runtime.
+     *
+     * @param class-string $facadeBase
+     */
+    private function assertOwnFacadeSlot(string $facadeBase): void
+    {
+        $slot = is_a($facadeBase, AbstractFacade::class, true) ? AbstractFacade::slotOf($facadeBase) : null;
+
+        if ($slot !== $facadeBase || $slot === AbstractFacade::class) {
+            throw new LogicException(sprintf(
+                'The facade base %s of %s must extend %s and declare its own facadeSlot(), which returns the base itself, not the default slot; its slot is %s.',
+                $facadeBase,
+                static::class,
+                AbstractFacade::class,
+                $slot ?? 'none',
+            ));
+        }
+    }
+
     private function assertOwnModelSlot(string $modelBase): void
     {
         if (!is_subclass_of($modelBase, Model::class) || !\in_array(OwnsModelSlot::class, class_uses($modelBase), true)) {

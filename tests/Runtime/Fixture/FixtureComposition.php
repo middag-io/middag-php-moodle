@@ -97,7 +97,8 @@ final class FixtureComposition
         // As the service discovery does: a controller is a service subscriber.
         $builder->registerForAutoconfiguration(ServiceSubscriberInterface::class)->addTag('container.service_subscriber');
 
-        $facades = FrameworkDefaults::register($builder);
+        // A product has its own facade base: the default slot hands it no HookFacade.
+        $facades = FrameworkDefaults::register($builder, [ProductAGreeterFacade::class], false);
         // The product's capability map comes before the bootstrap; a fixture
         // product maps nothing, so every capability is denied.
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
