@@ -101,8 +101,10 @@ final class XsrfCookieTest extends AccessTestCase
     {
         $response = $this->serveFresh('/page/opt-out-header');
 
+        // The route marked itself public with s-maxage: the framework's
+        // cache-control listener overrides it because the opt-out header is gone.
         self::assertFalse($response->headers->has(AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER));
-        self::assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertSessionPrivate($response);
         self::assertNotNull($this->cookieOrNull($response));
     }
 
@@ -111,7 +113,7 @@ final class XsrfCookieTest extends AccessTestCase
     {
         $response = $this->serveFresh('/page/secured');
 
-        self::assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertSessionPrivate($response);
         self::assertSame(self::SESSKEY, $this->cookie($response)->getValue());
     }
 
@@ -140,5 +142,19 @@ final class XsrfCookieTest extends AccessTestCase
     private function cookie(Response $response): Cookie
     {
         return $this->cookieOrNull($response) ?? self::fail('No XSRF-TOKEN cookie: ' . CsrfTokenShareListener::REQUEST_ATTRIBUTE);
+    }
+
+    /**
+     * What only the framework's session cache-control listener sets: Symfony's
+     * default `no-cache, private` does not satisfy it.
+     */
+    private function assertSessionPrivate(Response $response): void
+    {
+        self::assertTrue($response->headers->hasCacheControlDirective('private'));
+        self::assertTrue($response->headers->hasCacheControlDirective('must-revalidate'));
+        self::assertSame(0, $response->getMaxAge());
+        self::assertTrue($response->headers->has('Expires'));
+        self::assertFalse($response->headers->hasCacheControlDirective('public'));
+        self::assertFalse($response->headers->hasCacheControlDirective('s-maxage'));
     }
 }

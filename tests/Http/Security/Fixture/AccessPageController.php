@@ -85,6 +85,8 @@ final class AccessPageController extends AbstractController
     public function optOutHeader(): Response
     {
         $response = $this->ran('optOutHeader');
+        $response->setPublic();
+        $response->setSharedMaxAge(600);
         $response->headers->set(AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER, 'true');
 
         return $response;

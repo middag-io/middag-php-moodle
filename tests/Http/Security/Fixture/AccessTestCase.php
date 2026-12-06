@@ -16,7 +16,6 @@ use Closure;
 use Middag\Framework\Http\DependencyInjection\CsrfServices;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Inertia\InertiaManager;
-use Middag\Framework\Http\Session\SessionCacheControlListener;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
@@ -129,11 +128,9 @@ abstract class AccessTestCase extends EntryTestCase
                     $builder->register($controller, $controller)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
                 }
 
-                // The session composition's share, cookie and cache-control listeners.
+                // The session composition's share and cookie listeners; the bootstrap registers the cache-control one.
                 $builder->setAlias(SessionInterface::class, HttpKernelFactory::SESSION_ID);
                 CsrfServices::register($builder);
-                $builder->register('test.session_cache_control', SessionCacheControlListener::class)
-                    ->addTag('kernel.event_listener', ['event' => KernelEvents::RESPONSE, 'method' => '__invoke', 'priority' => -1000]);
 
                 // A stand-in for the route middleware (just below its reserved 64) and the argument step.
                 $builder->register('test.access_log', AccessLog::class)
