@@ -560,7 +560,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
         }
 
         if (is_string($this->pageUrl) && ($this->pageUrl !== '' && $this->pageUrl !== '0')) {
-            return UrlSupport::get($this->pageUrl);
+            return new moodle_url($this->pageUrl);
         }
 
         if ($this->pageUrl instanceof moodle_url) {
