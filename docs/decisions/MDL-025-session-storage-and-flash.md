@@ -155,7 +155,7 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 | A response that used the session leaves private, must-revalidate, max-age=0; the opt-out header is honoured and removed | `Http/Session/MoodleSessionCacheControlTest` | coded |
 | After emission there is one `Cache-Control` header with the three directives, and the value Moodle queued from `send_headers()` is replaced; a `no-store` that Moodle queued stays in the value (child web process) | `Http/Session/MoodleSessionCacheControlEmittedTest` | coded |
 | A response that embeds the sesskey token and used no `Session` is private | `Http/Session/MoodleSessionCacheControlTest` (`aSesskeyResponseIsPrivate`) | coded |
-| Two products on one site keep separate bags: a flash, a flashed validation error and an intended URL written by one product are never read or consumed by the other; the sesskey and the `\core\notification` queue are the same for both | `Integration/TwoProductsOneProcessTest` (`aFlashOfOneProductIsNeverReadByTheOther`, `theNotificationQueueAndTheSesskeyAreSiteWide`) | planned |
+| Two products on one site keep separate bags: a flash, a flashed validation error and an intended URL written by one product are never read or consumed by the other; the sesskey and the `\core\notification` queue are the same for both | `Integration/TwoProductsOneProcessTest` (`aFlashOfOneProductIsNeverReadByTheOther`, `theNotificationQueueAndTheSesskeyAreSiteWide`) | coded |
 | Moodle session conformance: the storage runs the host session kit | `Conformance/MoodleHostSessionStorageConformanceTest` (extends `HostSessionStorageConformanceTestCase`) | coded |
 
 ## Consumer impact

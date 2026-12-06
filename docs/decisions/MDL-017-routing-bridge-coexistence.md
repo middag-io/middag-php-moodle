@@ -76,7 +76,7 @@ Moodle host references:
 | The response is copied onto Moodle's response: status and reason, every header value (a kernel header replaces the host header of the same name, other host headers stay) and the body | tests/Support/RouterBridgeSupportProxyTest (`aKernelHeaderReplacesTheHostHeaderAndOthersStay`, `everyValueOfEveryHeaderIsCopied`, `statusReasonAndBodyAreCopied`) | coded |
 | A failure of the bridge itself (the PSR-7 conversion) uses the framework error envelope, status 500, with no detail; a failure inside the kernel is rendered by the framework and relayed | tests/Support/RouterBridgeSupportProxyTest (`aBridgeFailureUsesTheFrameworkEnvelope`) | coded |
 | The forwarded response is terminated at Moodle's shutdown, once | tests/Runtime/KernelTerminateTest (`returningEntriesTerminateAtShutdown`) | coded |
-| The proxy is exercised through the real Moodle router on 5.3 | tests/Integration/RouterBridgeMoodleRouterTest | planned |
+| The proxy is exercised through the real Moodle router on 5.3 | tests/Integration/RouterBridgeMoodleRouterTest | coded |
 | Bearer and CORS stay outside: a bearer request on `r.php` is intercepted by Moodle, a CORS preflight never reaches the framework, and no bridge code handles either | tests/Integration/RouterBridgeMoodleRouterTest (`aBearerRequestIsInterceptedByMoodle`, `aPreflightNeverReachesTheFramework`), tests/Architecture/NoCorsOrBearerHandlingInTheBridgeTest | planned |
 
 ## Consumer impact

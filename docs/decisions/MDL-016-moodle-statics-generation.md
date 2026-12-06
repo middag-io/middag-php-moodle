@@ -128,7 +128,7 @@ All tests live under `tests/` of `middag-io/moodle`.
 | Item 4: the `db/access.php` example loads in a Moodle test site and its `$capabilities` equals the array shown | tests/Definition/AccessFileExampleTest | planned |
 | Item 5: `isCompatible()` honours `minMoodle` and `maxMoodle` | tests/Definition/DefinitionVersionRangeTest | coded |
 | Item 6: definitions run without a Moodle bootstrap | tests/NoHost/DefinitionsWithoutMoodleTest | coded |
-| Item 3: no `db/*.php` file of a plugin calls its kernel, and each loads with no composition (MDL-026) | tests/Integration/DbFilesNeverBootTest | planned |
+| Item 3: no `db/*.php` file of a plugin calls its kernel, and each loads with no composition (MDL-026) | tests/Integration/DbFilesNeverBootTest | coded |
 | Item 7: the plugin's file-serving callback checks access before it serves anything, and a refused request serves nothing | tests/Integration/PluginfileGateTest | planned |
 | Item 8: settings are resolved at run time, not from a definition | tests/Settings/SettingsResolverRuntimeTest | coded |
 
