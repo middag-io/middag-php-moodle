@@ -167,31 +167,32 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 7: `MoodleTransportException` is a `TransportExceptionInterface`; 4xx and 5xx throw at `getContent()`; no `null` return | tests/Http/Client/MoodleHttpClientFailureRulesTest | planned |
 | Item 9: destination guard conformance, `proxyActive` on | tests/Conformance/MoodleHttpClientDecoratorTest (extends `HttpClientDecoratorConformanceTestCase`) | planned |
 | Items 10 and 11: the adapter is an `AbstractAdapter`, takes component and area, throws without them and for a missing area, and never falls back to memory | tests/Cache/MoodleMucAdapterConstructionTest | coded |
-| Item 10: `configure()` binds no cache adapter and the consumer root defines `cache.app` with component and area | tests/Runtime/CacheAreaBindingTest (MDL-026) | planned |
-| Items 2, 16, 22 and 28: `configure()` binds the destination guard, the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | planned |
+| Item 10: `configure()` binds no cache adapter and the consumer root defines `cache.app` with component and area | tests/Runtime/CacheAreaBindingTest (MDL-026) | coded |
+| Items 16, 22 and 28: `configure()` binds the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | coded |
+| Item 2: `configure()` binds the destination guard | tests/Runtime/MoodleBootstrapRegisterTest (lot MDL-HTTP) | planned |
 | Item 12: per-item TTL, an expired entry is gone from `doFetch` and `doHave` | tests/Cache/MoodleMucAdapterTtlTest | coded |
 | Item 13: ids with any character map to valid MUC keys on a `simpleKeys` area | tests/Cache/MoodleMucAdapterKeysTest | coded |
 | Item 14: an empty namespace purges the area, a namespace uses versioning and leaves another namespace intact | tests/Cache/MoodleMucAdapterClearTest | coded |
-| Item 15: cache adapter conformance | tests/Conformance/MoodleCacheAdapterTest (extends `CacheAdapterConformanceTestCase`) | planned |
-| Items 16 and 17: only an `Email` is sent, a Cc, a Bcc or an envelope-only recipient is refused with the address named, nothing is sent | tests/Mail/MoodleMailTransportRecipientsTest | planned |
-| Item 18: more than one attachment, a non-file, `..`, a path outside data and temp, a `cid:` part, two From and two Reply-To are refused before sending | tests/Mail/MoodleMailTransportRefusalsTest | planned |
-| Item 19: one `email_to_user()` call per To recipient; a `false` result throws naming the recipient and the count already delivered | tests/Mail/MoodleMailTransportDeliveryTest | planned |
-| Item 20: an attachment under `$CFG->dirroot` is refused; `..` is refused, not replaced | tests/Mail/MoodleMailTransportAttachmentPathsTest | planned |
-| Item 21: mail transport conformance | tests/Conformance/MoodleMailTransportTest (extends `MailTransportConformanceTestCase`) | planned |
-| Items 22 and 23: domain to component mapping; a known id with a locale goes to the string manager with the locale; with no locale it goes to `get_string()` | tests/Translation/MoodleTranslatorTransTest | planned |
-| Item 24: an unknown id is formatted by `TranslatorTrait` (plural by `%count%`, placeholders) and `get_string()` is not called | tests/Translation/MoodleTranslatorUnknownIdTest | planned |
-| Item 25: `%name%` and `{{ name }}` become `$a->name`; no parameters give `null` | tests/Translation/MoodleTranslatorParametersTest | planned |
-| Items 26 and 27: `has()` uses the passed locale or the current language and rejects the `[[id]]` echo; `getLocale()` | tests/Translation/MoodleTranslatorProbeTest | planned |
-| Item 28: the Validator uses the bound translator and `ViolationKeyMap` keys resolve as string ids of the plugin | tests/Translation/MoodleViolationKeyBindingTest | planned |
-| Item 29: the translator does not implement `TranslatorBagInterface` | tests/Translation/MoodleTranslatorHasNoBagTest | planned |
-| Item 30: translator conformance | tests/Conformance/MoodleTranslatorTest (extends `TranslatorConformanceTestCase`) | planned |
-| Item 31: providers come from the tagged iterator and a failure is logged and rethrown | tests/Privacy/PrivacyProviderTaggedIteratorTest (rules in MDL-009) | planned |
-| Items 32 and 36: `ErrorListener` receives `FailSafeLogger(RedactingLogger(inner))` where `inner` is never `MoodleLogger`; a failing logger does not change the response | tests/Logging/ErrorListenerLoggerBindingTest (`theErrorListenerNeverGetsMoodleLogger`, `aFailingLoggerNeverChangesTheResponse`, `aFailedBootIsLoggedThroughErrorLogLogger`, `theVersionNoticeUsesTheContainerLogger`) | planned |
-| Item 33: a 5xx through the kernel is logged exactly once and `MoodleExceptionRenderer` writes no log line | tests/Http/MoodleExceptionRendererNoLogTest | planned |
-| Item 34: level from mapping, then `#[WithLogLevel]`, then default; the Moodle exceptions log at `notice` | tests/Logging/ErrorListenerLevelTest | planned |
+| Item 15: cache adapter conformance | tests/Conformance/MoodleCacheAdapterTest (extends `CacheAdapterConformanceTestCase`) | coded |
+| Items 16 and 17: only an `Email` is sent, a Cc, a Bcc or an envelope-only recipient is refused with the address named, nothing is sent | tests/Mail/MoodleMailTransportRecipientsTest | coded |
+| Item 18: more than one attachment, a non-file, `..`, a path outside data and temp, a `cid:` part, two From and two Reply-To are refused before sending | tests/Mail/MoodleMailTransportRefusalsTest | coded |
+| Item 19: one `email_to_user()` call per To recipient; a `false` result throws naming the recipient and the count already delivered | tests/Mail/MoodleMailTransportDeliveryTest | coded |
+| Item 20: an attachment under `$CFG->dirroot` is refused; `..` is refused, not replaced | tests/Mail/MoodleMailTransportAttachmentPathsTest | coded |
+| Item 21: mail transport conformance | tests/Conformance/MoodleMailTransportTest (extends `MailTransportConformanceTestCase`) | coded |
+| Items 22 and 23: domain to component mapping; a known id with a locale goes to the string manager with the locale; with no locale it goes to `get_string()` | tests/Translation/MoodleTranslatorTransTest | coded |
+| Item 24: an unknown id is formatted by `TranslatorTrait` (plural by `%count%`, placeholders) and `get_string()` is not called | tests/Translation/MoodleTranslatorUnknownIdTest | coded |
+| Item 25: `%name%` and `{{ name }}` become `$a->name`; no parameters give `null` | tests/Translation/MoodleTranslatorParametersTest | coded |
+| Items 26 and 27: `has()` uses the passed locale or the current language and rejects the `[[id]]` echo; `getLocale()` | tests/Translation/MoodleTranslatorProbeTest | coded |
+| Item 28: the Validator uses the bound translator and `ViolationKeyMap` keys resolve as string ids of the plugin | tests/Translation/MoodleViolationKeyBindingTest | coded |
+| Item 29: the translator does not implement `TranslatorBagInterface` | tests/Translation/MoodleTranslatorHasNoBagTest | coded |
+| Item 30: translator conformance | tests/Conformance/MoodleTranslatorTest (extends `TranslatorConformanceTestCase`) | coded |
+| Item 31: providers come from the tagged iterator and a failure is logged and rethrown | tests/Privacy/PrivacyProviderTaggedIteratorTest (rules in MDL-009) | coded |
+| Items 32 and 36: `ErrorListener` receives `FailSafeLogger(RedactingLogger(inner))` where `inner` is never `MoodleLogger`; a failing logger does not change the response | tests/Logging/ErrorListenerLoggerBindingTest (`theErrorListenerNeverGetsMoodleLogger`, `aFailingLoggerNeverChangesTheResponse`, `aFailedBootIsLoggedThroughErrorLogLogger`, `theVersionNoticeUsesTheContainerLogger`) | coded |
+| Item 33: a 5xx through the kernel is logged exactly once and `MoodleExceptionRenderer` writes no log line | tests/Http/MoodleExceptionRendererNoLogTest | coded |
+| Item 34: level from mapping, then `#[WithLogLevel]`, then default; the Moodle exceptions log at `notice` | tests/Logging/ErrorListenerLevelTest | coded |
 | Item 35: the trace has no argument values and nothing is echoed into the page with debugging displayed | tests/Logging/ErrorLogLoggerTraceTest | coded |
 | Item 37: there is no after-commit hook; a side effect dispatched inside `transaction()` runs even when the outer transaction rolls back | tests/Database/NoAfterCommitTest | coded |
-| Item 38: the builder is mutable, `clone()` branches, and every query goes through `$DB` with the Moodle prefix and delegated transactions | tests/Persistence/Query/QueryBuilderMutabilityTest, tests/Database/MoodleConnectionAdapterDmlTest | planned |
+| Item 38: the builder is mutable, `clone()` branches, and every query goes through `$DB` with the Moodle prefix and delegated transactions | tests/Persistence/Query/QueryBuilderMutabilityTest, tests/Database/MoodleConnectionAdapterDmlTest | coded |
 | Item 39: nothing under `src/` uses DBAL or reflects into the DML driver | tests/Architecture/NoDbalNoDriverReflectionTest | coded |
 
 ## Consumer impact

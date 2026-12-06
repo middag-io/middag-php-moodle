@@ -13,67 +13,54 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Inertia;
 
 use core\component as core_component;
-use Middag\Framework\Http\Inertia\InertiaAdapter;
+use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Http\Inertia\InertiaFactory;
-use Middag\Framework\Http\Inertia\InertiaVersionManager;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Support\OutputSupport;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Wires the platform-agnostic Inertia runtime (framework) into the Moodle host.
+ * The Moodle host's Inertia configuration.
  *
- * Called once during Kernel boot. Registers:
- *  - Compiled bundle path → {@see InertiaVersionManager::setBundlePath()}
- *  - URL generator closure → {@see InertiaAdapter::setUrlGenerator()}
- *  - HTML bootstrap closure → {@see InertiaFactory::setHtmlBootstrap()}
- *
- * The AMD module name is held in the adapter (the bootstrap closure captures it)
- * rather than the framework runtime — the framework no longer exposes the
- * `InertiaManager::{set,get}AmdModule()` setter/getter (host-specific concern).
- *
- * Must run before {@see InertiaSharedProps::register()} so that the first
- * outbound Inertia response sees a configured runtime.
+ * {@see configuration()} builds the product's {@see InertiaConfiguration}: the
+ * compiled bundle path that decides the asset version, the URL generator over
+ * the product's router, and the first-visit HTML bootstrap inside Moodle's
+ * page layout. `MoodleBootstrap` binds it as a service and the framework's
+ * `InertiaRequestListener`, its only reader, writes it on the main request.
+ * No product calls an Inertia method at boot. The shared props are not part of
+ * the configuration: the host props are the provider service
+ * {@see InertiaSharedProps}.
  *
  * @internal
  */
 final class MoodleInertiaBootstrap
 {
     /**
-     * Register every host hook the framework Inertia runtime expects.
+     * The Inertia configuration of the product `$component`.
+     *
+     * The convention is one Inertia bundle per component: each plugin ships
+     * `{component}/inertia_app` as its entry point, a thin AMD wrapper exposing
+     * `init()` (Moodle's `js_call_amd` contract) that boots the compiled SPA
+     * bundle, built to `amd/build/inertia_app.min.js` of the component.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    public static function registerHooks(RouterInterface $router): void
+    public static function configuration(RouterInterface $router, string $component): InertiaConfiguration
     {
-        // AMD module name is adapter-owned state, captured by the bootstrap
-        // closure below (the framework no longer holds it via InertiaManager).
-        // The convention is one Inertia bundle per component: each plugin
-        // ships {component}/inertia_app as its standard entry point — a thin AMD
-        // wrapper exposing init() (Moodle's js_call_amd contract) that side-effect
-        // boots the compiled SPA bundle. The AMD namespace is the frankenstyle
-        // component (Moodle resolves local_middag/* to local/middag/amd/build/*).
-        $amdModule = ComponentContext::name() . '/inertia_app';
-
-        // Moodle plugin compiled frontend bundle, used for cache-busting Inertia
-        // version. Path is derived from the component directory (correct for any
-        // plugin type, never doubles the type prefix) and points at the conventional
-        // inertia_app entry so the lib stays product-agnostic.
         global $CFG;
-        InertiaVersionManager::setBundlePath(
-            $CFG->dirroot . self::componentWebBase() . '/amd/build/inertia_app.min.js'
-        );
+        $amdModule = $component . '/inertia_app';
 
-        InertiaAdapter::setUrlGenerator(
-            static fn (string $route, array $params): string => $router->generateUrl($route, $params, UrlGeneratorInterface::ABSOLUTE_PATH)
-        );
-
-        InertiaFactory::setHtmlBootstrap(
-            static fn (array $page, string $json, string $attr): Response => self::htmlBootstrap($amdModule, $page, $json, $attr)
+        return new InertiaConfiguration(
+            bundlePath: $CFG->dirroot . self::componentWebBase($component) . '/amd/build/inertia_app.min.js',
+            urlGenerator: static fn (string $route, array $params): string => $router->generateUrl($route, $params, UrlGeneratorInterface::ABSOLUTE_PATH),
+            htmlBootstrap: static fn (array $page, string $json, string $attr): Response => self::htmlBootstrap($amdModule, $page, $json, $attr),
         );
     }
 
     /**
-     * Render the first-visit HTML shell hosting the Inertia mount point.
+     * Render the first-visit page: the Inertia mount point inside Moodle's
+     * page layout (header and footer).
      *
      * Hooks into Moodle's `$PAGE->requires` pipeline so AMD modules and plugin
      * stylesheets load alongside MIDDAG-specific assets. Emits the appearance
@@ -85,7 +72,7 @@ final class MoodleInertiaBootstrap
     public static function htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response
     {
         global $CFG, $PAGE;
-        $webBase = self::componentWebBase();
+        $webBase = self::componentWebBase(strstr($amdModule, '/', true) ?: $amdModule);
         $PAGE->requires->js_call_amd($amdModule, 'init');
 
         // These two paths are a CONVENTION, not a guarantee: nothing requires a
@@ -121,7 +108,10 @@ final class MoodleInertiaBootstrap
         // keeping this generic Moodle adapter product-agnostic.
         // $json is JSON_HEX_TAG/APOS/QUOT/AMP-encoded, so '<', '>', '&', quotes are
         // \u-escaped — no </script> breakout is possible inside the JSON block.
-        $html = self::mountMarkup(InertiaFactory::getAppId(), $appearance, $json);
+        // Moodle's header comes after the requires above, so they reach the page.
+        $html = OutputSupport::header(true)
+            . self::mountMarkup(InertiaFactory::getAppId(), $appearance, $json)
+            . OutputSupport::footer(true);
 
         return new Response($html);
     }
@@ -151,11 +141,13 @@ final class MoodleInertiaBootstrap
      * component directory so it is correct for any plugin type (local, mod,
      * block, …) and never doubles the type prefix the way `'/local/' . component`
      * would for a frankenstyle name like `local_middag`.
+     *
+     * @param string $component the plugin component, such as `local_example`
      */
-    private static function componentWebBase(): string
+    private static function componentWebBase(string $component): string
     {
         global $CFG;
-        $dir = core_component::get_component_directory(ComponentContext::name());
+        $dir = core_component::get_component_directory($component);
 
         return substr((string) $dir, strlen($CFG->dirroot));
     }

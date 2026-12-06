@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Bus;
+
+use core\task\scheduled_task;
+use LogicException;
+use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
+use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
+use Middag\Moodle\Runtime\Kernel;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Messenger\MessageBusInterface;
+
+/**
+ * Runs the one recurring command a Moodle scheduled task stands for.
+ *
+ * A plugin subclass implements `get_name()`, {@see commandClass()} and
+ * {@see kernelClass()}, and lists itself in the hand-written `db/tasks.php`
+ * through {@see ScheduledTaskProjection::row()}. `execute()` finds the
+ * command's declaration in the catalog and dispatches a new command on the
+ * default bus; routing decides whether it runs inline or is queued.
+ *
+ * A scheduled task has no Symfony retry in front of it, so an exception from an
+ * inline handler fails the task and Moodle records the failure. When the bus
+ * wraps exactly one exception in a `HandlerFailedException`, the task throws
+ * the nested one, so Moodle's log names the real class.
+ *
+ * @api
+ */
+abstract class AbstractRecurringCommandTask extends scheduled_task
+{
+    /**
+     * The command class this task's schedule dispatches.
+     *
+     * @return class-string
+     *
+     * @api
+     */
+    abstract public static function commandClass(): string;
+
+    final public function execute(): void
+    {
+        $kernel = static::kernelClass();
+        $command = static::commandClass();
+
+        $catalog = $kernel::get(RecurringCommandCatalog::class);
+        $declarations = array_values(array_filter(
+            $catalog->all(),
+            static fn (RecurringCommandDeclaration $declaration): bool => $declaration->commandClass === $command,
+        ));
+
+        if (count($declarations) !== 1) {
+            throw new LogicException(sprintf(
+                'The catalog of %s holds %d declarations of %s; a scheduled task needs exactly one.',
+                $kernel,
+                count($declarations),
+                $command,
+            ));
+        }
+
+        $bus = $kernel::get('messenger.bus.default');
+
+        if (!$bus instanceof MessageBusInterface) {
+            throw new LogicException(sprintf('The default bus of %s is not a Messenger bus.', $kernel));
+        }
+
+        try {
+            $bus->dispatch($declarations[0]->createCommand());
+        } catch (HandlerFailedException $handlerFailedException) {
+            $wrapped = $handlerFailedException->getWrappedExceptions();
+
+            throw count($wrapped) === 1 ? reset($wrapped) : $handlerFailedException;
+        }
+    }
+
+    /**
+     * The product's kernel class.
+     *
+     * @return class-string<Kernel>
+     *
+     * @api
+     */
+    abstract protected static function kernelClass(): string;
+}

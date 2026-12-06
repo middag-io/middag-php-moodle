@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Loader;
 
 use Middag\Framework\Kernel\Loader\HookfileLoader;
-use Middag\Moodle\Config\ComponentContext;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -49,15 +48,15 @@ use Throwable;
 final class MoodleHookfileLoader extends HookfileLoader
 {
     /**
-     * @param null|string $hookPrefix   frankenstyle prefix used to derive the plugin
-     *                                  extension callback name (`extend_{prefix}_hookfiles`, which
-     *                                  Moodle looks up as `{plugin}_extend_{prefix}_hookfiles`);
-     *                                  defaults to the configured {@see ComponentContext} when null
-     * @param string      $hookfileName file name looked up in the dataroot, in `local/` and in the
-     *                                  active theme; the same default as the WordPress adapter
+     * @param string $hookPrefix   frankenstyle prefix used to derive the plugin
+     *                             extension callback name (`extend_{prefix}_hookfiles`, which
+     *                             Moodle looks up as `{plugin}_extend_{prefix}_hookfiles`),
+     *                             usually the product's component
+     * @param string $hookfileName file name looked up in the dataroot, in `local/` and in the
+     *                             active theme; the same default as the WordPress adapter
      */
     public function __construct(
-        private readonly ?string $hookPrefix = null,
+        private readonly string $hookPrefix,
         LoggerInterface $logger = new NullLogger(),
         private readonly string $hookfileName = 'middaglib_hooks.php',
     ) {
@@ -104,7 +103,7 @@ final class MoodleHookfileLoader extends HookfileLoader
             return [];
         }
 
-        $function_name = 'extend_' . ($this->hookPrefix ?? ComponentContext::name()) . '_hookfiles';
+        $function_name = 'extend_' . $this->hookPrefix . '_hookfiles';
         $contributions = [];
 
         try {

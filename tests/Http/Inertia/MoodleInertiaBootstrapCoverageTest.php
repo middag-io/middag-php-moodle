@@ -23,26 +23,19 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use ReflectionProperty;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * MoodleInertiaBootstrap wires the platform-agnostic framework Inertia runtime
- * into the Moodle host: it registers the compiled-bundle path (version hash),
- * the URL-generator closure (delegating to the adapter router), and the
- * first-visit HTML bootstrap closure (rendering the SPA mount shell against
- * Moodle's $PAGE->requires pipeline).
- *
- * The class is straight-line static code with no conditional branches; coverage
- * is achieved by exercising registerHooks() and then invoking the two closures
- * it registers (via InertiaAdapter::redirect() for the URL generator and
- * InertiaFactory::getHtmlBootstrap() for the HTML shell), plus a direct
- * htmlBootstrap() call. $CFG/$PAGE are supplied as global test fixtures and
- * core\component::get_component_directory() is driven from $GLOBALS (bootstrap
- * stub). Framework static seams are reset around every test so nothing leaks.
+ * MoodleInertiaBootstrap builds the product's InertiaConfiguration: the
+ * compiled-bundle path (version hash), the URL generator over the product's
+ * router and the first-visit HTML bootstrap, the SPA mount shell inside
+ * Moodle's page layout with its assets on `$PAGE->requires`. It writes no
+ * Inertia state itself. $CFG/$PAGE/$OUTPUT are global test fixtures and
+ * core\component::get_component_directory() is driven from $GLOBALS
+ * (bootstrap stub).
  *
  * @internal
  */
@@ -53,6 +46,8 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
     private mixed $prevPage;
 
+    private mixed $prevOutput;
+
     private mixed $prevComponentDir;
 
     private ?string $tmpRoot = null;
@@ -61,6 +56,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     {
         $this->prevCfg = $GLOBALS['CFG'] ?? null;
         $this->prevPage = $GLOBALS['PAGE'] ?? null;
+        $this->prevOutput = $GLOBALS['OUTPUT'] ?? null;
         $this->prevComponentDir = $GLOBALS['__middag_test_component_dir'] ?? null;
 
         // Default fixtures: dirroot + a local_example component directory under it,
@@ -70,6 +66,17 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $GLOBALS['CFG'] = (object) ['dirroot' => '/var/www/html/moodle', 'wwwroot' => 'https://moodle.test'];
         $GLOBALS['__middag_test_component_dir'] = '/var/www/html/moodle/local/example';
         $GLOBALS['PAGE'] = $this->makePage();
+        $GLOBALS['OUTPUT'] = new class {
+            public function header(): string
+            {
+                return '<moodle-header>';
+            }
+
+            public function footer(): string
+            {
+                return '<moodle-footer>';
+            }
+        };
 
         $this->resetInertiaStatics();
     }
@@ -80,6 +87,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
         $GLOBALS['CFG'] = $this->prevCfg;
         $GLOBALS['PAGE'] = $this->prevPage;
+        $GLOBALS['OUTPUT'] = $this->prevOutput;
         $GLOBALS['__middag_test_component_dir'] = $this->prevComponentDir;
 
         if ($this->tmpRoot !== null) {
@@ -89,68 +97,50 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testRegisterHooksConfiguresBundlePathFromComponentDirectory(): void
+    public function testConfigurationDerivesTheBundlePathFromTheComponentDirectory(): void
     {
-        // Point dirroot + component directory at a real temp tree holding a bundle
-        // file, so the framework version manager derives its hash from that file —
-        // proving registerHooks() fed setBundlePath() the exact computed path
-        // ($CFG->dirroot . componentWebBase() . /amd/build/inertia_app.min.js).
-        $this->tmpRoot = sys_get_temp_dir() . '/middag_inertia_' . uniqid('', true);
-        $bundleDir = $this->tmpRoot . '/local/example/amd/build';
-        mkdir($bundleDir, 0o777, true);
-        $bundleFile = $bundleDir . '/inertia_app.min.js';
-        file_put_contents($bundleFile, 'BUNDLE-CONTENTS');
+        $configuration = MoodleInertiaBootstrap::configuration($this->makeRouter(), 'local_example');
 
-        $GLOBALS['CFG']->dirroot = $this->tmpRoot;
-        $GLOBALS['__middag_test_component_dir'] = $this->tmpRoot . '/local/example';
-
-        MoodleInertiaBootstrap::registerHooks($this->makeRouter());
-
-        $configuredPath = (new ReflectionProperty(InertiaVersionManager::class, 'bundlePath'))->getValue();
-        self::assertSame($bundleFile, $configuredPath);
-        self::assertSame(md5_file($bundleFile), InertiaVersionManager::getVersion());
+        self::assertSame('/var/www/html/moodle/local/example/amd/build/inertia_app.min.js', $configuration->bundlePath);
+        self::assertNull($configuration->version);
+        self::assertFalse(property_exists($configuration, 'sharedProps'), 'the host props are provider services');
     }
 
     #[Test]
-    public function testRegisterHooksWiresUrlGeneratorToTheAdapterRouter(): void
+    public function testConfigurationWritesNoInertiaState(): void
+    {
+        MoodleInertiaBootstrap::configuration($this->makeRouter(), 'local_example');
+
+        self::assertNull(InertiaFactory::getHtmlBootstrap());
+        self::assertNull((new ReflectionProperty(InertiaAdapter::class, 'urlGenerator'))->getValue());
+        self::assertNull((new ReflectionProperty(InertiaVersionManager::class, 'bundlePath'))->getValue());
+    }
+
+    #[Test]
+    public function testTheUrlGeneratorGeneratesThroughTheProductRouter(): void
     {
         $router = $this->makeRouter('/generated/');
+        $generator = MoodleInertiaBootstrap::configuration($router, 'local_example')->urlGenerator;
+        self::assertInstanceOf(Closure::class, $generator);
 
-        MoodleInertiaBootstrap::registerHooks($router);
-
-        // The registered URL-generator closure is exercised through the framework
-        // adapter's redirect(), which resolves the route via that closure.
-        $response = InertiaAdapter::redirect('dashboard', ['id' => 7]);
-
-        self::assertInstanceOf(RedirectResponse::class, $response);
-        self::assertSame('/generated/dashboard', $response->getTargetUrl());
-        self::assertSame(Response::HTTP_SEE_OTHER, $response->getStatusCode());
-
-        // The closure must forward the route name, params and ABSOLUTE_PATH.
-        self::assertCount(1, $router->calls);
-        self::assertSame('dashboard', $router->calls[0][0]);
-        self::assertSame(['id' => 7], $router->calls[0][1]);
-        self::assertSame(UrlGeneratorInterface::ABSOLUTE_PATH, $router->calls[0][2]);
+        self::assertSame('/generated/dashboard', $generator('dashboard', ['id' => 7]));
+        self::assertSame([['dashboard', ['id' => 7], UrlGeneratorInterface::ABSOLUTE_PATH]], $router->calls);
     }
 
     #[Test]
-    public function testRegisterHooksWiresHtmlBootstrapClosure(): void
+    public function testTheHtmlBootstrapBootsTheComponentBundleInsideMoodlesLayout(): void
     {
-        MoodleInertiaBootstrap::registerHooks($this->makeRouter());
-
-        $bootstrap = InertiaFactory::getHtmlBootstrap();
+        $bootstrap = MoodleInertiaBootstrap::configuration($this->makeRouter(), 'local_example')->htmlBootstrap;
         self::assertInstanceOf(Closure::class, $bootstrap);
 
         $response = $bootstrap(['component' => 'Dashboard'], '{"component":"Dashboard"}', 'data-x="1"');
 
         self::assertInstanceOf(Response::class, $response);
-        // The closure delegates to htmlBootstrap(), so the shell + $PAGE side
-        // effects prove the wired path ran end to end.
-        self::assertStringContainsString('class="middag-root"', $response->getContent());
-        self::assertSame(
-            [['local_example/inertia_app', 'init']],
-            $GLOBALS['PAGE']->requires->amd,
-        );
+        $html = (string) $response->getContent();
+        self::assertStringStartsWith('<moodle-header>', $html);
+        self::assertStringEndsWith('<moodle-footer>', $html);
+        self::assertStringContainsString('class="middag-root"', $html);
+        self::assertSame([['local_example/inertia_app', 'init']], $GLOBALS['PAGE']->requires->amd);
     }
 
     #[Test]
@@ -315,9 +305,12 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
             /** @var list<array{0: string, 1: array<string, mixed>, 2: int}> */
             public array $calls = [];
 
-            public function __construct(private readonly string $prefix) {}
+            private RequestContext $context;
 
-            public function initializeContext(): void {}
+            public function __construct(private readonly string $prefix)
+            {
+                $this->context = new RequestContext();
+            }
 
             public function getRoutes(): RouteCollection
             {
@@ -326,10 +319,18 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
             public function getContext(): RequestContext
             {
-                return new RequestContext();
+                return $this->context;
             }
 
-            public function registerDefaultRoutes(): void {}
+            public function setContext(RequestContext $context): void
+            {
+                $this->context = $context;
+            }
+
+            public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
+            {
+                return $this->generateUrl($name, $parameters, $referenceType);
+            }
 
             public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
 

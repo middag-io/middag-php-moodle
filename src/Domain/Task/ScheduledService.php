@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Domain\Task;
 
 use core\exception\moodle_exception;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Task\Contract\ScheduledServiceInterface;
 use Middag\Moodle\Support\TaskSupport;
 
@@ -33,7 +32,8 @@ final readonly class ScheduledService implements ScheduledServiceInterface
      * @param TaskSupport $taskWrapper
      */
     public function __construct(
-        private TaskSupport $taskWrapper
+        private TaskSupport $taskWrapper,
+        private string $component,
     ) {}
 
     /* ============================================================================
@@ -60,7 +60,7 @@ final readonly class ScheduledService implements ScheduledServiceInterface
         $task = $this->taskWrapper->getScheduledTask($classname);
 
         if (!$task instanceof ScheduledTaskDto) {
-            throw new moodle_exception('scheduled_task_not_found', ComponentContext::name(), '', $classname);
+            throw new moodle_exception('scheduled_task_not_found', $this->component, '', $classname);
         }
 
         return $task;

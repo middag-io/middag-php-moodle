@@ -64,7 +64,7 @@ final class SettingsSupportTest extends TestCase
     {
         $GLOBALS['__middag_test_config']['mdglib_core_debugmode'] = '2';
 
-        self::assertSame('2', SettingsSupport::get(core_config::DebugMode));
+        self::assertSame('2', SettingsSupport::get('local_example', core_config::DebugMode));
     }
 
     #[Test]
@@ -72,7 +72,7 @@ final class SettingsSupportTest extends TestCase
     {
         $GLOBALS['__middag_test_config']['mdglib_shop_sendnotice'] = '1';
 
-        self::assertSame('1', SettingsSupport::get(shop_config::SendNotice));
+        self::assertSame('1', SettingsSupport::get('local_example', shop_config::SendNotice));
     }
 
     #[Test]
@@ -80,7 +80,7 @@ final class SettingsSupportTest extends TestCase
     {
         $GLOBALS['__middag_test_config']['mdglib_shop_sendnotice'] = '1';
 
-        self::assertSame('1', SettingsSupport::get(ShopConfig::SendNotice));
+        self::assertSame('1', SettingsSupport::get('local_example', ShopConfig::SendNotice));
     }
 
     #[Test]
@@ -91,13 +91,13 @@ final class SettingsSupportTest extends TestCase
         // resolver is value-free: "framework" maps onto its own slug.
         $GLOBALS['__middag_test_config']['mdglib_framework_debugmode'] = '2';
 
-        self::assertSame('2', SettingsSupport::get(FrameworkConfig::DebugMode));
+        self::assertSame('2', SettingsSupport::get('local_example', FrameworkConfig::DebugMode));
     }
 
     #[Test]
     public function testSetWritesTheCanonicalKey(): void
     {
-        self::assertTrue(SettingsSupport::set(core_config::DebugMode, '1'));
+        self::assertTrue(SettingsSupport::set('local_example', core_config::DebugMode, '1'));
         self::assertSame('1', $GLOBALS['__middag_test_config']['mdglib_core_debugmode']);
     }
 
@@ -106,7 +106,7 @@ final class SettingsSupportTest extends TestCase
     {
         $GLOBALS['__middag_test_config']['mdglib_core_debugmode'] = '1';
 
-        self::assertTrue(SettingsSupport::unset(core_config::DebugMode));
+        self::assertTrue(SettingsSupport::unset('local_example', core_config::DebugMode));
         self::assertArrayNotHasKey('mdglib_core_debugmode', $GLOBALS['__middag_test_config']);
     }
 
@@ -116,7 +116,7 @@ final class SettingsSupportTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('does not follow the {slug}_config naming convention');
 
-        SettingsSupport::get(sample_status::Active);
+        SettingsSupport::get('local_example', sample_status::Active);
     }
 
     #[Test]
@@ -124,7 +124,7 @@ final class SettingsSupportTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        SettingsSupport::set(sample_status::Active, '1');
+        SettingsSupport::set('local_example', sample_status::Active, '1');
     }
 
     #[Test]
@@ -132,6 +132,6 @@ final class SettingsSupportTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        SettingsSupport::unset(sample_status::Active);
+        SettingsSupport::unset('local_example', sample_status::Active);
     }
 }

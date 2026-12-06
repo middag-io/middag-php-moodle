@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Runtime\Fixture;
+
+use Closure;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\Container\KernelPasses;
+use Middag\Framework\Kernel\Contract\ModuleInterface;
+use Middag\Framework\Kernel\FrameworkDefaults;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Security\MoodleCapabilityMap;
+use Psr\Container\ContainerInterface;
+use stdClass;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Contracts\Service\ServiceSubscriberInterface;
+
+/**
+ * The composition root of the fixture products, in the shape a consumer
+ * writes: synthetic router, framework defaults, the Moodle bootstrap, the
+ * product's services with their host entries, KernelPasses last, compile.
+ *
+ * A test may replace the builder of a product or give it modules.
+ */
+final class FixtureComposition
+{
+    /** @var array<class-string, Closure(RouterInterface): ContainerInterface> */
+    public static array $builders = [];
+
+    /** @var array<class-string, list<ModuleInterface>> */
+    public static array $modules = [];
+
+    /** @var array<class-string, int> */
+    public static array $builds = [];
+
+    /** @var list<string> */
+    public static array $events = [];
+
+    public static function reset(): void
+    {
+        self::$builders = [];
+        self::$modules = [];
+        self::$builds = [];
+        self::$events = [];
+    }
+
+    /**
+     * @param class-string $kernel
+     */
+    public static function builderFor(string $kernel, string $component): Closure
+    {
+        return static function (RouterInterface $router) use ($kernel, $component): ContainerInterface {
+            self::$builds[$kernel] = (self::$builds[$kernel] ?? 0) + 1;
+            self::$events[] = 'build';
+
+            if (isset(self::$builders[$kernel])) {
+                return (self::$builders[$kernel])($router);
+            }
+
+            $builder = self::compile($component);
+            $builder->set(RouterInterface::class, $router);
+
+            return $builder;
+        };
+    }
+
+    /**
+     * @param class-string $kernel
+     *
+     * @return list<ModuleInterface>
+     */
+    public static function modulesFor(string $kernel): array
+    {
+        return self::$modules[$kernel] ?? [];
+    }
+
+    /**
+     * The compiled builder of a fixture product.
+     *
+     * @param null|Closure(ContainerBuilder): void $extra registrations before KernelPasses
+     */
+    public static function compile(string $component, ?Closure $extra = null): ContainerBuilder
+    {
+        $builder = new ContainerBuilder();
+        $builder->register(RouterInterface::class)->setSynthetic(true);
+        // As the service discovery does: a controller is a service subscriber.
+        $builder->registerForAutoconfiguration(ServiceSubscriberInterface::class)->addTag('container.service_subscriber');
+
+        // A product has its own facade base: the default slot hands it no HookFacade.
+        $facades = FrameworkDefaults::register($builder, [ProductAGreeterFacade::class], false);
+        // The product's capability map comes before the bootstrap; a fixture
+        // product maps nothing, so every capability is denied.
+        $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
+        (new MoodleBootstrap($component, $component . '_failed'))->configure($builder);
+        // A fixture product has no vendor directory of its own: its guard results are not logged.
+        $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
+
+        $builder->register(FixtureGreeter::class, FixtureGreeter::class)
+            ->setArguments([$component])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+        $builder->register('fixture.private', stdClass::class);
+
+        if ($extra instanceof Closure) {
+            $extra($builder);
+        }
+
+        KernelPasses::register($builder, [...$facades, ProductAGreeterFacade::class]);
+        $builder->compile();
+
+        return $builder;
+    }
+}

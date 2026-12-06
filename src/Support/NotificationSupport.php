@@ -16,7 +16,6 @@ use core\message\message as core_message;
 use core\user as core_user;
 use core_message\api;
 use message_popup\api as popup_api;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\Message\NotificationDto;
 use Middag\Moodle\Shared\Util\Debug;
 use Throwable;
@@ -92,9 +91,10 @@ class NotificationSupport
      * Sends a simple system notification with minimal configuration.
      *
      * Convenience method that creates a {@see NotificationDto} internally
-     * using {@see ComponentContext::name()} as component and
+     * using the given component and
      * {@see defaultMessageName()} as name.
      *
+     * @param string      $component   the plugin component, such as `local_example`
      * @param int         $useridTo    recipient user ID
      * @param string      $subject     notification subject line
      * @param string      $messageHtml HTML content (used as both full and HTML message)
@@ -103,13 +103,14 @@ class NotificationSupport
      * @return null|int message ID on success, null on failure
      */
     public static function sendSimple(
+        string $component,
         int $useridTo,
         string $subject,
         string $messageHtml,
         ?string $contextUrl = null,
     ): ?int {
         $notification = new NotificationDto(
-            component: ComponentContext::name(),
+            component: $component,
             name: static::defaultMessageName(),
             useridTo: $useridTo,
             subject: $subject,

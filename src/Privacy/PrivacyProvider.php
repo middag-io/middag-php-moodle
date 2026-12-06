@@ -14,156 +14,199 @@ namespace Middag\Moodle\Privacy;
 
 use context;
 use core_privacy\local\metadata\collection;
-use core_privacy\local\metadata\provider;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
-use Middag\Moodle\Config\ComponentContext;
+use core_privacy\local\request\userlist;
+use LogicException;
+use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Kernel;
-use Symfony\Component\DependencyInjection\TaggedContainerInterface;
 use Throwable;
+use Traversable;
 
 /**
- * Thin Privacy API adapter for the MIDDAG plugin.
+ * The delegate behind a product's `classes/privacy/provider.php`.
  *
- * Implements Moodle's Privacy Subsystem and delegates data operations to
- * PrivacyRepositoryInterface. Extensions that store personal data implement
- * PrivacyProviderInterface; this class discovers and delegates to them.
+ * Moodle calls static methods of the plugin's provider class, whose signatures
+ * are fixed. Each of them passes the product's own `Kernel` class and its
+ * arguments to the method of the same name here (the `core_user_data_provider`
+ * and the `core_userlist_provider` methods), so every product reads its
+ * own container and no other. The delegate builds no kernel, holds no query
+ * and no business rule: it calls the one {@see PrivacyRepositoryInterface}
+ * first and then every {@see PrivacyProviderInterface} the tagged iterator
+ * yields, in its order.
+ *
+ * A throwable from the repository or from a provider is logged without
+ * personal data and rethrown unchanged, so Moodle's privacy manager reports
+ * the component as failed. The remaining providers do not run. Every
+ * operation is idempotent, so an admin repeating a failed request finishes it.
  *
  * @api
  */
-final class PrivacyProvider implements provider, \core_privacy\local\request\plugin\provider
+final class PrivacyProvider
 {
-    /**
-     * @var array<string, array{fields: array<string, string>, summary: string}>
-     *                                                                           Product-registered privacy table descriptors
-     */
-    private static array $dataTables = [];
+    /** The tag of the product's privacy providers. */
+    public const string PROVIDER_TAG = 'privacy.provider';
+
+    /** The `@internal` service that holds the tagged providers, readable through the kernel. */
+    public const string PROVIDERS_ID = 'middag.privacy_providers';
 
     /**
-     * Register a database table's privacy metadata, supplied by the product
-     * composition root.
+     * Add the tables the plugin declares to Moodle's metadata collection.
      *
-     * The adapter ships no product schema; the consumer plugin declares which
-     * tables hold personal data and their field → lang-string mappings.
+     * Runs no repository and no provider: Moodle asks for metadata on pages
+     * that run no composition, and the descriptors are plain data. The
+     * library keeps no registry of its own.
      *
-     * @param string                $table   table name (e.g. its items table)
-     * @param array<string, string> $fields  field => lang-string key map
-     * @param string                $summary lang-string key summarising the table
+     * @param array<string, array{fields: array<string, string>, summary: string}> $tables table name to its field => lang-string key map and the lang-string key of the summary
      */
-    public static function registerDataTable(string $table, array $fields, string $summary): void
+    public static function metadata(collection $collection, array $tables): collection
     {
-        self::$dataTables[$table] = ['fields' => $fields, 'summary' => $summary];
-    }
-
-    public static function get_metadata(collection $collection): collection
-    {
-        foreach (self::$dataTables as $table => $meta) {
-            $collection->add_database_table($table, $meta['fields'], $meta['summary']);
+        foreach ($tables as $table => $descriptor) {
+            $collection->add_database_table($table, $descriptor['fields'], $descriptor['summary']);
         }
 
         return $collection;
     }
 
-    public static function get_contexts_for_userid(int $userid): contextlist
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function get_contexts_for_userid(string $kernelClass, int $userid): contextlist
     {
         $contextlist = new contextlist();
 
-        try {
-            /** @var PrivacyRepositoryInterface $repo */
-            $repo = Kernel::get(PrivacyRepositoryInterface::class);
-            $repo->addContextsForUserid($userid, $contextlist);
-
-            foreach (self::getExtensionProviders() as $provider) {
-                $provider->addContextsForUserid($userid, $contextlist);
-            }
-        } catch (Throwable) {
-            // Non-fatal — return partial contextlist rather than breaking privacy export.
-        }
+        self::run(
+            $kernelClass,
+            'get_contexts_for_userid',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userid, $contextlist): void {
+                $target->addContextsForUserid($userid, $contextlist);
+            },
+        );
 
         return $contextlist;
     }
 
-    public static function export_user_data(approved_contextlist $contextlist): void
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function export_user_data(string $kernelClass, approved_contextlist $contextlist): void
     {
-        try {
-            /** @var PrivacyRepositoryInterface $repo */
-            $repo = Kernel::get(PrivacyRepositoryInterface::class);
-            $repo->exportUserData($contextlist);
-
-            foreach (self::getExtensionProviders() as $provider) {
-                $provider->exportUserData($contextlist);
-            }
-        } catch (Throwable) {
-            // Non-fatal — partial export preferred over total failure.
-        }
-    }
-
-    public static function delete_data_for_all_users_in_context(context $context): void
-    {
-        try {
-            /** @var PrivacyRepositoryInterface $repo */
-            $repo = Kernel::get(PrivacyRepositoryInterface::class);
-            // Moodle's privacy contract types $context as the deprecated global
-            // \context, which is the core\context class at runtime that the MIDDAG
-            // repository expects; phpstan's stubs treat the alias as a distinct type.
-            // @phpstan-ignore argument.type
-            $repo->deleteDataForAllUsersInContext($context);
-
-            foreach (self::getExtensionProviders() as $provider) {
-                $provider->deleteDataForAllUsersInContext($context);
-            }
-        } catch (Throwable) {
-            // Non-fatal.
-        }
-    }
-
-    public static function delete_data_for_user(approved_contextlist $contextlist): void
-    {
-        try {
-            /** @var PrivacyRepositoryInterface $repo */
-            $repo = Kernel::get(PrivacyRepositoryInterface::class);
-            $repo->deleteDataForUser($contextlist);
-
-            foreach (self::getExtensionProviders() as $provider) {
-                $provider->deleteDataForUser($contextlist);
-            }
-        } catch (Throwable) {
-            // Non-fatal.
-        }
+        self::run(
+            $kernelClass,
+            'export_user_data',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($contextlist): void {
+                $target->exportUserData($contextlist);
+            },
+        );
     }
 
     /**
-     * Resolve extension-provided privacy implementations.
-     *
-     * Extensions that store personal data register implementations of
-     * PrivacyProviderInterface in the container tagged ComponentContext::PRIVACY_PROVIDER_TAG.
-     *
-     * @return PrivacyProviderInterface[]
+     * @param class-string<Kernel> $kernelClass
      */
-    private static function getExtensionProviders(): array
+    public static function delete_data_for_all_users_in_context(string $kernelClass, context $context): void
     {
+        self::run(
+            $kernelClass,
+            'delete_data_for_all_users_in_context',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($context): void {
+                // Moodle's privacy contract types $context as the deprecated global
+                // \context, which is the core\context class at runtime; phpstan's
+                // stubs treat the alias as a distinct type.
+                // @phpstan-ignore argument.type
+                $target->deleteDataForAllUsersInContext($context);
+            },
+        );
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function delete_data_for_user(string $kernelClass, approved_contextlist $contextlist): void
+    {
+        self::run(
+            $kernelClass,
+            'delete_data_for_user',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($contextlist): void {
+                $target->deleteDataForUser($contextlist);
+            },
+        );
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function get_users_in_context(string $kernelClass, userlist $userlist): void
+    {
+        self::run(
+            $kernelClass,
+            'get_users_in_context',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userlist): void {
+                $target->addUsersInContext($userlist);
+            },
+        );
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function delete_data_for_users(string $kernelClass, approved_userlist $userlist): void
+    {
+        self::run(
+            $kernelClass,
+            'delete_data_for_users',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userlist): void {
+                $target->deleteDataForUsers($userlist);
+            },
+        );
+    }
+
+    /**
+     * Call the repository, then each provider in iterator order.
+     *
+     * @param class-string<Kernel>                                                $kernelClass
+     * @param callable(PrivacyProviderInterface|PrivacyRepositoryInterface): void $call
+     */
+    private static function run(string $kernelClass, string $operation, callable $call): void
+    {
+        $current = PrivacyRepositoryInterface::class;
+
         try {
-            $container = Kernel::container();
+            $call($kernelClass::get(PrivacyRepositoryInterface::class));
 
-            if (!$container instanceof TaggedContainerInterface) {
-                return [];
+            $providers = $kernelClass::get(self::PROVIDERS_ID);
+
+            if (!$providers instanceof Traversable) {
+                throw new LogicException(sprintf('The service "%s" of %s is not iterable.', self::PROVIDERS_ID, $kernelClass));
             }
 
-            $providers = [];
+            foreach ($providers as $id => $provider) {
+                $current = (string) $id;
 
-            foreach (array_keys($container->findTaggedServiceIds(ComponentContext::PRIVACY_PROVIDER_TAG)) as $id) {
-                $provider = $container->get($id);
-
-                if ($provider instanceof PrivacyProviderInterface) {
-                    $providers[] = $provider;
+                if (!$provider instanceof PrivacyProviderInterface) {
+                    throw new LogicException(sprintf('The service "%s" is tagged "%s" but is not a %s.', $current, self::PROVIDER_TAG, PrivacyProviderInterface::class));
                 }
+
+                $call($provider);
+            }
+        } catch (KernelBootException $bootFailure) {
+            // The kernel logged the failed boot once; the callback only rethrows it.
+            throw $bootFailure;
+        } catch (Throwable $throwable) {
+            // The record carries no user id, no context id and no exported value.
+            try {
+                $kernelClass::errorLogger()->error('Privacy operation failed.', [
+                    'operation' => $operation,
+                    'provider' => $current,
+                    'exception' => $throwable,
+                ]);
+            } catch (Throwable) {
+                // A logger that fails never replaces the failure being reported.
             }
 
-            return $providers;
-        } catch (Throwable) {
-            return [];
+            throw $throwable;
         }
     }
 }

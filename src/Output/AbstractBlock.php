@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Output;
 
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Support\HtmlWriterSupport;
 
 /**
@@ -155,11 +154,16 @@ abstract class AbstractBlock
         $data['attributes'] ??= $this->getAttributes();
 
         // We wrap the data in the widget class responsible for the '{component}/widget' structure
-        $widget = new Widget(static::TEMPLATE, ['data' => $data]);
+        $widget = new Widget(static::TEMPLATE, $this->component(), ['data' => $data]);
 
         // Export for template usually requires the renderer instance
-        return $OUTPUT->render_from_template(ComponentContext::name() . '/widget', $widget->export_for_template($OUTPUT));
+        return $OUTPUT->render_from_template($this->component() . '/widget', $widget->export_for_template($OUTPUT));
     }
+
+    /**
+     * The frankenstyle component that owns the block's widget template.
+     */
+    abstract protected function component(): string;
 
     /**
      * Gets the attributes string safely using Moodle's html_writer.

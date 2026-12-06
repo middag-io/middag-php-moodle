@@ -15,8 +15,8 @@ namespace Middag\Moodle\Support;
 use core\component as core_component;
 use core\event\base;
 use core\plugin_manager as core_plugin_manager;
+use Middag\Framework\Shared\Util\Environment;
 use Middag\Moodle\Domain\Event\EventDto;
-use Middag\Moodle\Shared\Util\Environment;
 use ReflectionClass;
 use Throwable;
 
@@ -34,6 +34,10 @@ final class EventSupport
     /** @var null|EventDto[] Request-level cache for events. */
     private ?array $cachedEvents = null;
 
+    public function __construct(
+        private readonly string $component,
+    ) {}
+
     /**
      * Retrieves all Moodle events (core + plugins) converted to DTOs.
      *
@@ -48,7 +52,7 @@ final class EventSupport
 
         // Bypass persistent cache in development mode
         if (!Environment::isDevelopment()) {
-            $events = CacheSupport::get(self::CACHE_KEY, self::CACHE_AREA);
+            $events = CacheSupport::get($this->component, self::CACHE_KEY, self::CACHE_AREA);
 
             if ($events !== false && is_array($events)) {
                 return $this->cachedEvents = $events;
@@ -62,7 +66,7 @@ final class EventSupport
         $events = array_merge($pluginEvents, $coreEvents);
 
         // Store in persistent cache
-        CacheSupport::set(self::CACHE_KEY, $events, self::CACHE_AREA);
+        CacheSupport::set($this->component, self::CACHE_KEY, $events, self::CACHE_AREA);
 
         return $this->cachedEvents = $events;
     }

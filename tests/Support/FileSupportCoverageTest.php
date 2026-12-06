@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Support;
 
 use file_storage;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\File\StoredFile;
 use Middag\Moodle\Support\FileSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -36,8 +35,6 @@ final class FileSupportCoverageTest extends TestCase
 
         $GLOBALS['CFG'] = (object) ['wwwroot' => 'https://moodle.test'];
 
-        ComponentContext::configure('local_example', 'local_example_autoload');
-
         foreach ([
             '__middag_test_area_files',
             '__middag_test_get_file',
@@ -57,12 +54,6 @@ final class FileSupportCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['CFG'] = $this->prevCfg;
-    }
-
-    #[Test]
-    public function testComponentReturnsConfiguredComponent(): void
-    {
-        self::assertSame('local_example', FileSupport::component());
     }
 
     #[Test]

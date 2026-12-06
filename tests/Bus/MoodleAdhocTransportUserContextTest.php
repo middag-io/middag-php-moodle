@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Bus;
+
+use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Moodle\Bus\MoodleAdhocTransport;
+use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
+use Middag\Moodle\Tests\Bus\Fixture\TransportTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+
+/**
+ * The user context id of the stamp becomes the user of the task: an integer
+ * above zero and a decimal string are accepted, `null` and no stamp set no
+ * user, and anything else is refused before a task is queued. The id is never
+ * cast.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleAdhocTransport::class)]
+final class MoodleAdhocTransportUserContextTest extends TransportTestCase
+{
+    #[Test]
+    #[DataProvider('accepted')]
+    public function anAcceptedIdSetsTheUserOfTheTask(int|string|null $id, ?int $expected): void
+    {
+        $task = $this->send($this->transport(), new Envelope(new QueuedCommand(), [new UserContextStamp($id)]));
+
+        self::assertSame($expected, $task->get_userid());
+    }
+
+    /**
+     * @return iterable<string, array{null|int|string, ?int}>
+     */
+    public static function accepted(): iterable
+    {
+        yield 'an integer' => [7, 7];
+
+        yield 'a decimal string' => ['42', 42];
+
+        yield 'null' => [null, null];
+    }
+
+    #[Test]
+    public function noStampSetsNoUser(): void
+    {
+        $task = $this->send($this->transport(), new Envelope(new QueuedCommand()));
+
+        self::assertNull($task->get_userid());
+    }
+
+    #[Test]
+    #[DataProvider('refused')]
+    public function aRefusedIdThrowsBeforeTheTaskIsQueued(int|string $id): void
+    {
+        try {
+            $this->transport()->send(new Envelope(new QueuedCommand(), [new UserContextStamp($id)]));
+            self::fail('The id must be refused.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(0, $this->adhoc->queued);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{int|string}>
+     */
+    public static function refused(): iterable
+    {
+        yield 'zero' => [0];
+
+        yield 'a negative integer' => [-3];
+
+        yield 'zero as a string' => ['0'];
+
+        yield 'a leading zero' => ['007'];
+
+        yield 'a sign' => ['+5'];
+
+        yield 'a space' => [' 5'];
+
+        yield 'a word' => ['abc'];
+
+        yield 'a uuid' => ['6f1c7c0e-8f3b-4c43-9b65-0f1f2f0f4f41'];
+
+        yield 'beyond the integer range' => ['99999999999999999999'];
+    }
+}

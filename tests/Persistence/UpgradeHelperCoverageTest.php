@@ -23,7 +23,7 @@ use RuntimeException;
  * Test UpgradeHelper.
  *
  * Step markers persist through get_config/set_config (stubbed in
- * tests/bootstrap.php); the component is ComponentContext::name()
+ * tests/bootstrap.php); the component is given by the caller
  * ('local_example', configured by the bootstrap). Row migration is driven by a
  * mocked moodle_database.
  *
@@ -45,16 +45,16 @@ final class UpgradeHelperCoverageTest extends TestCase
     #[Test]
     public function stepCompletedIsFalseForAnUnrecordedStep(): void
     {
-        $this->assertFalse(UpgradeHelper::stepCompleted('add_index'));
+        $this->assertFalse(UpgradeHelper::stepCompleted('local_example', 'add_index'));
     }
 
     #[Test]
     public function stepCompleteMarksTheStepSoItReportsCompleted(): void
     {
-        UpgradeHelper::stepComplete('add_index');
+        UpgradeHelper::stepComplete('local_example', 'add_index');
 
         $this->assertArrayHasKey('upgrade_step_add_index', $GLOBALS['__middag_test_config']);
-        $this->assertTrue(UpgradeHelper::stepCompleted('add_index'));
+        $this->assertTrue(UpgradeHelper::stepCompleted('local_example', 'add_index'));
     }
 
     #[Test]

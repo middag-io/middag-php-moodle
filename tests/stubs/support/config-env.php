@@ -68,6 +68,13 @@ if (!function_exists('require_login')) {
     function require_login(mixed $courseorid = null, bool $autologinguest = true, mixed $cm = null, bool $setwantsurltome = true, bool $preventredirect = false): void
     {
         $GLOBALS['__middag_test_require_login'] = [$courseorid, $autologinguest, $cm, $setwantsurltome, $preventredirect];
+        $GLOBALS['__middag_test_require_login_calls'] = ($GLOBALS['__middag_test_require_login_calls'] ?? 0) + 1;
+
+        // A refusal or a failure the test chooses (a moodle_exception with a
+        // code, a dml_exception), thrown as Moodle would.
+        if (($GLOBALS['__middag_test_require_login_throws'] ?? null) instanceof Throwable) {
+            throw $GLOBALS['__middag_test_require_login_throws'];
+        }
 
         // As Moodle does for a caller who is not logged in: throw when asked
         // not to redirect, otherwise the redirect would end the request.
@@ -102,18 +109,36 @@ if (!function_exists('get_admin')) {
     }
 }
 
-// --- core\session\manager (SessionSupport::destroyUserSessions / setUser) ---
+// --- core\session\manager (SessionSupport::destroyUserSessions / setUser, and
+// the session state MoodleSessionStorage reads: is_session_active() answers
+// $GLOBALS['__middag_test_session_active'], true unless a test closes it;
+// write_close() closes it; login_user() regenerates the id; init_empty_session()
+// keeps $SESSION->notifications and replaces the rest of $_SESSION) ---
 
 if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
         public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; }
         public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
+        public static function is_session_active() { return $GLOBALS["__middag_test_session_active"] ?? true; }
+        public static function write_close() { $GLOBALS["__middag_test_session_active"] = false; }
+        public static function login_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_id"] = "regenerated-" . $user->id; }
+        public static function init_empty_session() {
+            $notifications = $GLOBALS["SESSION"]->notifications ?? [];
+            $_SESSION = [];
+            $_SESSION["SESSION"] = new \stdClass();
+            $_SESSION["SESSION"]->notifications = $notifications;
+            $_SESSION["USER"] = new \stdClass();
+            $_SESSION["USER"]->id = 0;
+            $GLOBALS["SESSION"] = $_SESSION["SESSION"];
+            $GLOBALS["USER"] = $_SESSION["USER"];
+        }
     }');
 }
 
+// setup_user(null) logs in the cron user, which Moodle builds from the admin (id 2).
 if (!class_exists('core\cron', false)) {
     eval('namespace core; class cron {
-        public static function setup_user($user = null) { $GLOBALS["__middag_test_cron_user"] = $user; }
+        public static function setup_user($user = null) { $GLOBALS["__middag_test_cron_user"] = $user; if (!empty($GLOBALS["__middag_test_cron_sets_user"])) { $GLOBALS["USER"] = $user ?? (object) ["id" => 2]; } }
         public static function prepare_core_renderer($restore = false) { $GLOBALS["__middag_test_cron_renderer"][] = $restore; }
         public static function reset_user_cache() { $GLOBALS["__middag_test_cron_reset"] = true; }
     }');

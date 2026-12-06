@@ -14,7 +14,6 @@ namespace Middag\Moodle\Support;
 
 use core_cache\cache as moodle_cache;
 use Exception;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Shared\Util\Debug;
 
 /**
@@ -32,28 +31,17 @@ final class CacheSupport
     public const string DEFAULT_CACHE = 'default';
 
     /**
-     * Component name used for cache definitions.
-     *
-     * Resolved from the composition-root {@see ComponentContext} seam instead of
-     * a hard-coded plugin constant, keeping the adapter product-agnostic.
-     */
-    public static function pluginName(): string
-    {
-        return ComponentContext::name();
-    }
-
-    /**
      * Creates a Moodle cache loader instance for the given area.
      *
-     * @param ?string $area      Cache area name defined in db/caches.php.
-     * @param ?string $component Plugin component (frankenstyle). Defaults to local_example.
+     * @param string $component Plugin component (frankenstyle)
+     * @param string $area      cache area name defined in db/caches.php
      *
      * @return null|moodle_cache Moodle cache instance or null on failure
      */
-    public static function make(?string $area = null, ?string $component = null): ?moodle_cache
+    public static function make(string $component, string $area = self::DEFAULT_CACHE): ?moodle_cache
     {
         try {
-            return moodle_cache::make($component ?? self::pluginName(), $area ?? self::DEFAULT_CACHE);
+            return moodle_cache::make($component, $area);
         } catch (Exception $exception) {
             Debug::traceException($exception);
 
@@ -71,16 +59,17 @@ final class CacheSupport
      * need expiration control, use definitions in db/caches.php or invalidation
      * mechanics via keys/versions.
      *
-     * @param string   $key      cache key
-     * @param callable $resolver callback that returns the value when not cached
-     * @param string   $area     cache area
+     * @param string   $component the plugin component, such as `local_example`
+     * @param string   $key       cache key
+     * @param callable $resolver  callback that returns the value when not cached
+     * @param string   $area      cache area
      *
      * @return mixed value from cache or resolved via callback; false on error
      */
-    public static function getOrSet(string $key, callable $resolver, string $area = self::DEFAULT_CACHE): mixed
+    public static function getOrSet(string $component, string $key, callable $resolver, string $area = self::DEFAULT_CACHE): mixed
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -108,15 +97,16 @@ final class CacheSupport
     /**
      * Retrieves a value from the cache.
      *
-     * @param string $key  cache key
-     * @param string $area Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param string $key       cache key
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return mixed returns the cached value, null if not found, or false on error
      */
-    public static function get(string $key, string $area = self::DEFAULT_CACHE): mixed
+    public static function get(string $component, string $key, string $area = self::DEFAULT_CACHE): mixed
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -132,16 +122,17 @@ final class CacheSupport
     /**
      * Stores a value into the cache.
      *
-     * @param string $key   cache key
-     * @param mixed  $value serializable value to store
-     * @param string $area  Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param string $key       cache key
+     * @param mixed  $value     serializable value to store
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return bool True on success, false otherwise
      */
-    public static function set(string $key, mixed $value, string $area = self::DEFAULT_CACHE): bool
+    public static function set(string $component, string $key, mixed $value, string $area = self::DEFAULT_CACHE): bool
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -157,15 +148,16 @@ final class CacheSupport
     /**
      * Checks if a key exists in the cache.
      *
-     * @param string $key  cache key
-     * @param string $area Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param string $key       cache key
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return bool True if exists, false otherwise (including on error)
      */
-    public static function has(string $key, string $area = self::DEFAULT_CACHE): bool
+    public static function has(string $component, string $key, string $area = self::DEFAULT_CACHE): bool
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -181,15 +173,16 @@ final class CacheSupport
     /**
      * Deletes a key from the cache.
      *
-     * @param string $key  cache key
-     * @param string $area Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param string $key       cache key
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return bool True on success, false otherwise
      */
-    public static function delete(string $key, string $area = self::DEFAULT_CACHE): bool
+    public static function delete(string $component, string $key, string $area = self::DEFAULT_CACHE): bool
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -205,17 +198,18 @@ final class CacheSupport
     /**
      * Deletes multiple keys from the cache at once.
      *
-     * @param array  $keys list of cache keys
-     * @param string $area Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param array  $keys      list of cache keys
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return bool true only when EVERY key was deleted — delete_many()
      *              reports the count actually processed, and a partial
      *              backend failure must not read as success
      */
-    public static function deleteMany(array $keys, string $area = self::DEFAULT_CACHE): bool
+    public static function deleteMany(string $component, array $keys, string $area = self::DEFAULT_CACHE): bool
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -231,17 +225,18 @@ final class CacheSupport
     /**
      * Fetches multiple keys from the cache in a single call.
      *
-     * @param array  $keys list of keys to fetch
-     * @param string $area Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param array  $keys      list of keys to fetch
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return array|false associative array with EVERY requested key present, a value of
      *                     false marking a miss (core_cache\cache::get_many() contract — missing
      *                     keys are NOT omitted); false only if the whole operation errored
      */
-    public static function getMany(array $keys, string $area = self::DEFAULT_CACHE): array|false
+    public static function getMany(string $component, array $keys, string $area = self::DEFAULT_CACHE): array|false
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -257,15 +252,16 @@ final class CacheSupport
     /**
      * Stores multiple key/value pairs into the cache.
      *
+     * @param string $component the plugin component, such as `local_example`
      * @param array  $keyvalues associative array of key => value
      * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return bool true only when EVERY entry was stored (see deleteMany())
      */
-    public static function setMany(array $keyvalues, string $area = self::DEFAULT_CACHE): bool
+    public static function setMany(string $component, array $keyvalues, string $area = self::DEFAULT_CACHE): bool
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }
@@ -283,14 +279,15 @@ final class CacheSupport
     /**
      * Purges all entries in the given cache area.
      *
-     * @param string $area Cache area. Defaults to self::DEFAULT_CACHE.
+     * @param string $component the plugin component, such as `local_example`
+     * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
      * @return bool True on success, false otherwise
      */
-    public static function purge(string $area = self::DEFAULT_CACHE): bool
+    public static function purge(string $component, string $area = self::DEFAULT_CACHE): bool
     {
         try {
-            $cache = self::make($area);
+            $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
                 return false;
             }

@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Settings\SettingsNamingPolicy;
 use Middag\Moodle\Support\ThemeSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -40,7 +39,6 @@ final class ThemeSupportCoverageTest extends TestCase
 
         $GLOBALS['PAGE'] = new stdClass();
         $GLOBALS['__middag_test_config'] = [];
-        ComponentContext::configure('local_example', 'local_example_autoload');
     }
 
     protected function tearDown(): void
@@ -108,7 +106,7 @@ final class ThemeSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_config'][self::INHERIT_KEY] = 1;
 
-        self::assertTrue(ThemeSupport::isInheritanceEnabled());
+        self::assertTrue(ThemeSupport::isInheritanceEnabled('local_example'));
     }
 
     #[Test]
@@ -120,21 +118,21 @@ final class ThemeSupportCoverageTest extends TestCase
 
         self::assertSame(
             ':root { --brand: #123456; }',
-            ThemeSupport::getCssInjection($policy),
+            ThemeSupport::getCssInjection('local_example', $policy),
         );
-        self::assertTrue(ThemeSupport::isInheritanceEnabled($policy));
+        self::assertTrue(ThemeSupport::isInheritanceEnabled('local_example', $policy));
     }
 
     #[Test]
     public function testIsInheritanceEnabledDefaultsToFalse(): void
     {
-        self::assertFalse(ThemeSupport::isInheritanceEnabled());
+        self::assertFalse(ThemeSupport::isInheritanceEnabled('local_example'));
     }
 
     #[Test]
     public function testGetCssInjectionReturnsNullWhenInheritanceIsDisabled(): void
     {
-        self::assertNull(ThemeSupport::getCssInjection());
+        self::assertNull(ThemeSupport::getCssInjection('local_example'));
     }
 
     #[Test]
@@ -143,7 +141,7 @@ final class ThemeSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_config'][self::INHERIT_KEY] = 1;
         $GLOBALS['PAGE'] = new stdClass();
 
-        self::assertNull(ThemeSupport::getCssInjection());
+        self::assertNull(ThemeSupport::getCssInjection('local_example'));
     }
 
     #[Test]
@@ -152,7 +150,7 @@ final class ThemeSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_config'][self::INHERIT_KEY] = 1;
         $GLOBALS['PAGE'] = $this->pageWithBrand('#123456');
 
-        self::assertSame(':root { --brand: #123456; }', ThemeSupport::getCssInjection());
+        self::assertSame(':root { --brand: #123456; }', ThemeSupport::getCssInjection('local_example'));
     }
 
     #[Test]
@@ -164,7 +162,7 @@ final class ThemeSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_config'][self::INHERIT_KEY] = 1;
         $GLOBALS['PAGE'] = $this->pageWithBrand('#123456');
 
-        self::assertSame(':root { --acme-brand: #123456; }', ThemeSupportWithCustomBrandVariable::getCssInjection());
+        self::assertSame(':root { --acme-brand: #123456; }', ThemeSupportWithCustomBrandVariable::getCssInjection('local_example'));
     }
 
     #[Test]

@@ -19,21 +19,13 @@ use core\exception\coding_exception;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\url as moodle_url;
-use Middag\Framework\Exception\MiddagAuthorizationException;
+use LogicException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
-use Middag\Framework\Http\Auth\CapabilityReference;
-use Middag\Framework\Http\Auth\CapabilityRequirement;
-use Middag\Framework\Http\Auth\DeclarationScope;
-use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
-use Middag\Moodle\Domain\Context\Enum\ContextLevel;
-use Middag\Moodle\Exception\MoodleConfigurationException;
-use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Moodle\Http\Controller\AbstractController;
-use Middag\Moodle\Runtime\Kernel;
-use Middag\Moodle\Security\Contract\AuthenticationInterface;
-use Middag\Moodle\Security\Contract\CapabilityInterface;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Form\Contract\FormRendererInterface;
 use Middag\Ui\Form\FormState;
@@ -44,7 +36,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
-use ReflectionClass;
 use ReflectionProperty;
 use RuntimeException;
 use stdClass;
@@ -52,8 +43,9 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
-use Symfony\Component\Routing\RouteCollection;
 use TypeError;
 
 /**
@@ -63,7 +55,7 @@ use TypeError;
  * subclass ({@see CoverageController}) that exposes each protected/private-path
  * method via public proxies. The Moodle page-setup runtime is stood in with
  * recording $PAGE/$OUTPUT doubles + $CFG; the container is a tiny PSR-11 map
- * carrying recording AuthenticationInterface / CapabilityInterface doubles.
+ * carrying recording doubles.
  *
  * ContextSupport::system() surfaces a TypeError by design of the bootstrap stub
  * (core\context\system::instance() returns a base core\context that the
@@ -113,8 +105,6 @@ final class AbstractControllerCoverageTest extends TestCase
 
         unset($GLOBALS['__middag_test_admin_externalpage'], $GLOBALS['__middag_test_admin_root']);
 
-        Kernel::shutdown();
-
         // The Inertia URL generator is a boot-time seam; wire a deterministic one
         // so inertiaLocation()/inertiaRedirect() resolve without a real router.
         InertiaAdapter::setUrlGenerator(static fn (string $route, array $params = []): string => '/resolved/' . $route);
@@ -129,7 +119,6 @@ final class AbstractControllerCoverageTest extends TestCase
 
         unset($GLOBALS['__middag_test_admin_externalpage'], $GLOBALS['__middag_test_admin_root']);
 
-        Kernel::shutdown();
         InertiaManager::flush();
 
         // Reset the static Inertia URL generator so nothing leaks into siblings.
@@ -208,14 +197,14 @@ final class AbstractControllerCoverageTest extends TestCase
         $controller->addPageNavbar('first');
         $controller->setPageTitle('First');
         $controller->handle();
-        $controller->setRequireCapabilities(['cap/first']);
+        $controller->setCourse($this->makeCourse(3));
 
         $controller->setRequest(new Request());
 
         self::assertFalse($controller->exposeHandled());
         self::assertSame([], (new ReflectionProperty(AbstractController::class, 'pageNavbar'))->getValue($controller));
         self::assertSame('Default title', (new ReflectionProperty(AbstractController::class, 'pageTitle'))->getValue($controller));
-        self::assertSame([], (new ReflectionProperty(AbstractController::class, 'capabilities'))->getValue($controller));
+        self::assertNull((new ReflectionProperty(AbstractController::class, 'course'))->getValue($controller));
         self::assertNull((new ReflectionProperty(AbstractController::class, 'context'))->getValue($controller));
     }
 
@@ -227,460 +216,12 @@ final class AbstractControllerCoverageTest extends TestCase
         // the form is stored without any further lifecycle side effect: handle()
         // is not triggered and the handled flag stays false.
         $controller = new CoverageController();
+        $controller->setRequest(new Request());
 
         $controller->setForm(new ControllerFormDouble());
 
         self::assertInstanceOf(ControllerFormDouble::class, $controller->exposeForm());
         self::assertFalse($controller->exposeHandled());
-    }
-
-    // =========================================================================
-    // Auth flag setters
-    // =========================================================================
-
-    #[Test]
-    public function testSetRequireLoginStoresCourseAndCm(): void
-    {
-        $controller = new CoverageController();
-        $course = $this->makeCourse(5);
-        $cm = (object) ['id' => 9];
-
-        $controller->setRequireLogin($course, $cm);
-
-        self::assertTrue($controller->exposeRequireLoginFlag());
-    }
-
-    #[Test]
-    public function testSetRequireCapabilitiesStoresContextLevel(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-        $controller->setRequireCapabilities(['cap/x'], ContextLevel::Course, 3);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/x', ContextLevel::Course, 3]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testUnknownContextNameIsDeniedInsteadOfFallingBackToSystem(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // 'courses' is not a context level. Checking at SYSTEM instead would
-        // grant the route to whoever holds the capability site-wide.
-        $controller->setRequireCapabilities(['cap/y'], 'courses', 0);
-
-        try {
-            $controller->callCheckCapabilities();
-            self::fail('An unknown context level was not denied.');
-        } catch (MiddagAuthorizationException) {
-            self::assertSame([], $cap->authorized);
-        }
-    }
-
-    #[Test]
-    public function testRequirementWithUnknownContextLevelIsDenied(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'courses', 'instanceid' => 5]),
-        ]);
-
-        try {
-            $controller->callCheckCapabilities();
-            self::fail('A requirement with an unknown context level was not denied.');
-        } catch (MiddagAuthorizationException) {
-            self::assertSame([], $cap->authorized);
-        }
-    }
-
-    #[Test]
-    public function testRequirementInheritingAnUnknownClassWideContextIsDenied(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilities(['cap/a'], 'courses', 7);
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(reference: new CapabilityReference('cap/a')),
-        ]);
-
-        try {
-            $controller->callCheckCapabilities();
-            self::fail('A requirement inheriting an unknown context level was not denied.');
-        } catch (MiddagAuthorizationException) {
-            self::assertSame([], $cap->authorized);
-        }
-    }
-
-    #[Test]
-    public function testContextThatIsNeitherANameNorALevelIsDenied(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // Moodle's CONTEXT_COURSE constant (50) is not a context name nor a
-        // ContextLevel: only null means the system context.
-        $controller->setRequireCapabilities(['cap/y'], 50, 5);
-
-        try {
-            $controller->callCheckCapabilities();
-            self::fail('A context given as an integer was checked at system level.');
-        } catch (MiddagAuthorizationException) {
-            self::assertSame([], $cap->authorized);
-        }
-    }
-
-    #[Test]
-    public function testSetRequireCapabilitiesStoresNullWhenContextIsOmitted(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // No third arg at all — the match's `default => null` arm, distinct
-        // from the unknown-string-name case above (ContextLevel::fromString()).
-        $controller->setRequireCapabilities(['cap/y']);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/y', ContextLevel::System, 0]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testSetRequireCapabilitiesResolvesKnownContextName(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // A known context name string (as #[Auth(context: 'course')] passes) resolves
-        // to the ContextLevel instead of degrading to SYSTEM.
-        $controller->setRequireCapabilities(['cap/z'], 'course', 7);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/z', ContextLevel::Course, 7]], $cap->authorized);
-    }
-
-    // =========================================================================
-    // setRequireCapabilityRequirements() / rich per-requirement authorization
-    // =========================================================================
-
-    #[Test]
-    public function testRichRequirementsResolveContextPerRequirement(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // Each requirement carries its own context level and instance ID via
-        // options — the whole point of the follow-up: no single flattened context.
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(reference: new CapabilityReference('cap/a'), options: ['contextlevel' => 'course', 'instanceid' => 5]),
-            new CapabilityRequirement(reference: new CapabilityReference('cap/b'), options: ['contextlevel' => 'module', 'instanceid' => 9]),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([
-            ['cap/a', ContextLevel::Course, 5],
-            ['cap/b', ContextLevel::Module, 9],
-        ], $cap->authorized);
-    }
-
-    #[Test]
-    public function testRichRequirementFallsBackToClassWideContext(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // The kernel still calls the legacy setter, setting the class-wide context.
-        $controller->setRequireCapabilities(['cap/a'], 'course', 7);
-        // A requirement without its own contextlevel/instanceid inherits it.
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(reference: new CapabilityReference('cap/a')),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/a', ContextLevel::Course, 7]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testStringCapabilitiesNotCoveredByRequirementsAreCheckedToo(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // Both surfaces populated: each requirement is checked in its own
-        // scope, and a string capability no requirement covers is checked too,
-        // in the class-wide context.
-        $controller->setRequireCapabilities(['legacy/only', 'rich/a'], 'system', 0);
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(reference: new CapabilityReference('rich/a'), options: ['contextlevel' => 'course', 'instanceid' => 4]),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['rich/a', ContextLevel::Course, 4], ['legacy/only', ContextLevel::System, 0]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testACapabilityASubclassAddsNextToForwardedRequirementsIsChecked(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // The kernel forwarded a requirement; the subclass then adds its own
-        // capability through the string surface.
-        $controller->setRequireCapabilityRequirements([
-            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course', 5)),
-        ]);
-        $controller->setRequireCapabilities(['cap/a', 'cap/sub'], 'course', 5);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/a', ContextLevel::Course, 5], ['cap/sub', ContextLevel::Course, 5]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testDefinitionClassOnlyRequirementIsResolvedAndAuthorized(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // A definition-class-only requirement is resolved (no-argument
-        // constructor) and authorized with the key and options it defines.
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(definitionClass: FakeCapabilityDefinition::class),
-            new CapabilityRequirement(reference: new CapabilityReference('cap/real')),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['def/cap', ContextLevel::Module, 3], ['cap/real', ContextLevel::System, 0]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testDefinitionClassThatIsNotADefinitionIsDenied(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(definitionClass: stdClass::class),
-        ]);
-
-        $this->expectException(MiddagAuthorizationException::class);
-        $controller->callCheckCapabilities();
-    }
-
-    #[Test]
-    public function testRequirementResolvesKeyAndOptionsFromDefinitionObject(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $definition = new FakeCapabilityDefinition();
-        // reference null, definition set: the key is resolved from the definition
-        // and the context comes from its options.
-        $controller->setRequireCapabilityRequirements([
-            new CapabilityRequirement(definition: $definition, options: $definition->capabilityOptions()),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['def/cap', ContextLevel::Module, 3]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testExplicitOptionsWinOverTheDefinitionOfADefinitionClass(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilityRequirements([
-            (new CapabilityRequirement(definitionClass: SystemLevelCapabilityDefinition::class, options: ['contextlevel' => 'course', 'instanceid' => 5]))
-                ->withDeclarationScope(new DeclarationScope('module', 9)),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['sys/cap', ContextLevel::Course, 5]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testTheDefinitionWinsOverTheDeclarationScope(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilityRequirements([
-            (new CapabilityRequirement(definitionClass: FakeCapabilityDefinition::class))
-                ->withDeclarationScope(new DeclarationScope('course', 5)),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['def/cap', ContextLevel::Module, 3]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testADefinitionLevelWithTheInstanceOfTheDeclarationIsDenied(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // A course-level definition under a declaration scoped to module 9
-        // would check a course context on a module id.
-        $controller->setRequireCapabilityRequirements([
-            CapabilityRequirement::from(new CourseLevelCapabilityDefinition())
-                ->withDeclarationScope(new DeclarationScope('module', 9)),
-        ]);
-
-        $this->expectException(MiddagAuthorizationException::class);
-
-        try {
-            $controller->callCheckCapabilities();
-        } finally {
-            self::assertSame([], $cap->authorized);
-        }
-    }
-
-    #[Test]
-    public function testADeclarationWithANonSystemContextAndNoInstanceIsDenied(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilityRequirements([
-            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course')),
-        ]);
-
-        $this->expectException(MiddagAuthorizationException::class);
-        $controller->callCheckCapabilities();
-    }
-
-    #[Test]
-    public function testTheDeclarationScopeIsChecked(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->setRequireCapabilityRequirements([
-            CapabilityRequirement::from('cap/a')->withDeclarationScope(new DeclarationScope('course', 5)),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/a', ContextLevel::Course, 5]], $cap->authorized);
-    }
-
-    #[Test]
-    public function testAnAncestorWithoutScopeUnderAScopedChildIsCheckedAtSystem(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        // The join hands the string surface the nearest declared scope (the
-        // child's course 5); the ancestor's requirement keeps its own empty
-        // scope and is checked at system level, never at course 5.
-        $controller->setRequireCapabilities(['moodle/course:update', 'child/cap'], 'course', 5);
-        $controller->setRequireCapabilityRequirements([
-            CapabilityRequirement::from('child/cap')->withDeclarationScope(new DeclarationScope('course', 5)),
-            CapabilityRequirement::from('moodle/course:update')->withDeclarationScope(new DeclarationScope()),
-        ]);
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['child/cap', ContextLevel::Course, 5], ['moodle/course:update', ContextLevel::System, 0]], $cap->authorized);
-    }
-
-    // =========================================================================
-    // requireLogin() (inlined auth guard)
-    // =========================================================================
-
-    #[Test]
-    public function testRequireLoginNoopWhenNoFlagsSet(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(new Request(), $this->makeContainer([AuthenticationInterface::class => $auth]));
-
-        $controller->callRequireLogin();
-
-        self::assertSame(0, $auth->requireLoginCalls);
-        self::assertSame(0, $auth->requireSesskeyCalls);
-    }
-
-    #[Test]
-    public function testRequireLoginWithoutCoursePassesNullCourseId(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(new Request(), $this->makeContainer([AuthenticationInterface::class => $auth]));
-        $controller->setRequireLogin();
-
-        $controller->callRequireLogin();
-
-        // The controller asks Moodle not to redirect: the refusal reaches the
-        // kernel's renderer, which answers it for the kind of request.
-        self::assertSame([[null, true, true]], $auth->requireLoginArgs);
-    }
-
-    #[Test]
-    public function testRequireLoginWithCoursePassesCourseId(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(new Request(), $this->makeContainer([AuthenticationInterface::class => $auth]));
-        $controller->setRequireLogin($this->makeCourse(7));
-
-        $controller->callRequireLogin();
-
-        self::assertSame([[7, true, true]], $auth->requireLoginArgs);
-    }
-
-    // CSRF assertions moved to CsrfGateTest — requireLogin() no longer verifies
-    // the sesskey; preHandle() does, before the action runs.
-
-    #[Test]
-    public function testRequireLoginNoLongerVerifiesSesskey(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(new Request(server: ['REQUEST_METHOD' => 'POST']), $this->makeContainer([AuthenticationInterface::class => $auth]));
-        $controller->setRequireSesskey(true);
-
-        $controller->callRequireLogin();
-
-        self::assertSame(0, $auth->requireSesskeyCalls);
-        self::assertSame([], $auth->confirmSesskeyTokens);
-    }
-
-    #[Test]
-    public function testRequireSesskeySkippedOnIdempotentMethod(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(new Request(server: ['REQUEST_METHOD' => 'GET']), $this->makeContainer([AuthenticationInterface::class => $auth]));
-        $controller->setRequireSesskey(true);
-
-        $controller->callRequireLogin();
-
-        self::assertSame(0, $auth->requireSesskeyCalls);
-    }
-
-    // =========================================================================
-    // checkCapabilities()
-    // =========================================================================
-
-    #[Test]
-    public function testCheckCapabilitiesNoopWhenEmpty(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = $this->makeController(new Request(), $this->makeContainer([CapabilityInterface::class => $cap]));
-
-        $controller->callCheckCapabilities();
-
-        self::assertSame([], $cap->authorized);
     }
 
     // =========================================================================
@@ -700,6 +241,7 @@ final class AbstractControllerCoverageTest extends TestCase
     public function testSetFormInstantiatesFromClassString(): void
     {
         $controller = new CoverageController();
+        $controller->setRequest(new Request());
 
         $controller->setForm(DummyFormForController::class, ['param' => 1]);
 
@@ -710,6 +252,8 @@ final class AbstractControllerCoverageTest extends TestCase
     public function testSetFormStoresObjectVerbatim(): void
     {
         $controller = new CoverageController();
+        $controller->setRequest(new Request());
+
         $form = new ControllerFormDouble();
 
         $controller->setForm($form);
@@ -718,37 +262,12 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testSetFormAfterTheKernelRanPreHandleDoesNotConfigureTheRouteAgain(): void
-    {
-        $cap = $this->makeCapability();
-        $controller = new ConfiguringCoverageController();
-        $controller->setRequest(new Request());
-        $controller->setContainer($this->makeContainer([
-            CapabilityInterface::class => $cap,
-            AuthenticationInterface::class => $this->makeAuth(),
-        ]));
-
-        // The kernel runs preHandle() before the action.
-        $controller->preHandle();
-
-        // The action narrows the capability, then builds its form.
-        $controller->setRequireCapabilities(['cap/strict']);
-        $controller->setForm(new ControllerFormDouble());
-
-        self::assertSame(1, $controller->configured, 'configureRoute() ran again: its navbar entries would repeat.');
-
-        $cap->authorized = [];
-        $controller->callCheckCapabilities();
-
-        self::assertSame([['cap/strict', ContextLevel::System, 0]], $cap->authorized);
-    }
-
-    #[Test]
     public function testSetFormAlwaysInvokesPreHandleHook(): void
     {
         // setForm() unconditionally runs the preHandle() lifecycle hook before
         // building the form. A subclass overriding preHandle() observes the call.
         $controller = new PreHandleCoverageController();
+        $controller->setRequest(new Request());
         self::assertFalse($controller->preHandleRan);
 
         $controller->setForm(new ControllerFormDouble());
@@ -902,16 +421,13 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testRenderFormPropsTargetProducesInertiaResponse(): void
     {
-        $_SERVER['HTTP_X_INERTIA'] = 'true';
-
         $registry = new RendererRegistry([$this->makePropsRenderer(['field' => 'v'])]);
-        $controller = $this->makeController(new Request(), $this->makeContainer([RendererRegistry::class => $registry]), new context(1));
+        $controller = $this->makeController(new Request(server: ['HTTP_X_INERTIA' => 'true']), $this->makeContainer([RendererRegistry::class => $registry]), new context(1));
         $controller->setPageUrl(new moodle_url('/form'));
 
         $response = $controller->callRenderForm($this->makeFormInterface(), RenderTarget::Props);
 
-        self::assertInstanceOf(JsonResponse::class, $response);
-        self::assertStringContainsString('FormPage', (string) $response->getContent());
+        self::assertInstanceOf(InertiaResponse::class, $response);
     }
 
     // =========================================================================
@@ -934,7 +450,7 @@ final class AbstractControllerCoverageTest extends TestCase
     public function testResolveContextUsesModuleContextFromCm(): void
     {
         $controller = new CoverageController();
-        $controller->setRequireLogin($this->makeCourse(5), (object) ['id' => 9]);
+        $controller->setCourse($this->makeCourse(5), (object) ['id' => 9]);
 
         $controller->callResolveContext();
 
@@ -945,7 +461,7 @@ final class AbstractControllerCoverageTest extends TestCase
     public function testResolveContextUsesCourseContextFromCourse(): void
     {
         $controller = new CoverageController();
-        $controller->setRequireLogin($this->makeCourse(5));
+        $controller->setCourse($this->makeCourse(5));
 
         $controller->callResolveContext();
 
@@ -1058,8 +574,8 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testGetPageUrlFallsBackToHomeWhenUnsetAndRouteResolutionFails(): void
     {
-        // pageUrl null → setUrlFromRoute('index') → urlGenerator() → Kernel::routing()
-        // throws (no container builder registered) → suppressed → home() fallback.
+        // pageUrl null → setUrlFromRoute('index') → generateUrl()
+        // throws (the controller has no container) → suppressed → home() fallback.
         $controller = new CoverageController();
 
         $url = $controller->callGetPageUrl();
@@ -1075,8 +591,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testSetUrlFromRouteSetsPageUrlOnSuccess(): void
     {
-        $this->bootKernelWithRouter('https://moodle.test/generated');
-        $controller = new CoverageController();
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/generated'));
 
         $controller->setUrlFromRoute('some_route', ['id' => 1]);
 
@@ -1100,8 +615,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testUrlGeneratorWrapsRouterOutputInMoodleUrl(): void
     {
-        $this->bootKernelWithRouter('https://moodle.test/gen');
-        $controller = new CoverageController();
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/gen'));
 
         $url = $controller->callUrlGenerator('route', ['a' => 1]);
 
@@ -1289,30 +803,11 @@ final class AbstractControllerCoverageTest extends TestCase
     // =========================================================================
 
     #[Test]
-    public function testInertiaReturnsJsonResponseForInertiaRequest(): void
+    public function testInertiaReturnsThePageUnconvertedForTheFrameworkListener(): void
     {
-        $_SERVER['HTTP_X_INERTIA'] = 'true';
-        $controller = $this->readyRenderController();
+        $controller = $this->readyRenderController(new Request(server: ['HTTP_X_INERTIA' => 'true']));
 
-        $response = $controller->callInertia('Dashboard', ['p' => 1]);
-
-        self::assertInstanceOf(JsonResponse::class, $response);
-        self::assertStringContainsString('Dashboard', (string) $response->getContent());
-    }
-
-    #[Test]
-    public function testInertiaWrapsHtmlBootstrapForInitialVisit(): void
-    {
-        // No X-Inertia in globals → InertiaResponse yields the default HTML shell,
-        // which render() then wraps in the Moodle page layout.
-        $controller = $this->readyRenderController();
-
-        $response = $controller->callInertia('Landing', []);
-
-        self::assertNotInstanceOf(JsonResponse::class, $response);
-        $content = (string) $response->getContent();
-        self::assertStringContainsString('[header]', $content);
-        self::assertStringContainsString('Landing', $content);
+        self::assertInstanceOf(InertiaResponse::class, $controller->callInertia('Dashboard', ['p' => 1]));
     }
 
     #[Test]
@@ -1441,8 +936,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testRedirectToRouteResolvesFirstCandidate(): void
     {
-        $this->bootKernelWithRouter('https://moodle.test/route');
-        $controller = new CoverageController();
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/route'));
 
         $response = $controller->callRedirectToRoute('dashboard', ['id' => 5]);
 
@@ -1451,48 +945,30 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testRedirectToRouteFallsBackWhenAllRoutesFail(): void
+    public function testRedirectToRouteOfAnUnknownRouteThrows(): void
     {
-        // No booted kernel → every urlGenerator() throws → ultimate fallback,
-        // derived from the running host component via ComponentContext.
+        // No fallback route and no fallback URL: the router's exception reaches the caller.
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/route'));
+
+        $this->expectException(RouteNotFoundException::class);
+
+        $controller->callRedirectToRoute('unknown');
+    }
+
+    #[Test]
+    public function testRedirectToRouteWithoutAContainerSaysWhatToDo(): void
+    {
         $controller = new CoverageController();
 
-        $response = $controller->callRedirectToRoute('nope');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('has no container set');
 
-        self::assertSame('/local/example/index.php', $response->getTargetUrl());
+        $controller->callRedirectToRoute('dashboard');
     }
 
     // =========================================================================
-    // getService() / authentication()
+    // container()
     // =========================================================================
-
-    #[Test]
-    public function testGetServiceReturnsRegisteredService(): void
-    {
-        $service = new stdClass();
-        $controller = $this->makeController(new Request(), $this->makeContainer(['svc' => $service]));
-
-        self::assertSame($service, $controller->callGetService('svc'));
-    }
-
-    #[Test]
-    public function testGetServiceReturnsNullWhenMissing(): void
-    {
-        $controller = $this->makeController(new Request(), $this->makeContainer([]));
-
-        self::assertNull($controller->callGetService('absent'));
-    }
-
-    #[Test]
-    public function testGetServiceReturnsNullAndTracesWhenContainerThrows(): void
-    {
-        // has() true but get() throws a ContainerExceptionInterface → caught,
-        // traced, and null returned.
-        $controller = new CoverageController();
-        $controller->setContainer($this->makeThrowingContainer('boom'));
-
-        self::assertNull($controller->callGetService('boom'));
-    }
 
     #[Test]
     public function testContainerReturnsTheInjectedContainer(): void
@@ -1507,37 +983,18 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testContainerSaysWhatToDoWhenItWasNeverSet(): void
     {
-        // Reading the typed property directly raises "must not be accessed before
-        // initialization", which names a property and leaves the reader guessing.
-        // The accessor names the cause (built outside the router) and the fix.
         $controller = new CoverageController();
 
-        $this->expectException(MoodleConfigurationException::class);
-        $this->expectExceptionMessage('was constructed outside the router');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('has no container set');
 
         $controller->callContainer();
     }
 
     #[Test]
-    public function testGetServiceRefusesToHideAMissingContainer(): void
+    public function testTheControllerHasNoGetService(): void
     {
-        // getService() answers null for "no such service". A controller with no
-        // container at all is a different failure, and answering null for it would
-        // turn a wiring mistake into a silently absent service.
-        $controller = new CoverageController();
-
-        $this->expectException(MoodleConfigurationException::class);
-
-        $controller->callGetService('svc');
-    }
-
-    #[Test]
-    public function testAuthenticationResolvesAdapterFromContainer(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(new Request(), $this->makeContainer([AuthenticationInterface::class => $auth]));
-
-        self::assertSame($auth, $controller->callAuthentication());
+        self::assertFalse(method_exists(AbstractController::class, 'getService'));
     }
 
     // =========================================================================
@@ -1561,10 +1018,11 @@ final class AbstractControllerCoverageTest extends TestCase
      * an explicit context (so resolveContext skips ContextSupport::system()) and a
      * pre-set page URL (so getPageUrl skips the router).
      */
-    private function readyRenderController(): CoverageController
+    private function readyRenderController(?Request $request = null): CoverageController
     {
-        $controller = $this->makeController(new Request(), $this->makeContainer([]), new context(1));
+        $controller = $this->makeController($request ?? new Request(), $this->makeContainer([]), new context(1));
         $controller->setPageUrl(new moodle_url('/page'));
+        $controller->setHostComponent(MoodleHostContext::fromComponent('local_example'));
 
         return $controller;
     }
@@ -1590,86 +1048,6 @@ final class AbstractControllerCoverageTest extends TestCase
             public function has(string $id): bool
             {
                 return array_key_exists($id, $this->services);
-            }
-        };
-    }
-
-    private function makeThrowingContainer(string $id): ContainerInterface
-    {
-        return new readonly class($id) implements ContainerInterface {
-            public function __construct(private string $id) {}
-
-            public function get(string $id): mixed
-            {
-                throw new class('boom') extends RuntimeException implements NotFoundExceptionInterface {};
-            }
-
-            public function has(string $id): bool
-            {
-                return $id === $this->id;
-            }
-        };
-    }
-
-    private function makeAuth(): object
-    {
-        return new class implements AuthenticationInterface {
-            public int $requireLoginCalls = 0;
-
-            public int $requireSesskeyCalls = 0;
-
-            /** @var list<string> */
-            public array $confirmSesskeyTokens = [];
-
-            public string $validSesskey = 'sess-ok';
-
-            /** @var array<int, array{0: null|int, 1: bool}> */
-            public array $requireLoginArgs = [];
-
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
-            {
-                ++$this->requireLoginCalls;
-                $this->requireLoginArgs[] = [$courseid, $autologinguest, $preventRedirect];
-            }
-
-            public function isLoggedIn(): bool
-            {
-                return true;
-            }
-
-            public function isGuest(): bool
-            {
-                return false;
-            }
-
-            public function requireSesskey(): void
-            {
-                ++$this->requireSesskeyCalls;
-            }
-
-            public function confirmSesskey(string $token): bool
-            {
-                $this->confirmSesskeyTokens[] = $token;
-
-                return $token === $this->validSesskey;
-            }
-        };
-    }
-
-    private function makeCapability(): object
-    {
-        return new class implements CapabilityInterface {
-            /** @var array<int, array{0: string, 1: ContextLevel, 2: int}> */
-            public array $authorized = [];
-
-            public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
-            {
-                return true;
-            }
-
-            public function authorize(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): void
-            {
-                $this->authorized[] = [$capability, $contextlevel, $instanceid];
             }
         };
     }
@@ -1755,40 +1133,41 @@ final class AbstractControllerCoverageTest extends TestCase
         };
     }
 
-    private function bootKernelWithRouter(string $generatedUrl): void
+    /**
+     * A container that holds a URL generator answering `$generatedUrl`: the
+     * one the router is bound as in a product.
+     */
+    private function routerContainer(string $generatedUrl): ContainerInterface
     {
-        $router = new readonly class($generatedUrl) implements RouterInterface {
-            public function __construct(private string $generatedUrl) {}
+        $generator = new class($generatedUrl) implements UrlGeneratorInterface {
+            private RequestContext $context;
 
-            public function initializeContext(): void {}
-
-            public function getRoutes(): RouteCollection
+            public function __construct(private readonly string $generatedUrl)
             {
-                return new RouteCollection();
+                $this->context = new RequestContext();
+            }
+
+            public function setContext(RequestContext $context): void
+            {
+                $this->context = $context;
             }
 
             public function getContext(): RequestContext
             {
-                return new RequestContext();
+                return $this->context;
             }
 
-            public function registerDefaultRoutes(): void {}
-
-            public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
-
-            public function register(string $name, string $path, string $controller, string $method, array $requirements = [], array $methods = []): void {}
-
-            public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
+            public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
             {
+                if ($name === 'unknown') {
+                    throw new RouteNotFoundException('No route "unknown".');
+                }
+
                 return $this->generatedUrl;
             }
         };
 
-        $reflection = new ReflectionClass(Kernel::class);
-        $kernel = $reflection->newInstanceWithoutConstructor();
-        $reflection->getProperty('booted')->setValue($kernel, true);
-        $reflection->getProperty('router')->setValue($kernel, $router);
-        $reflection->getProperty('instance')->setValue(null, $kernel);
+        return $this->makeContainer([UrlGeneratorInterface::class => $generator]);
     }
 
     private function makePage(): object
@@ -1896,62 +1275,8 @@ final class AbstractControllerCoverageTest extends TestCase
  *
  * @internal
  */
-/**
- * Rich capability definition double for the per-requirement authorization tests.
- *
- * @internal
- */
-final class FakeCapabilityDefinition implements CapabilityDefinitionInterface
-{
-    public function capabilityReference(): CapabilityReference
-    {
-        return new CapabilityReference('def/cap', host: 'moodle');
-    }
-
-    public function capabilityOptions(): array
-    {
-        return ['contextlevel' => 'module', 'instanceid' => 3];
-    }
-}
-
-final class SystemLevelCapabilityDefinition implements CapabilityDefinitionInterface
-{
-    public function capabilityReference(): CapabilityReference
-    {
-        return new CapabilityReference('sys/cap');
-    }
-
-    public function capabilityOptions(): array
-    {
-        return ['contextlevel' => 'system'];
-    }
-}
-
-final class CourseLevelCapabilityDefinition implements CapabilityDefinitionInterface
-{
-    public function capabilityReference(): CapabilityReference
-    {
-        return new CapabilityReference('course/cap');
-    }
-
-    public function capabilityOptions(): array
-    {
-        return ['contextlevel' => 'course'];
-    }
-}
-
 class CoverageController extends AbstractController
 {
-    public function callRequireLogin(): void
-    {
-        $this->requireLogin();
-    }
-
-    public function callCheckCapabilities(): void
-    {
-        $this->checkCapabilities();
-    }
-
     public function callHandleFormSubmission(): bool
     {
         return $this->handleFormSubmission();
@@ -1977,7 +1302,7 @@ class CoverageController extends AbstractController
         return $this->renderFormHtml();
     }
 
-    public function callRenderForm(FormInterface $form, ?RenderTarget $target = null): Response
+    public function callRenderForm(FormInterface $form, ?RenderTarget $target = null): InertiaResponse|Response
     {
         return $this->renderForm($form, $target);
     }
@@ -2042,7 +1367,7 @@ class CoverageController extends AbstractController
         return $this->renderFromTemplate($templatename, $context);
     }
 
-    public function callInertia(string $component, array $props = []): Response
+    public function callInertia(string $component, array $props = []): InertiaResponse
     {
         return $this->inertia($component, $props);
     }
@@ -2082,16 +1407,6 @@ class CoverageController extends AbstractController
         return $this->container();
     }
 
-    public function callGetService(string $serviceName): mixed
-    {
-        return $this->getService($serviceName);
-    }
-
-    public function callAuthentication(): AuthenticationInterface
-    {
-        return $this->authentication();
-    }
-
     public function forceForm(mixed $form): void
     {
         $this->form = $form;
@@ -2105,11 +1420,6 @@ class CoverageController extends AbstractController
     public function forceAdminSection(string $section): void
     {
         $this->adminSection = $section;
-    }
-
-    public function exposeRequireLoginFlag(): bool
-    {
-        return $this->requireLogin;
     }
 
     public function exposePageUrl(): mixed
@@ -2151,7 +1461,6 @@ class ConfiguringCoverageController extends CoverageController
     protected function configureRoute(): void
     {
         ++$this->configured;
-        $this->setRequireCapabilities(['cap/configured']);
     }
 }
 

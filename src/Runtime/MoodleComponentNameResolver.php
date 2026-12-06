@@ -13,22 +13,20 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime;
 
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
-use Middag\Moodle\Config\ComponentContext;
 
 /**
- * Resolves the native Moodle frankenstyle component (e.g. {@code local_example})
- * for the running plugin so framework-side policies can classify
- * `{component}\extensions\{slug}\...` FQCNs as native vs third-party.
- *
- * Public surface: the consumer's composition root instantiates it and registers
- * it for the framework `ComponentNameResolverInterface`.
+ * Answers the component of the product whose container holds it.
  *
  * @api
  */
 final readonly class MoodleComponentNameResolver implements ComponentNameResolverInterface
 {
+    public function __construct(
+        private string $component,
+    ) {}
+
     public function nativeComponent(): string
     {
-        return ComponentContext::name();
+        return $this->component;
     }
 }

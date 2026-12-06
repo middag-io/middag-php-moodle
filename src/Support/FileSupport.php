@@ -15,7 +15,6 @@ namespace Middag\Moodle\Support;
 use core\url as moodle_url;
 use Exception;
 use file_storage;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Domain\File\StoredFile;
 use Middag\Moodle\Exception\MoodleAdapterException;
 use Middag\Moodle\Shared\Util\Debug;
@@ -36,17 +35,6 @@ use Throwable;
  */
 final class FileSupport
 {
-    /**
-     * Component name used for file storage.
-     *
-     * Resolved from the composition-root {@see ComponentContext} seam instead of
-     * a hard-coded plugin constant, keeping the adapter product-agnostic.
-     */
-    public static function component(): string
-    {
-        return ComponentContext::name();
-    }
-
     /**
      * Retrieves the Moodle file storage instance.
      *

@@ -51,7 +51,8 @@ final class NoPluginFileWriterTest extends TestCase
     private const array ALLOWED_WRITERS = [
         'Support/MessageSupport.php:file_put_contents' => 'a temporary attachment under make_temp_directory() (dataroot/temp), never a plugin directory',
         'Filesystem/MoodledataFilesystem.php:mkdir' => 'its own root under $CFG->dataroot, never a plugin directory',
-        'Runtime/Kernel.php:fwrite' => 'STDERR on a fatal kernel error, no file',
+        'Runtime/MoodleContainerCache.php:mkdir' => 'the container dump directory under $CFG->localcachedir, never a plugin directory',
+        'Runtime/MoodleContainerCache.php:chmod' => 'the container dump file under $CFG->localcachedir, never a plugin directory',
     ];
 
     /** Names that point at the code tree of the site, where plugins live. */

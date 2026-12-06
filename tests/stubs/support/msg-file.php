@@ -479,10 +479,12 @@ if (!class_exists('core\task\manager', false)) {
         public static function get_scheduled_task($classname) { $GLOBALS["__middag_test_scheduled_task_calls"][] = $classname; return $GLOBALS["__middag_test_scheduled_task"] ?? null; }
         public static function get_all_scheduled_tasks() { return $GLOBALS["__middag_test_all_scheduled_tasks"] ?? []; }
         public static function get_adhoc_tasks($classname, $failedonly = false) { $GLOBALS["__middag_test_adhoc_tasks_calls"][] = [$classname, $failedonly]; return $GLOBALS["__middag_test_adhoc_tasks"] ?? []; }
-        public static function queue_adhoc_task($task, $checkforexisting = false) { $GLOBALS["__middag_test_queue_calls"][] = [$task, $checkforexisting]; return $GLOBALS["__middag_test_queue_result"] ?? 77; }
+        public static function queue_adhoc_task($task, $checkforexisting = false) { if (isset($GLOBALS["__middag_test_live_adhoc"])) { return $GLOBALS["__middag_test_live_adhoc"]["queue"]($task); } $GLOBALS["__middag_test_queue_calls"][] = [$task, $checkforexisting]; return $GLOBALS["__middag_test_queue_result"] ?? 77; }
         public static function reschedule_or_queue_adhoc_task($task) { $GLOBALS["__middag_test_rescheduled"] = $task; }
         public static function get_next_scheduled_task($timestart) { $GLOBALS["__middag_test_next_scheduled_calls"][] = $timestart; return $GLOBALS["__middag_test_next_scheduled"] ?? null; }
-        public static function get_next_adhoc_task($timestart, $checklimits = true, $classname = null) { return $GLOBALS["__middag_test_next_adhoc"] ?? null; }
+        public static function get_next_adhoc_task($timestart, $checklimits = true, $classname = null) { if (isset($GLOBALS["__middag_test_live_adhoc"])) { return $GLOBALS["__middag_test_live_adhoc"]["next"]($timestart, $checklimits, $classname); } return $GLOBALS["__middag_test_next_adhoc"] ?? null; }
+        public static function adhoc_task_complete($task) { $GLOBALS["__middag_test_live_adhoc"]["complete"]($task); }
+        public static function adhoc_task_failed($task, $finalise = true) { $GLOBALS["__middag_test_live_adhoc"]["failed"]($task); }
         public static function run_from_cli($task) { $GLOBALS["__middag_test_run_from_cli_tasks"][] = $task; return $GLOBALS["__middag_test_run_from_cli"] ?? true; }
         public static function run_adhoc_from_cli($taskid) { $GLOBALS["__middag_test_ran_adhoc_cli"] = $taskid; }
         public static function configure_scheduled_task($task) { $GLOBALS["__middag_test_configured"][] = $task; }

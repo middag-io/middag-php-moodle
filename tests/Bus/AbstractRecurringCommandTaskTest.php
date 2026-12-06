@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Bus;
+
+use LogicException;
+use Middag\Moodle\Bus\AbstractRecurringCommandTask;
+use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
+use Middag\Moodle\Tests\Bus\Fixture\PingTask;
+use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
+use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
+use Middag\Moodle\Tests\Bus\Fixture\RecurringFixture;
+use Middag\Moodle\Tests\Bus\Fixture\RecurringPing;
+use Middag\Moodle\Tests\Bus\Fixture\RecurringPingHandler;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
+
+/**
+ * The recurring task dispatches the declared command, routing decides inline or
+ * queued, and a handler failure fails the task with the nested exception.
+ *
+ * @internal
+ */
+#[CoversClass(AbstractRecurringCommandTask::class)]
+#[RunTestsInSeparateProcesses]
+final class AbstractRecurringCommandTaskTest extends QueueTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        RecurringPingHandler::reset();
+    }
+
+    #[Test]
+    public function itDispatchesTheDeclaredCommandInline(): void
+    {
+        (new PingTask())->execute();
+
+        self::assertSame(1, RecurringPingHandler::$runs);
+        self::assertSame([], LiveAdhocQueue::ids(), 'nothing was queued');
+    }
+
+    #[Test]
+    public function routingDecidesWhetherItIsQueued(): void
+    {
+        QueueComposition::install(routing: [RecurringPing::class => ['async']]);
+
+        (new PingTask())->execute();
+
+        self::assertSame(0, RecurringPingHandler::$runs, 'the command was queued, not run');
+        self::assertCount(1, LiveAdhocQueue::ids());
+    }
+
+    #[Test]
+    public function aHandlerFailureFailsTheTaskWithTheNestedException(): void
+    {
+        RecurringPingHandler::$fail = true;
+
+        try {
+            (new PingTask())->execute();
+            self::fail('The task must fail.');
+        } catch (RuntimeException $runtimeException) {
+            self::assertSame('ping failed', $runtimeException->getMessage());
+            self::assertSame(RuntimeException::class, $runtimeException::class, 'the real class, not the Messenger wrapper');
+        }
+    }
+
+    #[Test]
+    public function aCommandThatTheCatalogDoesNotHoldIsRefused(): void
+    {
+        $task = RecurringFixture::task("cron: '* * * * *'");
+
+        $this->expectException(LogicException::class);
+
+        (new $task())->execute();
+    }
+}

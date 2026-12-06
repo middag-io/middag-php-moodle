@@ -2,7 +2,7 @@
 title: 'Privacy provider: a thin adapter that delegates to a repository and to tagged providers, and lets failures propagate'
 status: accepted
 date: 2026-12-04
-last-updated: 2026-12-04
+last-updated: 2026-12-05
 lang: en
 domains: [moodle, privacy]
 deciders: [leadership]
@@ -29,9 +29,9 @@ Two further facts apply:
 
 ## Decision
 
-1. `Middag\Moodle\Privacy\PrivacyProvider` (`final`, `@api`) is the delegate behind the plugin's provider class. Its static methods mirror the ones Moodle calls for a request, `get_contexts_for_userid()`, `export_user_data()`, `delete_data_for_all_users_in_context()` and `delete_data_for_user()`, with the product's `Kernel` class name (`class-string`) as the first argument, plus the metadata helper of item 7. The plugin's own `classes/privacy/provider.php` implements the Moodle interfaces, whose method signatures are fixed, and each method passes its product's `Kernel::class` and its arguments to the delegate. The class holds no query and no business rule.
-2. **Delegation order.** Each of the four request methods calls the one `PrivacyRepositoryInterface` first, then every `PrivacyProviderInterface` in the order of the tagged iterator, with the same arguments. The repository is read with `$kernelClass::get(PrivacyRepositoryInterface::class)`. The composition registers it under the id `PrivacyRepositoryInterface::class` as a definition, not as an alias, and that definition carries `middag.host_entry`: an alias carries no tags (FW-022).
-3. **Providers by tagged iterator.** The providers are the services tagged `privacy.provider` (the `ComponentContext::PRIVACY_PROVIDER_TAG` constant). `MoodleBootstrap::configure()` registers the `@internal` service `middag.privacy_providers`, whose value is `tagged_iterator('privacy.provider')`, and tags it `middag.host_entry`. The delegate reads that one service through the kernel it receives. It never calls `findTaggedServiceIds()` at run time and never scans the container. A module adds a provider by tagging its definition; a priority on the tag orders it.
+1. `Middag\Moodle\Privacy\PrivacyProvider` (`final`, `@api`) is the delegate behind the plugin's provider class. Its static methods mirror the ones Moodle calls for a request: those of `core_user_data_provider`, `get_contexts_for_userid()`, `export_user_data()`, `delete_data_for_all_users_in_context()` and `delete_data_for_user()`, and those of `core_userlist_provider`, `get_users_in_context()` and `delete_data_for_users()`, with the product's `Kernel` class name (`class-string`) as the first argument, plus the metadata helper of item 7. The plugin's own `classes/privacy/provider.php` implements the Moodle interfaces, whose method signatures are fixed, and each method passes its product's `Kernel::class` and its arguments to the delegate. The class holds no query and no business rule.
+2. **Delegation order.** Each of the six request methods calls the one `PrivacyRepositoryInterface` first, then every `PrivacyProviderInterface` in the order of the tagged iterator, with the same arguments. The repository is read with `$kernelClass::get(PrivacyRepositoryInterface::class)`. `PrivacyRepositoryInterface` and `PrivacyProviderInterface` carry the two userlist methods, `addUsersInContext(userlist)` and `deleteDataForUsers(approved_userlist)`, next to the four of the user data provider. The composition registers it under the id `PrivacyRepositoryInterface::class` as a definition, not as an alias, and that definition carries `middag.host_entry`: an alias carries no tags (FW-022).
+3. **Providers by tagged iterator.** The providers are the services tagged `privacy.provider` (the `PrivacyProvider::PROVIDER_TAG` constant). `MoodleBootstrap::configure()` registers the `@internal` service `middag.privacy_providers`, whose value is `tagged_iterator('privacy.provider')`, and tags it `middag.host_entry`. The delegate reads that one service through the kernel it receives. It never calls `findTaggedServiceIds()` at run time and never scans the container. A module adds a provider by tagging its definition; a priority on the tag orders it.
 4. **Failure propagates.** A throwable from the repository or from any provider is logged and then rethrown unchanged. The log record carries the operation name, the provider service id and the exception, at `error`, through the container's PSR-3 logger (MDL-028, error log). It carries no user id, no context id and no exported value. The remaining providers do not run after a failure: the state of the request is unknown and Moodle reports the component as failed.
 5. **Idempotent operations.** Because Moodle lets an admin repeat a failed request, every repository and provider operation is idempotent: running `delete_data_for_user` again after a partial run finishes the job and never fails for data that is already gone.
 6. **Boot.** The delegate does not name a kernel: it receives the product's `Kernel` class and reads through its static `get()`. The plugin's `classes/privacy/provider.php` calls the matching static method of `PrivacyProvider` with its own `Kernel::class`, as every system callback does (MDL-026). With two products on one site, each product's provider reads its own container, so one product's export never lists the other's data and neither reads the other's repository. A boot that fails throws and the callback rethrows it, so Moodle's privacy manager reports the component as failed and never receives an empty answer (MDL-026, rule 4 of "Two products in one process").
@@ -70,18 +70,19 @@ All tests live under `tests/` of `middag-io/moodle`.
 
 | Clause | Test | State |
 |---|---|---|
-| Item 1: the delegate mirrors the four request methods with the product's `Kernel` class as first argument and holds no query | tests/Privacy/PrivacyProviderShapeTest | planned |
-| Item 2: each request method calls the repository first, then every provider in iterator order, with the same arguments | tests/Privacy/PrivacyProviderDelegationOrderTest | planned |
-| Item 3: providers come from `middag.privacy_providers`, a tagged definition joins and a priority orders it, and no run-time scan of the container happens | tests/Privacy/PrivacyProviderTaggedIteratorTest | planned |
-| Item 3: `middag.privacy_providers` is readable by id through the product's kernel | tests/Privacy/PrivacyProviderTaggedIteratorTest (`theProvidersServiceIsAHostEntry`) | planned |
-| Item 4: a throw from the repository or from a provider is logged without personal data and rethrown unchanged, and the remaining providers do not run | tests/Privacy/PrivacyProviderFailurePropagatesTest | planned |
+| Item 1: the delegate mirrors the six request methods (user data and userlist) with the product's `Kernel` class as first argument and holds no query | tests/Privacy/PrivacyProviderShapeTest | coded |
+| Item 2: each request method calls the repository first, then every provider in iterator order, with the same arguments | tests/Privacy/PrivacyProviderDelegationOrderTest | coded |
+| Item 2: the userlist requests (`get_users_in_context`, `delete_data_for_users`) go to the repository first, then each provider, with the same list | tests/Privacy/PrivacyProviderDelegationOrderTest (`usersInAContextAreAddedRepositoryFirstThenEachProvider`, `deleteForUsersPassesTheSameListToEveryone`) | coded |
+| Item 3: providers come from `middag.privacy_providers`, a tagged definition joins and a priority orders it, and no run-time scan of the container happens | tests/Privacy/PrivacyProviderTaggedIteratorTest | coded |
+| Item 3: `middag.privacy_providers` is readable by id through the product's kernel | tests/Privacy/PrivacyProviderTaggedIteratorTest (`theProvidersServiceIsAHostEntry`) | coded |
+| Item 4: a throw from the repository or from a provider is logged without personal data and rethrown unchanged, and the remaining providers do not run | tests/Privacy/PrivacyProviderFailurePropagatesTest | coded |
 | Item 4, against Moodle's own manager: the component shows as failed in the observer and the request is not reported complete | tests/Integration/PrivacyManagerSeesFailureTest | planned |
-| Item 5: a repeated `delete_data_for_user` after a partial run finishes and does not fail | tests/Privacy/PrivacyProviderIdempotentDeleteTest | planned |
-| Item 6: the delegate builds no kernel and takes the product's `Kernel` class as its first argument | tests/Privacy/PrivacyProviderNeedsBootTest (`theDelegateBuildsNoKernel`, `theKernelClassIsTheFirstArgument`) | planned |
-| Item 7: `metadata()` adds the tables it receives, keeps no static registry and runs no repository or provider | tests/Privacy/PrivacyProviderMetadataTest (`metadataAddsTheGivenTables`, `thereIsNoStaticRegistry`) | planned |
-| Item 6: with two products in one process each provider answers from its own container; a boot that fails is rethrown | tests/Privacy/PrivacyProviderTwoProductsTest (`eachProviderReadsItsOwnContainer`, `aBootFailureIsRethrown`) | planned |
-| Item 2: the repository is a definition under the interface id, not an alias, and carries `middag.host_entry` | tests/Privacy/PrivacyProviderHostEntryTest | planned |
-| Item 8: the privacy callbacks never call the access gate | tests/Privacy/PrivacyProviderNotGatedTest | planned |
+| Item 5: a repeated `delete_data_for_user` after a partial run finishes and does not fail | tests/Privacy/PrivacyProviderIdempotentDeleteTest | coded |
+| Item 6: the delegate builds no kernel and takes the product's `Kernel` class as its first argument | tests/Privacy/PrivacyProviderNeedsBootTest (`theDelegateBuildsNoKernel`, `theKernelClassIsTheFirstArgument`) | coded |
+| Item 7: `metadata()` adds the tables it receives, keeps no static registry and runs no repository or provider | tests/Privacy/PrivacyProviderMetadataTest (`metadataAddsTheGivenTables`, `thereIsNoStaticRegistry`) | coded |
+| Item 6: with two products in one process each provider answers from its own container; a boot that fails is rethrown | tests/Privacy/PrivacyProviderTwoProductsTest (`eachProviderReadsItsOwnContainer`, `aBootFailureIsRethrown`) | coded |
+| Item 2: the repository is a definition under the interface id, not an alias, and carries `middag.host_entry` | tests/Privacy/PrivacyProviderHostEntryTest | coded |
+| Item 8: the privacy callbacks never call the access gate | tests/Privacy/PrivacyProviderNotGatedTest | coded |
 
 ## Consumer impact
 

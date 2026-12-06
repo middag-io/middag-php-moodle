@@ -12,23 +12,18 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Controller;
 
-use Middag\Framework\Exception\MiddagAuthenticationException;
+use Middag\Framework\Exception\ErrorCode;
+use Middag\Framework\Http\Response\ErrorEnvelope;
 use Middag\Moodle\Http\Controller\AbstractApiController;
-use Middag\Moodle\Security\Contract\AuthenticationInterface;
-use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use RuntimeException;
-use stdClass;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use webservice;
 
 /**
  * Coverage for the API base controller.
@@ -36,11 +31,8 @@ use webservice;
  * The abstract controller is exercised through an anonymous concrete subclass
  * that exposes the protected methods and overrides the parent lifecycle hook
  * handle() (owned and covered by AbstractController) with a recording stand-in,
- * so the API layer's own logic — dual auth, JSON envelope, error helpers — is
- * observed in isolation without a Moodle page-setup runtime.
- *
- * Auth is driven through a fake AuthenticationInterface resolved from a tiny
- * PSR-11 container; wstoken validation is driven through a recording $DB double.
+ * so the API layer's own logic — JSON envelope, error helpers — is observed in
+ * isolation without a Moodle page-setup runtime.
  *
  * @internal
  */
@@ -57,122 +49,10 @@ final class AbstractApiControllerCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['DB'] = $this->prevDb;
-        webservice::$handler = null;
         unset(
             $GLOBALS['__middag_test_config'],
             $GLOBALS['__middag_test_session_user'],
         );
-    }
-
-    // =========================================================================
-    // disableAuthentication / requiresAuthentication
-    // =========================================================================
-
-    #[Test]
-    public function testRequiresAuthenticationByDefault(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        self::assertTrue($controller->exposeRequiresAuthentication());
-    }
-
-    #[Test]
-    public function testDisableAuthenticationMakesRoutePublic(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-        $controller->disableAuthentication();
-
-        self::assertFalse($controller->exposeRequiresAuthentication());
-    }
-
-    #[Test]
-    public function testPublicRouteMarkDoesNotReachTheNextRequest(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-        $controller->disableAuthentication();
-
-        $controller->setRequest($this->request());
-
-        self::assertTrue($controller->exposeRequiresAuthentication());
-    }
-
-    #[Test]
-    public function testPublicRouteMarkStaysForTheSameRequest(): void
-    {
-        $request = $this->request();
-        $controller = $this->makeController($request, $this->makeContainer([]));
-        $controller->disableAuthentication();
-
-        $controller->setRequest($request);
-
-        self::assertFalse($controller->exposeRequiresAuthentication());
-    }
-
-    // =========================================================================
-    // preHandle
-    // =========================================================================
-
-    #[Test]
-    public function testPreHandleRunsAuthPipelineWhenAuthenticationRequired(): void
-    {
-        $auth = $this->makeAuth();
-        $auth->loggedIn = true; // short-circuits authenticateApiRequest
-
-        $controller = $this->makeController(
-            $this->request(),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-
-        $controller->preHandle();
-
-        self::assertSame(1, $controller->handleCalls);
-    }
-
-    #[Test]
-    public function testPreHandleSkipsAuthWhenRoutePublic(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-        $controller->disableAuthentication();
-
-        $controller->preHandle();
-
-        // handle() still runs, but authenticateApiRequest was never reached
-        // (no AuthenticationInterface in the container, so it would have thrown).
-        self::assertSame(1, $controller->handleCalls);
-    }
-
-    // =========================================================================
-    // isWsRequest
-    // =========================================================================
-
-    #[Test]
-    public function testIsWsRequestFalseWithoutTokenOrHeader(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        self::assertFalse($controller->isWsRequest());
-    }
-
-    #[Test]
-    public function testIsWsRequestTrueWithBearerHeader(): void
-    {
-        $controller = $this->makeController(
-            $this->request(['HTTP_AUTHORIZATION' => 'Bearer abc123']),
-            $this->makeContainer([]),
-        );
-
-        self::assertTrue($controller->isWsRequest());
-    }
-
-    #[Test]
-    public function testIsWsRequestTrueWithWstokenQuery(): void
-    {
-        $controller = $this->makeController(
-            $this->request([], ['wstoken' => 'qtok']),
-            $this->makeContainer([]),
-        );
-
-        self::assertTrue($controller->isWsRequest());
     }
 
     // =========================================================================
@@ -186,245 +66,6 @@ final class AbstractApiControllerCoverageTest extends TestCase
 
         self::assertTrue($controller->exposeIsJson());
     }
-
-    // =========================================================================
-    // requireLogin (API override)
-    // =========================================================================
-
-    #[Test]
-    public function testRequireLoginNoopWhenNoFlagsSet(): void
-    {
-        $auth = $this->makeAuth();
-        $controller = $this->makeController(
-            $this->request(),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-
-        $controller->exposeRequireLogin();
-
-        self::assertSame(0, $auth->requireLoginCalls);
-        self::assertSame(0, $auth->requireSesskeyCalls);
-    }
-
-    #[Test]
-    public function testRequireLoginPassesWhenLoggedInAndNotGuest(): void
-    {
-        $auth = $this->makeAuth();
-        $auth->loggedIn = true;
-
-        $controller = $this->makeController(
-            $this->request(),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-        $controller->setRequireLogin();
-
-        $controller->exposeRequireLogin();
-
-        // No exception thrown: reached the requiredLogin = true line.
-        $this->addToAssertionCount(1);
-    }
-
-    #[Test]
-    public function testRequireLoginThrowsWhenNotLoggedIn(): void
-    {
-        $auth = $this->makeAuth();
-        $auth->loggedIn = false;
-
-        $controller = $this->makeController(
-            $this->request(),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-        $controller->setRequireLogin();
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeRequireLogin();
-    }
-
-    #[Test]
-    public function testRequireLoginThrowsWhenGuest(): void
-    {
-        $auth = $this->makeAuth();
-        $auth->loggedIn = true;
-        $auth->guest = true;
-
-        $controller = $this->makeController(
-            $this->request(),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-        $controller->setRequireLogin();
-
-        $this->expectException(MiddagAuthenticationException::class);
-        $controller->exposeRequireLogin();
-    }
-
-    // The sesskey assertions that lived here moved to CsrfGateTest: the check
-    // is no longer reached from requireLogin() (which handle() runs lazily, and
-    // handle() never runs on Inertia mutations) but from preHandle(), which the
-    // kernel always calls before the action.
-
-    #[Test]
-    public function testRequireLoginNoLongerTouchesSesskeyOnPost(): void
-    {
-        $auth = $this->makeAuth();
-        $auth->loggedIn = true;
-
-        $controller = $this->makeController(
-            $this->request(['REQUEST_METHOD' => 'GET']),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-        $controller->setRequireLogin();
-        $controller->setRequireSesskey();
-
-        $controller->exposeRequireLogin();
-
-        self::assertSame(0, $auth->requireSesskeyCalls);
-    }
-
-    // =========================================================================
-    // authenticateApiRequest
-    // =========================================================================
-
-    #[Test]
-    public function testAuthenticateApiRequestReturnsEarlyWhenAlreadyLoggedIn(): void
-    {
-        $auth = $this->makeAuth();
-        $auth->loggedIn = true;
-
-        $controller = $this->makeController(
-            $this->request(),
-            $this->makeContainer([AuthenticationInterface::class => $auth]),
-        );
-
-        $controller->exposeAuthenticateApiRequest();
-
-        self::assertFalse($controller->isRequireLoginFlag());
-    }
-
-    #[Test]
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
-    public function testAuthenticateApiRequestUsesWstokenWhenPresent(): void
-    {
-        // A token is only accepted without Moodle cookies.
-        define('NO_MOODLE_COOKIES', true);
-
-        // Moodle's token authentication accepts the token and sets $USER.
-        webservice::$handler = static function (string $token): array {
-            $user = (object) ['id' => 7];
-            $GLOBALS['__middag_test_session_user'] = $user;
-
-            return ['user' => $user, 'token' => new stdClass(), 'service' => (object) ['shortname' => 'local_example_api']];
-        };
-        $controller = $this->makeController(
-            $this->request([], ['wstoken' => 'tok']),
-            $this->makeContainer([AuthenticationInterface::class => $this->makeAuth()]),
-        );
-
-        $controller->exposeAuthenticateApiRequest();
-
-        self::assertSame(7, $GLOBALS['__middag_test_session_user']->id);
-        // Wstoken path returned early: session fallback flags never set.
-        self::assertFalse($controller->isRequireLoginFlag());
-    }
-
-    #[Test]
-    public function testAuthenticateApiRequestFallsBackToSessionOnGet(): void
-    {
-        $controller = $this->makeController(
-            $this->request(['REQUEST_METHOD' => 'GET']),
-            $this->makeContainer([AuthenticationInterface::class => $this->makeAuth()]),
-        );
-
-        $controller->exposeAuthenticateApiRequest();
-
-        self::assertTrue($controller->isRequireLoginFlag());
-        // The flag is ON by default now and no longer set per method here: the
-        // old wiring sat below an early return that every logged-in request
-        // took, so it never ran. Method filtering lives in verifyCsrf().
-        self::assertTrue($controller->isRequireSesskeyFlag());
-    }
-
-    #[Test]
-    public function testAuthenticateApiRequestFallsBackToSessionWithSesskeyOnPost(): void
-    {
-        $controller = $this->makeController(
-            $this->request(['REQUEST_METHOD' => 'POST']),
-            $this->makeContainer([AuthenticationInterface::class => $this->makeAuth()]),
-        );
-
-        $controller->exposeAuthenticateApiRequest();
-
-        self::assertTrue($controller->isRequireLoginFlag());
-        self::assertTrue($controller->isRequireSesskeyFlag());
-    }
-
-    // =========================================================================
-    // resolveApiToken / extractBearerToken
-    // =========================================================================
-
-    #[Test]
-    public function testResolveApiTokenPrefersWstokenQuery(): void
-    {
-        $controller = $this->makeController(
-            $this->request([], ['wstoken' => 'from-query']),
-            $this->makeContainer([]),
-        );
-
-        self::assertSame('from-query', $controller->exposeResolveApiToken());
-    }
-
-    #[Test]
-    public function testResolveApiTokenFallsBackToBearerHeader(): void
-    {
-        $controller = $this->makeController(
-            $this->request(['HTTP_AUTHORIZATION' => 'Bearer header-tok']),
-            $this->makeContainer([]),
-        );
-
-        self::assertSame('header-tok', $controller->exposeResolveApiToken());
-    }
-
-    #[Test]
-    public function testResolveApiTokenReturnsNullWhenNothingProvided(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        self::assertNull($controller->exposeResolveApiToken());
-    }
-
-    #[Test]
-    public function testExtractBearerTokenReturnsNullWithoutHeader(): void
-    {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
-
-        self::assertNull($controller->exposeExtractBearerToken());
-    }
-
-    #[Test]
-    public function testExtractBearerTokenParsesBearerScheme(): void
-    {
-        $controller = $this->makeController(
-            $this->request(['HTTP_AUTHORIZATION' => 'Bearer   spaced-token  ']),
-            $this->makeContainer([]),
-        );
-
-        self::assertSame('spaced-token', $controller->exposeExtractBearerToken());
-    }
-
-    #[Test]
-    public function testExtractBearerTokenReturnsRawHeaderWithoutScheme(): void
-    {
-        $controller = $this->makeController(
-            $this->request(['HTTP_AUTHORIZATION' => 'raw-token-no-scheme']),
-            $this->makeContainer([]),
-        );
-
-        self::assertSame('raw-token-no-scheme', $controller->exposeExtractBearerToken());
-    }
-
-    // =========================================================================
-    // authenticateViaWstoken
-    // =========================================================================
 
     // =========================================================================
     // jsonResponse (envelope)
@@ -515,7 +156,8 @@ final class AbstractApiControllerCoverageTest extends TestCase
         self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         self::assertFalse($body['success']);
         self::assertSame('boom', $body['message']);
-        self::assertSame(Response::HTTP_BAD_REQUEST, $body['error_code']);
+        self::assertSame(ErrorCode::resolve(Response::HTTP_BAD_REQUEST), $body['error']);
+        self::assertArrayNotHasKey('error_code', $body);
     }
 
     #[Test]
@@ -529,14 +171,29 @@ final class AbstractApiControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testErrorResponseIncludesDebugWhenProvidedAndDeveloperMode(): void
+    public function testErrorResponseIncludesDebugOnAServerErrorOfADebugRequest(): void
     {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
+        $request = $this->request();
+        ErrorEnvelope::markDebug($request, true);
+        $controller = $this->makeController($request, $this->makeContainer([]));
 
-        // The debugging() bootstrap stub returns true (developer mode on).
-        $body = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_BAD_REQUEST, ['trace' => 'x']));
+        $body = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_INTERNAL_SERVER_ERROR, ['trace' => 'x']));
 
         self::assertSame(['trace' => 'x'], $body['debug']);
+    }
+
+    #[Test]
+    public function testErrorResponseOmitsDebugOnAClientErrorOrWithoutTheDebugMark(): void
+    {
+        $request = $this->request();
+        $controller = $this->makeController($request, $this->makeContainer([]));
+
+        $unmarked = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_INTERNAL_SERVER_ERROR, ['trace' => 'x']));
+        self::assertArrayNotHasKey('debug', $unmarked);
+
+        ErrorEnvelope::markDebug($request, true);
+        $clientError = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_BAD_REQUEST, ['trace' => 'x']));
+        self::assertArrayNotHasKey('debug', $clientError);
     }
 
     // =========================================================================
@@ -599,59 +256,6 @@ final class AbstractApiControllerCoverageTest extends TestCase
     // =========================================================================
 
     /**
-     * Anonymous authentication fake with recording + toggles.
-     */
-    private function makeAuth(): AuthenticationInterface
-    {
-        return new class implements AuthenticationInterface {
-            public bool $loggedIn = false;
-
-            public bool $guest = false;
-
-            public bool $sesskeyThrows = false;
-
-            public int $requireLoginCalls = 0;
-
-            public int $requireSesskeyCalls = 0;
-
-            /** @var list<string> */
-            public array $confirmSesskeyTokens = [];
-
-            public string $validSesskey = 'sess-ok';
-
-            public function requireLogin(?int $courseid = null, bool $autologinguest = true, bool $preventRedirect = false): void
-            {
-                ++$this->requireLoginCalls;
-            }
-
-            public function isLoggedIn(): bool
-            {
-                return $this->loggedIn;
-            }
-
-            public function isGuest(): bool
-            {
-                return $this->guest;
-            }
-
-            public function requireSesskey(): void
-            {
-                ++$this->requireSesskeyCalls;
-                if ($this->sesskeyThrows) {
-                    throw new RuntimeException('bad sesskey');
-                }
-            }
-
-            public function confirmSesskey(string $token): bool
-            {
-                $this->confirmSesskeyTokens[] = $token;
-
-                return $token === $this->validSesskey;
-            }
-        };
-    }
-
-    /**
      * Minimal PSR-11 container backed by an id => service map.
      *
      * @param array<string, mixed> $services
@@ -679,24 +283,6 @@ final class AbstractApiControllerCoverageTest extends TestCase
     }
 
     /**
-     * Recording $DB double: get_record() returns a per-table record map.
-     *
-     * @param array<string, false|stdClass> $records
-     */
-    private function installDb(array $records): void
-    {
-        $GLOBALS['DB'] = new class($records) extends moodle_database {
-            /** @param array<string, mixed> $records */
-            public function __construct(private array $records) {}
-
-            public function get_record($table, ?array $conditions = null, $fields = '*', $strictness = 0)
-            {
-                return $this->records[$table] ?? false;
-            }
-        };
-    }
-
-    /**
      * Build the concrete controller under test wired with request + container.
      */
     private function makeController(Request $request, ContainerInterface $container): object
@@ -711,45 +297,9 @@ final class AbstractApiControllerCoverageTest extends TestCase
                 $this->handled = true;
             }
 
-            public function exposeRequiresAuthentication(): bool
-            {
-                return $this->requiresAuthentication();
-            }
-
             public function exposeIsJson(): bool
             {
                 return $this->isJson();
-            }
-
-            public function exposeRequireLogin(): void
-            {
-                $this->requireLogin();
-            }
-
-            public function exposeAuthenticateApiRequest(): void
-            {
-                $this->authenticateApiRequest();
-            }
-
-            /** @return list<string> */
-            protected function acceptedTokenServices(): array
-            {
-                return ['local_example_api'];
-            }
-
-            public function exposeResolveApiToken(): ?string
-            {
-                return $this->resolveApiToken();
-            }
-
-            public function exposeExtractBearerToken(): ?string
-            {
-                return $this->extractBearerToken();
-            }
-
-            public function exposeAuthenticateViaWstoken(string $token): void
-            {
-                $this->authenticateViaWstoken($token);
             }
 
             public function exposeJsonResponse(mixed $data, int $status = Response::HTTP_OK): JsonResponse
@@ -785,16 +335,6 @@ final class AbstractApiControllerCoverageTest extends TestCase
             public function exposeForbidden(string $message = 'Access denied'): JsonResponse
             {
                 return $this->forbidden($message);
-            }
-
-            public function isRequireLoginFlag(): bool
-            {
-                return $this->requireLogin;
-            }
-
-            public function isRequireSesskeyFlag(): bool
-            {
-                return $this->requireSesskey;
             }
 
             public function markHandled(): void

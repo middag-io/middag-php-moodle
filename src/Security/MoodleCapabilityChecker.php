@@ -13,60 +13,108 @@ declare(strict_types=1);
 namespace Middag\Moodle\Security;
 
 use core\context;
-use dml_missing_record_exception;
-use Middag\Framework\Exception\MiddagAuthorizationException;
+use core\context\block;
+use core\context\course;
+use core\context\coursecat;
+use core\context\module;
+use core\context\system;
+use core\context\user;
+use Middag\Framework\Http\Auth\CapabilityRequirement;
+use Middag\Framework\Http\Auth\RequirementScope;
+use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
+use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
-use Middag\Moodle\Security\Contract\CapabilityInterface;
 use Middag\Moodle\Support\CapabilitySupport;
-use Middag\Moodle\Support\ContextSupport;
+use moodle_exception;
+use ReflectionClass;
+use stdClass;
 
 /**
- * Moodle capability adapter.
+ * The capability strategy of the access gate on Moodle.
  *
- * Delegates permission checks to Moodle via the boundary support layer.
- * Converts the typed `ContextLevel` enum to Moodle's native context objects.
+ * It maps the requirement's domain key through the product's
+ * {@see MoodleCapabilityMap}, resolves the scope with the framework's one rule
+ * (`CapabilityRequirement::scope()`) and asks Moodle's `has_capability()` for
+ * the session user. Whatever it cannot evaluate is denied and never thrown: a
+ * null scope, a level that is not a Moodle context level, a course, module,
+ * category, block or user that does not exist, a key the map does not know and
+ * a mapped capability that the site does not define. A site administrator
+ * passes a capability that exists, as `has_capability()` decides.
  *
  * @api
  */
-final class MoodleCapabilityChecker implements CapabilityInterface
+final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterface
 {
-    public function can(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): bool
+    public function __construct(
+        private MoodleCapabilityMap $map,
+    ) {}
+
+    public function isGranted(CapabilityRequirement $requirement): bool
     {
-        try {
-            $context = $this->resolveContext($contextlevel, $instanceid);
-        } catch (dml_missing_record_exception) {
-            // No such course, module, category, block or user: nothing is
-            // granted on it, so the check is a refusal, not a server error.
+        $definition = $requirement->definition ?? $this->definitionOf($requirement);
+        $key = $requirement->key() ?? $definition?->capabilityReference()->key;
+
+        if ($key === null) {
             return false;
         }
 
-        return CapabilitySupport::has($capability, $context, $userid) ?? false;
-    }
+        $capability = $this->map->capabilityFor($key);
 
-    /**
-     * @throws MiddagAuthorizationException
-     */
-    public function authorize(string $capability, ContextLevel $contextlevel = ContextLevel::System, int $instanceid = 0, ?int $userid = null): void
-    {
-        if (!$this->can($capability, $contextlevel, $instanceid, $userid)) {
-            throw new MiddagAuthorizationException(
-                sprintf('Missing capability: %s', $capability),
-            );
+        if ($capability === null || !get_capability_info($capability) instanceof stdClass) {
+            return false;
         }
+
+        $context = $this->contextOf($requirement->scope($definition));
+
+        if (!$context instanceof context) {
+            return false;
+        }
+
+        return CapabilitySupport::has($capability, $context) === true;
     }
 
     /**
-     * Resolve a ContextLevel enum + instance ID into a Moodle context object.
+     * The definition of a requirement that names only its class, built when the
+     * class needs no constructor argument; null otherwise.
      */
-    private function resolveContext(ContextLevel $contextlevel, int $instanceid): context
+    private function definitionOf(CapabilityRequirement $requirement): ?CapabilityDefinitionInterface
     {
-        return match ($contextlevel) {
-            ContextLevel::System => ContextSupport::system(),
-            ContextLevel::Coursecat => ContextSupport::coursecat($instanceid),
-            ContextLevel::Course => ContextSupport::course($instanceid),
-            ContextLevel::Module => ContextSupport::module($instanceid),
-            ContextLevel::Block => ContextSupport::block($instanceid),
-            ContextLevel::User => ContextSupport::user($instanceid),
-        };
+        $class = $requirement->definitionClass;
+
+        if ($class === null) {
+            return null;
+        }
+
+        $reflection = new ReflectionClass($class);
+
+        if (!$reflection->isInstantiable() || ($reflection->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0) {
+            return null;
+        }
+
+        return $reflection->newInstance();
+    }
+
+    private function contextOf(?RequirementScope $scope): ?context
+    {
+        $level = ContextLevel::fromString($scope?->context);
+
+        if (!$scope instanceof RequirementScope || !$level instanceof ContextLevel) {
+            return null;
+        }
+
+        try {
+            return match ($level) {
+                ContextLevel::System => system::instance(),
+                ContextLevel::Coursecat => coursecat::instance($scope->instanceId),
+                ContextLevel::Course => course::instance($scope->instanceId),
+                ContextLevel::Module => module::instance($scope->instanceId),
+                ContextLevel::Block => block::instance($scope->instanceId),
+                ContextLevel::User => user::instance($scope->instanceId),
+            };
+        } catch (moodle_exception) {
+            // No such course, module, category, block or user
+            // (dml_missing_record_exception), or no context for it.
+            return null;
+        }
     }
 }

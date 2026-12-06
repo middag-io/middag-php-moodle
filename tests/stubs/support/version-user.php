@@ -59,6 +59,10 @@ if (!class_exists('core\check\manager', false)) {
 
 if (!class_exists('core\check\result', false)) {
     eval('namespace core\check; class result {
+        public function __construct(protected string $status = "unknown", protected string $summary = "", protected string $details = "") {}
+        public function get_status(): string { return $this->status; }
+        public function get_summary(): string { return $this->summary; }
+        public function get_details(): string { return $this->details; }
         public const NA = "na";
         public const OK = "ok";
         public const INFO = "info";
@@ -66,6 +70,15 @@ if (!class_exists('core\check\result', false)) {
         public const WARNING = "warning";
         public const ERROR = "error";
         public const CRITICAL = "critical";
+    }');
+}
+
+if (!class_exists('core\check\check', false)) {
+    eval('namespace core\check; abstract class check {
+        protected $component = "";
+        public function get_component(): string { return $this->component; }
+        public function get_name(): string { return static::class; }
+        abstract public function get_result(): result;
     }');
 }
 

@@ -24,6 +24,11 @@ use Throwable;
  * debugging is displayed and would corrupt the response (its status, its
  * headers and a JSON body).
  *
+ * Each `{key}` placeholder of the message is replaced by the context value of
+ * that key when it is a scalar, null or a `Stringable` that is not a
+ * `Throwable` (PSR-3); a placeholder without such a value stays as written,
+ * and context entries without a placeholder are not written.
+ *
  * An `exception` context entry is recorded as class, message, file and line,
  * plus a trace in `getTraceAsString()` layout without argument values: a
  * frame's arguments can carry credentials or tokens when
@@ -39,7 +44,7 @@ final class ErrorLogLogger extends AbstractLogger
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        $line = sprintf('[middag.%s] %s', (string) $level, (string) $message);
+        $line = sprintf('[middag.%s] %s', (string) $level, $this->interpolate((string) $message, $context));
 
         $exception = $context['exception'] ?? null;
 
@@ -49,6 +54,32 @@ final class ErrorLogLogger extends AbstractLogger
 
         // phpcs:ignore -- error_log is intentional: the record must reach the server log without printing to the page.
         error_log($line);
+    }
+
+    /**
+     * The PSR-3 placeholders of `$message`, replaced from the context.
+     *
+     * @param array<mixed> $context
+     */
+    private function interpolate(string $message, array $context): string
+    {
+        if (!str_contains($message, '{')) {
+            return $message;
+        }
+
+        $replacements = [];
+
+        foreach ($context as $key => $value) {
+            if (\is_bool($value)) {
+                $replacements['{' . $key . '}'] = $value ? 'true' : 'false';
+            } elseif ($value === null) {
+                $replacements['{' . $key . '}'] = 'null';
+            } elseif (\is_scalar($value) || ($value instanceof Stringable && !$value instanceof Throwable)) {
+                $replacements['{' . $key . '}'] = (string) $value;
+            }
+        }
+
+        return strtr($message, $replacements);
     }
 
     /**

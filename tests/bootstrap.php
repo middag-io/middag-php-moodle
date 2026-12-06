@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 use core\exception\moodle_exception;
 use Middag\Framework\Bus\Contract\UserContextResolverInterface;
-use Middag\Moodle\Config\ComponentContext;
 
 /*
  * PHPUnit bootstrap for middag-io/moodle tests.
@@ -106,10 +105,11 @@ if (!function_exists('get_string')) {
 }
 
 // Stub: core_string_manager — the interface LangSupport::stringExists() checks
-// via instanceof before calling string_exists(). Only string_exists() is used
-// anywhere in src/, so the stub interface declares just that.
+// via instanceof before calling string_exists(). The translator also reads
+// load_component_strings() and get_string() with a language, so the stub
+// declares those three.
 if (!interface_exists('core_string_manager', false)) {
-    eval('interface core_string_manager { public function string_exists($identifier, $component): bool; }');
+    eval('interface core_string_manager { public function string_exists($identifier, $component): bool; public function get_string($identifier, $component = "", $a = null, $lang = null); public function load_component_strings($component, $lang, $disablecache = false, $disablelocal = false); }');
 }
 
 // Stub: get_string_manager()->string_exists() — delegates to
@@ -133,12 +133,31 @@ if (!function_exists('get_string_manager')) {
 
                 return false;
             }
+
+            // The catalogue of a component in a language, from
+            // $GLOBALS['__middag_test_strings'][$lang][$component] (id => text).
+            public function load_component_strings($component, $lang, $disablecache = false, $disablelocal = false)
+            {
+                $GLOBALS['__middag_test_string_loads'][] = [$component, $lang];
+
+                return $GLOBALS['__middag_test_strings'][$lang][$component] ?? [];
+            }
+
+            // The string manager's own get_string(): it takes a language, and
+            // records the call. A missing string echoes [[id]] like Moodle.
+            public function get_string($identifier, $component = '', $a = null, $lang = null)
+            {
+                $GLOBALS['__middag_test_manager_get_string'][] = [$identifier, $component, $a, $lang];
+
+                return $GLOBALS['__middag_test_strings'][$lang ?? 'en'][$component][$identifier] ?? '[[' . $identifier . ']]';
+            }
         };
     }
 }
 
 // Stub: email_to_user() — records calls in $GLOBALS['__middag_test_emails'];
 // return value controlled via $GLOBALS['__middag_test_email_result'] (default true)
+// or call by call through the list $GLOBALS['__middag_test_email_results']
 if (!function_exists('email_to_user')) {
     function email_to_user(object $user, $from, string $subject, string $messagetext, string $messagehtml = '', $attachment = '', $attachname = '', bool $usetrueaddress = true, $replyto = '', $replytoname = '', int $wordwrapwidth = 79): bool
     {
@@ -154,6 +173,11 @@ if (!function_exists('email_to_user')) {
             'replytoname' => $replytoname,
         ];
 
+        // A list in __middag_test_email_results answers call by call.
+        if (!empty($GLOBALS['__middag_test_email_results'])) {
+            return array_shift($GLOBALS['__middag_test_email_results']);
+        }
+
         return $GLOBALS['__middag_test_email_result'] ?? true;
     }
 }
@@ -164,7 +188,7 @@ if (!function_exists('email_to_user')) {
 // record into their own globals, apart from the legacy user_create_user() /
 // user_update_user() stubs, so a test can tell which path ran.
 if (!class_exists('core\user', false)) {
-    eval('namespace core; class user { public static function get_noreply_user(): \stdClass { $u = new \stdClass(); $u->id = -99; $u->email = "noreply@example.test"; $u->firstname = "No reply"; $u->lastname = ""; $u->maildisplay = 1; $u->emailstop = 0; $u->deleted = 0; $u->auth = "manual"; $u->mailformat = 1; return $u; } public static function get_user($userid, $fields = "*", $strictness = \IGNORE_MISSING) { return $GLOBALS["__middag_test_user_record"] ?? (object) ["id" => (int) $userid]; } public static function get_user_by_email($email, $fields = "*", $mnethostid = null, $strictness = \IGNORE_MISSING) { return $GLOBALS["__middag_test_user_by_email"] ?? false; } public static function get_user_by_username($username, $fields = "*", $mnethostid = null, $strictness = \IGNORE_MISSING) { return $GLOBALS["__middag_test_user_by_username"] ?? false; } public static function create_user(\stdClass $user, bool $updatepassword = true, bool $triggerevent = true): int { $GLOBALS["__middag_test_core_created_user"] = [$user, $updatepassword, $triggerevent]; return $GLOBALS["__middag_test_new_user_id"] ?? 1; } public static function update_user(\stdClass $user, bool $updatepassword = true, bool $triggerevent = true): void { $GLOBALS["__middag_test_core_updated_user"] = [$user, $updatepassword, $triggerevent]; } }');
+    eval('namespace core; class user { public const NOREPLY_USER = -10; public static function get_noreply_user(): \stdClass { if (isset($GLOBALS["__middag_test_noreply_user"])) { return clone $GLOBALS["__middag_test_noreply_user"]; } $u = new \stdClass(); $u->id = -99; $u->email = "noreply@example.test"; $u->firstname = "No reply"; $u->lastname = ""; $u->maildisplay = 1; $u->emailstop = 0; $u->deleted = 0; $u->auth = "manual"; $u->mailformat = 1; return $u; } public static function get_user($userid, $fields = "*", $strictness = \IGNORE_MISSING) { if (in_array((int) $userid, $GLOBALS["__middag_test_missing_users"] ?? [], true)) { return false; } return $GLOBALS["__middag_test_user_record"] ?? (object) ["id" => (int) $userid]; } public static function require_active_user($user, $checksuspended = false, $checknologin = false): void { if (in_array((int) $user->id, $GLOBALS["__middag_test_inactive_users"] ?? [], true)) { throw new \RuntimeException("usernotactive"); } if ($checksuspended && !empty($user->suspended)) { throw new \RuntimeException("suspended"); } if ($checknologin && ($user->auth ?? "") === "nologin") { throw new \RuntimeException("suspended"); } } public static function get_user_by_email($email, $fields = "*", $mnethostid = null, $strictness = \IGNORE_MISSING) { return $GLOBALS["__middag_test_user_by_email"] ?? false; } public static function get_user_by_username($username, $fields = "*", $mnethostid = null, $strictness = \IGNORE_MISSING) { return $GLOBALS["__middag_test_user_by_username"] ?? false; } public static function create_user(\stdClass $user, bool $updatepassword = true, bool $triggerevent = true): int { $GLOBALS["__middag_test_core_created_user"] = [$user, $updatepassword, $triggerevent]; return $GLOBALS["__middag_test_new_user_id"] ?? 1; } public static function update_user(\stdClass $user, bool $updatepassword = true, bool $triggerevent = true): void { $GLOBALS["__middag_test_core_updated_user"] = [$user, $updatepassword, $triggerevent]; } }');
 }
 if (!class_exists('core_user', false)) {
     class_alias('core\user', 'core_user');
@@ -180,9 +204,11 @@ if (!class_exists('moodle_url', false)) {
     class_alias('core\url', 'moodle_url');
 }
 
-// Stub: core\task\adhoc_task (base class for Moodle adhoc tasks)
+// Stub: core\task\adhoc_task (base class for Moodle adhoc tasks). It keeps the
+// raw custom data string like Moodle does, and the id and next run time the queue
+// transport reads and sets.
 if (!class_exists('core\task\adhoc_task', false)) {
-    eval('namespace core\task; abstract class adhoc_task { private $customdata = null; private $userid = null; private $component = null; public function set_custom_data($customdata): void { $this->customdata = json_encode($customdata); } public function get_custom_data() { return $this->customdata === null ? null : json_decode($this->customdata); } public function set_userid($userid): void { $this->userid = $userid; } public function get_userid() { return $this->userid; } public function set_component($component): void { $this->component = $component; } public function get_component() { return $this->component; } }');
+    eval('namespace core\task; abstract class adhoc_task { private $customdata = null; private $userid = null; private $component = null; private $id = null; private $nextruntime = null; public function set_custom_data($customdata): void { $this->customdata = json_encode($customdata); } public function get_custom_data() { return $this->customdata === null ? null : json_decode($this->customdata); } public function set_custom_data_as_string($customdata): void { $this->customdata = $customdata; } public function get_custom_data_as_string() { return $this->customdata; } public function set_userid($userid): void { $this->userid = $userid; } public function get_userid() { return $this->userid; } public function set_component($component): void { $this->component = $component; } public function get_component() { return $this->component; } public function set_id($id): void { $this->id = $id; } public function get_id() { return $this->id; } public function set_next_run_time($nextruntime): void { $this->nextruntime = $nextruntime; } public function get_next_run_time() { return $this->nextruntime; } }');
 }
 
 // Stub: core\component — get_component_directory() returns the path from
@@ -261,8 +287,9 @@ foreach ([
 
 // Stub: debugging() — records calls in $GLOBALS['__middag_test_debugging'].
 // Answers like Moodle's: true when the site debug level
-// ($GLOBALS['__middag_test_debug_level'], default: everything) reaches the
-// level asked for.
+// ($GLOBALS['__middag_test_debug_level'], default: everything) is -1 or
+// reaches the level asked for, or when the current user's id is listed in
+// $GLOBALS['__middag_test_debugusers'] (the `debugusers` setting).
 if (!function_exists('debugging')) {
     function debugging(string $message = '', ?int $level = null, ?array $backtrace = null): bool
     {
@@ -270,7 +297,13 @@ if (!function_exists('debugging')) {
 
         $siteLevel = $GLOBALS['__middag_test_debug_level'] ?? null;
 
-        return $siteLevel === null || $siteLevel >= ($level ?? DEBUG_NORMAL);
+        if ($siteLevel === null || $siteLevel === -1 || $siteLevel >= ($level ?? DEBUG_NORMAL)) {
+            return true;
+        }
+
+        global $USER;
+
+        return isset($USER->id) && \in_array((int) $USER->id, $GLOBALS['__middag_test_debugusers'] ?? [], true);
     }
 }
 
@@ -382,6 +415,12 @@ if (!class_exists('core_privacy\local\request\contextlist', false)) {
 if (!class_exists('core_privacy\local\request\approved_contextlist', false)) {
     eval('namespace core_privacy\local\request; class approved_contextlist {}');
 }
+if (!class_exists('core_privacy\local\request\userlist', false)) {
+    eval('namespace core_privacy\local\request; class userlist {}');
+}
+if (!class_exists('core_privacy\local\request\approved_userlist', false)) {
+    eval('namespace core_privacy\local\request; class approved_userlist {}');
+}
 if (!interface_exists('core_privacy\local\request\plugin\provider', false)) {
     eval('namespace core_privacy\local\request\plugin; interface provider {}');
 }
@@ -403,18 +442,24 @@ if (!class_exists('core\exception\require_login_exception', false)) {
 // (default true). Throws a moodle_exception when $GLOBALS['__middag_test_throw_has_capability']
 // is set, so CapabilitySupport's catch/trace branch is reachable.
 // CapabilitySupport wraps it for the Output/NavbarService checks. The last
-// capability asked is kept in $GLOBALS['__middag_test_last_capability'].
+// capability asked is kept in $GLOBALS['__middag_test_last_capability'], and
+// each capability with the class and id of its context in
+// $GLOBALS['__middag_test_capability_contexts'].
 if (!function_exists('has_capability')) {
     function has_capability($capability, $context, $user = null, $doanything = true): bool
     {
         $GLOBALS['__middag_test_last_capability'] = $capability;
         $GLOBALS['__middag_test_capabilities_asked'][] = $capability;
+        $GLOBALS['__middag_test_capability_contexts'][] = [$capability, is_object($context) ? $context::class : null, $context->id ?? null];
 
         if (!empty($GLOBALS['__middag_test_throw_has_capability'])) {
             throw new moodle_exception('nopermissions');
         }
 
-        return $GLOBALS['__middag_test_has_capability'] ?? true;
+        $granted = $GLOBALS['__middag_test_has_capability'] ?? true;
+
+        // A list grants exactly the capabilities it names.
+        return is_array($granted) ? in_array($capability, $granted, true) : (bool) $granted;
     }
 }
 
@@ -581,11 +626,6 @@ require_once __DIR__ . '/stubs/external-api-stubs.php';
 
 // Composer autoloader (loads moodle-stubs + framework deps)
 require_once __DIR__ . '/../vendor/autoload.php';
-
-// Configure the adapter component seam for the test runtime (mirrors the product
-// composition root). Adapter helpers resolve the running component via
-// ComponentContext::name(), which throws when the adapter is unconfigured.
-ComponentContext::configure('local_example', 'local_example_autoload');
 
 // Post-autoload: framework interface stubs if not resolved by autoloader
 if (!interface_exists(UserContextResolverInterface::class, false)) {

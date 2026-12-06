@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Output;
 
 use core\output\renderable;
 use core\output\templatable;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Output\Widget;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,7 +23,7 @@ use PHPUnit\Framework\TestCase;
  * Test Widget.
  *
  * A renderable that mounts a front-end component through the '{component}/launcher'
- * AMD module. The owning component defaults to ComponentContext::name() and the
+ * AMD module. The caller names the owning component and the
  * DOM id comes from html_writer::random_id (both stubbed in tests/bootstrap.php).
  * export_for_template registers the AMD call on the global $PAGE.
  *
@@ -69,11 +68,11 @@ final class WidgetCoverageTest extends TestCase
     }
 
     #[Test]
-    public function defaultsOwningComponentToTheConfiguredComponent(): void
+    public function keepsTheGivenOwningComponent(): void
     {
-        $widget = new Widget('MyComponent', ['a' => 1]);
+        $widget = new Widget('MyComponent', 'local_example', ['a' => 1]);
 
-        $this->assertSame(ComponentContext::name(), $widget->component);
+        $this->assertSame('local_example', $widget->component);
         $this->assertSame('MyComponent', $widget->widget);
         $this->assertSame(['a' => 1], $widget->params);
     }
@@ -81,7 +80,7 @@ final class WidgetCoverageTest extends TestCase
     #[Test]
     public function acceptsAnExplicitOwningComponent(): void
     {
-        $widget = new Widget('MyComponent', [], 'mod_unidade');
+        $widget = new Widget('MyComponent', 'mod_unidade');
 
         $this->assertSame('mod_unidade', $widget->component);
     }
@@ -89,7 +88,7 @@ final class WidgetCoverageTest extends TestCase
     #[Test]
     public function generatesAPrefixedModuleId(): void
     {
-        $widget = new Widget('MyComponent');
+        $widget = new Widget('MyComponent', 'local_example');
 
         $this->assertStringStartsWith('middag-module-', $widget->moduleId);
     }
@@ -97,7 +96,7 @@ final class WidgetCoverageTest extends TestCase
     #[Test]
     public function exportForTemplateRegistersTheLauncherAmdCall(): void
     {
-        $widget = new Widget('MyComponent', ['prop' => 'v'], 'local_example');
+        $widget = new Widget('MyComponent', 'local_example', ['prop' => 'v']);
 
         $data = $widget->export_for_template(null);
 
@@ -111,7 +110,7 @@ final class WidgetCoverageTest extends TestCase
     #[Test]
     public function isRenderableAndTemplatable(): void
     {
-        $widget = new Widget('MyComponent');
+        $widget = new Widget('MyComponent', 'local_example');
 
         $this->assertInstanceOf(renderable::class, $widget);
         $this->assertInstanceOf(templatable::class, $widget);

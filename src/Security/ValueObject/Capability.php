@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Security\ValueObject;
 
 use Middag\Framework\Exception\MiddagDomainException;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Exception\MoodleConfigurationException;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Stringable;
 
 /**
@@ -72,14 +72,16 @@ final readonly class Capability implements Stringable
 
     /**
      * Whether this capability belongs to the running host plugin — the
-     * component configured via {@see ComponentContext} (e.g. 'local/middag:*'
+     * given component (e.g. 'local/middag:*'
      * when the host is 'local_middag').
+     *
+     * @param string $component the plugin component, such as `local_example`
      *
      * @throws MoodleConfigurationException when the adapter component is not configured
      */
-    public function isHostComponent(): bool
+    public function belongsTo(string $component): bool
     {
-        return str_starts_with($this->identifier, ComponentContext::capabilityComponent() . ':');
+        return str_starts_with($this->identifier, MoodleHostContext::slashed($component) . ':');
     }
 
     /**
@@ -99,15 +101,16 @@ final readonly class Capability implements Stringable
 
     /**
      * Factory — create a capability scoped to the running host plugin, deriving
-     * the component from {@see ComponentContext} (e.g. 'local/middag:manage'
+     * the given component (e.g. 'local/middag:manage'
      * when the host is 'local_middag').
      *
-     * @param string $name e.g. 'manage', 'view', 'configure'
+     * @param string $component the plugin component, such as `local_example`
+     * @param string $name      e.g. 'manage', 'view', 'configure'
      *
      * @throws MoodleConfigurationException when the adapter component is not configured
      */
-    public static function forHostComponent(string $name): self
+    public static function forComponent(string $component, string $name): self
     {
-        return new self(ComponentContext::capabilityComponent() . ':' . $name);
+        return new self(MoodleHostContext::slashed($component) . ':' . $name);
     }
 }

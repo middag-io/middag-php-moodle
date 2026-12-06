@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Bus;
+
+use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Moodle\Bus\MoodleFailureTransport;
+use Middag\Moodle\Tests\Bus\Fixture\FakeFailureDb;
+use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
+use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use stdClass;
+use Stringable;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
+use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
+
+/**
+ * `send()` stores body, the JSON header map, original transport and time and
+ * returns the row id; `get()` yields the oldest row; `ack()`, `reject()`,
+ * `all()` and `find()` behave as a listable receiver; an undecodable row is
+ * skipped and logged without payload; the table is the one named at construction.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleFailureTransport::class)]
+final class MoodleFailureTransportTest extends TestCase
+{
+    private FakeFailureDb $db;
+
+    /** @var list<string> */
+    private array $log = [];
+
+    protected function setUp(): void
+    {
+        LiveAdhocQueue::start();
+        LiveAdhocQueue::$now = 1_700_000_000;
+
+        global $DB;
+        $DB = new FakeFailureDb();
+        $this->db = $DB;
+        $this->log = [];
+    }
+
+    protected function tearDown(): void
+    {
+        LiveAdhocQueue::reset();
+    }
+
+    #[Test]
+    public function sendStoresTheRow(): void
+    {
+        $sent = $this->transport()->send(new Envelope(new QueuedCommand('a'), [new SentToFailureTransportStamp('async')]));
+
+        self::assertSame(1, $sent->last(TransportMessageIdStamp::class)?->getId());
+
+        $row = $this->db->rows[1];
+
+        self::assertSame('{"value":"a","mode":"ok"}', $row->body);
+        self::assertSame(QueuedCommand::class, json_decode($row->headers, true)['type']);
+        self::assertSame('async', $row->transport);
+        self::assertSame(1_700_000_000, $row->timecreated, "the time is Moodle's clock");
+        self::assertSame(['local_x_failed'], array_values(array_unique($this->db->tables)), 'the table is the one the consumer named');
+    }
+
+    #[Test]
+    public function aFailedInsertThrowsTransportException(): void
+    {
+        $this->db->failInsert = true;
+
+        $this->expectException(TransportException::class);
+
+        $this->transport()->send(new Envelope(new QueuedCommand('a')));
+    }
+
+    #[Test]
+    public function getYieldsTheOldestRow(): void
+    {
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('first')));
+        $transport->send(new Envelope(new QueuedCommand('second')));
+
+        $yielded = iterator_to_array($transport->get(), false);
+
+        self::assertCount(1, $yielded);
+        self::assertSame('first', $this->valueOf($yielded[0]));
+        self::assertSame(1, $yielded[0]->last(TransportMessageIdStamp::class)?->getId());
+        self::assertSame([], iterator_to_array($this->emptyTransport()->get(), false));
+    }
+
+    #[Test]
+    public function getAckAndRejectDeleteTheRow(): void
+    {
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('one')));
+        $transport->send(new Envelope(new QueuedCommand('two')));
+
+        $transport->ack(iterator_to_array($transport->get(), false)[0]);
+        self::assertSame([2], array_keys($this->db->rows));
+
+        $transport->reject(iterator_to_array($transport->get(), false)[0]);
+        self::assertSame([], $this->db->rows);
+    }
+
+    #[Test]
+    public function ackAndRejectDeleteTheRow(): void
+    {
+        $transport = $this->transport();
+        $sent = $transport->send(new Envelope(new QueuedCommand('x')));
+        $transport->ack($sent);
+
+        self::assertSame([], $this->db->rows);
+
+        $sent = $transport->send(new Envelope(new QueuedCommand('y')));
+        $transport->reject($sent);
+
+        self::assertSame([], $this->db->rows);
+    }
+
+    #[Test]
+    public function allAndFindList(): void
+    {
+        $transport = $this->transport();
+
+        self::assertInstanceOf(ListableReceiverInterface::class, $transport);
+
+        $transport->send(new Envelope(new QueuedCommand('a')));
+        $transport->send(new Envelope(new QueuedCommand('b')));
+        $transport->send(new Envelope(new QueuedCommand('c')));
+
+        self::assertSame(['a', 'b', 'c'], array_map($this->valueOf(...), iterator_to_array($transport->all(), false)));
+        self::assertSame(['a', 'b'], array_map($this->valueOf(...), iterator_to_array($transport->all(2), false)));
+
+        $found = $transport->find(2);
+
+        self::assertInstanceOf(Envelope::class, $found);
+        self::assertSame('b', $this->valueOf($found));
+        self::assertSame(2, $found->last(TransportMessageIdStamp::class)?->getId());
+        self::assertSame('c', $this->valueOf($transport->find('3') ?? new Envelope(new stdClass())));
+        self::assertNull($transport->find(99));
+        self::assertNull($transport->find('abc'));
+    }
+
+    #[Test]
+    public function anUndecodableRowIsSkippedAndLogged(): void
+    {
+        $transport = $this->transport();
+        $poison = $this->db->addPoison();
+        $transport->send(new Envelope(new QueuedCommand('after')));
+
+        self::assertSame('after', $this->valueOf(iterator_to_array($transport->get(), false)[0]), 'get() skips the poison row');
+        self::assertSame(['after'], array_map($this->valueOf(...), iterator_to_array($transport->all(), false)));
+        self::assertNull($transport->find($poison));
+
+        self::assertNotSame([], $this->log);
+
+        foreach ($this->log as $line) {
+            self::assertStringContainsString('"failed"', $line, 'the line names the transport');
+            self::assertStringContainsString((string) $poison, $line, 'and the row id');
+            self::assertStringNotContainsString('not json', $line, 'and never the payload');
+        }
+    }
+
+    private function transport(): MoodleFailureTransport
+    {
+        $log = &$this->log;
+        $logger = new class($log) extends AbstractLogger {
+            /** @param list<string> $log */
+            public function __construct(private array &$log) {}
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->log[] = (string) $message;
+            }
+        };
+
+        return new MoodleFailureTransport('local_x_failed', new CommandSerializer(), $logger);
+    }
+
+    private function emptyTransport(): MoodleFailureTransport
+    {
+        global $DB;
+        $DB = new FakeFailureDb();
+
+        return new MoodleFailureTransport('local_x_failed');
+    }
+
+    private function valueOf(Envelope $envelope): string
+    {
+        $message = $envelope->getMessage();
+        self::assertInstanceOf(QueuedCommand::class, $message);
+
+        return $message->value;
+    }
+}

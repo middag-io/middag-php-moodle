@@ -14,8 +14,6 @@ namespace Middag\Moodle\Tests\Support;
 
 use core\lock\lock;
 use Exception;
-use Middag\Moodle\Config\ComponentContext;
-use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Support\LockSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -34,20 +32,18 @@ final class LockSupportCoverageTest extends TestCase
 {
     protected function setUp(): void
     {
-        ComponentContext::configure('local_example', 'local_example_autoload');
         $this->resetLockGlobals();
     }
 
     protected function tearDown(): void
     {
         $this->resetLockGlobals();
-        ComponentContext::configure('local_example', 'local_example_autoload');
     }
 
     #[Test]
     public function testExecuteRunsTheCallbackAndReleasesTheLock(): void
     {
-        $result = LockSupport::execute('job_42', fn (): string => 'work-done');
+        $result = LockSupport::execute('local_example', 'job_42', fn (): string => 'work-done');
 
         self::assertSame('work-done', $result);
         self::assertTrue($GLOBALS['__middag_test_lock_released'] ?? false);
@@ -59,7 +55,7 @@ final class LockSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_lock_unavailable'] = true;
         $called = false;
 
-        $result = LockSupport::execute('job_42', function () use (&$called): string {
+        $result = LockSupport::execute('local_example', 'job_42', function () use (&$called): string {
             $called = true;
 
             return 'work-done';
@@ -73,7 +69,7 @@ final class LockSupportCoverageTest extends TestCase
     public function testExecuteReleasesTheLockEvenWhenTheCallbackThrows(): void
     {
         try {
-            LockSupport::execute('job_42', function (): never {
+            LockSupport::execute('local_example', 'job_42', function (): never {
                 throw new RuntimeException('boom');
             });
             self::fail('the callback exception should propagate');
@@ -87,7 +83,7 @@ final class LockSupportCoverageTest extends TestCase
     #[Test]
     public function testAcquireReturnsALockHandle(): void
     {
-        self::assertInstanceOf(lock::class, LockSupport::acquire('job_42'));
+        self::assertInstanceOf(lock::class, LockSupport::acquire('local_example', 'job_42'));
     }
 
     #[Test]
@@ -95,7 +91,7 @@ final class LockSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_lock_unavailable'] = true;
 
-        self::assertNull(LockSupport::acquire('job_42'));
+        self::assertNull(LockSupport::acquire('local_example', 'job_42'));
     }
 
     #[Test]
@@ -103,7 +99,7 @@ final class LockSupportCoverageTest extends TestCase
     {
         // Default 86400 (24h) errs safe on db_record_lock_factory, where a
         // too-small lifetime lets a long job's lock expire mid-run.
-        LockSupport::acquire('job_42');
+        LockSupport::acquire('local_example', 'job_42');
 
         self::assertSame(86400, $GLOBALS['__middag_test_lock_maxlifetime']);
     }
@@ -117,19 +113,7 @@ final class LockSupportCoverageTest extends TestCase
         $GLOBALS['__middag_test_lock_factory_throws'] = true;
 
         $this->expectException(Exception::class);
-        LockSupport::acquire('job_42');
-    }
-
-    #[Test]
-    public function testAcquirePropagatesWhenComponentContextIsUnconfigured(): void
-    {
-        // Not configuring the adapter is a bootstrap error. ComponentContext's
-        // MoodleConfigurationException must propagate instead of being caught
-        // and reported as an ordinary unavailable lock (fail-loud contract).
-        ComponentContext::reset();
-
-        $this->expectException(MoodleConfigurationException::class);
-        LockSupport::acquire('job_42');
+        LockSupport::acquire('local_example', 'job_42');
     }
 
     #[Test]
@@ -137,7 +121,7 @@ final class LockSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_lock_get_throws'] = true;
 
-        self::assertNull(LockSupport::acquire('job_42'));
+        self::assertNull(LockSupport::acquire('local_example', 'job_42'));
     }
 
     #[Test]

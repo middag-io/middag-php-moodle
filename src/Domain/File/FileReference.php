@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Domain\File;
 
-use Middag\Moodle\Config\ComponentContext;
 use Stringable;
 
 /**
@@ -54,17 +53,5 @@ final readonly class FileReference implements Stringable
             && $this->component === $other->component
             && $this->filearea === $other->filearea
             && $this->itemid === $other->itemid;
-    }
-
-    /**
-     * Create a file reference scoped to the running host component.
-     *
-     * @param int    $contextid Moodle context ID
-     * @param string $filearea  File area within the configured component
-     * @param int    $itemid    Item ID
-     */
-    public static function forHostComponent(int $contextid, string $filearea, int $itemid): self
-    {
-        return new self($contextid, ComponentContext::name(), $filearea, $itemid);
     }
 }

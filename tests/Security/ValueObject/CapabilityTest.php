@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Security\ValueObject;
 
 use Middag\Framework\Exception\MiddagDomainException;
-use Middag\Moodle\Config\ComponentContext;
 use Middag\Moodle\Security\ValueObject\Capability;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -27,30 +26,6 @@ use Stringable;
 #[CoversClass(Capability::class)]
 final class CapabilityTest extends TestCase
 {
-    /**
-     * Pin a deterministic host component so the host-scoped factory/predicate
-     * derive a known capability prefix (local/middag).
-     */
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        ComponentContext::reset();
-        ComponentContext::configure('local_middag');
-    }
-
-    /**
-     * Restore the bootstrap-configured default so global static state stays
-     * deterministic for the rest of the suite regardless of test order.
-     */
-    protected function tearDown(): void
-    {
-        ComponentContext::reset();
-        ComponentContext::configure('local_example', 'local_example_autoload');
-
-        parent::tearDown();
-    }
-
     #[Test]
     public function canBeConstructedWithValidIdentifier(): void
     {
@@ -123,20 +98,20 @@ final class CapabilityTest extends TestCase
     }
 
     #[Test]
-    public function isHostComponentReturnsTrueForHostCapabilities(): void
+    public function belongsToReturnsTrueForHostCapabilities(): void
     {
         $cap = new Capability('local/middag:manage');
-        $this->assertTrue($cap->isHostComponent());
+        $this->assertTrue($cap->belongsTo('local_middag'));
     }
 
     #[Test]
-    public function isHostComponentReturnsFalseForNonHostCapabilities(): void
+    public function belongsToReturnsFalseForNonHostCapabilities(): void
     {
         $cap = new Capability('moodle/course:view');
-        $this->assertFalse($cap->isHostComponent());
+        $this->assertFalse($cap->belongsTo('local_middag'));
 
         $cap2 = new Capability('mod/forum:addinstance');
-        $this->assertFalse($cap2->isHostComponent());
+        $this->assertFalse($cap2->belongsTo('local_middag'));
     }
 
     #[Test]
@@ -158,20 +133,20 @@ final class CapabilityTest extends TestCase
     }
 
     #[Test]
-    public function forHostComponentFactoryCreatesHostScopedCapability(): void
+    public function forComponentFactoryCreatesHostScopedCapability(): void
     {
-        $cap = Capability::forHostComponent('manage');
+        $cap = Capability::forComponent('local_middag', 'manage');
         $this->assertSame('local/middag:manage', $cap->identifier);
-        $this->assertTrue($cap->isHostComponent());
+        $this->assertTrue($cap->belongsTo('local_middag'));
     }
 
     #[Test]
-    public function forHostComponentFactoryWithDifferentNames(): void
+    public function forComponentFactoryWithDifferentNames(): void
     {
-        $view = Capability::forHostComponent('view');
+        $view = Capability::forComponent('local_middag', 'view');
         $this->assertSame('local/middag:view', $view->identifier);
 
-        $configure = Capability::forHostComponent('configure');
+        $configure = Capability::forComponent('local_middag', 'configure');
         $this->assertSame('local/middag:configure', $configure->identifier);
     }
 

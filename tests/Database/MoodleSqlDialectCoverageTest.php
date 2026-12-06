@@ -75,13 +75,19 @@ final class MoodleSqlDialectCoverageTest extends TestCase
         $this->assertSame(' LIMIT 10', $dialect->limitOffset(10, null));
         $this->assertSame('', $dialect->limitOffset(null, null));
         $this->assertSame(
-            ' ON CONFLICT (a, b) DO UPDATE SET c = excluded.c, d = excluded.d',
+            ' ON CONFLICT ("a", "b") DO UPDATE SET "c" = excluded."c", "d" = excluded."d"',
             $dialect->upsertClause(['a', 'b'], ['c', 'd']),
         );
-        $this->assertSame(' ON CONFLICT (a) DO NOTHING', $dialect->upsertClause(['a'], []));
+        $this->assertSame(' ON CONFLICT ("a") DO NOTHING', $dialect->upsertClause(['a'], []));
         $this->assertSame(' FOR SHARE', $dialect->lockClause('share'));
         $this->assertSame(' FOR UPDATE', $dialect->lockClause('update'));
         $this->assertTrue($dialect->supportsUpsert());
+    }
+
+    #[Test]
+    public function quoteIdentifierLeavesTheNameToMoodleDml(): void
+    {
+        $this->assertSame('user', $this->dialectFor('pgsql')->quoteIdentifier('user'));
     }
 
     #[Test]
@@ -90,7 +96,7 @@ final class MoodleSqlDialectCoverageTest extends TestCase
         $dialect = $this->dialectFor('mysql');
 
         $this->assertSame(' LIMIT 18446744073709551615 OFFSET 5', $dialect->limitOffset(null, 5));
-        $this->assertSame(' ON DUPLICATE KEY UPDATE c = VALUES(c)', $dialect->upsertClause(['a'], ['c']));
+        $this->assertSame(' ON DUPLICATE KEY UPDATE `c` = VALUES(`c`)', $dialect->upsertClause(['a'], ['c']));
         $this->assertTrue($dialect->supportsUpsert());
     }
 

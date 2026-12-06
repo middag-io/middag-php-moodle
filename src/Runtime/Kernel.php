@@ -12,659 +12,890 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime;
 
+use Closure;
 use core\component as core_component;
-use Middag\Framework\Http\Contract\ExceptionRendererInterface;
-use Middag\Framework\Http\DefaultExceptionRenderer;
-use Middag\Framework\Kernel\Contract\FailedModuleRegistryInterface;
-use Middag\Framework\Kernel\Contract\KernelInterface;
-use Middag\Framework\Kernel\HostContext;
-use Middag\Moodle\Config\ComponentContext;
+use core_shutdown_manager;
+use LogicException;
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Exception\MiddagLifecycleViolationException;
+use Middag\Framework\Http\Contract\ResponseEmitterInterface;
+use Middag\Framework\Http\FatalErrorHandler;
+use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Http\Security\AccessGate;
+use Middag\Framework\Http\Security\AccessOutcome;
+use Middag\Framework\Http\Security\AccessRequirementReader;
+use Middag\Framework\Http\Security\AccessRequirements;
+use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
+use Middag\Framework\Http\Session\SessionCacheControlListener;
+use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Kernel\Contract\HostKernelInterface;
+use Middag\Framework\Kernel\Contract\ModuleInterface;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
+use Middag\Framework\Kernel\Facade\FacadeSwapRegistry;
+use Middag\Framework\Kernel\ShutdownCleanup;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Persistence\Model;
+use Middag\Framework\Persistence\OwnsModelSlot;
+use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Http\Contract\RouterInterface;
-use Middag\Moodle\Http\Inertia\InertiaSharedProps;
-use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
-use Middag\Moodle\Http\MoodleExceptionRenderer;
-use Middag\Moodle\Http\MoodleHttpKernel;
+use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Routing\MoodleRouter;
+use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
-use Middag\Moodle\Shared\Util\Debug;
-use Middag\Moodle\Support\RouterBridgeSupport;
-use Nyholm\Psr7\Factory\Psr17Factory;
-use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
-use Psr\Container\NotFoundExceptionInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
-use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
-use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Routing\RequestContext;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\TerminableInterface;
 use Throwable;
 
 /**
- * Application Kernel.
+ * The base kernel of every product.
  *
- * The central orchestrator for the plugin. It manages the lifecycle of the
- * Dependency Injection (DI) Container, initialization of loaders, and the
- * booting process of the modular architecture.
+ * A product declares `final class Kernel extends \Middag\Moodle\Runtime\Kernel`
+ * and names its component, its facade base, its Model base and its builder.
+ * Every public method is static and reaches the instance of `static::class`:
+ * two products are two classes, so they hold two instances, two containers,
+ * two facade slots and two Model slots, and a callback reaches only its own
+ * product's kernel. A static call on this base class throws.
  *
- * Architecture Note:
- * This class implements the Singleton pattern intentionally to bridge Moodle's
- * procedural global execution flow with the plugin's Object-Oriented Domain.
- * It ensures the massive ContainerBuilder is compiled exactly once per request.
- *
- * Public surface: the adapter's front door — consumers drive the boot/shutdown
- * lifecycle and resolve host paths and routing through it
- * ({@see self::hostDirectory()}, {@see self::routing()}).
+ * Services are private by default. {@see get()} reads only the ids the
+ * framework's {@see HostVisibilityPass} made public: facade accessors and the
+ * ids tagged `middag.host_entry`.
  *
  * @api
- *
- * @see KernelInterface
  */
-class Kernel implements KernelInterface, FailedModuleRegistryInterface
+abstract class Kernel implements HostKernelInterface
 {
-    /** @var null|self Singleton instance */
-    private static ?self $instance = null;
+    /** @var array<class-string<self>, self> the booted kernel of each product */
+    private static array $instances = [];
 
-    /** @var null|ContainerInterface The global dependency injection container */
+    /** @var array<class-string<self>, MoodleHostContext> the component context of each product, built without a boot */
+    private static array $components = [];
+
+    /** @var array<class-string<self>, true> the products whose kernel is booting */
+    private static array $booting = [];
+
+    /** @var array<class-string<self>, KernelBootException> the boot failure of each product, kept for the process */
+    private static array $failedBoots = [];
+
+    /** @var null|class-string<self> the product that serves the request, decided from the received request and written once */
+    private static ?string $servingProduct = null;
+
+    /** Whether the fatal-error and shutdown guard is registered; the serving product's entry writes it once */
+    private static bool $shutdownGuardRegistered = false;
+
     private ?ContainerInterface $container = null;
 
-    /** @var null|MoodleHttpKernel The handler for the HTTP Request/Response cycle */
-    private ?MoodleHttpKernel $httpKernel = null;
+    /** Whether this product's host entry already ran: every later handling is a sub-request */
+    private bool $entryTaken = false;
 
-    /** @var null|MoodleRouter The router service for routing configuration */
     private ?RouterInterface $router = null;
 
-    /** @var bool Flag indicating if the kernel has successfully finished booting */
-    private bool $booted = false;
+    /** @var null|array{0: int, 1: Request} the request built for callbacks outside the kernel, with the user it was built for */
+    private ?array $callbackRequest = null;
 
-    /** @var array<string, object> Runtime overrides for services (swap support for testing/facades) */
-    private array $runtimeInstances = [];
-
-    /**
-     * Registry of extensions that failed during boot, keyed by slug.
-     *
-     * @var array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
-     */
-    private static array $failedModules = [];
+    final private function __construct(
+        private readonly ContainerFactory $factory,
+    ) {}
 
     /**
-     * Private constructor to enforce Singleton pattern.
-     */
-    private function __construct() {}
-
-    /**
-     * Boot the kernel and initialize the container.
-     *
-     * This method is idempotent: calling it multiple times has no effect
-     * unless shutdown() is explicitly called.
+     * Boot this product's kernel. Nothing happens once it is booted.
      */
     public static function init(): void
     {
-        if (self::$instance instanceof self && self::$instance->booted) {
-            return;
-        }
-
-        // Reset any failed previous attempt to avoid stale singleton state.
-        if (self::$instance instanceof self) {
-            ContainerFactory::reset();
-        }
-
-        self::$instance = new self();
-        self::$instance->boot();
+        self::instance();
     }
 
-    /**
-     * Reset the kernel state.
-     *
-     * Essential for PHPUnit isolation to prevent state leakage between tests.
-     */
-    public static function shutdown(): void
-    {
-        if (!self::$instance instanceof self) {
-            return;
-        }
-
-        self::$instance->runtimeInstances = [];
-        self::$instance->booted = false;
-
-        self::$failedModules = [];
-
-        // Reset the container factory state as well
-        ContainerFactory::reset();
-
-        self::$instance = null;
-    }
-
-    /**
-     * Register a module that failed during boot.
-     *
-     * Called by loaders when a THIRD_PARTY/CUSTOM module throws during
-     * bootstrap or boot. Modules of the native distribution are not registered here
-     * because their failures propagate immediately as fatal errors.
-     */
-    public static function registerFailedModule(string $slug, Throwable $exception, string $distribution): void
-    {
-        self::$failedModules[$slug] = [
-            'exception' => $exception,
-            'distribution' => $distribution,
-            'message' => $exception->getMessage(),
-            'timestamp' => time(),
-        ];
-    }
-
-    /**
-     * Returns all modules that failed during boot.
-     *
-     * @return array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
-     */
-    public static function failedModules(): array
-    {
-        return self::$failedModules;
-    }
-
-    /**
-     * Instance proxy onto the static failed-module registry.
-     */
-    public function register(string $slug, Throwable $exception, string $distribution): void
-    {
-        self::registerFailedModule($slug, $exception, $distribution);
-    }
-
-    public function has(string $slug): bool
-    {
-        return array_key_exists($slug, self::$failedModules);
-    }
-
-    /**
-     * @return array<string, array{exception: Throwable, distribution: string, message: string, timestamp: int}>
-     */
-    public function all(): array
-    {
-        return self::$failedModules;
-    }
-
-    /**
-     * Sets the internal container instance manually.
-     *
-     * @param ContainerInterface $container
-     *
-     * @internal used strictly by the ContainerFactory during the build process
-     */
-    public function setInternalContainer(ContainerInterface $container): void
-    {
-        $this->container = $container;
-    }
-
-    /**
-     * Access the Booted Container.
-     *
-     * @return ContainerInterface
-     *
-     * @throws RuntimeException if accessed before booting logic completes
-     */
     public static function container(): ContainerInterface
     {
-        self::ensureBooted();
+        $instance = self::instance();
 
-        if (!self::$instance->container instanceof ContainerInterface) {
-            throw new RuntimeException('Kernel booted but container is null. Critical initialization failure.');
-        }
-
-        return self::$instance->container;
+        return $instance->container ?? throw new LogicException(sprintf('The kernel of %s holds no container.', static::class));
     }
 
     /**
-     * Retrieve a service from the container (Facade/Service Locator pattern).
+     * The product's component context. It never boots the kernel.
+     */
+    public static function component(): HostComponentContextInterface
+    {
+        return self::context(self::productClass());
+    }
+
+    /**
+     * Read a public service of this product's container.
      *
-     * WARNING: Prefer dependency injection (Constructor Injection) over using this method.
-     * This method is primarily for use in legacy Moodle files (lib.php, version.php),
-     * Hooks, or mustache templates contexts.
+     * @template T of object
      *
-     * @template T
+     * @param class-string<T>|string $id
      *
-     * @param class-string<T>|string $id the service identifier or class name
+     * @return ($id is class-string<T> ? T : object)
      *
-     * @throws RuntimeException if the service cannot be resolved
+     * @throws KernelBootException      when the boot of the product's kernel failed
+     * @throws ServiceNotFoundException for an id that is not public; the message names the host entry tag
      */
     public static function get(string $id): object
     {
-        self::ensureBooted();
+        $container = static::container();
 
-        // 1. Check for runtime swapped instance (Testing/Mocking)
-        if (isset(self::$instance->runtimeInstances[$id])) {
-            // @var T
-            return self::$instance->runtimeInstances[$id];
-        }
-
-        // 2. Container lookup
-        try {
-            // @var T $service
-            return self::container()->get($id);
-        } catch (NotFoundExceptionInterface $e) {
-            throw new RuntimeException('Service not found in container: ' . $id, 0, $e);
-        } catch (ContainerExceptionInterface $e) {
-            throw new RuntimeException(sprintf('Error resolving service %s: ', $id) . $e->getMessage(), 0, $e);
-        }
-    }
-
-    /**
-     * Runtime override of a container entry.
-     *
-     * Allows Facades (or tests) to replace services even after
-     * the container is compiled.
-     *
-     * @param string $id       service ID
-     * @param object $instance the instance to use
-     */
-    public static function swap(string $id, object $instance): void
-    {
-        if (!self::$instance instanceof self) {
-            self::init();
-        }
-        self::$instance->runtimeInstances[$id] = $instance;
-    }
-
-    /**
-     * True once the kernel has booted (or is booting) in this process.
-     */
-    public static function isBooted(): bool
-    {
-        return self::$instance instanceof self && self::$instance->booted;
-    }
-
-    /**
-     * Dispatch the current HTTP request to the appropriate controller and emit the response.
-     *
-     * External plugins that delegate routing to MIDDAG pass their own base URL
-     * so the UrlMatcher resolves pathInfo correctly for their entry point.
-     *
-     * @param null|string $baseUrl Override the base URL (e.g. '/local/yourplugin/index.php').
-     *                             Null uses the default MIDDAG entry point.
-     *
-     * @throws RuntimeException
-     */
-    public static function handle(?string $baseUrl = null): void
-    {
-        self::emitResponse(self::handleReturning($baseUrl));
-    }
-
-    /**
-     * Dispatch the current HTTP request and return the response instead of emitting it.
-     *
-     * Same dispatch path as {@see self::handle()}, but for callers that own their own
-     * response pipeline (e.g. a native host router proxying into MIDDAG) and need the
-     * PSR-7 response object back rather than headers/body sent to the current output
-     * buffer. A caller that already holds a PSR-7 request uses
-     * {@see self::handleRequest()} instead.
-     *
-     * @param null|string $baseUrl Override the base URL (e.g. '/local/yourplugin/index.php').
-     *                             Null uses the default MIDDAG entry point.
-     *
-     * @throws RuntimeException
-     */
-    public static function handleReturning(?string $baseUrl = null): ResponseInterface
-    {
-        self::ensureBooted();
-
-        if (!self::$instance->httpKernel instanceof MoodleHttpKernel || !self::$instance->router instanceof RouterInterface) {
-            throw new RuntimeException('Kernel components (HttpKernel or Router) not initialized correctly.');
-        }
-
-        $context = self::$instance->router->getContext();
-
-        if ($baseUrl !== null) {
-            $context->setBaseUrl($baseUrl);
-        }
-
-        // Build the PSR-7 ServerRequest from PHP globals and hand it to the
-        // framework HttpKernel (PSR-15 boundary). The kernel converts it back to
-        // an HttpFoundation request internally. Mirrors Router::initializeContext,
-        // which also builds the Symfony request from globals.
-        $psr17 = new Psr17Factory();
-        $psrFactory = new PsrHttpFactory($psr17, $psr17, $psr17, $psr17);
-
-        return self::$instance->httpKernel->handle(
-            $psrFactory->createRequest(Request::createFromGlobals())
-        );
-    }
-
-    /**
-     * Dispatch a given PSR-7 server request and return the response.
-     *
-     * Same dispatch path as {@see self::handleReturning()}, but the request comes
-     * from the caller instead of PHP globals. Meant for callers that already hold
-     * a PSR-7 request, such as a host router forwarding into MIDDAG (see
-     * {@see RouterBridgeSupport::proxyRequest()}). The framework router matches
-     * the request's path info, so the caller shapes the URI and server params.
-     *
-     * @throws RuntimeException when the kernel cannot boot or is not wired
-     */
-    public static function handleRequest(ServerRequestInterface $request): ResponseInterface
-    {
-        self::ensureBooted();
-
-        if (!self::$instance->httpKernel instanceof MoodleHttpKernel) {
-            throw new RuntimeException('Kernel components (HttpKernel or Router) not initialized correctly.');
-        }
-
-        return self::$instance->httpKernel->handle($request);
-    }
-
-    /**
-     * Dispatch an event or signal through the framework's event dispatcher.
-     *
-     * @param object $event
-     *
-     * @return object
-     */
-    public static function dispatch(object $event): object
-    {
-        self::ensureBooted();
-
-        try {
-            /** @var EventDispatcherInterface $dispatcher */
-            $dispatcher = self::get(EventDispatcherInterface::class);
-
-            return $dispatcher->dispatch($event);
-        } catch (Throwable $throwable) {
-            // Re-throw or log based on criticality (reactive model, failure isolation).
-            throw new RuntimeException('Dispatch failed: ' . $throwable->getMessage(), 0, $throwable);
-        }
-    }
-
-    /**
-     * Absolute directory of the host plugin (the consumer component) on this
-     * Moodle installation, resolved through Moodle's component registry.
-     *
-     * This is the supported way to locate host resources (facade/, extensions/,
-     * lib.php, ...) — a package-relative path would point inside vendor/ in the
-     * Composer layout, so no such constant exists.
-     *
-     * Unit tests stub {@see core_component} (tests/bootstrap.php) and drive the
-     * result via {@code $GLOBALS['__middag_test_component_dir']}; that stub is
-     * the only supported non-Moodle resolution path.
-     *
-     * @throws RuntimeException when Moodle cannot resolve the configured
-     *                          component to an existing directory
-     */
-    public static function hostDirectory(): string
-    {
-        $component = ComponentContext::name();
-
-        /** @var null|string $directory moodle-stubs type the return as string, but the real API yields null for an unknown/uninstalled component */
-        $directory = core_component::get_component_directory($component);
-
-        if ($directory === null || $directory === '' || !is_dir($directory)) {
-            throw new RuntimeException(sprintf(
-                'Cannot resolve the host directory for component "%s": Moodle\'s component registry returned no existing directory.',
-                $component,
+        if (!$container->has($id)) {
+            throw new ServiceNotFoundException($id, msg: sprintf(
+                'The service "%s" is not a public service of %s. Services are private by default: tag the definition "%s" in the composition root to read it from outside the container.',
+                $id,
+                static::class,
+                HostVisibilityPass::HOST_ENTRY_TAG,
             ));
         }
 
-        return $directory;
+        $service = $container->get($id);
+
+        if (!\is_object($service)) {
+            throw new LogicException(sprintf('The service "%s" of %s is not an object.', $id, static::class));
+        }
+
+        return $service;
     }
 
     /**
-     * Access the Router to register routes manually or inspect current routes.
+     * Decide the access of an action for a callback that runs outside the kernel.
      *
-     * @return RouterInterface
+     * The requirements come from the framework's reader and the decision from
+     * the product's own gate. While the kernel handles a request, the main
+     * request decides; otherwise one request built by {@see request()} is
+     * pushed onto the request stack and popped in `finally`, and it is kept
+     * with the user it was built for, so the login check runs once per user.
+     *
+     * @param class-string $class
+     */
+    public static function decideForAction(string $class, string $method): AccessOutcome
+    {
+        $instance = self::instance();
+        $reader = static::get(HttpKernelFactory::ACCESS_READER_ID);
+        $gate = static::get(HttpKernelFactory::ACCESS_GATE_ID);
+
+        if (!$reader instanceof AccessRequirementReader || !$gate instanceof AccessGate) {
+            throw new LogicException(sprintf("The access gate of %s is not the framework's.", static::class));
+        }
+        $stack = static::get(HttpKernelFactory::REQUEST_STACK_ID);
+
+        if (!$stack instanceof RequestStack) {
+            throw new LogicException(sprintf('The "%s" service of %s is not a request stack.', HttpKernelFactory::REQUEST_STACK_ID, static::class));
+        }
+
+        $loginPolicy = static::get(HostLoginPolicyInterface::class);
+
+        if (!$loginPolicy instanceof MoodleLoginPolicy) {
+            throw new LogicException(sprintf('The login policy of %s is not the Moodle one.', static::class));
+        }
+
+        // The requirements of the decided action, its CSRF opt-out included;
+        // the verifier never reads the route of the request.
+        $requirements = $reader->forAction($class, $method);
+
+        $main = $stack->getMainRequest();
+
+        if ($main instanceof Request) {
+            return self::decide($gate, $loginPolicy, $requirements, $main, $class);
+        }
+
+        $request = $instance->callbackRequest();
+        $stack->push($request);
+
+        try {
+            return self::decide($gate, $loginPolicy, $requirements, $request, $class);
+        } finally {
+            $stack->pop();
+        }
+    }
+
+    /**
+     * The one construction of the request, from the PHP globals. It applies
+     * the scheme, the host and port of `$CFG->wwwroot` and, when given, the
+     * base URL, all through the server parameters before the kernel sees the
+     * request. It never boots the kernel.
+     *
+     * The request is HTTPS when Moodle says the site is (`is_https()` or
+     * `$CFG->sslproxy`); no trusted proxy is set and no `X-Forwarded-*` header
+     * is read. The host and port come from `wwwroot`, not from the `Host`
+     * header, so a forged header changes nothing the kernel generates.
+     *
+     * A base URL such as `/local/shop/index.php` goes into `SCRIPT_NAME`,
+     * `SCRIPT_FILENAME` and `PHP_SELF`: the router's `RequestContext` copies the
+     * request's base URL on every request, so a value kept only on the context
+     * would be overwritten. A null base URL leaves it to the request.
+     */
+    public static function request(?string $baseUrl = null): Request
+    {
+        self::productClass();
+
+        $request = Request::createFromGlobals();
+        $server = array_replace($request->server->all(), RequestOrigin::serverParameters());
+
+        if ($baseUrl !== null) {
+            $server['SCRIPT_NAME'] = $baseUrl;
+            $server['PHP_SELF'] = $baseUrl;
+            $server['SCRIPT_FILENAME'] = basename($baseUrl);
+            unset($server['ORIG_SCRIPT_NAME']);
+        }
+
+        return $request->duplicate(server: $server);
+    }
+
+    /**
+     * Dispatch an event through this product's dispatcher, with the Symfony
+     * signature. An exception of a listener is not wrapped.
+     *
+     * @throws MiddagLifecycleViolationException when the container has no event dispatcher
+     */
+    public static function dispatch(object $event, ?string $eventName = null): object
+    {
+        return EventDispatcherRegistrar::resolve(static::container())->dispatch($event, $eventName);
+    }
+
+    /**
+     * Rebind a facade accessor for the resolutions after this call: the
+     * facade root, {@see get()} and an action argument. An object built
+     * before the swap keeps the original.
+     */
+    public static function swap(string $id, object $instance): void
+    {
+        $product = self::productClass();
+        $kernel = self::$instances[$product] ?? throw new LogicException(sprintf(
+            'Cannot swap "%s" before the kernel of %s is booted.',
+            $id,
+            $product,
+        ));
+
+        $registry = $kernel->container?->has(FacadeSwapPass::REGISTRY_ID) === true
+            ? $kernel->container->get(FacadeSwapPass::REGISTRY_ID)
+            : null;
+
+        if (!$registry instanceof FacadeSwapRegistry) {
+            throw new LogicException(sprintf('The container of %s was compiled without %s::register().', $product, FacadeSwapPass::class));
+        }
+
+        // Clear the facade's cached instance and any earlier facade swap first:
+        // clearing after the swap would forget the override just set.
+        $facadeBase = static::facadeBase();
+        $facadeBase::clearResolvedInstance($id);
+
+        $registry->swap($id, $instance);
+    }
+
+    /**
+     * Forget every product's kernel. Only a test may call it.
+     *
+     * @throws LogicException outside PHPUnit and Behat
+     */
+    public static function resetAll(): void
+    {
+        if (!self::flag('PHPUNIT_TEST') && !self::flag('BEHAT_SITE_RUNNING')) {
+            throw new LogicException(self::class . '::resetAll() runs only under PHPUnit or Behat.');
+        }
+
+        foreach (self::$instances as $kernel) {
+            $kernel->factory->reset();
+            $kernel->unbindModelSlot();
+        }
+
+        self::$instances = [];
+        self::$components = [];
+        self::$booting = [];
+        self::$failedBoots = [];
+        self::$servingProduct = null;
+        self::$shutdownGuardRegistered = false;
+    }
+
+    /**
+     * Handle the request of the PHP globals, emit the response through the
+     * host emitter and terminate. It never calls `exit` or `die`: the plugin
+     * entry returns and Moodle's shutdown manager runs.
+     *
+     * Only the serving product's host entry may call it, once. A failure of
+     * the emitter or of `terminate()` is logged and not rethrown, because the
+     * response is already out.
+     *
+     * @throws LogicException outside the host entry
+     */
+    public static function handle(?string $baseUrl = null): void
+    {
+        $instance = self::instance();
+
+        if (!$instance->takesEntry(true)) {
+            throw new LogicException(sprintf(
+                '%s::handle() emits the response, so only the host entry of the serving product may call it, once. Anywhere else call handleReturning() or handleRequest().',
+                static::class,
+            ));
+        }
+
+        $emitter = static::get(ResponseEmitterInterface::class);
+        $httpKernel = self::httpKernel();
+        $logger = static::errorLogger();
+        $request = static::request($baseUrl);
+
+        self::registerShutdownGuard();
+
+        $response = $httpKernel->handle($request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $emitter->emit($response);
+        } catch (Throwable $throwable) {
+            $logger->error('The response of {kernel} failed while it was emitted: {message}', [
+                'kernel' => static::class,
+                'message' => $throwable->getMessage(),
+                'exception' => $throwable,
+            ]);
+        }
+
+        self::terminate($httpKernel, $request, $response, $logger);
+    }
+
+    /**
+     * Handle the request of the PHP globals and return the response without
+     * emitting it. Its termination runs at Moodle's shutdown.
+     */
+    public static function handleReturning(?string $baseUrl = null): Response
+    {
+        return self::serve(static::request($baseUrl), true);
+    }
+
+    /**
+     * Handle a request the caller built. It reads no global. Its termination
+     * runs at Moodle's shutdown.
+     *
+     * It is the host entry only when the router bridge calls it for the route
+     * Moodle's native router is dispatching; any other call is a sub-request.
+     */
+    public static function handleRequest(Request $request): Response
+    {
+        return self::serve($request, false);
+    }
+
+    /**
+     * Let the product that owns the route Moodle's native router is
+     * dispatching serve the request. Only the bridge calls it, on `r.php`,
+     * before it forwards the converted request to {@see handleRequest()}.
+     *
+     * @internal
+     */
+    public static function claimNativeRoute(string $routeComponent): void
+    {
+        $product = self::productClass();
+
+        if (self::$servingProduct !== null || !self::runsNativeRouter()) {
+            return;
+        }
+
+        if ($routeComponent === self::context($product)->componentName() || \in_array($routeComponent, static::modulePlugins(), true)) {
+            self::$servingProduct = $product;
+        }
+    }
+
+    /**
+     * The router this product's kernel built at boot.
      */
     public static function routing(): RouterInterface
     {
-        self::ensureBooted();
+        $instance = self::instance();
 
-        if (!self::$instance->router instanceof RouterInterface) {
-            throw new RuntimeException('Router not initialized.');
-        }
-
-        return self::$instance->router;
+        return $instance->router ?? throw new LogicException(sprintf('The kernel of %s holds no router.', static::class));
     }
 
     /**
-     * Emit a PSR-7 response to the SAPI (status line, headers, body).
-     *
-     * The framework HttpKernel returns a Response; without emitting it here, the
-     * plugin's PSR-15 routes (Inertia pages, JSON endpoints, redirects) produce a
-     * blank page — controllers return a Response instead of echoing, so nothing
-     * reaches the browser. Header emission is guarded by headers_sent() so it is
-     * a no-op if Moodle already flushed output.
-     *
-     * Moodle queues its own Content-Type and session Cache-Control before the
-     * kernel runs, so the first value of each response header replaces whatever
-     * is already queued under that name; only repeated values and Set-Cookie are
-     * appended.
+     * The error logger of this product. It never boots: before a boot, or
+     * when the container binds `MoodleLogger`, it is the `error_log()` logger.
      */
-    private static function emitResponse(ResponseInterface $response): void
+    public static function errorLogger(): LoggerInterface
     {
-        if (!headers_sent()) {
-            http_response_code($response->getStatusCode());
+        $kernel = self::$instances[self::productClass()] ?? null;
+        $container = $kernel?->container;
 
-            foreach (self::headerEmissions($response) as [$line, $replace]) {
-                header($line, $replace);
-            }
-        }
+        if ($container instanceof ContainerInterface && $container->has(LoggerInterface::class)) {
+            $logger = $container->get(LoggerInterface::class);
 
-        $body = (string) $response->getBody();
-
-        if ($body !== '') {
-            echo $body;
-        }
-    }
-
-    /**
-     * The renderer the container binds for errors, or the framework default.
-     *
-     * The HTTP kernel prefers an injected renderer over a bound one, so the
-     * bound renderer (when a consumer registers one) is resolved here and
-     * wrapped instead of being shadowed.
-     */
-    private function exceptionRenderer(): ExceptionRendererInterface
-    {
-        if ($this->container instanceof ContainerInterface && $this->container->has(ExceptionRendererInterface::class)) {
-            $bound = $this->container->get(ExceptionRendererInterface::class);
-
-            if ($bound instanceof ExceptionRendererInterface) {
-                return $bound;
-            }
-        }
-
-        return new DefaultExceptionRenderer(debug: $this->debugDisplayed());
-    }
-
-    /**
-     * True when Moodle shows developer debugging on the page: the error page
-     * may then carry the exception and its trace, as Moodle's own does.
-     */
-    private function debugDisplayed(): bool
-    {
-        global $CFG;
-
-        return isset($CFG) && !empty($CFG->debugdisplay) && debugging('', DEBUG_DEVELOPER);
-    }
-
-    /**
-     * The logger server errors are recorded with: the one the container binds
-     * for PSR-3, unless it is the adapter's MoodleLogger; otherwise a logger
-     * that writes only to the PHP error log.
-     *
-     * MoodleLogger is passed over because it calls debugging(), which echoes
-     * the message (and so the trace) into the page whenever debugging is
-     * displayed, before the error response is sent: that would expose the
-     * trace at normal debugging and break the response's status, headers and
-     * JSON body.
-     */
-    private function errorLogger(): LoggerInterface
-    {
-        if ($this->container instanceof ContainerInterface && $this->container->has(LoggerInterface::class)) {
-            $bound = $this->container->get(LoggerInterface::class);
-
-            if ($bound instanceof LoggerInterface && !$bound instanceof MoodleLogger) {
-                return $bound;
+            if ($logger instanceof LoggerInterface && !$logger instanceof MoodleLogger) {
+                return $logger;
             }
         }
 
         return new ErrorLogLogger();
     }
 
+    /** The product's frankenstyle component, such as `local_example`. */
+    abstract protected static function componentName(): string;
+
     /**
-     * Header lines to hand to header(), with the replace flag of each.
+     * The product's facade base. It declares its own `facadeSlot()`.
      *
-     * @return list<array{0: string, 1: bool}>
+     * @return class-string<AbstractFacade>
      */
-    private static function headerEmissions(ResponseInterface $response): array
+    abstract protected static function facadeBase(): string;
+
+    /**
+     * The product's Model base. It uses `OwnsModelSlot` itself.
+     *
+     * @return class-string<Model>
+     */
+    abstract protected static function modelBase(): string;
+
+    /**
+     * The composition root's builder: `Closure(RouterInterface): ContainerInterface`.
+     */
+    abstract protected static function builder(): Closure;
+
+    /**
+     * The product's module plugins, read without a boot.
+     *
+     * @return list<string>
+     */
+    protected static function modulePlugins(): array
     {
-        $emissions = [];
-
-        foreach ($response->getHeaders() as $name => $values) {
-            $appendOnly = strtolower((string) $name) === 'set-cookie';
-
-            foreach (array_values($values) as $index => $value) {
-                $emissions[] = [sprintf('%s: %s', $name, $value), !$appendOnly && $index === 0];
-            }
-        }
-
-        return $emissions;
+        return [];
     }
 
     /**
-     * Main Boot Process.
+     * The product's modules, read from its compiled container. Each runs
+     * `register()` and then `boot()` after the slots are bound.
      *
-     * Delegates container construction to the ContainerFactory,
-     * then wires the HTTP kernel and marks the kernel as booted.
+     * @return list<ModuleInterface>
      */
-    private function boot(): void
+    protected static function modules(ContainerInterface $container): array
     {
-        // Guard against reentrant boot (ensure_booted -> init -> boot -> ... -> ensure_booted)
-        if ($this->booted) {
-            return;
+        return [];
+    }
+
+    /**
+     * The gate's decision, then for a page the host's login policy, as the
+     * framework's route access listener applies it: `forcelogin` refuses a
+     * granted page to a visitor.
+     */
+    /**
+     * @param class-string $class the decided action's class: forcelogin follows it, never the request's route
+     */
+    private static function decide(AccessGate $gate, MoodleLoginPolicy $loginPolicy, AccessRequirements $requirements, Request $request, string $class): AccessOutcome
+    {
+        $outcome = $gate->decide($requirements, $request);
+
+        if ($outcome === AccessOutcome::Granted && $loginPolicy->loginRequiredForAction($class)) {
+            return AccessOutcome::LoginRequired;
         }
-        // Mark booting-in-progress to prevent reentrant calls via ensure_booted().
-        $this->booted = true;
+
+        return $outcome;
+    }
+
+    /**
+     * The booted kernel of `static::class`; the first call boots it.
+     */
+    private static function instance(): self
+    {
+        $product = self::productClass();
+
+        if (isset(self::$instances[$product])) {
+            return self::$instances[$product];
+        }
+
+        if (isset(self::$failedBoots[$product])) {
+            $failure = self::$failedBoots[$product];
+            $failure->markRepeated();
+
+            throw $failure;
+        }
+
+        if (isset(self::$booting[$product])) {
+            throw new LogicException(sprintf(
+                'The kernel of %s is still booting: a call reached it from its own boot (a module boot(), an observer or a DI export factory).',
+                $product,
+            ));
+        }
+
+        self::$booting[$product] = true;
 
         try {
-            $this->ensureAutoload();
-
-            // 1. Initialize core components
-            $this->router = new MoodleRouter();
-
-            // 2. Build and compile the container using the dedicated factory
-            // We pass $this (Kernel) to inject it into the container itself
-            $this->container = ContainerFactory::getInstance($this, $this->router);
-
-            // 3. Initialize HTTP Kernel (PSR-15 boundary; HttpFoundation bridged internally).
-            $this->router->initializeContext();
-            $psr17 = new Psr17Factory();
-            $this->httpKernel = new MoodleHttpKernel(
-                $this->container,
-                $this->router->getRoutes(),
-                $this->router->getContext() ?? new RequestContext(),
-                new HttpFoundationFactory(),
-                new PsrHttpFactory($psr17, $psr17, $psr17, $psr17),
-                exceptionRenderer: new MoodleExceptionRenderer($this->exceptionRenderer(), $this->errorLogger()),
-            );
-
-            // 4. Store the host component context. The neutral bridge between
-            //    adapters is HostComponentContextInterface, received by
-            //    injection; HostContext is only the slot where the bootstrap
-            //    keeps it, and no helper of this adapter reads the slot.
-            HostContext::set(MoodleHostContext::resolve());
-
-            // 5. Wire platform-agnostic Inertia runtime (framework) to Moodle host
-            //    AMD module, bundle path, URL generator, HTML bootstrap.
-            MoodleInertiaBootstrap::registerHooks($this->router);
-
-            // 6. Register Inertia shared props (navigation, auth, theme, scope, flash).
-            InertiaSharedProps::register();
+            $kernel = new static(new ContainerFactory(static::builder(), static::facadeBase()));
+            $kernel->boot();
         } catch (Throwable $throwable) {
-            $this->booted = false;
-            $this->handleBootError($throwable);
+            $failure = $throwable instanceof KernelBootException ? $throwable : new KernelBootException($product, $throwable);
+            self::$failedBoots[$product] = $failure;
+
+            throw $failure;
+        } finally {
+            unset(self::$booting[$product]);
+        }
+
+        return self::$instances[$product] = $kernel;
+    }
+
+    /**
+     * @return class-string<self>
+     */
+    private static function productClass(): string
+    {
+        if (static::class === self::class) {
+            throw new LogicException(sprintf(
+                "Call the product's own Kernel class, not %s: each product keeps its own kernel.",
+                self::class,
+            ));
+        }
+
+        return static::class;
+    }
+
+    /**
+     * @param class-string<self> $product
+     */
+    private static function context(string $product): MoodleHostContext
+    {
+        return self::$components[$product] ??= MoodleHostContext::fromComponent($product::componentName());
+    }
+
+    /**
+     * Handle a request as the serving product's host entry (main request)
+     * or as a sub-request, and register the termination with Moodle.
+     */
+    private static function serve(Request $request, bool $entryPoint): Response
+    {
+        $instance = self::instance();
+        $httpKernel = self::httpKernel();
+        $logger = static::errorLogger();
+        $isEntry = $instance->takesEntry($entryPoint);
+
+        // The framework's RequestSessionListener attaches this product's own
+        // session to the main request and to a sub-request alike, and only
+        // while Moodle's session is open.
+        if ($isEntry) {
+            self::registerShutdownGuard();
+        }
+
+        $response = $httpKernel->handle($request, $isEntry ? HttpKernelInterface::MAIN_REQUEST : HttpKernelInterface::SUB_REQUEST);
+
+        if (!$isEntry && self::$servingProduct === null) {
+            // A request of no product has no main request, and the main-request
+            // listener that marks a session response private never ran.
+            (new SessionCacheControlListener())(new ResponseEvent($httpKernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+        }
+
+        core_shutdown_manager::register_function(
+            static function () use ($httpKernel, $request, $response, $logger): void {
+                self::terminate($httpKernel, $request, $response, $logger);
+            },
+        );
+
+        return $response;
+    }
+
+    private static function httpKernel(): HttpKernelInterface
+    {
+        $kernel = static::get(HttpKernelFactory::KERNEL_ID);
+
+        if (!$kernel instanceof HttpKernelInterface) {
+            throw new LogicException(sprintf('The "%s" service of %s is not an HTTP kernel.', HttpKernelFactory::KERNEL_ID, static::class));
+        }
+
+        return $kernel;
+    }
+
+    /**
+     * `HttpKernel::terminate()` rethrows, and the response is already out:
+     * the failure is logged and ends here.
+     */
+    private static function terminate(HttpKernelInterface $kernel, Request $request, Response $response, LoggerInterface $logger): void
+    {
+        if (!$kernel instanceof TerminableInterface) {
+            return;
+        }
+
+        try {
+            $kernel->terminate($request, $response);
+        } catch (Throwable $throwable) {
+            $logger->error('The termination of the response failed: {message}', [
+                'message' => $throwable->getMessage(),
+                'exception' => $throwable,
+            ]);
         }
     }
 
     /**
-     * Ensures the kernel is initialized before access.
+     * Whether this call is the host entry: the first one of the serving
+     * product, through `handle()` or `handleReturning()` on its own entry
+     * script, or through `handleRequest()` on `r.php` after the bridge's claim.
      */
-    private static function ensureBooted(): void
+    private function takesEntry(bool $entryPoint): bool
     {
-        // IMPORTANT: must check ->booted, NOT ->container. Checking container causes
-        // infinite recursion because container is null during boot().
-        if (!self::$instance instanceof self || !self::$instance->booted) {
-            self::init();
+        if ($this->entryTaken || (!$entryPoint && !self::runsNativeRouter()) || !$this->servesThisRequest()) {
+            return false;
+        }
+
+        return $this->entryTaken = true;
+    }
+
+    /**
+     * Whether this product serves the request Moodle received. It reads no
+     * kernel. Only a positive answer is recorded, once; a negative one is
+     * asked again, because the answer depends on the script alone.
+     */
+    private function servesThisRequest(): bool
+    {
+        $product = self::productClass();
+
+        if (self::$servingProduct !== null) {
+            return self::$servingProduct === $product;
+        }
+
+        $owner = $this->scriptComponent();
+
+        if ($owner === null || self::runsNativeRouter()) {
+            return false;
+        }
+
+        if ($owner !== self::context($product)->componentName() && !\in_array($owner, static::modulePlugins(), true)) {
+            return false;
+        }
+
+        self::$servingProduct = $product;
+
+        return true;
+    }
+
+    /**
+     * The component that owns the running script: the deepest plugin
+     * directory that contains its real path, compared on a directory boundary.
+     */
+    private function scriptComponent(): ?string
+    {
+        $script = self::realScript();
+
+        if ($script === null || !class_exists(core_component::class)) {
+            return null;
+        }
+
+        $owner = null;
+        $depth = -1;
+
+        foreach (array_keys(core_component::get_plugin_types()) as $type) {
+            foreach (core_component::get_plugin_list($type) as $name => $directory) {
+                $real = realpath($directory);
+
+                if ($real === false || ($script !== $real && !str_starts_with($script, $real . \DIRECTORY_SEPARATOR))) {
+                    continue;
+                }
+
+                if (\strlen($real) > $depth) {
+                    $depth = \strlen($real);
+                    $owner = $type . '_' . $name;
+                }
+            }
+        }
+
+        return $owner;
+    }
+
+    /**
+     * Whether the running script is Moodle's `r.php` (5.1 and newer), where
+     * the serving product is only known once the bridge reaches a route.
+     */
+    private static function runsNativeRouter(): bool
+    {
+        global $CFG;
+
+        $script = self::realScript();
+
+        if ($script === null || !isset($CFG->dirroot) || !\is_string($CFG->dirroot)) {
+            return false;
+        }
+
+        $router = realpath($CFG->dirroot . '/r.php');
+
+        return $router !== false && $router === $script;
+    }
+
+    private static function realScript(): ?string
+    {
+        $script = $_SERVER['SCRIPT_FILENAME'] ?? null;
+
+        if (!\is_string($script) || $script === '') {
+            return null;
+        }
+
+        $real = realpath($script);
+
+        return $real === false ? null : $real;
+    }
+
+    /**
+     * The serving product's entry registers the framework's fatal-error
+     * handler and shutdown cleanup, once per process.
+     */
+    private static function registerShutdownGuard(): void
+    {
+        if (self::$shutdownGuardRegistered) {
+            return;
+        }
+
+        self::$shutdownGuardRegistered = true;
+
+        $logger = static::errorLogger();
+
+        (new FatalErrorHandler($logger, null, MoodleContainerCache::debug()))->register();
+        (new ShutdownCleanup($logger))->register();
+    }
+
+    private function boot(): void
+    {
+        $modelBase = static::modelBase();
+
+        try {
+            MoodleEnvironmentHint::report();
+            $this->assertOwnModelSlot($modelBase);
+            $this->assertOwnFacadeSlot(static::facadeBase());
+
+            $this->router = new MoodleRouter(static::component()->componentName());
+            $this->container = $this->factory->build($this->router);
+
+            $this->bindModelSlot($modelBase, $this->container);
+            $this->bootModules($this->container);
+            $this->checkLibraryVersions($this->container);
+        } catch (Throwable $throwable) {
+            $this->factory->reset();
+            $this->unbindModelSlot();
+            $this->container = null;
+
+            throw $throwable;
         }
     }
 
     /**
-     * Loads the consumer plugin's autoloader if not already registered.
-     *
-     * In web flows Moodle has already included the plugin's lib.php; in CLI or
-     * early-boot contexts it is resolved through the host component directory
-     * ({@see self::hostDirectory()}). The legacy package-relative fallbacks
-     * (__DIR__-based lib.php and externallib/autoload.php) never resolved in
-     * the Composer vendor/ layout and were removed.
+     * Run the framework's library version guard over the product's own
+     * `vendor/`. A mismatch is reported, never repaired, and nothing the guard
+     * does stops the product.
      */
-    private function ensureAutoload(): void
+    private function checkLibraryVersions(ContainerInterface $container): void
     {
-        $autoload_fn = ComponentContext::autoloadFunction();
+        $guard = $container->get(LibraryVersionGuard::class);
 
-        if (!function_exists($autoload_fn)) {
-            try {
-                $consumer_lib = self::hostDirectory() . '/lib.php';
-            } catch (RuntimeException) {
-                // Best-effort: an unresolvable host directory is not fatal here —
-                // the Composer autoloader may already serve the classes.
-                $consumer_lib = null;
+        if (!$guard instanceof LibraryVersionGuard) {
+            throw new LogicException(sprintf('The "%s" service of %s is not the framework\'s guard.', LibraryVersionGuard::class, static::class));
+        }
+
+        $component = static::component();
+
+        try {
+            $guard->check($component->componentName(), ($component->basePath() ?? '') . '/vendor');
+        } catch (Throwable $throwable) {
+            static::errorLogger()->warning('The library version guard of {kernel} failed: {message}', [
+                'kernel' => static::class,
+                'message' => $throwable->getMessage(),
+                'exception' => $throwable,
+            ]);
+        }
+    }
+
+    /**
+     * @param class-string<Model> $modelBase
+     */
+    private function bindModelSlot(string $modelBase, ContainerInterface $container): void
+    {
+        // MoodleBootstrap binds the connection as a host entry; a composition
+        // without the bootstrap may bind none.
+        if ($container->has(ConnectionAdapterInterface::class)) {
+            $connection = $container->get(ConnectionAdapterInterface::class);
+
+            if (!$connection instanceof ConnectionAdapterInterface) {
+                throw new LogicException(sprintf('The "%s" service of %s is not a connection adapter.', ConnectionAdapterInterface::class, static::class));
             }
 
-            if ($consumer_lib !== null && is_file($consumer_lib)) {
-                require_once $consumer_lib;
+            $modelBase::setConnection($connection);
+        }
+
+        $modelBase::setCastResolver($container);
+
+        if ($container->has(EventDispatcherRegistrar::SERVICE_ID)) {
+            $dispatcher = $container->get(EventDispatcherRegistrar::SERVICE_ID);
+
+            if ($dispatcher instanceof EventDispatcherInterface) {
+                $modelBase::setEventDispatcher($dispatcher);
             }
         }
+    }
 
-        if (function_exists($autoload_fn)) {
-            $autoload_fn();
+    private static function flag(string $constant): bool
+    {
+        return \defined($constant) && \constant($constant) === true;
+    }
+
+    private function unbindModelSlot(): void
+    {
+        $modelBase = static::modelBase();
+        $modelBase::resetSlot();
+    }
+
+    private function bootModules(ContainerInterface $container): void
+    {
+        $modules = static::modules($container);
+
+        foreach ($modules as $module) {
+            $module->register($container);
+        }
+
+        foreach ($modules as $module) {
+            $module->boot();
         }
     }
 
-    /**
-     * Handles fatal errors during the boot process.
-     * Prevents "White Screen of Death" by logging appropriately.
-     *
-     * @param Throwable $throwable
-     *
-     * @noinspection ForgottenDebugOutputInspection
-     */
-    private function handleBootError(Throwable $throwable): void
+    private function callbackRequest(): Request
     {
-        // In CLI context, print the error to STDERR and terminate immediately.
-        $this->reportCliFatalIfNeeded($throwable);
+        global $USER;
 
-        // Trace through the adapter's Debug util (always present in this package).
-        Debug::traceException($throwable);
+        $userId = isset($USER->id) ? (int) $USER->id : 0;
 
-        // Always rethrow so the caller sees the real boot error instead of
-        // a misleading "container is null" from subsequent facade/service lookups.
-        throw $throwable;
+        if ($this->callbackRequest === null || $this->callbackRequest[0] !== $userId) {
+            $this->callbackRequest = [$userId, static::request()];
+        }
+
+        return $this->callbackRequest[1];
     }
 
     /**
-     * In a CLI context, print the fatal boot error to STDERR and terminate the
-     * process. Rethrowing there can segfault during Symfony DI teardown.
-     *
-     * @codeCoverageIgnore CLI-only path terminating via exit(); not exercisable under PHPUnit.
-     *
-     * @noinspection ForgottenDebugOutputInspection
+     * @param class-string<Model> $modelBase
      */
-    private function reportCliFatalIfNeeded(Throwable $throwable): void
+    /**
+     * The product's facade base declares its own slot: `slotOf()` answers the
+     * base itself, never the default slot of the standalone runtime.
+     *
+     * @param class-string $facadeBase
+     */
+    private function assertOwnFacadeSlot(string $facadeBase): void
     {
-        if (defined('CLI_SCRIPT') && CLI_SCRIPT) {
-            fwrite(STDERR, '[MIDDAG KERNEL FATAL]: ' . $throwable->getMessage() . PHP_EOL);
-            fwrite(STDERR, $throwable->getTraceAsString() . PHP_EOL);
+        $slot = is_a($facadeBase, AbstractFacade::class, true) ? AbstractFacade::slotOf($facadeBase) : null;
 
-            exit(1);
+        if ($slot !== $facadeBase || $slot === AbstractFacade::class) {
+            throw new LogicException(sprintf(
+                'The facade base %s of %s must extend %s and declare its own facadeSlot(), which returns the base itself, not the default slot; its slot is %s.',
+                $facadeBase,
+                static::class,
+                AbstractFacade::class,
+                $slot ?? 'none',
+            ));
+        }
+    }
+
+    private function assertOwnModelSlot(string $modelBase): void
+    {
+        if (!is_subclass_of($modelBase, Model::class) || !\in_array(OwnsModelSlot::class, class_uses($modelBase), true)) {
+            throw new LogicException(sprintf(
+                'The Model base %s of %s does not use %s itself: a product keeps its models in its own slot.',
+                $modelBase,
+                static::class,
+                OwnsModelSlot::class,
+            ));
         }
     }
 }

@@ -15,7 +15,6 @@ namespace Middag\Moodle\Support;
 use Middag\Moodle\Domain\Platform\MoodleVersion;
 use Middag\Moodle\Exception\MoodleAdapterException;
 use Middag\Moodle\Exception\MoodleVersionException;
-use stdClass;
 use ValueError;
 
 /**
@@ -126,7 +125,7 @@ final class VersionSupport
             // operator (e.g. the "=>" typo); surface it as the documented,
             // typed failure mode — the same treatment malformed constraint
             // strings already get above.
-            throw new MoodleVersionException(self::str('invalidversionoperator', $operator));
+            throw new MoodleVersionException(sprintf('Invalid version operator "%s".', $operator));
         }
     }
 
@@ -194,7 +193,7 @@ final class VersionSupport
     {
         if (!self::atLeast($min)) {
             $cur = self::versionSemver();
-            $msg ??= self::str('requiresmoodlemin', (object) ['min' => $min, 'current' => $cur]);
+            $msg ??= sprintf('This requires Moodle %s or later; the site runs %s.', $min, $cur);
 
             throw new MoodleAdapterException($msg);
         }
@@ -274,21 +273,6 @@ final class VersionSupport
         [$major, $minor] = array_map('intval', explode('.', self::$semantic));
 
         return [$major, $minor];
-    }
-
-    /**
-     * Internal i18n helper for the plugin component.
-     *
-     * @param string               $id string identifier
-     * @param null|stdClass|string $a  data for placeholders
-     *
-     * @return string localized string
-     *
-     * Internal use to centralize calls to {@see get_string()}
-     */
-    private static function str(string $id, stdClass|string|null $a = null): string
-    {
-        return LangSupport::get($id, $a);
     }
 
     /**
@@ -380,7 +364,7 @@ final class VersionSupport
     {
         // Optimized regex check logic
         if (!preg_match('~^\d+\.\d+(\.\d+)?$~', $version)) {
-            throw new MoodleVersionException(self::str($errorstringid, $version));
+            throw new MoodleVersionException(sprintf('Invalid Moodle version "%s" (%s).', $version, $errorstringid));
         }
 
         if (substr_count($version, '.') === 1) {

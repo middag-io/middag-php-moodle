@@ -29,19 +29,18 @@ carries exactly one of the two tags.
 The public surface is the set of `@api`-annotated types: the adapter's
 consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Contract/` service interfaces; the `Settings\*` and `Definition\*` builders; the
-`Security` value objects and `Contract/` interfaces, plus `Security\Attribute\Sesskey`,
-`Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
+`Security` value objects, plus `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 `Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
 consumer's own user-navigation dropdown (the library ships no menu items; the
 consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
-`Http\MoodleHttpKernel`, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
+`Http\Session\MoodleSessionStorage`, `Http\MoodleResponseEmitter`, the host emitter that sends a response with Moodle's headers already queued, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
 that sends Moodle's bot user agent and applies the outbound destination policy
 described below (Moodle's proxy, proxy type and proxy bypass; http and https
 only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
-security helpers, on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
-`Security\MoodleCapabilityChecker`; the facade base `Runtime\Facade\AbstractFacade`; the `Support\Moodle`
+security helpers, on every redirect hop); the Moodle access strategies `Http\Security\MoodleAuthenticator`,
+`Security\MoodleCapabilityChecker` and `Security\MoodleCapabilityMap`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
 extension base a plugin's UI blocks/widgets subclass; `Form\DraftFileValueMapper`,
@@ -51,12 +50,19 @@ cleared field leaves the stored files in place); and the `WebService\AbstractExt
 external classes subclass.
 
 **Composition-root concretes are public too.** This adapter deliberately ships
-no container builder: whoever starts the kernel supplies its own
-via `Runtime\ContainerFactory::setBuilder()`. A consumer therefore *has* to name
-the host-bridge concretes it registers or instantiates at boot, so those are
-`@api` — `Runtime\Kernel`, `Runtime\ContainerFactory`,
+no composition root: each product declares its own `Kernel` over the base
+`Runtime\Kernel` and its own root, which builds the container with
+`Runtime\MoodleBootstrap` and loads or dumps it with `Runtime\MoodleContainerCache`.
+A consumer therefore *has* to name the host-bridge concretes it registers or
+instantiates at boot, so those are `@api` — `Runtime\Kernel`,
+`Runtime\MoodleBootstrap`, `Runtime\MoodleContainerCache`,
+`Runtime\HostCallback`, `Runtime\MoodleEnvironmentHint`,
+`Runtime\MoodleLibraryVersionCheck`,
+`Exception\KernelBootException`,
 `Runtime\MoodleComponentNameResolver`, `Runtime\Loader\FacadeLoader`,
-`Config\ComponentContext`, `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
+`Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
+`Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
+`Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`,
 `Logging\MoodleLogger`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
@@ -68,9 +74,9 @@ the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentServi
 `Database\Schema\XmldbSchemaAdapter`, `Persistence\VersionTracker`,
 `Persistence\Query\SqlGenerator`, `Persistence\UpgradeHelper`,
 `Runtime\MoodleHostContext`, `Runtime\Loader\MoodleHookfileLoader`,
-`Bus\MoodleAdhocTransport`, `Mail\MoodleMailer`, `Filesystem\MoodledataFilesystem`,
+`Bus\MoodleAdhocTransport`, `Mail\MoodleMailTransport`, `Filesystem\MoodledataFilesystem`,
 `Shared\Enum\TextFormat`, `Shared\Util\Debug`,
-`Shared\Util\Environment`, `Settings\SettingsResolver`,
+`Settings\SettingsResolver`,
 `Support\DiBridgeSupport` (the composition root lists the services it exports
 to Moodle's DI container with `registerExport()`) and
 `Http\Contract\RouterInterface`. Prefer the **framework** contract as the type in
@@ -81,7 +87,7 @@ container autowires the concrete off the type-hint itself.)
 
 Registering this package's `src/` by scanning the directory is not supported:
 register by name the services you use. Classes such as
-`Http\Routing\PluginAwareUrlGenerator`, which the router builds itself, are
+`Http\Routing\PluginAwareUrlGenerator` and `Http\Routing\RouteLoader`, which the router builds itself, are
 `@internal` and are not meant to be autowired.
 
 What stays `@internal` is the wiring a consumer never names: the remaining
@@ -91,8 +97,7 @@ internal HTTP / kernel / support plumbing — including `Http\Routing\MoodleRout
 which the kernel builds and hands out as `Http\Contract\RouterInterface`; depend
 on the interface instead.
 
-`Support\CrudConventionResolver` and `Support\TaskDefinitionBuilder` remain
-internal wiring/convention helpers. `Support\RouterBridgeSupport` is `@api`:
+`Support\CrudConventionResolver` remains an internal wiring/convention helper. `Support\RouterBridgeSupport` is `@api`:
 route proxy classes call it to forward Moodle's native router requests to the
 kernel. Static `db/*.php` generation belongs to internal development tooling;
 it is not runtime API of this adapter.
@@ -107,7 +112,7 @@ it is not runtime API of this adapter.
   optional parameter is a MINOR change only on a `final` class, its constructor
   included.
 - **Extension points carry the full promise.** The classes open to extension
-  are the abstract bases (the controller bases, `Runtime\Facade\AbstractFacade`,
+  are the abstract bases (the controller bases,
   `Domain\AbstractMoodleEntity`, `WebService\AbstractExternal` and the other
   `Abstract*` types) and four host wrappers extended in production:
   `Runtime\Kernel`, `Support\SettingsSupport`, `Support\NotificationSupport`
@@ -200,25 +205,76 @@ supported and who guarantees it. A change to a supported behaviour follows
 |---|---|---|
 | CSRF (sesskey) | Yes | This adapter |
 | Login and capability gate | Yes | This adapter, with the framework's `#[Auth]` resolution |
-| Refusal responses | Yes | This adapter |
+| Refusal responses | Yes | This adapter, with the framework's refusal table |
+| Kernel entries, host emitter and native router bridge | Yes; the bridge does not stream | This adapter |
+| Session and flash | Yes | This adapter, over the framework's host session contract |
+| Transactions | No after-commit hook | Moodle's delegated transaction |
+| Privacy | Delegated | This adapter's delegate, with the product's providers |
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
 | Outbound multipart encoding | Yes | This adapter |
 | Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
-| Route methods | Yes | This adapter |
+| Routing | Yes | This adapter, over the framework's route loader |
+| Queue transport and one-envelope task | Yes | This adapter, over Moodle's adhoc queue |
+| Recurring command projection | Yes | This adapter, over Moodle's cron fields |
+| Failure table | The consumer's | The consumer, in its own `db/install.xml` |
+| Host event bridge | In memory only | This adapter |
 
-**Route methods.** A `#[Route]` that declares no `methods`, and a route
+**Queue and schedule.** `MoodleAdhocTransport` is a complete Symfony transport over
+`task_adhoc`: the DSN is `moodle-adhoc://<name>` with the option `task`, a
+`DelayStamp` sets the next run time (rounded up to the cron tick) and a
+`UserContextStamp` sets the task's user (an integer above zero or a decimal
+string; anything else is refused, never cast). `AbstractMessengerAdhocTask` runs
+one envelope through the framework's Worker, so Symfony's retry and failure
+listeners are the only retry logic; the task rethrows only when the kernel fails
+to boot or the send to a retry or failure transport fails, so that Moodle's fail
+delay redelivers the row. A row that cannot be decoded, or whose user differs
+from the task's user, is logged without its payload and completed. Failed
+messages live in the table the consumer declares in its own `db/install.xml`
+and passes to `MoodleBootstrap`; the compile fails when an adhoc transport is
+declared without it. `ScheduledTaskProjection::row()` turns a `#[RecurringCommand]`
+into the row `db/tasks.php` returns, and refuses what Moodle's cron cannot
+express (`every:`, a time zone, a jitter, `transports`, six fields, macros) both
+when the container compiles and when the row is built. `MoodleHostEventBridge`
+lives in memory inside one process and does not reach Moodle's Hooks API or
+Events API; native code uses those directly.
+
+**Routing.** `RouteLoader` decorates the framework's loader, which reads `#[Route]`
+through Symfony's own attribute loader, so every argument of the attribute
+works as in Symfony. A `#[Route]` that declares no `methods`, and a route
 registered with `RouterInterface::register()` without its `methods` argument,
-answer `GET` (and `HEAD`, which the matcher allows with `GET`) in this adapter;
-any other method is refused with `405`. This is stricter than the framework's
-route loader, which leaves such a route open to every method. Declare
-`methods` on a route that takes a `POST` or another method.
+answer any method, as in Symfony; declare `methods` on a route that takes only
+a `POST` or another method, and it answers `405` with `Allow` to the rest. The
+loader registers no service: a controller that is not a service fails with the
+framework's error. A route of a controller that belongs to another plugin
+carries `_plugin_base`, the plugin's own entry point (`ajax.php` for an API
+controller, `index.php` otherwise), and its URLs are generated under it.
+`RouterInterface` extends Symfony's `UrlGeneratorInterface`: the router owns
+one `RequestContext`, built from `$CFG->wwwroot` and never from the `Host`
+header, and `generateUrl()` throws Symfony's routing exception for an unknown
+route and never returns an empty string. The router is the container's
+`UrlGeneratorInterface`, so `redirectToRoute()` of the controller base is the
+framework's. The adapter adds no default route, no `/404` route and no global
+requirement, and no argument value resolver: `#[MapRequestPayload]` and
+`#[MapQueryString]` work through the framework's kernel on the plugin entry and
+on the native router bridge.
 
-**CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
+**Controller bases.** `AbstractController` extends the framework's controller base
+and adds the Moodle page, the forms and the enrolment check of `preHandle()`;
+`redirectToRoute()`, `generateUrl()`, `redirectBack()`, the flash helpers and the
+Inertia helpers are the framework's. The container comes from the service
+subscriber locator of the framework: a controller built outside the container
+fails with a `LogicException` that says so, and there is no `getService()`.
+`AbstractApiController` extends `AbstractController` and uses the framework's
+`ApiResponses`.
+
+**CSRF.** The framework's access gate verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
-It is on by default. A route or a class opts out with
-`#[Sesskey(require: false)]`. The token is read from the `X-CSRF-Token` header,
+It is on by default. A route or a class opts out with the framework's
+`#[Csrf(disabled: true)]` in the concrete controller, which the gate reads as a
+requirement of the decided action, on a route and on a callback alike; the
+Moodle attribute `#[Sesskey]` is removed. The token is read from the `X-CSRF-Token` header,
 then `X-XSRF-TOKEN`, then a `sesskey` or `_token` field of the payload or query.
 A missing or wrong token is refused with a 403. The check applies only to a
 caller riding a logged-in Moodle session; a caller with no session has nothing
@@ -236,28 +292,39 @@ mixed sources, a level that is not a Moodle context level and a requirement
 that cannot be built are denied, never skipped. A refusal is answered by
 `MoodleExceptionRenderer` for the kind of request:
 
-- HTML: a missing capability shows Moodle's permission page (403); a caller
-  who is not logged in, or is the guest, is sent to the login page and returned
-  to the requested page afterwards. A logged-in caller refused by the login
-  check (not enrolled, a hidden course) gets the permission page.
-- Inertia visit: the login case answers 409 with `X-Inertia-Location` set to the
-  login page, so the client leaves with a full visit; a missing capability is
-  the same 403 page.
-- JSON: 401 with the code `unauthenticated` for a caller who must log in, 403
-  with the code `forbidden` for a missing capability.
+- A caller who is not logged in, is the guest, or has a Moodle step pending
+  (a forced password change, an incomplete profile, the site policy, the
+  second factor of `tool_mfa`, a course-bound "login as"): a browser request
+  gets a 303 to the step Moodle is waiting for, an Inertia visit gets a 409
+  with `X-Inertia-Location` set to that URL, and a request that expects JSON
+  gets a 401 with `WWW-Authenticate`. The page asked for is kept in
+  `$SESSION->wantsurl` as the `$CFG->wwwroot` origin plus the validated local
+  path, never the host of the request.
+- A missing capability is a 403 in the same three shapes.
+- A route of an `AbstractApiController` always answers its refusals as JSON,
+  whatever the `Accept` header, and never records a return URL: an Inertia visit
+  to an API route gets the JSON 401, not the 409.
 
-This covers Moodle's own refusals and the gate's (a missing route capability, a
-wrong CSRF token, an API caller who is not logged in), which are answered the
-same way. A route of an `AbstractApiController` always answers
-its refusals as JSON, whatever the caller's `Accept` header, and never records a
-return URL: an Inertia visit to an API route gets JSON 401, not 409.
+A route with no `#[Auth]` requires login, on a page and on an API controller. A
+route is public only through `#[Auth(login: false)]` in the body of the concrete
+controller class. With `$CFG->forcelogin` on, a public page asks for the login
+and refuses the guest, as Moodle's `require_course_login()` does, while a public
+route of an `AbstractApiController` stays open, as Moodle's external functions
+declared `loginrequired => false` do. Access is decided by surface: a session
+entry runs `require_login(null, false, null, false, true)` and refuses the
+guest, the closed list of Moodle refusal codes and a pending `tool_mfa` factor;
+a token counts only on an entry without Moodle cookies, only for the product's
+own main request, and only for an external service the consumer lists; a web
+service entry is stateless and authenticates once. The starting `$USER` and
+`$SESSION` are restored after each check. The answer is kept per main request
+and user id.
 
 A consumer's own implementation of `MoodleControllerInterface` must apply the
 same gate (the kernel refuses `#[Auth]` outside the adapter base).
 
 **Controller lifecycle.** For each request the kernel calls `setContainer()`,
 then `setRequest()`, then `beginRoute()`, then forwards the route's `#[Auth]`
-and `#[Sesskey]` flags, then calls `preHandle()`, then the action; a page
+flags, then calls `preHandle()`, then the action; a page
 action calls `handle()` when it renders. One controller instance may serve
 several requests (a container that shares it, a long-lived process). Binding it
 to another `Request` object, and every route the kernel starts on it, restore
@@ -280,30 +347,60 @@ as typed with no default: the first bind fails reading it. `beginRoute()` is
 without `preHandle()`, applies the login and capability flags but not the CSRF
 check or the API authentication, as before.
 
-**Server errors.** An error the kernel answers with 500 or more is logged at
-error level, with its trace (frames only, no argument values), through the
-PSR-3 logger the container binds. When none is bound, or the bound one is
-`Logging\MoodleLogger` (whose `debugging()` call would print into the error
-response), it goes only to the PHP error log. The default error page shows the
-exception and its trace only when Moodle displays developer debugging
-(`debugdisplay` on and the debug level at `DEBUG_DEVELOPER`).
+**Server errors.** Symfony's `ErrorListener` writes the one log line of a failed
+request, with the trace (frames only, no argument values), through
+`FailSafeLogger(RedactingLogger(inner))`: a record never reaches the logger with
+a secret and a failing logger never changes the response. `inner` is the PSR-3
+logger the container binds; when that is `Logging\MoodleLogger`, whose
+`debugging()` call would print the message and its trace into the error
+response, it is the PHP error log instead. `Http\MoodleExceptionRenderer` writes
+no log line. The level follows Symfony's order: an entry of
+`middag.exceptions_mapping`, then the nearest `#[WithLogLevel]`, then `critical`
+for a failure without a status or with 500 or more, `error` below that;
+Moodle's `required_capability_exception` (403) and `require_login_exception`
+(401) are mapped to `notice`. The default error page shows the exception and its
+trace only when Moodle displays developer debugging (`debugdisplay` on and the
+debug level at `DEBUG_DEVELOPER`).
 
 **Shared props.** The props the adapter shares with every Inertia page (`auth`,
-`theme`, `flash`, `errors`, `csrf_token`, `locale`, `scope`, `navigation`) follow
+`theme`, `flash`, `errors`, `csrfToken`, `locale`, `scope`, `navigation`) follow
 the `shared-props.json` schema published by `middag-io/ui`
 (`schema/shared-props.json`). The schema is the contract; the adapter
 (`InertiaSharedProps`, `@internal`) fills it from Moodle and does not promise a
-value beyond that shape. `csrf_token` is the Moodle sesskey, to send back as
+value beyond that shape. `csrfToken` is the Moodle sesskey, to send back as
 `X-CSRF-Token`. `navigation` comes from the `NavigationRegistryInterface`
 (`middag-io/ui`) the consumer binds in its container; no library ships one, and
-without it the prop is an empty tree.
+without it the prop is an empty tree. `auth` carries the Moodle user and the
+capabilities of the product's map the user holds; Moodle's notification queue is
+merged into `flash`. The host props come from one private provider service per
+product (`InertiaSharedProps`, a `SharedPropsProviderInterface` tagged
+`middag.inertia.shared_props`), which the framework's `InertiaRequestListener`
+calls on the main request; it never returns the framework's reserved keys
+`flash`, `errors` and `csrfToken`, and its costly values (`auth`, `navigation`)
+are closures resolved after the gate.
+
+**Validation keys.** The framework's `ViolationKeyMap` is a private service under
+its class id in every product container; a product swaps it by redefining that
+id in its composition root. The adapter keeps the framework's default table.
+
+**Facade slot.** A product's facade base must declare its own slot:
+`AbstractFacade::slotOf()` of the base answers the base itself, never the
+default slot, or the first boot fails with a `LogicException` before anything is
+built or bound. The product's composition calls
+`FrameworkDefaults::register($builder, $facades, false)`, so the framework hands
+it no `HookFacade` on the default slot.
 
 **API envelope.** `AbstractApiController` answers JSON only. A success carries
 `success: true` and the payload (a non-array value is wrapped as `data`), unless
-the payload sets `success` itself. An error from `errorResponse()` carries
-`success: false`, `message` and `error_code` (the HTTP status), plus `debug` only
-when Moodle developer debugging is on. A refusal raised by the gate is rendered
-as in the JSON case above.
+the payload sets `success` itself. An error from `errorResponse()`, `notFound()`,
+`forbidden()` or `unauthorized()` is the framework's envelope, written by its
+`ApiResponses` trait: `success: false`, `error` (the code of the status) and
+`message`, plus `debug` only on a 5xx of a request marked as debug. There is no
+`error_code` member. A client that asks for `application/problem+json` (RFC 9457)
+gets the framework's problem document instead of the envelope, for an error
+raised outside the controller too; a validation failure carries the framework's
+error list in both. A refusal raised by the gate is rendered as in the JSON case
+above.
 
 **Web service tokens.** A token authenticates an API request only on an entry
 point that runs without Moodle cookies (`NO_MOODLE_COOKIES`), through Moodle's own
@@ -461,9 +558,14 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 ### Bus
 
+- `Middag\Moodle\Bus\AbstractMessengerAdhocTask`
+- `Middag\Moodle\Bus\AbstractRecurringCommandTask`
+- `Middag\Moodle\Bus\FailedMessagesCli`
 - `Middag\Moodle\Bus\MoodleAdhocTransport`
+- `Middag\Moodle\Bus\MoodleFailureTransport`
 - `Middag\Moodle\Bus\MoodleHostEventBridge`
 - `Middag\Moodle\Bus\MoodleUserContext`
+- `Middag\Moodle\Bus\ScheduledTaskProjection`
 
 ### Cache
 
@@ -474,11 +576,10 @@ The component and the area are mandatory constructor arguments; without them,
 or for an area that is not defined, it throws `MoodleConfigurationException`
 and never falls back to memory. The TTL is per item, stored with the value.
 `clear()` purges the area, or bumps the version when the adapter has a
-versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
-
-### Config
-
-- `Middag\Moodle\Config\ComponentContext`
+versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view. `configure()`
+binds no cache adapter, because the adapter needs the product's own component and
+MUC area: the composition root defines `cache.app` as `MoodleMucAdapter(component, area)`
+after the bootstrap configuration and declares the area in its own `db/caches.php`.
 
 ### Database
 
@@ -581,6 +682,7 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 ### Exception
 
 - `Middag\Moodle\Exception\EmailNotSentException`
+- `Middag\Moodle\Exception\KernelBootException`
 - `Middag\Moodle\Exception\MoodleAdapterException`
 - `Middag\Moodle\Exception\MoodleConfigurationException`
 - `Middag\Moodle\Exception\MoodleTransportException`
@@ -600,8 +702,10 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
-- `Middag\Moodle\Http\MoodleHttpKernel`
 - `Middag\Moodle\Http\Contract\RouterInterface`
+- `Middag\Moodle\Http\MoodleResponseEmitter`
+- `Middag\Moodle\Http\Security\MoodleAuthenticator`
+- `Middag\Moodle\Http\Session\MoodleSessionStorage`
 
 ### Logging
 
@@ -611,7 +715,16 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 ### Mail
 
-- `Middag\Moodle\Mail\MoodleMailer`
+- `Middag\Moodle\Mail\MoodleMailTransport`
+
+`MoodleMailTransport` is a `final` Symfony mailer transport over
+`email_to_user()`, bound by `MoodleBootstrap::configure()` with a `MailerInterface`
+over it. It sends one `email_to_user()` call per To recipient and refuses, before
+anything is sent and with a `TransportException`, a Cc, a Bcc, an envelope-only
+recipient, more than one attachment, an attachment that is not backed by a file,
+whose path contains `..` or that lies outside `$CFG->dataroot` and `$CFG->tempdir`,
+a `cid:` part, and more than one From or Reply-To address. A `false` result of
+`email_to_user()` throws naming the recipient and the number already delivered.
 
 ### Output
 
@@ -637,25 +750,84 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 ### Runtime
 
-- `Middag\Moodle\Runtime\ContainerFactory`
-- `Middag\Moodle\Runtime\Facade\AbstractFacade`
+- `Middag\Moodle\Runtime\HostCallback`
 - `Middag\Moodle\Runtime\Kernel`
 - `Middag\Moodle\Runtime\Loader\FacadeLoader`
 - `Middag\Moodle\Runtime\Loader\MoodleHookfileLoader`
+- `Middag\Moodle\Runtime\MoodleBootstrap`
 - `Middag\Moodle\Runtime\MoodleComponentNameResolver`
+- `Middag\Moodle\Runtime\MoodleContainerCache`
+- `Middag\Moodle\Runtime\MoodleEnvironmentHint`
+- `Middag\Moodle\Runtime\MoodleLibraryVersionCheck`
 - `Middag\Moodle\Runtime\MoodleHostContext`
+
+The base `Kernel` is abstract and keeps one instance per product class; its
+static methods are the whole host API (`init()`, `container()`, `component()`,
+`get()`, `decideForAction()`, `request()`, `dispatch()`, `swap()`, `handle()`,
+`handleReturning()`, `handleRequest()`, `errorLogger()`, `resetAll()`), and a
+static call on the base class throws `LogicException`. Every service is private
+except the facade accessors and the ids tagged `middag.host_entry`, which only
+the framework's `HostVisibilityPass` publishes; `get()` of a private id throws
+`ServiceNotFoundException` naming the tag. `swap()` rebinds a facade accessor
+for the resolutions after it; an object built before keeps the original.
+`FacadeLoader` reads only the directories it is given under `classes/`
+(default `classes/facade`).
+
+**Entries.** `Kernel::handle(?string $baseUrl = null)` builds the request with
+`Kernel::request($baseUrl)`, runs the product's `http_kernel` as the main
+request, emits through `MoodleResponseEmitter` and terminates inline. A failure
+of `emit()` or of `terminate()` is logged and not rethrown, because the status
+and part of the body are already sent. `$baseUrl` is the plugin entry script
+(`/local/example/index.php`) and goes into `SCRIPT_NAME`, `SCRIPT_FILENAME` and
+`PHP_SELF`, so the router builds URLs under it. `handleReturning(?string
+$baseUrl = null)` and `handleRequest(Request)` return the `Response` and
+register `terminate()` with Moodle's shutdown manager. `request()` is the only
+caller of `createFromGlobals()`: the scheme follows `is_https()` and the proxy
+setting, and host and port come from `$CFG->wwwroot`, never from the `Host`
+header. The native router bridge of Moodle 5.1 and later converts with the
+PSR-7 bridge and **does not stream**: a `StreamedResponse` is buffered and a
+`BinaryFileResponse` is read from the file. This is a host exception, because
+Moodle's router needs a PSR-7 response; use the plugin entry for a download or
+a stream.
+
+`MoodleResponseEmitter` sends the first value of each header with replace and
+the rest as appended values, always appends `Set-Cookie`, keeps a `no-store`
+and the protective headers Moodle queued, sends only the body when the headers
+were already sent (one warning with file and line), streams through
+`sendContent()` and never calls `send()`, `fastcgi_finish_request()` or
+`flush()`.
+
+**Session and flash.** `Http\Session\MoodleSessionStorage` is the storage the
+bootstrap binds for each product. It does not save, does not regenerate and
+never calls `session_set_save_handler()`: the id and the write belong to Moodle.
+`start()` and `getBag()` throw `HostSessionInactiveException` once Moodle closed
+the session, and `regenerate()`, `setId()` and `setName()` throw
+`HostSessionOwnedException`. Bag keys are `_middag_<component>_attributes`,
+`_flashes` and `_meta`, so products on one site never read each other's flash.
+The flash is Symfony's `FlashBag`; the messages of `\core\notification` are
+merged into the `flash` prop. A response that used the session is `private`.
+The flash does not survive a Moodle session reset.
+
+**Transactions.** The connection adapter exposes Moodle's delegated transaction
+and nothing after it: there is no after-commit hook, so a side effect dispatched
+inside `transaction()` runs even when the outer transaction rolls back. Act after
+the outer `transaction()` returns.
+
+**Privacy.** `Privacy\PrivacyProvider` is a `final`, stateless delegate. The
+product's `classes/privacy/provider.php` passes its own `Kernel` class first to
+`metadata()` and to the request methods, those of `core_user_data_provider`
+and of `core_userlist_provider` (`get_users_in_context()`,
+`delete_data_for_users()`); the delegate reads the product's
+`PrivacyRepositoryInterface` and then each tagged `PrivacyProviderInterface` in
+order. A throwable is logged without personal data and rethrown, so Moodle
+reports the component as failed and an admin can repeat the request.
 
 ### Security
 
-- `Middag\Moodle\Security\Attribute\Sesskey`
-- `Middag\Moodle\Security\Authentication`
-- `Middag\Moodle\Security\Authorizer`
-- `Middag\Moodle\Security\Contract\AuthenticationInterface`
-- `Middag\Moodle\Security\Contract\AuthorizerInterface`
-- `Middag\Moodle\Security\Contract\CapabilityInterface`
 - `Middag\Moodle\Security\Enum\CapabilityRisk`
 - `Middag\Moodle\Security\Enum\CapabilityType`
 - `Middag\Moodle\Security\MoodleCapabilityChecker`
+- `Middag\Moodle\Security\MoodleCapabilityMap`
 - `Middag\Moodle\Security\ValueObject\Capability`
 - `Middag\Moodle\Security\ValueObject\Sesskey`
 
@@ -693,7 +865,6 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 - `Middag\Moodle\Shared\Enum\TextFormat`
 - `Middag\Moodle\Shared\Util\Debug`
-- `Middag\Moodle\Shared\Util\Environment`
 
 ### Support
 
@@ -745,6 +916,16 @@ versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view.
 
 - `Middag\Moodle\Translation\MoodleTranslator`
 
+`MoodleTranslator` is a `final readonly` Symfony Contracts translator and the
+framework's `TranslationProbeInterface`, bound by `MoodleBootstrap::configure()`.
+The Symfony domain is the Moodle component (a null domain, `messages` and
+`validators` mean the product's own). A known id is resolved by Moodle: with a
+locale through the string manager, without one through `get_string()`. An id the
+host catalogue does not hold is formatted by Symfony's `TranslatorTrait`
+(pipe plurals by `%count%`, literal placeholders), so a Validator message
+template never reaches Moodle. `%name%` and `{{ name }}` become `$a->name`.
+`TranslatorBagInterface` is not implemented.
+
 ### WebService
 
 - `Middag\Moodle\WebService\AbstractExternal`
@@ -759,11 +940,12 @@ declared in `middag-io/framework`. Depend on the **framework**
 |---|---|---|
 | `ConnectionAdapterInterface` | `Middag\Moodle\Database\MoodleConnectionAdapter` | `@internal` |
 | `SqlDialectInterface` | `Middag\Moodle\Database\MoodleSqlDialect` | `@internal` |
-| `TranslatorInterface` | `Middag\Moodle\Translation\MoodleTranslator` | `@api` |
+| Symfony `TranslatorInterface` and `TranslationProbeInterface` | `Middag\Moodle\Translation\MoodleTranslator` | `@api`, `final` |
+| Symfony `TransportInterface` (through `AbstractHostTransport`) | `Middag\Moodle\Mail\MoodleMailTransport` | `@api`, `final` |
 | `ConfigResolverInterface` | `Middag\Moodle\Config\MoodleConfigResolver` | `@internal` |
 | `UserContextResolverInterface` | `Middag\Moodle\Bus\MoodleUserContext` | `@api` |
 | `MaintenanceGateInterface` | `Middag\Moodle\Runtime\MoodleMaintenanceGate` | `@internal` |
-| `BootstrapInterface` | `Middag\Moodle\Runtime\MoodleBootstrap` | `@internal` |
+| `BootstrapInterface` | `Middag\Moodle\Runtime\MoodleBootstrap` | `@api`, `final` |
 | `TransactionManagerInterface` | `Middag\Moodle\Database\TransactionManager` | `@api`, `final` |
 
 The domain service contracts are declared here, in `Domain\*\Contract`, and

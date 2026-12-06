@@ -70,6 +70,17 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
         return '{' . $logicalName . '}';
     }
 
+    /**
+     * Moodle DML owns identifier quoting: it prefixes `{table}` and its drivers
+     * accept Moodle's lower-case names unquoted on every engine it ships, so
+     * the segment is returned unchanged, as the contract allows a host whose
+     * own API owns the quoting.
+     */
+    public function quoteIdentifier(string $segment): string
+    {
+        return $segment;
+    }
+
     public function inClause(array $values, string $prefix = 'p'): array
     {
         if ($values === []) {
@@ -109,7 +120,12 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
 
     public function lockClause(string $mode): string
     {
-        // FOR UPDATE / FOR SHARE are the same on PostgreSQL and the MySQL family.
+        // The MySQL family spells a shared lock `LOCK IN SHARE MODE` (valid on
+        // MariaDB too); PostgreSQL uses the standard `FOR SHARE`.
+        if ($this->family() === self::FAMILY_POSTGRES) {
+            return $this->standard->lockClause($mode);
+        }
+
         return $this->mysql->lockClause($mode);
     }
 

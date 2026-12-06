@@ -102,24 +102,6 @@ final class FileReferenceTest extends TestCase
     }
 
     #[Test]
-    public function hostComponentFactoryScopesTheReferenceToTheRunningComponent(): void
-    {
-        $ref = FileReference::forHostComponent(contextid: 42, filearea: 'uploads', itemid: 7);
-        $this->assertSame(42, $ref->contextid);
-        $this->assertSame('local_example', $ref->component);
-        $this->assertSame('uploads', $ref->filearea);
-        $this->assertSame(7, $ref->itemid);
-    }
-
-    #[Test]
-    public function hostComponentFactoryWithZeroItemid(): void
-    {
-        $ref = FileReference::forHostComponent(contextid: 1, filearea: 'content', itemid: 0);
-        $this->assertSame(0, $ref->itemid);
-        $this->assertSame('1:local_example:content:0', (string) $ref);
-    }
-
-    #[Test]
     public function isReadonly(): void
     {
         $reflection = new ReflectionClass(FileReference::class);

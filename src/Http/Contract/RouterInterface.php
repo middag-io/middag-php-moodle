@@ -14,61 +14,57 @@ namespace Middag\Moodle\Http\Contract;
 
 use Middag\Moodle\Http\Routing\MoodleRouter;
 use Psr\Container\ContainerInterface;
-use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\Exception\InvalidParameterException;
+use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
  * Adapter-local router contract.
  *
- * The framework no longer ships a router contract — URL generation and route
- * resolution are host concerns. This contract pins the surface the Moodle
- * adapter's {@see MoodleRouter} exposes and that the kernel,
- * controllers, settings tree and Inertia bootstrap type against.
+ * The framework ships no router interface: URL generation and route
+ * resolution are host concerns, and each adapter keeps its own with the surface
+ * the framework's `RouterSignatureConformanceTestCase` fixes. This one extends
+ * Symfony's {@see UrlGeneratorInterface}, so a router brings `generate()`,
+ * `getContext()` (never null) and `setContext()`, and the kernel, controllers,
+ * settings tree and Inertia bootstrap type against it.
  *
- * Public surface: this is the router type consumers type-hint —
- * {@see Kernel::routing()} returns it. The {@see MoodleRouter} concrete behind it
- * is not public: the kernel constructs it, nobody outside needs its class name.
+ * Public surface: this is the router type consumers type-hint, and
+ * {@see Kernel::routing()} returns it. The {@see MoodleRouter} behind it is
+ * not public: the kernel constructs it, and nobody outside needs its class name.
  *
  * @api
  */
-interface RouterInterface
+interface RouterInterface extends UrlGeneratorInterface
 {
-    /**
-     * Initialize the routing context (base URL, host, scheme) from globals.
-     */
-    public function initializeContext(): void;
-
     /**
      * Retrieve the registered route collection.
      */
     public function getRoutes(): RouteCollection;
 
     /**
-     * Get the current routing context (host, scheme, base path).
-     */
-    public function getContext(): ?RequestContext;
-
-    /**
-     * Register default system routes and global regex requirements.
-     */
-    public function registerDefaultRoutes(): void;
-
-    /**
-     * Delegate annotation/attribute scanning to the route loader.
+     * Delegate attribute scanning to the route loader.
      *
-     * @param ContainerInterface $container     DI container used to autowire controllers
-     * @param null|string        $specificClass optional FQCN to scan specifically
+     * @param ContainerInterface $container     the container whose services the routed controllers are
+     * @param null|string        $specificClass the controller class whose routes are read
      */
     public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void;
 
     /**
-     * Generate a URL string for a named route.
+     * Generate a URL string for a named route. It never returns an empty
+     * string: an unknown route, a missing mandatory parameter and a parameter
+     * that fails its requirement throw Symfony's routing exceptions.
      *
      * @param string               $route         route name
-     * @param array<string, mixed> $parameters    route parameters
+     * @param array<string, mixed> $parameters    route parameters; the rest go to the query string
      * @param int                  $referenceType absolute path or absolute URL
+     *
+     * @throws RouteNotFoundException
+     * @throws MissingMandatoryParametersException
+     * @throws InvalidParameterException
      */
-    public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string;
+    public function generateUrl(string $route, array $parameters = [], int $referenceType = UrlGeneratorInterface::ABSOLUTE_PATH): string;
 
     /**
      * Register a route by hand.
@@ -77,11 +73,8 @@ interface RouterInterface
      * @param string                $path         URL path (e.g. /users/{id})
      * @param string                $controller   controller class name
      * @param string                $method       method name within the controller
-     *                                            A route registered without methods answers GET only (and HEAD, which
-     *                                            the matcher allows with GET); any other method gets 405. Pass the
-     *                                            methods of a route that takes a POST or another method.
      * @param array<string, string> $requirements regex requirements for parameters
-     * @param list<string>          $methods      HTTP methods the route answers; empty means GET
+     * @param list<string>          $methods      HTTP methods the route answers; an empty list means any method
      */
     public function register(string $name, string $path, string $controller, string $method, array $requirements = [], array $methods = []): void;
 }

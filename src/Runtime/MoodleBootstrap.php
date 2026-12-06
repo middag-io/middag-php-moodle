@@ -12,47 +12,190 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime;
 
-use core_renderer;
-use Middag\Framework\Bus\Contract\UserContextResolverInterface;
+use core\exception\require_login_exception;
+use core\exception\required_capability_exception;
+use LogicException;
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Http\Contract\AuthenticatorInterface;
+use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
+use Middag\Framework\Http\Contract\ResponseEmitterInterface;
+use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Http\Inertia\InertiaConfiguration;
+use Middag\Framework\Http\Inertia\SharedPropsProviderInterface;
+use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
+use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
+use Middag\Framework\Http\Session\HostSessionStorage;
+use Middag\Framework\Http\Session\SessionTarget;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
-use Middag\Framework\Translation\Contract\TranslatorInterface;
-use Middag\Moodle\Bus\MoodleUserContext;
+use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
+use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
+use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Translation\Resolver\ViolationKeyMap;
+use Middag\Framework\Translation\TranslationProbeInterface;
+use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
+use Middag\Moodle\Bus\MoodleFailureTransportFactory;
+use Middag\Moodle\Bus\MoodleUserContextMiddleware;
+use Middag\Moodle\Config\MoodleConfigResolver;
+use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Domain\Task\AdhocService;
+use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
+use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Http\Inertia\InertiaSharedProps;
+use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleResponseEmitter;
+use Middag\Moodle\Http\Security\MoodleApiFormatListener;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Http\Security\MoodleLoginPolicy;
+use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
+use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
+use Middag\Moodle\Http\Session\MoodleFlashShareListener;
+use Middag\Moodle\Http\Session\MoodleSessionStorage;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
+use Middag\Moodle\Privacy\PrivacyProvider;
+use Middag\Moodle\Privacy\PrivacyProviders;
+use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
+use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
+use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
+use Middag\Moodle\Runtime\Container\MoodleListenerPass;
+use Middag\Moodle\Security\MoodleCapabilityChecker;
+use Middag\Moodle\Security\MoodleCapabilityMap;
+use Middag\Moodle\Support\TaskSupport;
 use Middag\Moodle\Translation\MoodleTranslator;
+use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
-use moodle_page;
 use Psr\Log\LoggerInterface;
-use stdClass;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Flash\FlashBag;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Mailer\Mailer;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Moodle platform bootstrap.
+ * The Moodle bindings of the framework's ports, for one product.
  *
- * Configures the DI container with Moodle-specific synthetic services
- * and platform adapter bindings. Called by ContainerFactory during init.
+ * The consumer's composition root builds it with its component and its
+ * messenger failure table and calls {@see configure()} on a fresh builder.
+ * Every binding is private; the framework's `HostVisibilityPass` publishes
+ * only facade accessors and ids tagged `middag.host_entry`, and the library
+ * adds no visibility pass of its own. No `moodle.*` synthetic service exists:
+ * adapters read Moodle's globals themselves.
  *
- * @internal
+ * The access ports are bound always, with no option to skip them: the
+ * authenticator ({@see MoodleAuthenticator}), the capability checker over the
+ * {@see MoodleCapabilityMap} that the composition registers (a build without
+ * it fails the compile and names the checker and the map),
+ * the sesskey verifier and the login policy. With the authenticator always
+ * bound, the framework derives `AccessDefault::RequireLogin`, and a
+ * composition that drops the authenticator fails its boot naming the route.
+ * The framework's gate receives them by constructor.
+ *
+ * The ports bind here too: the mail transport ({@see MoodleMailTransport}) with
+ * a `MailerInterface` over it, and the translator with its probe. The cache
+ * service `cache.app` is the composition root's: the adapter needs the
+ * product's own component and MUC area. A composition that
+ * exposes an API to web-service tokens sets `$acceptedTokenServices` on the
+ * `MoodleAuthenticator` definition after this call.
+ *
+ * @api
  */
-final class MoodleBootstrap implements BootstrapInterface
+final readonly class MoodleBootstrap implements BootstrapInterface
 {
+    /**
+     * @param string $component    the product's component, such as `local_example`
+     * @param string $failureTable the product's messenger failure table
+     * @param string $flashBag     `FlashBag::class` (a message lives until it is read) or
+     *                             `AutoExpireFlashBag::class` (a message lives exactly one request)
+     */
+    public function __construct(
+        private string $component,
+        private string $failureTable,
+        private string $flashBag = FlashBag::class,
+    ) {
+        if ($failureTable === '') {
+            throw new LogicException(sprintf('The product %s declares no messenger failure table.', $component));
+        }
+    }
+
     public function configure(ContainerBuilder $builder): void
     {
-        // Synthetic services — injected at runtime from Moodle globals
-        $builder->register('moodle.db', moodle_database::class)->setSynthetic(true);
-        $builder->register('moodle.cfg', stdClass::class)->setSynthetic(true);
-        $builder->register('moodle.page', moodle_page::class)->setSynthetic(true);
-        $builder->register('moodle.output', core_renderer::class)->setSynthetic(true);
-        $builder->register('moodle.user', stdClass::class)->setSynthetic(true);
+        $builder->register(HostComponentContextInterface::class, MoodleHostContext::class)
+            ->setFactory([MoodleHostContext::class, 'fromComponent'])
+            ->setArguments([$this->component]);
 
-        // Platform adapters → framework contracts
-        $builder->register(LoggerInterface::class, MoodleLogger::class)->setPublic(true);
-        $builder->register(TranslatorInterface::class, MoodleTranslator::class)->setPublic(true);
-        $builder->register(ViewAdapterInterface::class, MoodleView::class)->setPublic(true);
+        $builder->register(ComponentNameResolverInterface::class, MoodleComponentNameResolver::class)
+            ->setArguments([$this->component]);
 
-        // Bus adapters → framework contracts
-        $builder->register(UserContextResolverInterface::class, MoodleUserContext::class)->setPublic(true);
+        $builder->register(ConfigResolverInterface::class, MoodleConfigResolver::class);
+
+        $builder->register(moodle_database::class, moodle_database::class)
+            ->setFactory([self::class, 'database']);
+        // A host entry: Kernel::bindModelSlot() reads it at boot. It is a lazy
+        // proxy of the interface, so the boot reads no `$DB` before a query.
+        $builder->register(ConnectionAdapterInterface::class, MoodleConnectionAdapter::class)
+            ->setArguments([new Reference(moodle_database::class)])
+            ->setLazy(true)
+            ->addTag('proxy', ['interface' => ConnectionAdapterInterface::class])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // The router the composition root binds is the container's URL
+        // generator: the framework's redirectToRoute() generates through it.
+        $builder->setAlias(UrlGeneratorInterface::class, RouterInterface::class);
+
+        // The product's Inertia configuration, written by the framework's
+        // InertiaRequestListener on the main request: the bundle path, the URL
+        // generator over the router (Inertia redirects) and the first visit in
+        // Moodle's layout. The shared props are provider services (configureSession).
+        $builder->register(InertiaConfiguration::class, InertiaConfiguration::class)
+            ->setFactory([MoodleInertiaBootstrap::class, 'configuration'])
+            ->setArguments([new Reference(RouterInterface::class), $this->component]);
+
+        $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
+        $builder->register(ViewAdapterInterface::class, MoodleView::class);
+
+        $this->configureAccess($builder);
+        $this->configureSession($builder);
+        $this->configurePorts($builder);
+
+        $builder->register(LoggerInterface::class, MoodleLogger::class)
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // The host emitter: the first value of a header replaces what Moodle
+        // queued. It logs through the kernel's error logger, never MoodleLogger.
+        $builder->register(ResponseEmitterInterface::class, MoodleResponseEmitter::class)
+            ->setArguments([new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // The one build-time read of Moodle's configuration.
+        $builder->setParameter('kernel.debug', MoodleContainerCache::debug());
+        $builder->setParameter('middag.moodle.component', $this->component);
+        $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
+
+        $this->configureMessenger($builder);
+        $this->configureLibraryGuard($builder);
+
+        // The product's privacy providers, read by the privacy delegate through the kernel.
+        $builder->register(PrivacyProvider::PROVIDERS_ID, PrivacyProviders::class)
+            ->setArguments([new TaggedIteratorArgument(PrivacyProvider::PROVIDER_TAG, needsIndexes: true)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
     }
 
     public function platform(): string
@@ -62,11 +205,201 @@ final class MoodleBootstrap implements BootstrapInterface
 
     public function getProjectRoot(): string
     {
-        return '';
+        return MoodleHostContext::fromComponent($this->component)->basePath() ?? '';
     }
 
+    /**
+     * @return array{component: string, failure_table: string}
+     */
     public function getOptions(): array
     {
-        return [];
+        return ['component' => $this->component, 'failure_table' => $this->failureTable];
+    }
+
+    public function component(): string
+    {
+        return $this->component;
+    }
+
+    public function failureTable(): string
+    {
+        return $this->failureTable;
+    }
+
+    /**
+     * The factory of Moodle's database handle; the definition holds no `$CFG` value.
+     *
+     * @internal
+     */
+    public static function database(): moodle_database
+    {
+        global $DB;
+
+        if (!$DB instanceof moodle_database) {
+            throw new LogicException('Moodle\'s $DB is not set up.');
+        }
+
+        return $DB;
+    }
+
+    /**
+     * The product's `Session`: a `HostSession` over its {@see MoodleSessionStorage},
+     * with bag keys of the product, the framework's session listeners (no save
+     * listener: Moodle writes and closes the session) and the merge of Moodle's
+     * notification queue into the `flash` prop.
+     */
+    private function configureSession(ContainerBuilder $builder): void
+    {
+        $builder->register(MoodleSessionStorage::class, MoodleSessionStorage::class)
+            ->setArguments([$this->component]);
+        $builder->setAlias(HostSessionStorage::class, MoodleSessionStorage::class);
+
+        HttpKernelFactory::registerSession($builder, SessionTarget::Host, [
+            'attributes_key' => MoodleSessionStorage::bagKey($this->component, 'attributes'),
+            'flash_key' => MoodleSessionStorage::bagKey($this->component, 'flashes'),
+            'flash_bag' => $this->flashBag,
+            'host_storage' => MoodleSessionStorage::class,
+        ]);
+
+        $builder->register(MoodleFlashShareListener::class, MoodleFlashShareListener::class)
+            ->setArguments([new Reference(MoodleSessionStorage::class)])
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::REQUEST,
+                'method' => '__invoke',
+                'priority' => MoodleFlashShareListener::PRIORITY,
+            ]);
+
+        // The host shared props: one private provider of this container.
+        $builder->register(InertiaSharedProps::class, InertiaSharedProps::class)
+            ->setArguments([
+                new Reference(MoodleCapabilityMap::class),
+                new Reference(NavigationRegistryInterface::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+            ])
+            ->addTag(SharedPropsProviderInterface::TAG);
+    }
+
+    /**
+     * The mail transport and the mailer over it, the translator and its probe,
+     * and the Moodle refusals in the error listener's mapping.
+     *
+     * The framework builds the `ErrorListener` logger itself; the
+     * {@see MoodleErrorLoggerPass} keeps `MoodleLogger` out of it. The cache
+     * service `cache.app` is not bound here: the adapter needs the product's own
+     * component and MUC area, so the composition root defines it.
+     */
+    private function configurePorts(ContainerBuilder $builder): void
+    {
+        $dispatcher = new Reference('event_dispatcher', ContainerBuilder::NULL_ON_INVALID_REFERENCE);
+
+        $builder->register(MoodleMailTransport::class, MoodleMailTransport::class)
+            ->setArguments([$dispatcher]);
+        $builder->setAlias(TransportInterface::class, MoodleMailTransport::class);
+        $builder->register(MailerInterface::class, Mailer::class)
+            ->setArguments([new Reference(MoodleMailTransport::class), null, $dispatcher]);
+
+        $builder->register(MoodleTranslator::class, MoodleTranslator::class)
+            ->setArguments([new Reference(HostComponentContextInterface::class)]);
+        $builder->setAlias(TranslatorInterface::class, MoodleTranslator::class);
+        $builder->setAlias(TranslationProbeInterface::class, MoodleTranslator::class);
+        // The violation key map is a private service under its class id; a
+        // product swaps it by redefining that id in its composition root.
+        $builder->register(ViolationKeyMap::class, ViolationKeyMap::class);
+
+        // Moodle's own refusals are not server errors: they log at notice with the status they answer.
+        $mapping = $builder->hasParameter('middag.exceptions_mapping') ? $builder->getParameter('middag.exceptions_mapping') : [];
+        $mapping = is_array($mapping) ? $mapping : [];
+
+        foreach ([
+            required_capability_exception::class => Response::HTTP_FORBIDDEN,
+            require_login_exception::class => Response::HTTP_UNAUTHORIZED,
+        ] as $class => $status) {
+            $mapping[$class] ??= ['log_level' => 'notice', 'status_code' => $status, 'log_channel' => null];
+        }
+
+        $builder->setParameter('middag.exceptions_mapping', $mapping);
+    }
+
+    /**
+     * The two transport factories and the middleware of Messenger on Moodle.
+     *
+     * The tagging pass completes the rest at compile time: the failure table
+     * check, the `messenger:failed:*` commands and the middleware position.
+     */
+    private function configureMessenger(ContainerBuilder $builder): void
+    {
+        if (!$builder->has(AdhocServiceInterface::class)) {
+            $builder->register(TaskSupport::class, TaskSupport::class);
+            $builder->register(AdhocServiceInterface::class, AdhocService::class)
+                ->setArguments([new Reference(TaskSupport::class), new Reference(ComponentNameResolverInterface::class)]);
+        }
+
+        $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE);
+
+        $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
+            ->setArguments([new Reference(AdhocServiceInterface::class), $logger])
+            ->addTag('messenger.transport_factory');
+        $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
+            ->setArguments([$this->failureTable, $logger])
+            ->addTag('messenger.transport_factory');
+
+        $builder->register('messenger.middleware.' . MoodleUserContextMiddleware::ID, MoodleUserContextMiddleware::class);
+    }
+
+    /**
+     * The framework's library version guard with the Moodle notice. Both log
+     * through the kernel's error logger, never `MoodleLogger`; the kernel runs
+     * the guard at the end of its first boot, and the checking pass refuses a
+     * container that binds the null notice.
+     */
+    private function configureLibraryGuard(ContainerBuilder $builder): void
+    {
+        $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID);
+
+        $builder->register(LibraryVersionNoticeInterface::class, MoodleLibraryVersionNotice::class)
+            ->setArguments([$this->component, $logger]);
+        $builder->register(LibraryVersionGuard::class, LibraryVersionGuard::class)
+            ->setArguments([$logger, new Reference(LibraryVersionNoticeInterface::class)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+    }
+
+    /**
+     * The Moodle strategies of the framework's access gate.
+     */
+    private function configureAccess(ContainerBuilder $builder): void
+    {
+        // The map is the consumer's: without it the compile fails with the
+        // reference error that names the checker and the map.
+        $builder->register(MoodleAuthenticator::class, MoodleAuthenticator::class)
+            ->setArguments([
+                '$requests' => new Reference(HttpKernelFactory::REQUEST_STACK_ID),
+                '$acceptedTokenServices' => [],
+            ])
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::REQUEST,
+                'method' => 'markEntry',
+                'priority' => MoodleAuthenticator::ENTRY_PRIORITY,
+            ]);
+        $builder->setAlias(AuthenticatorInterface::class, MoodleAuthenticator::class);
+
+        $builder->register(CapabilityCheckerInterface::class, MoodleCapabilityChecker::class)
+            ->setArguments([new Reference(MoodleCapabilityMap::class)]);
+        $builder->register(CsrfTokenVerifierInterface::class, MoodleSesskeyVerifier::class)
+            ->setArguments([new Reference(MoodleAuthenticator::class)]);
+        $builder->register(HostLoginPolicyInterface::class, MoodleLoginPolicy::class)
+            ->setArguments([new Reference(MoodleAuthenticator::class)]);
+
+        $builder->register(MoodleApiFormatListener::class, MoodleApiFormatListener::class)
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::REQUEST,
+                'method' => '__invoke',
+                'priority' => MoodleApiFormatListener::PRIORITY,
+            ]);
+
+        $builder->register(MoodleXsrfCookieListener::class, MoodleXsrfCookieListener::class)
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::RESPONSE,
+                'method' => '__invoke',
+                'priority' => MoodleXsrfCookieListener::PRIORITY,
+            ]);
     }
 }

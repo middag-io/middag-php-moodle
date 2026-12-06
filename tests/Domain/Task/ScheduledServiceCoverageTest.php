@@ -233,7 +233,7 @@ final class ScheduledServiceCoverageTest extends TestCase
 
     private function service(): ScheduledService
     {
-        return new ScheduledService(new TaskSupport());
+        return new ScheduledService(new TaskSupport(), 'local_example');
     }
 
     /**

@@ -18,7 +18,6 @@ use Middag\Moodle\Output\MoodleRenderer;
 use Middag\Moodle\Output\Table\UsersFilterset;
 use Middag\Moodle\Output\Table\UsersTable;
 use Middag\Moodle\Output\Widget;
-use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Support\CalendarSupport;
 use Middag\Moodle\Support\CohortSupport;
 use Middag\Moodle\Support\GroupSupport;
@@ -54,7 +53,6 @@ final class ClassLoadabilityTest extends TestCase
         MformRenderer::class => 'require_once $CFG->libdir/formslib.php at file scope',
         MoodleRenderer::class => 'extends core\output\plugin_renderer_base',
         Widget::class => 'implements core\output\renderable',
-        PrivacyProvider::class => 'implements core_privacy\local\metadata\provider',
         CalendarSupport::class => 'require_once $CFG->dirroot/calendar/lib.php at file scope',
         CohortSupport::class => 'require_once $CFG->dirroot/cohort/lib.php at file scope',
         GroupSupport::class => 'require_once $CFG->dirroot/group/lib.php at file scope',

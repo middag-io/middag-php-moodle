@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Bus;
+
+use core\task\adhoc_task;
+use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\Worker\WorkerFactory;
+use Middag\Framework\Bus\Worker\WorkerRunOptions;
+use Middag\Framework\Bus\Worker\WorkerServices;
+use Middag\Moodle\Exception\KernelBootException;
+use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Runtime\Kernel;
+use RuntimeException;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Throwable;
+
+/**
+ * Runs one queued envelope of a {@see MoodleAdhocTransport} under Moodle's cron.
+ *
+ * A plugin extends it once per queued transport and implements
+ * {@see kernelClass()}. `execute()` reads the product's `WorkerFactory` and
+ * `CommandSerializer` through the kernel, decodes the row, and drives the
+ * Symfony Worker over a receiver that yields that one envelope under the
+ * transport's name, so the official retry and failure listeners are the only
+ * retry and failure logic. The task adds none and never rethrows to get
+ * Moodle's retry, with two exceptions: the boot of the kernel failed, or the
+ * send to the retry or the failure transport failed. In both the message was
+ * not delivered anywhere else, and Moodle's own fail delay redelivers the
+ * untouched row (12 attempts by default).
+ *
+ * A row that cannot be decoded, or whose user stamp is not accepted or
+ * differs from the task's user, is logged without its payload and completed.
+ * The user the message runs as is the one cron set up for the task.
+ *
+ * @api
+ */
+abstract class AbstractMessengerAdhocTask extends adhoc_task
+{
+    final public function execute(): void
+    {
+        $kernel = static::kernelClass();
+        $taskId = (int) $this->get_id();
+
+        try {
+            $factory = $kernel::get(WorkerServices::FACTORY_ID);
+            $serializer = $kernel::get(CommandSerializer::class);
+        } catch (KernelBootException $kernelBootException) {
+            if (!$kernelBootException->isRepeat()) {
+                // Built without the container: the boot is what failed.
+                (new ErrorLogLogger())->critical(sprintf(
+                    'The kernel of %s failed to boot for the adhoc task %d (%s, caused by %s).',
+                    $kernelBootException->kernelClass(),
+                    $taskId,
+                    $kernelBootException::class,
+                    ($kernelBootException->getPrevious() ?? $kernelBootException)::class,
+                ));
+            }
+
+            throw $kernelBootException;
+        }
+
+        if (!$factory instanceof WorkerFactory) {
+            throw new RuntimeException(sprintf('The kernel of %s does not provide the worker factory.', $kernel));
+        }
+
+        $data = json_decode($this->get_custom_data_as_string(), true);
+        $transport = is_array($data) ? ($data[MoodleAdhocTransport::TRANSPORT_KEY] ?? null) : null;
+
+        if (!is_string($transport) || $transport === '') {
+            $this->rowProblem($kernel, $taskId, 'the custom data names no transport');
+
+            return;
+        }
+
+        try {
+            $envelope = $serializer->decode(['body' => $data['body'] ?? null, 'headers' => $data['headers'] ?? null]);
+
+            if ($envelope->getMessage() instanceof MessageDecodingFailedException) {
+                throw new RuntimeException('The row could not be decoded.');
+            }
+        } catch (Throwable $throwable) {
+            $this->rowProblem($kernel, $taskId, sprintf('the row could not be decoded (%s)', $throwable::class), $transport);
+
+            return;
+        }
+
+        try {
+            $stamped = AdhocUserId::ofEnvelope($envelope);
+        } catch (Throwable) {
+            $this->rowProblem($kernel, $taskId, sprintf('the user context id is not accepted (%s)', AdhocUserId::stampType($envelope)), $transport);
+
+            return;
+        }
+
+        if (!AdhocUserId::agrees($stamped, $this)) {
+            $this->rowProblem($kernel, $taskId, 'the user of the envelope differs from the user of the task', $transport);
+
+            return;
+        }
+
+        $receiver = new OneEnvelopeReceiver($envelope->with(new TransportMessageIdStamp($taskId)));
+
+        try {
+            $factory->run(
+                [$transport => $receiver],
+                new WorkerRunOptions(messageLimit: 1, stopWhenIdle: true, sleepMicroseconds: 0),
+            );
+        } catch (Throwable $throwable) {
+            $this->plumbingFailure($kernel, $envelope, $taskId, $throwable);
+
+            throw $throwable;
+        }
+    }
+
+    /**
+     * The product's kernel class: a task is a "system" callback, is not gated
+     * and reaches services only through ids tagged `middag.host_entry`.
+     *
+     * @return class-string<Kernel>
+     *
+     * @api
+     */
+    abstract protected static function kernelClass(): string;
+
+    /**
+     * @param class-string<Kernel> $kernel
+     */
+    private function rowProblem(string $kernel, int $taskId, string $reason, ?string $transport = null): void
+    {
+        $kernel::errorLogger()->error(sprintf(
+            'The adhoc task %d%s was completed without running: %s.',
+            $taskId,
+            $transport === null ? '' : sprintf(' of the transport "%s"', $transport),
+            $reason,
+        ));
+    }
+
+    /**
+     * @param class-string<Kernel> $kernel
+     */
+    private function plumbingFailure(string $kernel, Envelope $envelope, int $taskId, Throwable $throwable): void
+    {
+        $kernel::errorLogger()->critical(sprintf(
+            'The adhoc task %d could not hand the message %s to a retry or failure transport (%s); Moodle redelivers the row.',
+            $taskId,
+            $envelope->getMessage()::class,
+            $throwable::class,
+        ));
+    }
+}

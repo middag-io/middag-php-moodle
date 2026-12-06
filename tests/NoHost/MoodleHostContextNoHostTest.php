@@ -24,7 +24,7 @@ final class MoodleHostContextNoHostTest extends TestCase
 {
     public function testResolveDegradesGracefullyWithoutMoodleRuntime(): void
     {
-        $context = MoodleHostContext::resolve();
+        $context = MoodleHostContext::fromComponent('local_example');
 
         self::assertSame('local_example', $context->componentName());
         // get_config() is undefined here: ConfigSupport degrades to false and

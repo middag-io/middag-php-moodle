@@ -15,15 +15,14 @@ namespace Middag\Moodle\Http;
 use core\exception\moodle_exception;
 use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
+use Middag\Framework\Exception\ErrorCode;
 use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Framework\Exception\MiddagAuthorizationException;
+use Middag\Framework\Exception\MiddagCsrfTokenMismatchException;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
-use Middag\Moodle\Exception\InvalidSesskeyException;
 use Middag\Moodle\Support\AuthSupport;
 use Middag\Moodle\Support\OutputSupport;
 use Middag\Moodle\Support\SessionSupport;
-use Psr\Log\LoggerInterface;
-use Psr\Log\NullLogger;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,9 +57,9 @@ use Throwable;
  * token client never gets a login redirect.
  *
  * Everything else is passed through unchanged, so the wrapped renderer keeps
- * deciding the response for every other error. A throwable passed through with
- * a status of 500 or more is logged first, at error level with its trace, so a
- * server error never leaves the site without a record.
+ * deciding the response for every other error. The renderer writes no log
+ * line: Symfony's `ErrorListener` writes the one record of a failed request,
+ * through the logger the kernel binds to it.
  *
  * @internal
  */
@@ -71,7 +70,6 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
 
     public function __construct(
         private ExceptionRendererInterface $inner,
-        private LoggerInterface $logger = new NullLogger(),
     ) {}
 
     public function render(
@@ -118,63 +116,7 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
             return $this->inner->render($throwable, $request, Response::HTTP_UNAUTHORIZED, 'unauthenticated', 'Unauthorized', $isJson);
         }
 
-        if ($statusCode >= Response::HTTP_INTERNAL_SERVER_ERROR) {
-            try {
-                $this->logServerError($throwable, $request, $statusCode);
-            } catch (Throwable $loggerFailure) {
-                // A failing logger must not replace the error being answered.
-                error_log(sprintf('[middag.error] Logger failed (%s) while recording a %d answer.', $loggerFailure::class, $statusCode));
-            }
-        }
-
         return $this->inner->render($throwable, $request, $statusCode, $errorCode, $message, $isJson);
-    }
-
-    /**
-     * Record a server error with its trace. The response body says only
-     * "Server Error" unless debugging is displayed, so this is the one place
-     * the cause is kept.
-     */
-    private function logServerError(Throwable $throwable, Request $request, int $statusCode): void
-    {
-        $this->logger->error(
-            sprintf(
-                'Uncaught %s answered %d on %s %s: %s in %s:%d',
-                $throwable::class,
-                $statusCode,
-                $request->getMethod(),
-                $request->getPathInfo(),
-                $throwable->getMessage(),
-                $throwable->getFile(),
-                $throwable->getLine(),
-            ) . "\n" . $this->traceWithoutArguments($throwable),
-            ['exception' => $throwable],
-        );
-    }
-
-    /**
-     * The trace in getTraceAsString()'s layout, without argument values: with
-     * zend.exception_ignore_args off they would carry credentials or tokens
-     * passed to a frame into the log.
-     */
-    private function traceWithoutArguments(Throwable $throwable): string
-    {
-        $lines = [];
-
-        foreach ($throwable->getTrace() as $index => $frame) {
-            $lines[] = sprintf(
-                '#%d %s: %s%s%s()',
-                $index,
-                isset($frame['file']) ? sprintf('%s(%d)', $frame['file'], $frame['line'] ?? 0) : '[internal function]',
-                $frame['class'] ?? '',
-                $frame['type'] ?? '',
-                $frame['function'],
-            );
-        }
-
-        $lines[] = sprintf('#%d {main}', count($lines));
-
-        return implode("\n", $lines);
     }
 
     /**
@@ -191,7 +133,7 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
         if (!$isJson) {
             $page = match (true) {
                 $throwable instanceof moodle_exception => $throwable,
-                $throwable instanceof InvalidSesskeyException => new moodle_exception('invalidsesskey', 'error', '', null, $throwable->getMessage()),
+                $throwable instanceof MiddagCsrfTokenMismatchException => new moodle_exception('invalidsesskey', 'error', '', null, $throwable->getMessage()),
                 default => new moodle_exception('accessdenied', 'admin', '', null, $throwable->getMessage()),
             };
 
@@ -202,6 +144,9 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
             }
         }
 
-        return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, 'forbidden', 'Forbidden', $isJson);
+        // A CSRF refusal keeps its envelope code, `csrf_token_mismatch`.
+        $code = $throwable instanceof MiddagCsrfTokenMismatchException ? ErrorCode::CSRF_TOKEN_MISMATCH : 'forbidden';
+
+        return $this->inner->render($throwable, $request, Response::HTTP_FORBIDDEN, $code, 'Forbidden', $isJson);
     }
 }

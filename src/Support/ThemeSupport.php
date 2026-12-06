@@ -64,13 +64,15 @@ class ThemeSupport
      * mdglib_core_inherit_theme_colors — a real product overrides this via
      * its own policy, see MDL-021).
      *
-     * @param null|SettingsNamingPolicy $policy naming policy for the config key (null = library default `mdglib_`)
+     * @param string                    $component the plugin component, such as `local_example`
+     * @param null|SettingsNamingPolicy $policy    naming policy for the config key (null = library default `mdglib_`)
      *
      * @return bool
      */
-    public static function isInheritanceEnabled(?SettingsNamingPolicy $policy = null): bool
+    public static function isInheritanceEnabled(string $component, ?SettingsNamingPolicy $policy = null): bool
     {
         return (bool) ConfigSupport::get(
+            $component,
             ($policy ?? new SettingsNamingPolicy())->configKey('inherit_theme_colors', 'core'),
         );
     }
@@ -83,9 +85,9 @@ class ThemeSupport
      *
      * @return null|string CSS rule like ":root { --brand: #0f6cbf; }"
      */
-    public static function getCssInjection(?SettingsNamingPolicy $policy = null): ?string
+    public static function getCssInjection(string $component, ?SettingsNamingPolicy $policy = null): ?string
     {
-        if (!self::isInheritanceEnabled($policy)) {
+        if (!self::isInheritanceEnabled($component, $policy)) {
             return null;
         }
 
