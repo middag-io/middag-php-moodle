@@ -13,7 +13,7 @@ declare(strict_types=1);
 use core\task\adhoc_task;
 use core\task\manager;
 
-/**
+/*
  * middag-io/moodle — MIDDAG Moodle adapter.
  *
  * @author      MIDDAG <opensource@middag.io>
@@ -29,6 +29,9 @@ use core\task\manager;
 
 define('CLI_SCRIPT', true);
 
+// Never outlive the test that started it.
+set_time_limit(60);
+
 require getenv('MIDDAG_MOODLE_ROOT') . '/config.php';
 
 $task = manager::get_next_adhoc_task(time(), false, (string) ($argv[1] ?? ''));
@@ -41,7 +44,8 @@ if (!$task instanceof adhoc_task) {
 
 echo 'claimed ', $task->get_id(), "\n";
 
-// Hold the claim until the test closes our stdin.
+// Hold the claim until the test closes our stdin, at most 60 s.
+stream_set_timeout(STDIN, 60);
 stream_get_contents(STDIN);
 
 manager::adhoc_task_complete($task);

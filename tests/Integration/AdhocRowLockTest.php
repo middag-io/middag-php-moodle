@@ -75,7 +75,11 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
             $pipes,
         );
         self::assertIsResource($process);
-        $claimed = (string) fgets($pipes[1]);
+        // Bounded: a probe that cannot claim within 30 s fails the test.
+        $read = [$pipes[1]];
+        $none = [];
+        $ready = stream_select($read, $none, $none, 30);
+        $claimed = $ready === 1 ? (string) fgets($pipes[1]) : 'no answer within 30 s';
         self::assertStringStartsWith('claimed ', $claimed, $claimed . stream_get_contents($pipes[2]));
 
         try {
@@ -86,7 +90,7 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
             self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
         } finally {
             fclose($pipes[0]);
-            stream_get_contents($pipes[1]);
+            proc_terminate($process);
             proc_close($process);
         }
     }
