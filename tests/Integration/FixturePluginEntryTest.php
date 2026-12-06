@@ -32,7 +32,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversNothing]
 final class FixturePluginEntryTest extends MoodleSiteTestCase
 {
-    private const array ENTRIES = ['index.php', 'lib.php', 'classes/route/api/proxy.php', 'classes/task/queue_task.php'];
+    private const array ENTRIES = ['index.php', 'api.php', 'lib.php', 'classes/route/api/proxy.php', 'classes/task/queue_task.php'];
 
     #[Test]
     public function entriesCallOnlyTheProductKernel(): void

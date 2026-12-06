@@ -22,7 +22,8 @@ use PHPUnit\Framework\Attributes\Test;
  * Moodle's second factor (`tool_mfa`) with the email factor enabled and not
  * passed: a framework route is refused and sent to the factor's page, even
  * where the site excluded the route's URL from the factor and Moodle's own
- * pages let the same session through.
+ * pages let the same session through. A token request, an external function
+ * under WS_SERVER and a cookieless request are not asked for the factor.
  *
  * @internal
  */
@@ -87,6 +88,32 @@ final class MoodleSecondFactorTest extends MoodleSiteTestCase
         // On them, the route still is refused, by the library.
         set_config('redir_exclusions', implode("\n", [self::PAGE, '/user/profile.php']), 'tool_mfa');
         $this->assertSentToTheFactor($browser->get(self::PAGE));
+    }
+
+    #[Test]
+    public function aTokenRequestIsNotRefusedForAPendingFactor(): void
+    {
+        $this->enableWebServices();
+        $user = $this->userWith(['local/fixtureone:view', 'webservice/rest:use']);
+
+        // The same user's session waits for the factor.
+        $this->assertSentToTheFactor($this->browserLoggedInAs($user)->get(self::PAGE));
+
+        // The token entry and the external function under WS_SERVER answer.
+        $token = $this->tokenFor($user, 'local_fixtureone');
+        MoodleWebServiceEntryIntegrationTest::assertAnswers(MoodleWebServiceEntryIntegrationTest::withToken($token));
+        self::assertSame(['component' => 'local_fixtureone', 'outcome' => 'Granted'], MoodleWebServiceEntryIntegrationTest::restCall($token, 'local_fixtureone_component'));
+    }
+
+    #[Test]
+    public function aCookielessRequestWithoutATokenIsNotAskedForAFactor(): void
+    {
+        // The pending session's cookie does not reach the cookieless entry:
+        // the request is not logged in, and is not sent to the factor.
+        $answer = $this->pendingBrowser()->get(MoodleWebServiceEntryIntegrationTest::ENTRY, ['Accept' => 'application/json']);
+
+        MoodleWebServiceEntryIntegrationTest::assertRefused($answer);
+        self::assertStringNotContainsString(self::FACTOR_PAGE, (string) $answer->header('location'));
     }
 
     /**

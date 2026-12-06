@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Integration\Fixture;
 
 use context_system;
 use core\session\manager;
+use core_external\util;
 use core_user;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -32,6 +33,9 @@ abstract class MoodleSiteTestCase extends TestCase
 
     /** @var array<int, string> */
     private array $passwords = [];
+
+    /** @var array<string, false|string> the site settings a test changed, with their first value */
+    private array $settings = [];
 
     protected function setUp(): void
     {
@@ -62,6 +66,46 @@ abstract class MoodleSiteTestCase extends TestCase
 
         $this->createdUsers = [];
         $this->createdRoles = [];
+
+        foreach ($this->settings as $name => $value) {
+            set_config($name, $value === false ? null : $value);
+        }
+
+        $this->settings = [];
+    }
+
+    /**
+     * Turn on web services and the REST protocol until the test ends.
+     */
+    protected function enableWebServices(): void
+    {
+        $this->setSiteSetting('enablewebservices', '1');
+        $this->setSiteSetting('webserviceprotocols', 'rest');
+    }
+
+    /**
+     * A permanent token of the fixture product's own external service
+     * (db/services.php), made by Moodle's token API.
+     */
+    protected function tokenFor(stdClass $user, string $component, int $validuntil = 0, string $iprestriction = ''): string
+    {
+        global $DB;
+
+        $service = $DB->get_record('external_services', ['shortname' => FixtureComposition::tokenService($component)], '*', MUST_EXIST);
+
+        return util::generate_token(EXTERNAL_TOKEN_PERMANENT, $service, (int) $user->id, context_system::instance(), $validuntil, $iprestriction);
+    }
+
+    /**
+     * Change a core setting until the test ends.
+     */
+    protected function setSiteSetting(string $name, string $value): void
+    {
+        if (!array_key_exists($name, $this->settings)) {
+            $this->settings[$name] = get_config('core', $name);
+        }
+
+        set_config($name, $value);
     }
 
     /**

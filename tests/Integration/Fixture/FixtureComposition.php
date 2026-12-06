@@ -49,9 +49,10 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * follows).
  *
  * The plugins differ only by their component, their failure table, their MUC
- * area and their capability map. Besides what a product publishes, the
- * fixture tags the per-product services the integration tests compare across
- * the two products, so a test reads them through Kernel::get().
+ * area, their capability map and the external service whose tokens they
+ * accept. Besides what a product publishes, the fixture tags the per-product
+ * services the integration tests compare across the two products, so a test
+ * reads them through Kernel::get().
  */
 final class FixtureComposition
 {
@@ -162,6 +163,11 @@ final class FixtureComposition
 
         (new MoodleBootstrap($component, failureTable: $component . '_failed'))->configure($builder);
 
+        // The product exposes its API to the tokens of its own service only
+        // (db/services.php), on its cookieless entry api.php.
+        $builder->getDefinition(MoodleAuthenticator::class)
+            ->setArgument('$acceptedTokenServices', [self::tokenService($component)]);
+
         $builder->register(PrivacyRepositoryInterface::class, FixturePrivacyRepository::class)
             ->setArguments([$component])
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
@@ -193,6 +199,14 @@ final class FixtureComposition
     public static function capability(string $component): string
     {
         return preg_replace('/_/', '/', $component, 1) . ':view';
+    }
+
+    /**
+     * The shortname of a fixture's external service: `local_x` gives `x_api`.
+     */
+    public static function tokenService(string $component): string
+    {
+        return substr($component, 6) . '_api';
     }
 
     /**
