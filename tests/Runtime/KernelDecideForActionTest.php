@@ -151,6 +151,20 @@ final class KernelDecideForActionTest extends AccessTestCase
     }
 
     #[Test]
+    public function forceloginKeepsARefusalOfTheGate(): void
+    {
+        $this->globalsFor('/course/view.php', '', 'POST');
+        $GLOBALS['CFG']->forcelogin = 1;
+        $GLOBALS['__middag_test_require_login_refuses'] = true;
+
+        // The gate refuses the public page for its missing sesskey: forcelogin
+        // swaps only a granted decision, so the refusal stays the gate's own.
+        self::assertSame(AccessOutcome::CsrfRejected, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
+        // The same visitor on a granted page gets the login refusal.
+        self::assertSame(AccessOutcome::LoginRequired, ProductAKernel::decideForAction(AccessPageController::class, 'openOptOut'));
+    }
+
+    #[Test]
     public function aPageDecisionFromAnApiMainRequestStillGetsForcelogin(): void
     {
         $GLOBALS['CFG']->forcelogin = 1;

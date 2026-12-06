@@ -107,6 +107,20 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
     }
 
     #[Test]
+    public function aSesskeyWithExtraCharactersIsRefused(): void
+    {
+        $verifier = $this->verifier(Request::create('/'));
+
+        foreach (['xsesskey000', 'sesskey000x', 'sesskey00', 'esskey000', 'sesskey000 '] as $candidate) {
+            foreach (['sesskey', '_token'] as $field) {
+                $request = $this->post();
+                $request->request->set($field, $candidate);
+                self::assertFalse($verifier->isRequestValid($request, 'middag'), $field . ': ' . $candidate);
+            }
+        }
+    }
+
+    #[Test]
     public function ignoresesskeyIsNotHonoured(): void
     {
         $GLOBALS['USER']->ignoresesskey = true;

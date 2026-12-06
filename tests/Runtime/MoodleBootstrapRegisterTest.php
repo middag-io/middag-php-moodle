@@ -22,6 +22,7 @@ use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
+use Middag\Framework\Http\Validation\ValidationErrorBag;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
@@ -54,9 +55,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -130,13 +134,26 @@ final class MoodleBootstrapRegisterTest extends TestCase
 
         try {
             $container = FixtureComposition::compile('local_example', static function (ContainerBuilder $builder): void {
-                $builder->register(ViolationKeyMap::class, ViolationKeyMap::class)->setArguments([['NotBlank' => 'custom.blank']]);
+                $builder->register(ViolationKeyMap::class, ViolationKeyMap::class)->setArguments([[NotBlank::IS_BLANK_ERROR => 'custom.blank']]);
+                // Expose the framework's error bag, a consumer of the key map, to read it back.
+                $builder->addCompilerPass(new class implements CompilerPassInterface {
+                    public function process(ContainerBuilder $container): void
+                    {
+                        $container->getDefinition(ValidationErrorBag::class)->setPublic(true);
+                    }
+                });
             });
         } finally {
             unset($GLOBALS['__middag_test_component_dir']);
         }
 
         self::assertTrue($container->isCompiled());
+
+        $bag = $container->get(ValidationErrorBag::class);
+        self::assertInstanceOf(ValidationErrorBag::class, $bag);
+        $violation = new ConstraintViolation('blank', 'blank', [], null, 'name', '', null, NotBlank::IS_BLANK_ERROR, new NotBlank());
+
+        self::assertSame('validation.custom.blank', $bag->messageFor($violation)->key, 'the swapped map decides the key');
     }
 
     #[Test]
