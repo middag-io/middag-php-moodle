@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Bus;
 
 use core\cron;
+use core\session\manager;
 use core_user;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
@@ -34,7 +35,9 @@ use Throwable;
  * (the checks cron makes), throws
  * `UnrecoverableMessageHandlingException` from inside the handling, so the
  * Worker catches it and the failure listener keeps the message in the failure
- * transport. The previous user is restored in a `finally`.
+ * transport. The previous user is restored in a `finally`, the empty user
+ * (id 0) included: it is put back as is, never through `cron::setup_user(null)`,
+ * which would log in the admin.
  *
  * @internal
  */
@@ -62,7 +65,7 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
             return $stack->next()->handle($envelope, $stack);
         }
 
-        $previous = $current > 0 ? $USER : null;
+        $previous = $USER;
 
         try {
             $user = core_user::get_user($stamped);
@@ -83,7 +86,12 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
         try {
             return $stack->next()->handle($envelope, $stack);
         } finally {
-            cron::setup_user($previous);
+            if ($current > 0) {
+                cron::setup_user($previous);
+            } else {
+                // cron::setup_user(null) would log in the cron user (the admin), not the empty user.
+                manager::set_user($previous);
+            }
         }
     }
 }

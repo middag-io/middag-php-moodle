@@ -54,15 +54,6 @@ final class MoodleUserContextMiddlewareTest extends TestCase
         unset($GLOBALS['__middag_test_cron_sets_user'], $GLOBALS['__middag_test_cron_user'], $GLOBALS['__middag_test_missing_users'], $GLOBALS['__middag_test_inactive_users'], $GLOBALS['__middag_test_user_record']);
     }
 
-    /**
-     * @return iterable<string, array{object}>
-     */
-    public static function refusedUsers(): iterable
-    {
-        yield 'suspended' => [(object) ['id' => 5, 'auth' => 'manual', 'suspended' => 1]];
-        yield 'nologin' => [(object) ['id' => 5, 'auth' => 'nologin', 'suspended' => 0]];
-    }
-
     #[Test]
     #[DataProvider('refusedUsers')]
     public function aSuspendedOrNologinUserIsUnrecoverable(object $user): void
@@ -79,6 +70,16 @@ final class MoodleUserContextMiddlewareTest extends TestCase
             self::assertFalse($ran);
             self::assertSame(0, $GLOBALS['USER']->id);
         }
+    }
+
+    /**
+     * @return iterable<string, array{object}>
+     */
+    public static function refusedUsers(): iterable
+    {
+        yield 'suspended' => [(object) ['id' => 5, 'auth' => 'manual', 'suspended' => 1]];
+
+        yield 'nologin' => [(object) ['id' => 5, 'auth' => 'nologin', 'suspended' => 0]];
     }
 
     #[Test]
@@ -106,6 +107,28 @@ final class MoodleUserContextMiddlewareTest extends TestCase
         } catch (RuntimeException) {
             self::assertSame(0, $GLOBALS['USER']->id);
         }
+    }
+
+    #[Test]
+    public function theEmptyUserIsRestoredWithoutLoggingInTheCronUser(): void
+    {
+        $empty = $GLOBALS['USER'];
+
+        $this->handle($this->received(5), static function (): void {});
+
+        self::assertSame($empty, $GLOBALS['USER'], 'setup_user(null) would log in the admin');
+        self::assertSame(5, $GLOBALS['__middag_test_cron_user']->id);
+    }
+
+    #[Test]
+    public function aPreviousRealUserIsSetUpAgain(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 7];
+
+        $this->handle($this->received(5), static function (): void {});
+
+        self::assertSame(7, $GLOBALS['USER']->id);
+        self::assertSame(7, $GLOBALS['__middag_test_cron_user']->id);
     }
 
     #[Test]

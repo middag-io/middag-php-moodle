@@ -135,9 +135,10 @@ if (!class_exists('core\session\manager', false)) {
     }');
 }
 
+// setup_user(null) logs in the cron user, which Moodle builds from the admin (id 2).
 if (!class_exists('core\cron', false)) {
     eval('namespace core; class cron {
-        public static function setup_user($user = null) { $GLOBALS["__middag_test_cron_user"] = $user; if (!empty($GLOBALS["__middag_test_cron_sets_user"])) { $GLOBALS["USER"] = $user ?? (object) ["id" => 0]; } }
+        public static function setup_user($user = null) { $GLOBALS["__middag_test_cron_user"] = $user; if (!empty($GLOBALS["__middag_test_cron_sets_user"])) { $GLOBALS["USER"] = $user ?? (object) ["id" => 2]; } }
         public static function prepare_core_renderer($restore = false) { $GLOBALS["__middag_test_cron_renderer"][] = $restore; }
         public static function reset_user_cache() { $GLOBALS["__middag_test_cron_reset"] = true; }
     }');
