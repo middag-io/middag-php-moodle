@@ -182,6 +182,19 @@ jobs:
           require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
           PHP
 
+      # The host names of the framework's outbound HTTP client kit resolve on
+      # this runner, so Moodle's curl_security_helper, which looks a name up
+      # itself, decides on the kit's addresses (nothing connects to them).
+      - name: Resolve the HTTP client kit's host names
+        run: |
+          printf '%s\n' \
+            '93.184.216.34 first.example one.example origin.example public.example rebind.example via-proxy.example' \
+            '93.184.216.35 two.example other.example' \
+            '93.184.216.36 three.example' \
+            '10.9.9.9 internal.example' \
+            '127.0.0.1 blocked.example' | sudo tee -a /etc/hosts > /dev/null
+          getent hosts first.example internal.example
+
       # Before Moodle installs the fixture plugins: their db/tasks.php loads
       # the library through the vendor link below.
       - name: Install this library with its dev dependencies
