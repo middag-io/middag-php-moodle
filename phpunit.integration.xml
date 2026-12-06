@@ -8,6 +8,12 @@
     skipping, when either is missing. The tests run on the site itself, not on
     a PHPUnit copy of it, and remove what they write. Never part of the unit run:
     the unit bootstrap stubs Moodle functions that a real Moodle defines.
+
+    CI runs this suite with an exclude filter on the framework kit's
+    updateOrInsertOfAnIdenticalRow case: the kit hands QueryBuilder::on() the
+    braced {table} form, which the builder refuses. MoodleConnectionAffectedRowsTest
+    runs the same case with the logical name. The exclusion comes out when
+    framework 2.0.0-rc.14 fixes the kit.
 -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
@@ -33,7 +39,7 @@
             <directory>tests/Integration/Ports</directory>
         </testsuite>
         <!-- The framework's connection kit and the affected-row counts on the
-             site's $DB; Engines runs it on every engine. -->
+             site's $DB; the CI integration job runs it with the rest. -->
         <testsuite name="Database">
             <directory>tests/Integration/Database</directory>
         </testsuite>

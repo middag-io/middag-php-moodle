@@ -12,7 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Database;
 
+use core\exception\coding_exception;
+use ddl_change_structure_exception;
 use dml_read_exception;
+use dml_write_exception;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use moodle_database;
@@ -23,6 +26,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Throwable;
 
 /**
  * execute() returns the affected-row count: which statements are counted, how
@@ -68,7 +72,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('postgres');
         $db->expects($this->never())->method('execute');
         $db->expects($this->once())->method('get_field_sql')
-            ->with("WITH middag_affected AS ({$sql} RETURNING 1) SELECT COUNT(*) FROM middag_affected", ['a' => 1])
+            ->with("WITH middag_affected AS ({$sql}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected", ['a' => 1])
             ->willReturn('3');
 
         $this->assertSame(3, (new MoodleConnectionAdapter($db, null, []))->execute($sql, ['a' => 1]));
@@ -240,21 +244,79 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
     }
 
     #[Test]
-    public function theDboptionsDefaultToTheSiteConfiguration(): void
+    public function theDboptionsDefaultToTheConnectionsOwnOptions(): void
     {
-        global $CFG;
-        $previous = $CFG ?? null;
-        $CFG = (object) ['dboptions' => ['logall' => true]];
+        $db = $this->db('mysql');
+        $db->method('export_dbconfig')->willReturn((object) ['dboptions' => ['logall' => true]]);
+        $db->expects($this->never())->method('execute');
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('logall');
+        (new MoodleConnectionAdapter($db))->execute('DELETE FROM {t}');
+    }
+
+    #[Test]
+    public function aConnectionWithoutOptionsHasNoGuard(): void
+    {
+        $db = $this->db('mysql');
+        $db->method('export_dbconfig')->willReturn((object) []);
+        $db->method('get_field_sql')->willReturn('1');
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db))->execute('DELETE FROM {t}'));
+    }
+
+    #[Test]
+    #[DataProvider('trailingText')]
+    public function postgresKeepsTheWrapperOutOfATrailingSemicolonOrComment(string $sql, string $wrapped): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('get_field_sql')
+            ->with("WITH middag_affected AS ({$wrapped}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected", null)
+            ->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function trailingText(): iterable
+    {
+        yield 'semicolon and whitespace' => ["DELETE FROM {t} WHERE id = 1 ;\n\t ", 'DELETE FROM {t} WHERE id = 1'];
+
+        yield 'line comment' => ['DELETE FROM {t} WHERE id = 1 -- the claim', 'DELETE FROM {t} WHERE id = 1 -- the claim'];
+    }
+
+    #[Test]
+    #[DataProvider('hostFailures')]
+    public function aHostFailureIsAPersistenceExceptionWithTheHostExceptionAsPrevious(string $family, string $sql, Throwable $failure): void
+    {
+        $db = $this->db($family);
+        $db->method('execute')->willThrowException($failure);
+        $db->method('get_field_sql')->willThrowException($failure);
+        // Moodle rethrows the original from rollback_delegated_transaction().
+        $db->method('rollback_delegated_transaction')->willThrowException($failure);
 
         try {
-            $db = $this->db('mysql');
-            $db->expects($this->never())->method('execute');
-
-            $this->expectException(MiddagPersistenceException::class);
-            (new MoodleConnectionAdapter($db))->execute('DELETE FROM {t}');
-        } finally {
-            $CFG = $previous;
+            (new MoodleConnectionAdapter($db, null, []))->execute($sql);
+            $this->fail('No exception.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($failure, $middagPersistenceException->getPrevious());
         }
+    }
+
+    /** @return iterable<string, array{string, string, Throwable}> */
+    public static function hostFailures(): iterable
+    {
+        yield 'postgres duplicate key' => ['postgres', 'INSERT INTO {t} (id) VALUES (1)', new dml_write_exception('duplicate')];
+
+        yield 'mysql duplicate key' => ['mysql', 'INSERT INTO {t} (id) VALUES (1)', new dml_write_exception('duplicate')];
+
+        yield 'mssql duplicate key' => ['mssql', 'INSERT INTO {t} (id) VALUES (1)', new dml_write_exception('duplicate')];
+
+        yield 'mysql semicolon' => ['mysql', 'DELETE FROM {t}; DELETE FROM {u}', new coding_exception('multiple statements')];
+
+        yield 'ddl change' => ['postgres', 'ALTER TABLE {t} ADD c INTEGER', new ddl_change_structure_exception('ddl')];
+
+        yield 'uncounted write' => ['mysql', 'TRUNCATE TABLE {t}', new dml_write_exception('locked')];
     }
 
     #[Test]
