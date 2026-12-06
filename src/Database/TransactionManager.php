@@ -33,13 +33,19 @@ use Throwable;
  * enclosing transaction is then doomed. Its later commit, even when the caller
  * caught the inner failure and the outer operation returned, throws
  * `dml_transaction_exception` ("Tried to commit transaction after lower level
- * rollback"), and nothing written in either boundary is kept; the outermost
- * boundary then rolls the database transaction back before it rethrows, so no
- * transaction stays open. Treat an inner
+ * rollback"), and nothing written in either boundary is kept. Treat an inner
  * failure as fatal to the enclosing transaction and do not catch it to go on.
  *
+ * The outermost boundary leaves no transaction open and does nothing to a
+ * transaction it did not open: after a failure it rolls the database
+ * transaction back (`force_transaction_rollback()`) when Moodle left it open,
+ * a doomed commit or an inner transaction the operation leaked included.
+ * A boundary inside a transaction the caller opened only rethrows.
+ *
  * `executeGraceful()` returns the Throwable only at the outermost boundary,
- * once Moodle's transaction is fully unwound; nested, it rethrows. The
+ * once Moodle's transaction is fully unwound; nested, it rethrows. A doomed
+ * outermost graceful boundary therefore returns the commit's
+ * `dml_transaction_exception`, not the inner failure, after the rollback. The
  * operation must not return a Throwable: the boundary would commit and return
  * it, and the caller would read a committed write as a failure. An operation
  * that has a Throwable to report throws it.
@@ -65,7 +71,7 @@ final class TransactionManager implements TransactionManagerInterface
             return $result;
         } catch (Throwable $throwable) {
             // Cast strictly to moodle_exception logic because moodle_transaction->rollback() fails on generic non-Exception Throwables
-            $cast_e = $throwable instanceof Exception ? $throwable : new moodle_exception('transactionerror', 'error', '', null, $throwable->getMessage());
+            $cast_e = $throwable instanceof Exception ? $throwable : new moodle_exception('dmltransactionexception', 'error', '', null, $throwable->getMessage());
 
             try {
                 $transaction->rollback($cast_e);
@@ -95,7 +101,7 @@ final class TransactionManager implements TransactionManagerInterface
 
             return $result;
         } catch (Throwable $throwable) {
-            $cast_e = $throwable instanceof Exception ? $throwable : new moodle_exception('transationalerror', 'error', '', null, $throwable->getMessage());
+            $cast_e = $throwable instanceof Exception ? $throwable : new moodle_exception('dmltransactionexception', 'error', '', null, $throwable->getMessage());
 
             try {
                 // Moodle unconditionally forces this rollback call to throw!
