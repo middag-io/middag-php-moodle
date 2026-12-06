@@ -38,7 +38,8 @@ abstract class MoodleSiteTestCase extends TestCase
     {
         global $DB;
 
-        manager::set_user(new stdClass());
+        // Clean up as the admin: Moodle logs the deletions with a real user.
+        manager::set_user(get_admin());
 
         foreach ($this->createdUsers as $id) {
             $user = $DB->get_record('user', ['id' => $id]);
