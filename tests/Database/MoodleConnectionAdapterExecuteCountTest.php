@@ -120,6 +120,60 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('hiddenReturning')]
+    public function postgresRefusesARETURNINGThatALiteralTriesToHide(string $sql): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->never())->method('get_field_sql');
+
+        $this->expectException(MiddagPersistenceException::class);
+        (new MoodleConnectionAdapter($db, null, []))->execute($sql);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function hiddenReturning(): iterable
+    {
+        yield 'quote inside a dollar quote' => ['UPDATE {t} SET a = $q$\'$q$ RETURNING id, b = \'x\''];
+
+        yield 'quote inside an anonymous dollar quote' => ['UPDATE {t} SET a = $$\'$$ RETURNING id, b = \'x\''];
+
+        yield 'comment opener inside a string' => ["UPDATE {t} SET a = '--' RETURNING id"];
+
+        yield 'block comment opener inside a string' => ["UPDATE {t} SET a = '/*' RETURNING id, b = '*/'"];
+    }
+
+    #[Test]
+    public function postgresAllowsReturningInsideADollarQuote(): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('get_field_sql')->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute('UPDATE {t} SET a = $tag$ RETURNING id $tag$'));
+    }
+
+    #[Test]
+    #[DataProvider('slowLogBoundary')]
+    public function theSlowLogBoundaryFollowsMoodlesMargin(float $logslow, float $elapsed, bool $logged): void
+    {
+        $this->assertSame($logged, MoodleConnectionAdapter::slowLogged($logslow, $elapsed));
+    }
+
+    /** @return iterable<string, array{float, float, bool}> */
+    public static function slowLogBoundary(): iterable
+    {
+        // Moodle logs when logslow < elapsed + 0.00001.
+        yield 'well under' => [0.5, 0.0, false];
+
+        yield 'just outside the margin' => [0.5, 0.49998, false];
+
+        yield 'inside the margin' => [0.5, 0.499995, true];
+
+        yield 'at the limit' => [0.5, 0.5, true];
+
+        yield 'over' => [0.5, 0.6, true];
+    }
+
+    #[Test]
     public function postgresWrapsAReadFailure(): void
     {
         $failure = new dml_read_exception('dmlreadexception');

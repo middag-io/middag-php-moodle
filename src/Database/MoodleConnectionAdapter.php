@@ -75,7 +75,10 @@ use Throwable;
  * `log_queries` right after the statement and would replace the count; with
  * `logall` a counted statement is refused, and with `logslow` it is refused when
  * the statement took long enough to be logged. Either refusal rolls back the
- * statement when this adapter opened the transaction.
+ * statement when this adapter opened the transaction. Inside the caller's
+ * transaction a `logslow` refusal comes after the statement ran: the write
+ * stays in that transaction until the caller rolls it back, which it must do
+ * (or treat the count as unknown) when it catches the exception.
  *
  * @internal
  */
@@ -233,6 +236,18 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     }
 
     /**
+     * Whether Moodle's slow-query log writes a statement that took `$elapsed`
+     * seconds: Moodle logs when `logslow < time + 0.00001`
+     * (`moodle_database::query_log()`).
+     *
+     * @internal
+     */
+    public static function slowLogged(float $logslow, float $elapsed): bool
+    {
+        return $logslow < $elapsed + self::LOGSLOW_MARGIN;
+    }
+
+    /**
      * @param null|array<int|string, mixed> $params
      */
     private function run(string $sql, ?array $params): int
@@ -267,12 +282,16 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     /**
      * Whether RETURNING appears outside literals, comments and parentheses.
+     *
+     * Literals (single-quoted, double-quoted identifiers, `$tag$` dollar quotes)
+     * and comments are removed in one left-to-right pass, so a quote character
+     * inside another literal or a comment cannot hide or reveal a RETURNING.
      */
     private function hasTopLevelReturning(string $sql): bool
     {
         $flat = preg_replace(
-            ["~'(?:[^']|'')*'~", '~"(?:[^"]|"")*"~', '~--[^\n]*~', '~/\*.*?\*/~s'],
-            ["''", '""', ' ', ' '],
+            '~\'(?:[^\']|\'\')*\'|"(?:[^"]|"")*"|--[^\n]*|/\*.*?\*/|\$((?:[A-Za-z_]\w*)?)\$.*?\$\1\$~s',
+            ' ',
             $sql,
         ) ?? $sql;
 
@@ -335,7 +354,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             $this->db->execute($sql, $params);
             $elapsed = microtime(true) - $start;
 
-            if ($logslow !== null && $logslow < $elapsed + self::LOGSLOW_MARGIN) {
+            if ($logslow !== null && self::slowLogged($logslow, $elapsed)) {
                 throw new MiddagPersistenceException(\sprintf('SQL execute failed: the statement took %.6f s, over dboptions "logslow" (%s s), so its log entry replaced the row count.', $elapsed, $logslow));
             }
 

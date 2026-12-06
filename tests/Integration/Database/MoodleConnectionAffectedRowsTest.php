@@ -101,12 +101,11 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     }
 
     #[Test]
-    public function theSiteDboptionsDecideTheGuard(): void
+    public function theConnectionsOwnDboptionsDecideTheGuard(): void
     {
-        global $CFG;
-
-        $logslow = (float) ($CFG->dboptions['logslow'] ?? 0);
-        $guarded = !empty($CFG->dboptions['logall']) || ($logslow > 0 && $logslow < 0.001);
+        $options = $this->db->export_dbconfig()->dboptions ?? [];
+        $logslow = (float) ($options['logslow'] ?? 0);
+        $guarded = !empty($options['logall']) || ($logslow > 0 && $logslow < 0.001);
         $adapter = new MoodleConnectionAdapter($this->db);
         $sql = 'DELETE FROM ' . self::TABLE . ' WHERE id = :id';
 

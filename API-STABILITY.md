@@ -936,7 +936,9 @@ framework's `ConnectionInterface::execute()` requires, with these host limits
   1 on postgres and sqlsrv; it would count 1 on mysql too if Moodle ever set the
   flag when it connects.
 - On mysql and sqlsrv, the connection's `dboptions` `logall` refuses a counted
-  statement, and `logslow` refuses one the statement takes long enough to reach. The query log
+  statement, and `logslow` refuses one the statement takes long enough to reach.
+  Inside your own transaction the `logslow` refusal comes after the write ran:
+  roll back when you catch it. The query log
   would write between the statement and its count.
 - On postgres, a counted statement may not start with `WITH` or carry its own
   `RETURNING`, and a table with a `DO INSTEAD` or `DO ALSO` rule is not
