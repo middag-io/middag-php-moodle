@@ -1,0 +1,8 @@
+{
+  "comment": "Accepted major gaps between a package this library requires and the copy Moodle bundles, by Moodle branch, each with its reason. A gap that is not listed fails BundledNamespaceOverlapTest.",
+  "gaps": {
+    "psr/http-message": {
+      "405": "composer.json accepts ^1.1 || ^2.0 and the resolution picks 2.0, while Moodle 4.5 bundles 1.1. The library only uses the interfaces common to both majors; a consumer that must load Moodle's copy first can pin 1.1."
+    }
+  }
+}

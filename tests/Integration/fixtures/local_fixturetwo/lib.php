@@ -10,6 +10,8 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use local_fixturetwo\app\HomeController;
+use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Moodle\Runtime\Kernel;
 
 /*
@@ -28,4 +30,42 @@ if (!defined('MOODLE_INTERNAL')) {
 
 if (!class_exists(Kernel::class) && is_file(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
+}
+
+/**
+ * Serves the fixture's file area `docs`: the product's gate decides, through
+ * the kernel, with the requirements of the page's `#[Auth]`, before anything
+ * is read; a refusal serves nothing.
+ *
+ * @param mixed                $course
+ * @param mixed                $cm
+ * @param context              $context
+ * @param string               $filearea
+ * @param array<int, string>   $args
+ * @param bool                 $forcedownload
+ * @param array<string, mixed> $options
+ */
+function local_fixturetwo_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []): bool
+{
+    if ($filearea !== 'docs' || !$context instanceof context_system) {
+        return false;
+    }
+
+    $outcome = local_fixturetwo\app\Kernel::decideForAction(HomeController::class, 'index');
+
+    if ($outcome !== AccessOutcome::Granted) {
+        return false;
+    }
+
+    $filename = (string) array_pop($args);
+    $itemid = (int) array_shift($args);
+    $file = get_file_storage()->get_file($context->id, 'local_fixturetwo', 'docs', $itemid, '/', $filename);
+
+    if (!$file instanceof stored_file) {
+        return false;
+    }
+
+    send_stored_file($file, 0, 0, $forcedownload, $options);
+
+    return true;
 }

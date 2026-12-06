@@ -61,8 +61,9 @@ final class CrossSitePostRefusalTest extends MoodleSiteTestCase
         self::assertNotSame('incremented', $answer->body);
         self::assertSame(0, FixturePageController::counter(self::COMPONENT), 'the refused request changed state');
 
-        if ($path === self::ENTRY) {
-            // The framework's own refusal: the CSRF check, as a 403.
+        if ($path === self::ENTRY || (int) $GLOBALS['CFG']->branch < 503) {
+            // The framework's own refusal, the CSRF check, as a 403: on the
+            // plugin entry, and on r.php where Moodle does not read the bearer.
             self::assertSame(403, $answer->status, $answer->body);
         }
     }

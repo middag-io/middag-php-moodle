@@ -36,11 +36,14 @@ abstract class MoodleSiteTestCase extends TestCase
     protected function setUp(): void
     {
         manager::set_user(get_admin());
+        $this->clearFixtureQueues();
     }
 
     protected function tearDown(): void
     {
         global $DB;
+
+        $this->clearFixtureQueues();
 
         // Clean up as the admin: Moodle logs the deletions with a real user.
         manager::set_user(get_admin());
@@ -156,5 +159,25 @@ abstract class MoodleSiteTestCase extends TestCase
         }
 
         return core_user::get_user($id, '*', MUST_EXIST);
+    }
+
+    /**
+     * Drop every queued row of the fixtures' adhoc transports, and the failure
+     * rows: a row another test left claimed or rescheduled must not change
+     * what the next test's tick or cron run sees.
+     */
+    private function clearFixtureQueues(): void
+    {
+        global $DB;
+
+        foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
+            $DB->delete_records('task_adhoc', ['classname' => '\\' . $component . '\task\queue_task']);
+            $DB->delete_records($component . '_failed');
+        }
+
+        // Moodle keeps a per-process queue of candidate adhoc tasks and only
+        // rebuilds it when the number of queued classes changes: a tick in this
+        // process would otherwise miss a row queued after that queue was built.
+        \core\task\manager::reset_state();
     }
 }

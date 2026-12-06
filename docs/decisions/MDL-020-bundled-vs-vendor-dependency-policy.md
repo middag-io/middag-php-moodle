@@ -45,6 +45,6 @@ The OSS purity check of the CI allows only the runtime closure of `composer.json
 | Decision clause | Verification | State |
 |---|---|---|
 | Overlapping namespaces and the known version gaps | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/shared-namespace-dependencies.md` | coded |
-| Major check of overlapping packages before a bump | CI diff against Moodle's bundled namespace map | planned |
-| No unused overlapping dependency | dependency-usage check | planned |
+| Major check of overlapping packages before a bump | test `tests/Integration/BundledNamespaceOverlapTest.php` (`everyMajorGapWithMoodleIsListed`, accepted gaps in `tests/Integration/bundled-major-gaps.json`) on Moodle 4.5 and 5.3 | coded |
+| No unused overlapping dependency | test `tests/Integration/BundledNamespaceOverlapTest.php` (`noOverlappingRequirementIsUnused`) | coded |
 | Only the runtime closure and the Moodle host API (with the `tool_mfa` and `Slim` exception) are referenced from `src/` | CI OSS purity job (`PURITY_ALLOWED_PACKAGES`, `PURITY_ALLOWED_NAMESPACES` in `.github/workflows/ci.yml`) | coded |

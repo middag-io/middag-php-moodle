@@ -24,6 +24,7 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
+use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
@@ -111,6 +112,19 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         self::assertIsString($sesskey);
         self::assertNotSame('', $sesskey);
         self::assertSame($sesskey, $two->json()['sesskey'] ?? null);
+
+        // Both products accept the one Moodle sesskey on a state-changing
+        // POST, and both refuse the POST without it.
+        foreach (['local_fixtureone' => self::ONE, 'local_fixturetwo' => self::TWO] as $component => $entry) {
+            $refused = $browser->post($entry . '/counter', ['value' => '1']);
+            self::assertSame(403, $refused->status, $component . ': ' . $refused->body);
+            self::assertSame(0, FixturePageController::counter($component));
+
+            $accepted = $browser->post($entry . '/counter', ['value' => '1', 'sesskey' => $sesskey]);
+            self::assertSame(200, $accepted->status, $component . ': ' . $accepted->body);
+            self::assertSame(1, FixturePageController::counter($component));
+            unset_config(FixturePageController::COUNTER_KEY, $component);
+        }
 
         // One sesskey, two verifiers and two authenticators: neither product
         // reads the other's stateless state.
