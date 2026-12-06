@@ -181,11 +181,11 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
                 $results[$fingerprint] = [
                     'kind' => $record['kind'],
                     'product' => $record['product'],
-                    'package' => self::text($record['package'] ?? null),
-                    'expected' => self::text($record['expected'] ?? null),
-                    'found' => self::text($record['found'] ?? null),
-                    'lower_product' => self::text($record['lower_product'] ?? null),
-                    'reason' => self::text($record['reason'] ?? null),
+                    'package' => $this->text($record['package'] ?? null),
+                    'expected' => $this->text($record['expected'] ?? null),
+                    'found' => $this->text($record['found'] ?? null),
+                    'lower_product' => $this->text($record['lower_product'] ?? null),
+                    'reason' => $this->text($record['reason'] ?? null),
                 ];
             }
         }
@@ -227,7 +227,7 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
         return true;
     }
 
-    private static function text(mixed $value): ?string
+    private function text(mixed $value): ?string
     {
         return \is_string($value) ? $value : null;
     }

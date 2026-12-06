@@ -66,7 +66,7 @@ final class MoodleBootstrapCompilerPassTest extends TestCase
         $builder = $this->builder();
         $builder->register($command, $command);
         // A module pass tags the recurring command at 20, inside the tagging range.
-        $builder->addCompilerPass(new class($command) implements CompilerPassInterface {
+        $builder->addCompilerPass(new readonly class($command) implements CompilerPassInterface {
             public function __construct(private string $command) {}
 
             public function process(ContainerBuilder $container): void

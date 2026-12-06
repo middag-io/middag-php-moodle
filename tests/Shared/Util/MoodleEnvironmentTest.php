@@ -115,12 +115,12 @@ final class MoodleEnvironmentTest extends TestCase
         $prod = new ContainerBuilder();
         ServiceDiscovery::register($prod, \dirname(__DIR__, 2) . '/Runtime/Fixture/Discovery', 'Middag\Moodle\Tests\Runtime\Fixture\Discovery\classes', sourceDirectory: 'classes');
 
-        self::assertTrue(self::registers($dev, DevOnlyService::class));
-        self::assertFalse(self::registers($prod, DevOnlyService::class));
+        self::assertTrue($this->registers($dev, DevOnlyService::class));
+        self::assertFalse($this->registers($prod, DevOnlyService::class));
     }
 
     /** Whether discovery registered the class as a service; an excluded class keeps only a marker definition. */
-    private static function registers(ContainerBuilder $builder, string $class): bool
+    private function registers(ContainerBuilder $builder, string $class): bool
     {
         return $builder->hasDefinition($class) && !$builder->getDefinition($class)->hasTag('container.excluded');
     }
