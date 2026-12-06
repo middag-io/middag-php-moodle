@@ -132,7 +132,7 @@ All tests are under `tests/` of middag-io/moodle.
 | 11 A response that embeds the token and used no `Session` is `private` | tests/Http/Security/XsrfCookieTest (aResponseWithTheTokenIsPrivate) | coded |
 | 1 Two products on one site: each verifies with its own authenticator and container, and both accept the one Moodle sesskey; neither reads the other's stateless state | tests/Integration/TwoProductsOneProcessTest (theSesskeyIsSharedAndEachProductVerifiesWithItsOwnAuthenticator) | coded |
 | The framework verifier kit passes on the Moodle verifier, with `honoursTokenId()` false | tests/Conformance/MoodleCsrfTokenVerifierConformanceTest | coded |
-| A form the library renders through `MformRenderer` on a served page is built by Moodle's formslib and carries the session's sesskey, with the field's value and error | tests/Integration/MformPageTest (theRendererBuildsAMoodleFormOnAServedPage) | coded |
+| 4 A form the library renders through `MformRenderer` on a served page is built by Moodle's formslib and carries the session's sesskey, with the field's value and error | tests/Integration/MformPageTest (theRendererBuildsAMoodleFormOnAServedPage) | coded |
 
 ## Consumer impact
 

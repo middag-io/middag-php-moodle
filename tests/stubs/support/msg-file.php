@@ -476,6 +476,7 @@ if (!class_exists('calendar_event', false)) {
 
 if (!class_exists('core\task\manager', false)) {
     eval('namespace core\task; class manager {
+        public static $runningtask = null;
         public static function get_scheduled_task($classname) { $GLOBALS["__middag_test_scheduled_task_calls"][] = $classname; return $GLOBALS["__middag_test_scheduled_task"] ?? null; }
         public static function get_all_scheduled_tasks() { return $GLOBALS["__middag_test_all_scheduled_tasks"] ?? []; }
         public static function get_adhoc_tasks($classname, $failedonly = false) { $GLOBALS["__middag_test_adhoc_tasks_calls"][] = [$classname, $failedonly]; return $GLOBALS["__middag_test_adhoc_tasks"] ?? []; }

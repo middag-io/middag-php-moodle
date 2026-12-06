@@ -48,7 +48,12 @@ use Throwable;
  *
  * The transport has no destructor. A row that was claimed and neither acked
  * nor rejected goes back through {@see releaseUnacked()}, which the tick calls
- * in a `finally`.
+ * in a `finally`. A tick whose process dies before that `finally` leaves its
+ * claimed rows marked as running: Moodle takes them back into the queue only
+ * when its `cleanup_metadata` task finds them stale (one hour or more after
+ * they started), as it does for a cron process that died.
+ *
+ * A tick refuses to run inside a Moodle task ({@see drain()}).
  *
  * @api
  */
@@ -124,6 +129,9 @@ final class MoodleAdhocTransport implements TransportInterface
                 // Moodle keeps a per-process queue of candidate rows and only
                 // rebuilds it when the number of queued classes changes: a row
                 // queued since it was built is found once the queue is reset.
+                // The cost: an idle poll asks for the candidates twice. The
+                // queue is Moodle's protected state, so it is not read to skip
+                // the reset when it is already empty.
                 manager::reset_state();
                 $refreshed = true;
 
@@ -180,10 +188,18 @@ final class MoodleAdhocTransport implements TransportInterface
      * Run a tick: consume this transport through the Worker and give back what was left unacked.
      *
      * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
+     * @throws LogicException inside a running Moodle task: the tick would replace the task Moodle records as running
      */
     public function drain(WorkerFactory $factory, WorkerRunOptions $options): void
     {
         CliGuard::require('MoodleAdhocTransport::drain()');
+
+        if (manager::$runningtask !== null) {
+            throw new LogicException(sprintf(
+                'MoodleAdhocTransport::drain() cannot run inside the Moodle task %s: each row the tick claims would replace the task Moodle records as running. Run the tick from its own CLI script.',
+                get_debug_type(manager::$runningtask),
+            ));
+        }
 
         try {
             $factory->run([$this->name => $this], $options);
