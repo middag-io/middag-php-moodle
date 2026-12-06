@@ -191,7 +191,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 34: level from mapping, then `#[WithLogLevel]`, then default; the Moodle exceptions log at `notice` | tests/Logging/ErrorListenerLevelTest | coded |
 | Item 35: the trace has no argument values and nothing is echoed into the page with debugging displayed | tests/Logging/ErrorLogLoggerTraceTest | coded |
 | Item 37: there is no after-commit hook; a side effect dispatched inside `transaction()` runs even when the outer transaction rolls back | tests/Database/NoAfterCommitTest | coded |
-| Item 38: the builder is mutable, `clone()` branches, and every query goes through `$DB` with the Moodle prefix and delegated transactions | tests/Persistence/Query/QueryBuilderMutabilityTest, tests/Database/MoodleConnectionAdapterDmlTest | planned |
+| Item 38: the builder is mutable, `clone()` branches, and every query goes through `$DB` with the Moodle prefix and delegated transactions | tests/Persistence/Query/QueryBuilderMutabilityTest, tests/Database/MoodleConnectionAdapterDmlTest | coded |
 | Item 39: nothing under `src/` uses DBAL or reflects into the DML driver | tests/Architecture/NoDbalNoDriverReflectionTest | coded |
 
 ## Consumer impact
