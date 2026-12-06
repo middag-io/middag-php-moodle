@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration\Fixture;
 
+use RuntimeException;
+
 /**
  * Records each run of a fixture command in the product's plugin config, so a
  * test in another process reads which user it ran as and how many times.
@@ -27,6 +29,12 @@ final readonly class FixtureCommandHandler
         $previous = self::runs($this->component, $command->marker);
         $previous[] = (int) ($USER->id ?? 0);
         set_config('run_' . $command->marker, json_encode($previous, JSON_THROW_ON_ERROR), $this->component);
+
+        // A marker that starts with "failonce" fails its first run, so Symfony
+        // retries it through the transport.
+        if (str_starts_with($command->marker, 'failonce') && count($previous) === 1) {
+            throw new RuntimeException('the first run of ' . $command->marker . ' fails');
+        }
     }
 
     /**
