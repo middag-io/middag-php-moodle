@@ -95,7 +95,7 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
                 $mine->release();
             }
 
-            self::assertFalse($mine, sprintf('Probe %s; this backend %s; advisory locks %s', trim($line), (string) $DB->get_field_sql('SELECT pg_backend_pid()'), (string) $held));
+            self::assertFalse($mine, sprintf('Probe %s; probe status %s; this backend %s; advisory locks %s', trim($line), json_encode(proc_get_status($process)), (string) $DB->get_field_sql('SELECT pg_backend_pid()'), (string) $held));
 
             $factory = FixtureOne::get(WorkerServices::FACTORY_ID);
             self::assertInstanceOf(WorkerFactory::class, $factory);

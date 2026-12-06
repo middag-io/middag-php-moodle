@@ -30,6 +30,8 @@ if ($lock === false) {
     exit(1);
 }
 
-echo 'locked ' . $DB->get_field_sql('SELECT pg_backend_pid()') . "\n";
+$factory = lock_config::get_lock_factory_class();
+$held = $DB->count_records_sql("SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()");
+echo 'locked ' . $DB->get_field_sql('SELECT pg_backend_pid()') . ' ' . $factory . ' ' . $held . "\n";
 sleep(max(1, (int) ($argv[2] ?? 10)));
 $lock->release();
