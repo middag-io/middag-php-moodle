@@ -24,7 +24,7 @@ use Throwable;
  * Provides safe exception interception globally bypassing the PHP 7+ Error issues
  * and cleanly avoiding fatal transaction nested crashes.
  *
- * @api
+ * @experimental
  */
 final class TransactionManager implements TransactionManagerInterface
 {

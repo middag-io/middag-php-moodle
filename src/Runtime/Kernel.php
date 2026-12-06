@@ -72,7 +72,7 @@ use Throwable;
  * framework's {@see HostVisibilityPass} made public: facade accessors and the
  * ids tagged `middag.host_entry`.
  *
- * @api
+ * @experimental
  */
 abstract class Kernel implements HostKernelInterface
 {

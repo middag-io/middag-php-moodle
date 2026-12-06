@@ -20,33 +20,80 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * Proves the claim in API-STABILITY.md that every type in src/ carries exactly
- * one of the two stability tags, `@api` or `@internal`: a type with neither, or
- * with both, fails here.
+ * Proves the claims in API-STABILITY.md that every type in src/ carries
+ * exactly one of the three stability tags, `@api`, `@internal` or
+ * `@experimental`, and that the `@experimental` types are the closed list of
+ * its "Experimental types" section: a type with no tag, with two, or an
+ * experimental type the list does not name (or the other way round) fails here.
  *
  * @internal
  */
 #[CoversNothing]
 final class ApiStabilityTagTest extends TestCase
 {
+    private const array TAGS = ['api', 'internal', 'experimental'];
+
     #[Test]
-    public function everyTypeInSrcCarriesExactlyOneOfApiOrInternal(): void
+    public function everyTypeInSrcCarriesExactlyOneStabilityTag(): void
     {
         $scanned = 0;
         $violations = [];
 
         foreach ($this->declarations() as $declaration) {
             ++$scanned;
-            $tags = (int) (1 === preg_match('/@api\b/', $declaration['docblock']))
-                + (int) (1 === preg_match('/@internal\b/', $declaration['docblock']));
+            $tags = $this->tagsOf($declaration['docblock']);
 
-            if (1 !== $tags) {
-                $violations[] = $declaration['type'] . (0 === $tags ? ' has neither tag' : ' has both tags');
+            if (1 !== count($tags)) {
+                $violations[] = $declaration['type'] . ([] === $tags ? ' has no tag' : ' has ' . implode(' and ', $tags));
             }
         }
 
         self::assertGreaterThan(0, $scanned, 'no type found in src/: the scan is broken');
-        self::assertSame([], $violations, 'types that do not carry exactly one of @api / @internal');
+        self::assertSame([], $violations, 'types that do not carry exactly one of @api / @internal / @experimental');
+    }
+
+    #[Test]
+    public function theExperimentalTypesAreTheClosedListOfApiStability(): void
+    {
+        $tagged = [];
+
+        foreach ($this->declarations() as $declaration) {
+            if (['experimental'] === $this->tagsOf($declaration['docblock'])) {
+                $tagged[] = $declaration['type'];
+            }
+        }
+
+        sort($tagged);
+
+        self::assertSame($this->listedExperimentalTypes(), $tagged, 'the @experimental tags in src/ and the "Experimental types" list of API-STABILITY.md differ');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tagsOf(string $docblock): array
+    {
+        return array_values(array_filter(self::TAGS, static fn (string $tag): bool => 1 === preg_match('/@' . $tag . '\b/', $docblock)));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function listedExperimentalTypes(): array
+    {
+        $document = (string) file_get_contents(dirname(__DIR__, 2) . '/API-STABILITY.md');
+        $start = strpos($document, "\n## Experimental types\n");
+        self::assertNotFalse($start, 'API-STABILITY.md has no "## Experimental types" section');
+
+        $end = strpos($document, "\n## ", $start + 1);
+        $section = substr($document, $start, false === $end ? null : $end - $start);
+
+        preg_match_all('/^- `(Middag\\\Moodle\\\[^`]+)`/m', $section, $matches);
+
+        $types = $matches[1];
+        sort($types);
+
+        return $types;
     }
 
     /**

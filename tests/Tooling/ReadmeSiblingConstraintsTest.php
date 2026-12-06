@@ -18,8 +18,10 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The "Sibling libraries" row of the README states the constraints of
- * middag-io/framework and middag-io/ui that composer.json requires: changing
- * one without the other fails here.
+ * middag-io/framework and middag-io/ui that composer.json requires, without
+ * the pre-release floor: `^2.0.0-rc.N` in composer.json is stated as `^2.0`.
+ * A constraint that moves to another MAJOR or MINOR without the README fails
+ * here, and so does a README that names a release candidate.
  *
  * @internal
  */
@@ -45,7 +47,11 @@ final class ReadmeSiblingConstraintsTest extends TestCase
             // The row names the package, then its constraint, in backticks.
             $stated = 1 === preg_match('/`' . preg_quote($package, '/') . '`\s+`([^`]+)`/', $row[1], $found) ? $found[1] : null;
 
-            self::assertSame($require[$package], $stated, sprintf('README.md "Sibling libraries" row does not state %s %s', $package, $require[$package]));
+            $expected = (string) preg_replace('/^(\^\d+\.\d+)\.0-(?:alpha|beta|rc)\.\d+$/i', '$1', (string) $require[$package]);
+
+            self::assertSame($expected, $stated, sprintf('README.md "Sibling libraries" row does not state %s %s', $package, $expected));
         }
+
+        self::assertDoesNotMatchRegularExpression('/rc\.\d+/i', $row[1], 'the "Sibling libraries" row names a release candidate');
     }
 }

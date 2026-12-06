@@ -2,7 +2,7 @@
 title: 'The Moodle host domain is adapter-local surface'
 status: accepted
 date: 2026-03-29
-last-updated: 2026-11-04
+last-updated: 2026-12-06
 lang: en
 domains: [boundary, api]
 deciders: [leadership]
@@ -44,5 +44,5 @@ The Moodle host domain is surface of this adapter. Each Moodle subsystem the ada
 |---|---|---|
 | Layout of host-domain folders and local `Contract/` folders | doc `docs-middag-dev:docs/framework/reference/module-layout-convention.md` | coded |
 | Covered subsystems and the `@api`/`@internal` classification of their types | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/api-coverage-inventory.md` | coded |
-| Every type carries an `@api` or `@internal` tag | governance gate run from outside the package | planned |
-| Local `Contract/` interfaces are never framework ports | review | planned |
+| Every type carries exactly one of `@api`, `@internal` or `@experimental`, and the `@experimental` types are the closed list of `API-STABILITY.md` | test `tests/Tooling/ApiStabilityTagTest.php` (`everyTypeInSrcCarriesExactlyOneStabilityTag`, `theExperimentalTypesAreTheClosedListOfApiStability`) | coded |
+| Local `Contract/` interfaces are never framework ports | test `tests/Architecture/DomainContractsAreNotFrameworkPortsTest.php` (`noDomainContractExtendsAFrameworkType`, `theFrameworkNamesNoTypeOfThisPackage`) | coded |

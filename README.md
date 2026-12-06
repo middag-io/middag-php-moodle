@@ -73,7 +73,7 @@ part of 2.0.0.
 |------|-------|
 | PHP | `^8.3`: 8.3 to 8.6, within the PHP versions the Moodle version supports; `ext-json` |
 | Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges): the library runs on Symfony 7.4 and 8.x; a consumer on PHP 8.3 resolves 7.4 |
-| Sibling libraries | `middag-io/framework` `^2.0.0-rc.13` and `middag-io/ui` `^2.0.0-rc.7`; `^2.0` from `2.0.0` |
+| Sibling libraries | `middag-io/framework` `^2.0` and `middag-io/ui` `^2.0`; while `2.0` is a release candidate, `composer.json` requires the lowest candidate of each that this release needs |
 | Moodle | 4.5 from 4.5.17, 5.1, 5.2 and 5.3, on the PHP versions of the table below; 4.5.17 is the lowest 4.5 release the integration job installs, and 4.5.0 to 4.5.16 are not tested |
 | Database engines | PostgreSQL, MySQL and MariaDB, as supported by the Moodle version; SQL Server and Oracle are outside the range |
 
@@ -119,10 +119,13 @@ compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compat
 ## Installation
 
 ```bash
-composer require middag-io/moodle
+composer require "middag-io/moodle:^2.0@RC"
 ```
 
-This pulls `middag-io/framework` and `middag-io/ui` automatically.
+While `2.0` is a release candidate, the `@RC` flag (or `"minimum-stability": "rc"`
+in your `composer.json`) is needed, because the adapter and its sibling
+libraries are published as release candidates. This pulls `middag-io/framework`
+and `middag-io/ui` automatically.
 
 > The `middag-io/*` packages are published on [Packagist](https://packagist.org/packages/middag-io/),
 > so they resolve from the default Composer registry with no extra
@@ -139,13 +142,12 @@ Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
   other name is skipped without a report. Files that plugins return from
   `extend_<component>_hookfiles` are loaded by path, whatever their name.
 - **Routes.** Controllers extend the adapter's `AbstractController` or
-  `AbstractApiController`; the kernel refuses `#[Auth]` on any other
-  controller. `preHandle()` is `final`: configure a route in
+  `AbstractApiController`. `preHandle()` is `final`: configure a route in
   `configureRoute()`, which runs before the login and capability checks.
   A `#[Route]` that declares no `methods`, and a route registered with
-  `RouterInterface::register()` without `methods`, answers `GET` only (and
-  `HEAD`); any other method gets `405`. A route that takes a form or JSON
-  `POST`, or another method, declares it:
+  `RouterInterface::register()` without `methods`, answers any method, as in
+  Symfony. Declare the methods a route takes, and any other method gets `405`
+  with `Allow`:
   `#[Route('/save', name: 'save', methods: ['POST'])]` or
   `$router->register('save', '/save', SaveController::class, 'save', methods: ['POST'])`.
 - **Navigation.** The `navigation` shared prop is built by the
