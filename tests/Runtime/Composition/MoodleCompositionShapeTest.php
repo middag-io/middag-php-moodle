@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Runtime\Composition;
 
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Moodle\Runtime\Kernel;
-use moodle_database;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureModule;
@@ -22,6 +21,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAModel;
+use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;

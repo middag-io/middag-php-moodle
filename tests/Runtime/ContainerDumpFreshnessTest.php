@@ -16,6 +16,7 @@ use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Tests\Runtime\Fixture\DumpDirectory;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
+use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -67,7 +68,7 @@ final class ContainerDumpFreshnessTest extends TestCase
         // A complete dump parses; a truncated one does not.
         $dump = (string) file_get_contents($cache->path());
         self::assertStringEndsWith("\n", $dump);
-        self::assertNotSame([], \PhpToken::tokenize($dump, TOKEN_PARSE));
+        self::assertNotSame([], PhpToken::tokenize($dump, TOKEN_PARSE));
     }
 
     #[Test]

@@ -15,21 +15,21 @@ namespace Middag\Moodle\Tests\Runtime\Composition;
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Worker\WorkerServices;
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
-use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
-use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use PHPUnit\Framework\Attributes\CoversClass;
-use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
 
 /**
  * Every id the library's callbacks, tasks, privacy delegate and kernel read

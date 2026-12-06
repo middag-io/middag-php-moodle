@@ -14,9 +14,9 @@ namespace Middag\Moodle\Tests\Http\Session;
 
 use Closure;
 use core\notification;
+use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaManager;
-use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionEntryTestCase;

@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime;
 
-use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
