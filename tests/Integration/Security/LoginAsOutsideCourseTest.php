@@ -93,7 +93,7 @@ final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
         $target = $this->userWith([self::CAPABILITY]);
         $browser = $this->browserAs(['moodle/user:loginas']);
 
-        $this->loginAs($browser, SITEID, (int) $target->id);
+        $this->loginAs($browser, (int) SITEID, (int) $target->id);
         self::assertSame((int) context_system::instance()->id, $this->loginAsContextId((int) $target->id), 'Moodle did not log in as the target at system context');
 
         $answer = $browser->get(self::PAGE);
@@ -107,7 +107,7 @@ final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
      */
     private function loginAs(SiteBrowser $browser, int $courseId, int $userId): void
     {
-        $page = $browser->get($courseId === SITEID ? '/user/profile.php' : '/course/view.php?id=' . $courseId);
+        $page = $browser->get($courseId === (int) SITEID ? '/user/profile.php' : '/course/view.php?id=' . $courseId);
         self::assertSame(1, preg_match('/"sesskey":"([^"]+)"/', $page->body, $match), 'no sesskey on the page: ' . $page->status);
 
         $answer = $browser->get(sprintf('/course/loginas.php?id=%d&user=%d&sesskey=%s', $courseId, $userId, $match[1]));
