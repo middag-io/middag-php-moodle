@@ -33,7 +33,9 @@ use Throwable;
  * enclosing transaction is then doomed. Its later commit, even when the caller
  * caught the inner failure and the outer operation returned, throws
  * `dml_transaction_exception` ("Tried to commit transaction after lower level
- * rollback"), and nothing written in either boundary is kept. Treat an inner
+ * rollback"), and nothing written in either boundary is kept; the outermost
+ * boundary then rolls the database transaction back before it rethrows, so no
+ * transaction stays open. Treat an inner
  * failure as fatal to the enclosing transaction and do not catch it to go on.
  *
  * `executeGraceful()` returns the Throwable only at the outermost boundary,
@@ -53,6 +55,7 @@ final class TransactionManager implements TransactionManagerInterface
     {
         global $DB;
 
+        $outermost = !$DB->is_transaction_started();
         $transaction = DbSupport::startDelegatedTransaction();
 
         try {
@@ -70,6 +73,8 @@ final class TransactionManager implements TransactionManagerInterface
                 // Intentionally suppressed: Moodle rollback may throw internally; original exception is re-thrown below.
             }
 
+            $this->closeDoomedTransaction($outermost);
+
             throw $throwable; // Re-throw original for strict stack traces
         }
     }
@@ -81,6 +86,7 @@ final class TransactionManager implements TransactionManagerInterface
     {
         global $DB;
 
+        $outermost = !$DB->is_transaction_started();
         $transaction = DbSupport::startDelegatedTransaction();
 
         try {
@@ -98,6 +104,8 @@ final class TransactionManager implements TransactionManagerInterface
                 // Intentionally suppressed: Moodle forces rollback() to throw; exception is evaluated below.
             }
 
+            $this->closeDoomedTransaction($outermost);
+
             // Central Intelligence:
             // - If $DB->is_transaction_started() is now false, the DB has completely unwound (Outermost wrapper) => safe to swallow!
             // - If $DB->is_transaction_started() is true, the DB is at a nested point and forced to be aborted => unsafe to swallow!
@@ -108,6 +116,22 @@ final class TransactionManager implements TransactionManagerInterface
 
             // Returns the graceful failure bypassing the fatal framework halt
             return $throwable;
+        }
+    }
+
+    /**
+     * The outermost boundary leaves no transaction open. When an inner
+     * boundary doomed the transaction, Moodle refuses the outer commit and
+     * the outer rollback() throws on the already-disposed transaction, so
+     * the database transaction would stay open until Moodle's own cleanup:
+     * roll it back here.
+     */
+    private function closeDoomedTransaction(bool $outermost): void
+    {
+        global $DB;
+
+        if ($outermost && $DB->is_transaction_started()) {
+            $DB->force_transaction_rollback();
         }
     }
 }

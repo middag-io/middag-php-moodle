@@ -103,7 +103,7 @@ final class TransactionManagerNestingTest extends TestCase
             $this->assertStringContainsString('lower level rollback', $dmltransactionexception->getMessage());
         }
 
-        $this->db->force_transaction_rollback();
+        $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open after a doomed commit.');
 
         $this->assertSame(0, $this->db->count_records(self::TABLE), 'No savepoint: neither the inner nor the outer write is kept.');
     }
@@ -131,7 +131,7 @@ final class TransactionManagerNestingTest extends TestCase
             // Doomed, as with an atomic inner boundary.
         }
 
-        $this->db->force_transaction_rollback();
+        $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open after a doomed commit.');
 
         $this->assertNull($returned, 'A nested graceful boundary never returns the Throwable.');
         $this->assertSame(0, $this->db->count_records(self::TABLE));
