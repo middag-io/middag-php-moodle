@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration\Database;
 
+use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Framework\Persistence\Query\QueryBuilder;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use moodle_database;
@@ -21,7 +22,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What the shared kit does not pin: the count of an UPDATE that writes the
- * values a row already holds (changed rows on the mysql family). It also runs updateOrInsert() on an identical row through the
+ * values a row already holds (changed rows on the mysql family), and the guard
+ * against Moodle's query log on the families that read the count with a
+ * second query. It also runs updateOrInsert() on an identical row through the
  * logical table name: the shared kit hands QueryBuilder::on() the dialect's
  * `{table}` form, which the builder refuses, so that kit case is excluded on
  * Moodle until the kit passes the logical name.
@@ -72,5 +75,47 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
 
         $this->assertTrue(QueryBuilder::on($adapter, 'middag_kit_counts')->updateOrInsert(['id' => 1], ['name' => 'same']));
         $this->assertSame(1, (int) $this->db->count_records_sql('SELECT COUNT(*) FROM ' . self::TABLE));
+    }
+
+    #[Test]
+    public function aLowLogslowRefusesTheCountOnTheSecondQueryFamiliesAndRollsBack(): void
+    {
+        $adapter = new MoodleConnectionAdapter($this->db, null, ['logslow' => 0.000000001]);
+        $sql = 'UPDATE ' . self::TABLE . ' SET name = :name WHERE id = :id';
+
+        if ($this->db->get_dbfamily() === 'postgres') {
+            $this->assertSame(1, $adapter->execute($sql, ['name' => 'pg', 'id' => 1]), 'postgres reads the count in the same statement.');
+
+            return;
+        }
+
+        try {
+            $adapter->execute($sql, ['name' => 'changed', 'id' => 1]);
+            $this->fail('The count was returned although the statement was slow enough to be logged.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertStringContainsString('logslow', $middagPersistenceException->getMessage());
+        }
+
+        $this->assertSame('same', $this->db->get_field_sql('SELECT name FROM ' . self::TABLE . ' WHERE id = 1'), 'The refused statement was rolled back.');
+    }
+
+    #[Test]
+    public function theSiteDboptionsDecideTheGuard(): void
+    {
+        global $CFG;
+
+        $logslow = (float) ($CFG->dboptions['logslow'] ?? 0);
+        $guarded = !empty($CFG->dboptions['logall']) || ($logslow > 0 && $logslow < 0.001);
+        $adapter = new MoodleConnectionAdapter($this->db);
+        $sql = 'DELETE FROM ' . self::TABLE . ' WHERE id = :id';
+
+        if (!$guarded || $this->db->get_dbfamily() === 'postgres') {
+            $this->assertSame(1, $adapter->execute($sql, ['id' => 1]));
+
+            return;
+        }
+
+        $this->expectException(MiddagPersistenceException::class);
+        $adapter->execute($sql, ['id' => 1]);
     }
 }
