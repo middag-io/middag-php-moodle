@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Translation;
 
 use Middag\Framework\Http\Validation\ValidationErrorBag;
+use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Http\ValidationErrorSerializer;
 use Middag\Framework\Translation\StandaloneTranslator;
 use Middag\Framework\Translation\TranslationProbeInterface;
@@ -63,7 +64,7 @@ final class MoodleViolationKeyBindingTest extends TranslatorTestCase
     {
         $translator = $this->translator();
         $violations = Validation::createValidator()->validate(['name' => ''], new Assert\Collection(['name' => new Assert\NotBlank()]));
-        $errors = (new ValidationErrorBag(translator: $translator))->fromViolations($violations);
+        $errors = (new ValidationErrorBag(new ViolationKeyMap(), $translator))->fromViolations($violations);
 
         self::assertSame('validation.not_blank', $errors['name']->key);
         self::assertSame('validators', $errors['name']->domain);
@@ -80,7 +81,7 @@ final class MoodleViolationKeyBindingTest extends TranslatorTestCase
         $GLOBALS['__middag_test_current_language'] = 'pt_br';
         $translator = $this->translator();
         $violations = Validation::createValidator()->validate(['name' => ''], new Assert\Collection(['name' => new Assert\NotBlank()]));
-        $errors = (new ValidationErrorBag(translator: $translator))->fromViolations($violations);
+        $errors = (new ValidationErrorBag(new ViolationKeyMap(), $translator))->fromViolations($violations);
 
         $wire = (new ValidationErrorSerializer($translator, $translator))->serialize($errors);
 

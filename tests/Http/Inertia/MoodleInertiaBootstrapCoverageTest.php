@@ -103,7 +103,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
         self::assertSame('/var/www/html/moodle/local/example/amd/build/inertia_app.min.js', $configuration->bundlePath);
         self::assertNull($configuration->version);
-        self::assertSame([], $configuration->sharedProps, 'the host props are rc.11 providers');
+        self::assertFalse(property_exists($configuration, 'sharedProps'), 'the host props are provider services');
     }
 
     #[Test]
