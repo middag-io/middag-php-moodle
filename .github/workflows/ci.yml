@@ -347,6 +347,13 @@ jobs:
             php: '8.4'
             jit: ', opcache.jit=disable'
     services:
+      # The mail sink: Moodle sends over SMTP to it, and the mail kit reads
+      # what arrived through its HTTP API.
+      mail:
+        image: ghcr.io/axllent/mailpit:v1.27
+        ports:
+          - 1025
+          - 8025
       db:
         image: public.ecr.aws/docker/library/postgres:17
         env:
@@ -366,12 +373,16 @@ jobs:
       - name: Export the database port and work directories
         env:
           MAPPED_PORT: ${{ job.services.db.ports['5432'] }}
+          SMTP_PORT: ${{ job.services.mail.ports['1025'] }}
+          MAIL_API_PORT: ${{ job.services.mail.ports['8025'] }}
         run: |
           {
             echo "DB_PORT=${MAPPED_PORT}"
             echo "MOODLE_DATA=${RUNNER_TEMP}/moodledata"
             echo "WEB_DIR=${RUNNER_TEMP}/web"
             echo "PHP_ERROR_LOG=${RUNNER_TEMP}/php-error.log"
+            echo "SMTP_PORT=${SMTP_PORT}"
+            echo "MIDDAG_MAIL_SINK=http://127.0.0.1:${MAIL_API_PORT}"
           } >> "$GITHUB_ENV"
 
       - name: Check out this library
@@ -440,6 +451,8 @@ jobs:
           $CFG->prefix    = 'mdl_';
           $CFG->dboptions = ['dbpersist' => 0, 'dbport' => (int) getenv('DB_PORT'), 'dbsocket' => ''];
           $CFG->wwwroot   = 'http://127.0.0.1:8000';
+          // Mail goes to the job's sink, never out.
+          $CFG->smtphosts = '127.0.0.1:' . getenv('SMTP_PORT');
           $CFG->dataroot  = getenv('MOODLE_DATA');
           $CFG->admin     = 'admin';
           $CFG->directorypermissions = 02777;

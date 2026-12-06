@@ -229,7 +229,8 @@ jobs:
           --autoload="$CONSUMER_DIR/vendor/autoload.php"
 
       # The framework's port conformance kits (translator, filesystem, cache)
-      # against this Moodle on this engine.
+      # against this Moodle on this engine. The mail kit needs the mail sink
+      # of the integration job and runs there.
       - name: Install this library with its dev dependencies
         working-directory: lib
         run: composer install --no-interaction --no-progress --prefer-dist
@@ -238,4 +239,4 @@ jobs:
         working-directory: lib
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
-        run: vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Ports --testdox
+        run: vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Ports --exclude-group=mail-sink --testdox
