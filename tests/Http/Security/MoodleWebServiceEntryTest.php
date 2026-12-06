@@ -355,6 +355,40 @@ final class MoodleWebServiceEntryTest extends SecurityTestCase
     }
 
     #[Test]
+    public function anotherUserOnTheSameRequestComputesTheAnswerAgain(): void
+    {
+        $authenticator = $this->authenticator($this->bearer('tok'), ['shop_api']);
+
+        self::assertTrue($authenticator->check());
+        self::assertSame(1, $GLOBALS['__middag_test_require_login_calls']);
+
+        // The session user changes inside the same main request.
+        manager::set_user((object) ['id' => 0]);
+        $GLOBALS['__middag_test_require_login_refuses'] = true;
+
+        self::assertFalse($authenticator->check());
+        self::assertSame(2, $GLOBALS['__middag_test_require_login_calls']);
+    }
+
+    #[Test]
+    public function theStatelessStateDoesNotCarryOverToAnotherUser(): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = $this->bearer('tok', 'POST');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertTrue($authenticator->check());
+        self::assertTrue($authenticator->isStateless($request));
+
+        manager::set_user((object) ['id' => 9]);
+
+        self::assertFalse($authenticator->isStateless($request));
+        // The CSRF exemption went with the token user: no sesskey, refused.
+        self::assertFalse((new MoodleSesskeyVerifier($authenticator))->isRequestValid($request, 'middag'));
+    }
+
+    #[Test]
     public function aSessionRequestIsNeverStateless(): void
     {
         foreach (['GET', 'POST'] as $method) {
