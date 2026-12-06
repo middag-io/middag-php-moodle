@@ -14,6 +14,7 @@ use local_fixturetwo\app\HomeController;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
 
 /*
  * middag-io/moodle — MIDDAG Moodle adapter.
@@ -79,4 +80,14 @@ function local_fixturetwo_pluginfile($course, $cm, $context, $filearea, $args, $
 function local_fixturetwo_extend_navigation(global_navigation $navigation): void
 {
     HostCallback::forInterfaceCallback(static fn (): object => local_fixturetwo\app\Kernel::container());
+}
+
+/**
+ * The status check of the product's library versions; it boots nothing.
+ *
+ * @return list<MoodleLibraryVersionCheck>
+ */
+function local_fixturetwo_status_checks(): array
+{
+    return [new MoodleLibraryVersionCheck(local_fixturetwo\app\Kernel::class)];
 }

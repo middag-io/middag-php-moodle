@@ -23,7 +23,7 @@ use stdClass;
 
 /**
  * A logged-in user whom Moodle still holds at a step (a forced password
- * change, an incomplete profile) or whom the site suspended does not reach a protected route, even
+ * change, an incomplete profile, a site policy not agreed to) or whom the site suspended does not reach a protected route, even
  * with the route's capability: the route does not run and the browser is
  * sent to the step.
  *
@@ -37,7 +37,7 @@ final class MoodleLoginRefusalsTest extends MoodleSiteTestCase
     private const string CAPABILITY = 'local/fixtureone:view';
 
     #[Test]
-    public function aPasswordChangeAndAnIncompleteProfileAreRefused(): void
+    public function passwordChangeProfilePolicyAndLoginAsAreFalse(): void
     {
         // The forced password change, set before the login as an
         // administrator's "force password change" does.
@@ -49,6 +49,15 @@ final class MoodleLoginRefusalsTest extends MoodleSiteTestCase
         $user = $this->userWith([self::CAPABILITY]);
         $this->setField($user, 'email', '');
         $this->assertRefused($this->browserLoggedInAs($user)->get(self::PAGE), '/user/edit.php');
+
+        // A site policy the user has not agreed to, with Moodle's own handler.
+        $this->setSiteSetting('sitepolicyhandler', '');
+        $this->setSiteSetting('sitepolicy', 'https://example.com/policy');
+        $user = $this->userWith([self::CAPABILITY]);
+        $this->setField($user, 'policyagreed', '0');
+        $this->assertRefused($this->browserLoggedInAs($user)->get(self::PAGE), '/user/policy.php');
+
+        // The course-bound "login as" has its own proof, LoginAsOutsideCourseTest.
     }
 
     #[Test]

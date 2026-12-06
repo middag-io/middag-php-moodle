@@ -14,6 +14,7 @@ use local_fixtureone\app\HomeController;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
 
 /*
  * middag-io/moodle — MIDDAG Moodle adapter.
@@ -31,6 +32,14 @@ if (!defined('MOODLE_INTERNAL')) {
 
 if (!class_exists(Kernel::class) && is_file(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
+}
+
+// An integration test stands in for another product's vendor directory: the
+// dataroot file names an autoload.php that registers a second Composer set.
+$mixedset = @file_get_contents($GLOBALS['CFG']->dataroot . '/local_fixtureone.mix');
+
+if (is_string($mixedset) && is_file($mixedset)) {
+    require_once $mixedset;
 }
 
 /**
@@ -79,4 +88,14 @@ function local_fixtureone_pluginfile($course, $cm, $context, $filearea, $args, $
 function local_fixtureone_extend_navigation(global_navigation $navigation): void
 {
     HostCallback::forInterfaceCallback(static fn (): object => local_fixtureone\app\Kernel::container());
+}
+
+/**
+ * The status check of the product's library versions; it boots nothing.
+ *
+ * @return list<MoodleLibraryVersionCheck>
+ */
+function local_fixtureone_status_checks(): array
+{
+    return [new MoodleLibraryVersionCheck(local_fixtureone\app\Kernel::class)];
 }

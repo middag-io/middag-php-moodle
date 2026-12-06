@@ -204,7 +204,7 @@ All tests are under `tests/` of middag-io/moodle.
 | 4 A route without `#[Auth]` requires login, on a page and on an API controller | tests/Http/Security/AccessThroughKernelTest (anUndeclaredRouteRequiresLoginOnPageAndApi) | coded |
 | 4 A refused request never reaches middleware, arguments or the action | tests/Http/Security/AccessThroughKernelTest (aRefusedRequestSkipsMiddlewareArgumentsAndAction) | coded |
 | 5 The guest user is refused | tests/Http/Security/MoodleAuthenticatorTest (theGuestUserIsNotAuthenticated) | coded |
-| 5 Forced password change, incomplete profile, site policy and a course-bound "login as" are refused | tests/Integration/Security/MoodleLoginRefusalsTest (passwordChangeProfilePolicyAndLoginAsAreFalse) | planned |
+| 5 Forced password change, incomplete profile and site policy are refused | tests/Integration/Security/MoodleLoginRefusalsTest (passwordChangeProfilePolicyAndLoginAsAreFalse) | coded |
 | 5 A suspended user has no session, and `check()` reads no user row | tests/Integration/Security/MoodleLoginRefusalsTest (aSuspendedUserHasNoSession) | coded |
 | 5a With a second factor enabled and pending, `check()` is false and `loginPath()` is the `tool_mfa` URL, where `require_login()` alone would pass | tests/Integration/Security/MoodleSecondFactorTest (aPendingSecondFactorIsNotAuthenticated, requireLoginAloneWouldPass) | coded |
 | 5a A URL the site excluded from the second factor is not excluded for a framework route | tests/Integration/Security/MoodleSecondFactorTest (anExcludedUrlIsNotExcludedForAFrameworkRoute) | coded |
