@@ -449,6 +449,11 @@ jobs:
           $CFG->debugdisplay = 0;
           @ini_set('log_errors', '1');
           @ini_set('error_log', getenv('PHP_ERROR_LOG'));
+          // Moodle's router hides the detail of a router error unless
+          // debugdisplay is on: on r.php the detail lands in the test failure.
+          if (str_ends_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '/r.php')) {
+              $CFG->debugdisplay = 1;
+          }
           // Moodle 5.1+ keeps lib/ under public/.
           require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
           PHP
