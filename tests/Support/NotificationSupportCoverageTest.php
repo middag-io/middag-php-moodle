@@ -46,6 +46,17 @@ final class NotificationSupportCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['DB'] = $this->prevDb;
+
+        // The stub flags are process-wide: leave none set for the next test.
+        foreach ([
+            '__middag_test_message_send_result',
+            '__middag_test_throw_message_send',
+            '__middag_test_unread_count',
+            '__middag_test_throw_unread',
+            '__middag_test_marked_read',
+        ] as $key) {
+            unset($GLOBALS[$key]);
+        }
     }
 
     #[Test]

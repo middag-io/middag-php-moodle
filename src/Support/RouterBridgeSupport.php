@@ -59,9 +59,10 @@ use Throwable;
  *   `BinaryFileResponse` with `Content-Range`, into memory. A route that must
  *   stream, send a ranged download or hold a connection open is served by the
  *   plugin entry (`Kernel::handle()` on the product's own class).
- * - Where core ships `moodle_api_authentication_middleware` (seen on 5.3,
- *   not on 4.5), Moodle intercepts `Authorization: Bearer` on r.php. On 4.5
- *   the header reaches MIDDAG: with a session it is ignored and the sesskey
+ * - From Moodle 5.3, core's `moodle_api_authentication_middleware` reads
+ *   `Authorization: Bearer` and Moodle answers it on r.php. From 4.5 to 5.2
+ *   the header reaches MIDDAG (5.0 to 5.2 ship the middleware, which only
+ *   checks the cookie login): with a session it is ignored and the sesskey
  *   is still required; without one (a `cookies: false` route) only tokens of
  *   the declared `acceptedTokenServices` are accepted, statelessly, as on the
  *   plugin endpoint. Token clients call the plugin's own endpoint

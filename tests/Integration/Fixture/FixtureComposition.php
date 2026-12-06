@@ -70,6 +70,9 @@ final class FixtureComposition
         HostComponentContextInterface::class,
         HttpClientInterface::class,
         MessageBusInterface::class,
+        'messenger.transport.async',
+        'messenger.transport.' . MoodleFailureTransport::NAME,
+        WorkerServices::FACTORY_ID,
         'cache.app',
     ];
 

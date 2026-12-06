@@ -120,6 +120,8 @@ abstract class FixturePageController extends AbstractController
 
     #[Auth(login: true)]
     #[Route('/counter', name: 'counter_increment', methods: ['POST'])]
+    // The same action under /api/, where the native router bridge forwards.
+    #[Route('/api/counter', name: 'api_counter_increment', methods: ['POST'])]
     public function incrementCounter(): Response
     {
         set_config(self::COUNTER_KEY, self::counter(static::component()) + 1, static::component());
