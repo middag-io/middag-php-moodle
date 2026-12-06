@@ -15,7 +15,10 @@ namespace Middag\Moodle\Tests\Integration\Fixture;
 use core\notification;
 use LogicException;
 use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Inertia\InertiaManager;
+use Middag\Framework\Http\Session\FlashedErrors;
 use Middag\Moodle\Http\Controller\AbstractController;
+use Middag\Ui\Form\FormErrors;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,7 +61,7 @@ abstract class FixturePageController extends AbstractController
         }
 
         $session->getFlashBag()->add('success', 'from ' . static::component());
-        $session->getFlashBag()->set('errors', ['title' => 'Title is required.']);
+        (new FlashedErrors($session))->flash(new FormErrors(['title' => 'Title is required.']));
         $session->set(self::INTENDED_KEY, '/local/' . substr(static::component(), 6) . '/index.php');
 
         return new JsonResponse(['sesskey' => sesskey()]);
@@ -77,6 +80,9 @@ abstract class FixturePageController extends AbstractController
         return new JsonResponse([
             'component' => static::component(),
             'flashes' => $session->getFlashBag()->peekAll(),
+            // The validation errors the previous request flashed, as the
+            // framework shared them for this request.
+            'errors' => json_decode((string) json_encode(InertiaManager::getShared()['errors'] ?? null), true),
             'intended' => $session->get(self::INTENDED_KEY),
             'sesskey' => sesskey(),
         ]);

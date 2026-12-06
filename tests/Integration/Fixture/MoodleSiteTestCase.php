@@ -61,6 +61,25 @@ abstract class MoodleSiteTestCase extends TestCase
     }
 
     /**
+     * Run Moodle's own adhoc task runner in a new process, as cron does, and
+     * return its output.
+     */
+    protected static function runCron(): string
+    {
+        global $CFG;
+
+        $command = [PHP_BINARY, $CFG->dirroot . '/admin/cli/adhoc_task.php', '--execute'];
+        $pipes = [];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        $status = proc_close($process);
+        self::assertSame(0, $status, (string) $output);
+
+        return (string) $output;
+    }
+
+    /**
      * A browser logged in to the served site as a new user granted only the
      * given capabilities.
      *

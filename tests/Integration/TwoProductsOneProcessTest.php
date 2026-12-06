@@ -127,11 +127,12 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         // The next request, served by the other product, sees none of it.
         $two = $browser->get(self::TWO . '/session/read')->json();
         self::assertSame([], $two['flashes'] ?? null);
+        self::assertSame([], $two['errors'] ?? null);
         self::assertNull($two['intended'] ?? null);
 
         $one = $browser->get(self::ONE . '/session/read')->json();
         self::assertSame(['from local_fixtureone'], $one['flashes']['success'] ?? null);
-        self::assertSame([['title' => 'Title is required.']], $one['flashes']['errors'] ?? null);
+        self::assertSame(['title' => 'Title is required.'], $one['errors'] ?? null);
         self::assertSame('/local/fixtureone/index.php', $one['intended'] ?? null);
     }
 

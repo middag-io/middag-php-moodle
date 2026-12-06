@@ -13,6 +13,11 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration\Fixture;
 
 use LogicException;
+use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
+use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
+use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
+use Middag\Framework\Bus\DependencyInjection\TransportOptions;
+use Middag\Framework\Bus\Worker\WorkerServices;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
@@ -22,6 +27,7 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\Framework\Shared\Util\Environment;
+use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
@@ -31,6 +37,7 @@ use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -62,6 +69,7 @@ final class FixtureComposition
         MoodleCapabilityMap::class,
         HostComponentContextInterface::class,
         HttpClientInterface::class,
+        MessageBusInterface::class,
         'cache.app',
     ];
 
@@ -80,12 +88,13 @@ final class FixtureComposition
         array $hookFacades,
         array $controllers,
         array $exclude,
+        string $taskClass,
     ): ContainerInterface {
         $cache = new MoodleContainerCache($component, Environment::getEnvironment(), MoodleContainerCache::debug());
         $container = $cache->load();
 
         if (!$container instanceof ContainerInterface) {
-            $builder = self::definitions($component, $root, $hookFacades, $exclude);
+            $builder = self::definitions($component, $root, $hookFacades, $exclude, $taskClass);
             $builder->compile();
             $cache->dump($builder);
             $container = $builder;
@@ -110,13 +119,29 @@ final class FixtureComposition
      * @param list<class-string> $hookFacades
      * @param list<string>       $exclude
      */
-    public static function definitions(string $component, string $root, array $hookFacades, array $exclude): ContainerBuilder
+    public static function definitions(string $component, string $root, array $hookFacades, array $exclude, string $taskClass): ContainerBuilder
     {
         $builder = new ContainerBuilder();
         $builder->setResourceTracking(false);
 
         $builder->register(RouterInterface::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         $builder->register(RouteCollection::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // Messenger: the adhoc transport of the product, run by its task
+        // class under Moodle's cron, and the failure transport over its table.
+        MessengerDefinitions::register($builder);
+        MessengerConfigurator::configure($builder, new MessengerOptions(
+            transports: [
+                'async' => new TransportOptions(dsn: 'moodle-adhoc://async', options: ['task' => $taskClass], retryStrategy: ['max_retries' => 1, 'delay' => 0, 'multiplier' => 1, 'jitter' => 0.0]),
+                MoodleFailureTransport::NAME => new TransportOptions(dsn: 'moodle-failed://default'),
+            ],
+            failureTransport: MoodleFailureTransport::NAME,
+            routing: [FixtureCommand::class => ['async']],
+        ));
+        WorkerServices::register($builder);
+        $builder->register(FixtureCommandHandler::class, FixtureCommandHandler::class)
+            ->setArguments([$component])
+            ->addTag('messenger.message_handler');
 
         $facades = FrameworkDefaults::register($builder, $hookFacades, false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)

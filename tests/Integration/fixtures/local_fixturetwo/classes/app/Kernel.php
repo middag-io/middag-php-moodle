@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace local_fixturetwo\app;
 
 use Closure;
+use local_fixturetwo\task\queue_task;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\Kernel as BaseKernel;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
@@ -48,7 +49,8 @@ final class Kernel extends BaseKernel
             dirname(__DIR__, 2),
             [ProductHookFacade::class],
             [HomeController::class],
-            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php', 'route'],
+            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php', 'route', 'task'],
+            queue_task::class,
         );
     }
 }
