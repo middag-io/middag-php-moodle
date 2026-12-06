@@ -160,7 +160,11 @@ final class FixtureComposition
         KernelPasses::register($builder, $facades);
 
         foreach (self::EXPOSED as $id) {
-            $builder->findDefinition($id)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+            if ($builder->hasAlias($id)) {
+                $builder->getAlias($id)->setPublic(true);
+            } else {
+                $builder->getDefinition($id)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+            }
         }
 
         return $builder;

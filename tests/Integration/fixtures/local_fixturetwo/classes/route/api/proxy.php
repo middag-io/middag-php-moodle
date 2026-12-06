@@ -18,6 +18,9 @@ use Middag\Moodle\Support\RouterBridgeSupport;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
+// r.php loads no lib.php: the class registers the library's autoloader itself.
+require_once __DIR__ . '/../../../lib.php';
+
 /**
  * The fixture's native route on Moodle 5.1+: r.php/api/rest/v2/local_fixturetwo/...
  * reaches the product's kernel through the bridge. Moodle 4.5 never loads it.
