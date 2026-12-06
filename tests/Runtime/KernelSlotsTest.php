@@ -16,11 +16,8 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use LogicException;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
-use Middag\Framework\Kernel\Facade\HookFacade;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Kernel;
-use Middag\Moodle\Runtime\MoodleBootstrap;
-use Middag\Moodle\Tests\Runtime\Fixture\DefaultSlotFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
@@ -35,45 +32,15 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * A product's facade base and Model base must own their slots; a facade on
- * the default slot is refused before anything is bound.
+ * A product's Model base must own its slot, and an occupied facade slot is
+ * replaced with a warning.
  *
  * @internal
  */
 #[CoversClass(Kernel::class)]
-#[CoversClass(MoodleBootstrap::class)]
 #[RunTestsInSeparateProcesses]
 final class KernelSlotsTest extends KernelTestCase
 {
-    #[Test]
-    public function aProductOnTheDefaultFacadeSlotIsRefusedAtBoot(): void
-    {
-        ProductCKernel::$facade = DefaultSlotFacade::class;
-
-        $cause = $this->bootFailure();
-
-        self::assertInstanceOf(LogicException::class, $cause);
-        self::assertStringContainsString(DefaultSlotFacade::class, $cause->getMessage());
-        self::assertStringContainsString(ProductCKernel::class, $cause->getMessage());
-        self::assertArrayNotHasKey(ProductCKernel::class, FixtureComposition::$builds, 'Nothing is built or bound.');
-    }
-
-    #[Test]
-    public function aHookFacadeWithoutSubclassIsRefusedAtBoot(): void
-    {
-        FixtureComposition::$builders[ProductCKernel::class] = static function (): never {
-            (new MoodleBootstrap('local_productc', 'local_productc_failed'))->checkFacadeSlots([HookFacade::class]);
-
-            self::fail('The default HookFacade must be refused.');
-        };
-
-        $cause = $this->bootFailure();
-
-        self::assertInstanceOf(LogicException::class, $cause);
-        self::assertStringContainsString(HookFacade::class, $cause->getMessage());
-        self::assertStringContainsString('local_productc', $cause->getMessage());
-    }
-
     #[Test]
     public function aModelBaseOnTheDefaultSlotIsRefused(): void
     {

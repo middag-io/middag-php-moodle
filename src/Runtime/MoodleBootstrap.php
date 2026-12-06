@@ -30,7 +30,6 @@ use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
-use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
@@ -66,7 +65,6 @@ use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Log\LoggerInterface;
-use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -178,31 +176,6 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
         $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
-    }
-
-    /**
-     * Refuse a facade class on the default slot, the product's `HookFacade`
-     * subclass included, before anything is bound.
-     *
-     * @param iterable<class-string> $facades
-     */
-    public function checkFacadeSlots(iterable $facades): void
-    {
-        foreach ($facades as $facade) {
-            if (!is_subclass_of($facade, AbstractFacade::class)) {
-                continue;
-            }
-
-            $declaring = (new ReflectionMethod($facade, 'facadeSlot'))->getDeclaringClass()->getName();
-
-            if ($declaring === AbstractFacade::class) {
-                throw new LogicException(sprintf(
-                    "The facade %s of %s is on the default slot: extend the product's own facade base, which declares facadeSlot().",
-                    $facade,
-                    $this->component,
-                ));
-            }
-        }
     }
 
     public function platform(): string

@@ -44,7 +44,6 @@ use Middag\Moodle\Logging\MoodleLogger;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
-use ReflectionMethod;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -735,11 +734,9 @@ abstract class Kernel implements HostKernelInterface
 
     private function boot(): void
     {
-        $facadeBase = static::facadeBase();
         $modelBase = static::modelBase();
 
         try {
-            $this->assertOwnFacadeSlot($facadeBase);
             $this->assertOwnModelSlot($modelBase);
 
             $this->router = new MoodleRouter(static::component()->componentName());
@@ -815,21 +812,6 @@ abstract class Kernel implements HostKernelInterface
         }
 
         return $this->callbackRequest[1];
-    }
-
-    /**
-     * @param class-string<AbstractFacade> $facadeBase
-     */
-    private function assertOwnFacadeSlot(string $facadeBase): void
-    {
-        if (!is_subclass_of($facadeBase, AbstractFacade::class)
-            || (new ReflectionMethod($facadeBase, 'facadeSlot'))->getDeclaringClass()->getName() === AbstractFacade::class) {
-            throw new LogicException(sprintf(
-                'The facade base %s of %s does not declare its own facadeSlot(): a product keeps its facades in its own slot.',
-                $facadeBase,
-                static::class,
-            ));
-        }
     }
 
     /**
