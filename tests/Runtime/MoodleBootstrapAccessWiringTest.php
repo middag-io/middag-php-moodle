@@ -100,7 +100,8 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
         self::assertInstanceOf(MoodleSesskeyVerifier::class, $this->gateProperty($builder, 'csrf'));
 
         // The ports are private: nothing outside the container can look them up.
-        foreach ([AuthenticatorInterface::class, CapabilityCheckerInterface::class, CsrfTokenVerifierInterface::class, MoodleAuthenticator::class, HostLoginPolicyInterface::class] as $id) {
+        // The login policy is a host entry, read by Kernel::decideForAction() as the gate is.
+        foreach ([AuthenticatorInterface::class, CapabilityCheckerInterface::class, CsrfTokenVerifierInterface::class, MoodleAuthenticator::class] as $id) {
             self::assertFalse($builder->has($id) && $builder->findDefinition($id)->isPublic(), $id);
         }
     }
