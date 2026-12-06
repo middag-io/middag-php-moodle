@@ -19,8 +19,7 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 
 /**
- * Base of the integration tests: each test starts as the site admin and ends
- * as nobody, with the users and role it created removed.
+ * Base of the integration tests: each test starts and ends as the site admin, with the users and role it created removed.
  */
 abstract class MoodleSiteTestCase extends TestCase
 {
