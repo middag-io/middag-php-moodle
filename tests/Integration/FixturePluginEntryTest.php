@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration;
 
 use Middag\Framework\Http\Security\AccessOutcome;
+use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PhpToken;
@@ -52,7 +53,7 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
                         $class = $this->previousName($tokens, $index);
                         self::assertContains(
                             $class,
-                            ['Kernel', $component . '\app\Kernel', 'HomeController', $component . '\app\HomeController', 'RouterBridgeSupport', 'AccessOutcome', AccessOutcome::class, Kernel::class],
+                            ['Kernel', $component . '\app\Kernel', 'HomeController', $component . '\app\HomeController', 'RouterBridgeSupport', 'AccessOutcome', AccessOutcome::class, Kernel::class, 'HostCallback', HostCallback::class],
                             sprintf('%s/%s calls %s statically', $component, $entry, $class),
                         );
                     }
