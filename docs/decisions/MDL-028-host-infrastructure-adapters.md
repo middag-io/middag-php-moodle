@@ -159,17 +159,17 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 
 | Clause | Test | State |
 |---|---|---|
-| Items 1 and 8: the client is `GuardedHttpClient`, `createPsr18()` returns `Psr18Client`, and no other client class exists | tests/Http/Client/MoodleHttpClientBindingTest | planned |
-| Item 2: a URL blocked by `curl_security_helper` or by a plugin helper is refused on every hop with `MoodleTransportException` | tests/Http/Client/MoodleDestinationGuardTest | planned |
-| Item 3: the checked address is pinned through `resolve` on the first request and on each redirect hop | tests/Http/Client/MoodleDestinationGuardPinTest | planned |
-| Items 4 and 5: proxy configured and host outside `proxybypass`, the guard validates the URL and accepts the proxy address only; a guard and client that disagree refuse the request; `assertConnected()` runs on every reported `primary_ip` | tests/Http/Client/MoodleDestinationGuardProxyTest | planned |
-| Item 6: hops of one call share one `max_duration` | tests/Http/Client/MoodleHttpClientTotalDurationTest | planned |
-| Item 7: `MoodleTransportException` is a `TransportExceptionInterface`; 4xx and 5xx throw at `getContent()`; no `null` return | tests/Http/Client/MoodleHttpClientFailureRulesTest | planned |
-| Item 9: destination guard conformance, `proxyActive` on | tests/Conformance/MoodleHttpClientDecoratorTest (extends `HttpClientDecoratorConformanceTestCase`) | planned |
+| Items 1 and 8: the client is `GuardedHttpClient`, `createPsr18()` returns `Psr18Client`, and no other client class exists | tests/Http/Client/MoodleHttpClientBindingTest | coded |
+| Item 2: a URL blocked by `curl_security_helper` or by a plugin helper is refused on every hop with `MoodleTransportException` | tests/Http/Client/MoodleDestinationGuardTest | coded |
+| Item 3: the checked address is pinned through `resolve` on the first request and on each redirect hop | tests/Http/Client/MoodleDestinationGuardPinTest | coded |
+| Items 4 and 5: proxy configured and host outside `proxybypass`, the guard validates the URL and accepts the proxy address only; a guard and client that disagree refuse the request; `assertConnected()` runs on every reported `primary_ip` | tests/Http/Client/MoodleDestinationGuardProxyTest | coded |
+| Item 6: hops of one call share one `max_duration` | tests/Http/Client/MoodleHttpClientTotalDurationTest | coded |
+| Item 7: `MoodleTransportException` is a `TransportExceptionInterface`; 4xx and 5xx throw at `getContent()`; no `null` return | tests/Http/Client/MoodleHttpClientFailureRulesTest | coded |
+| Item 9: destination guard conformance, `proxyActive` on | tests/Conformance/MoodleHttpClientDecoratorTest (extends `HttpClientDecoratorConformanceTestCase`) | coded |
 | Items 10 and 11: the adapter is an `AbstractAdapter`, takes component and area, throws without them and for a missing area, and never falls back to memory | tests/Cache/MoodleMucAdapterConstructionTest | coded |
 | Item 10: `configure()` binds no cache adapter and the consumer root defines `cache.app` with component and area | tests/Runtime/CacheAreaBindingTest (MDL-026) | coded |
 | Items 16, 22 and 28: `configure()` binds the mail transport, the translator and `ViolationKeyMap` | tests/Runtime/MoodleBootstrapRegisterTest (`bindsTheGuardMailTransportTranslatorAndViolationKeyMap`, MDL-026) | coded |
-| Item 2: `configure()` binds the destination guard | tests/Runtime/MoodleBootstrapRegisterTest (lot MDL-HTTP) | planned |
+| Item 2: `configure()` binds the destination guard | tests/Runtime/MoodleBootstrapRegisterTest (`bindsEveryPort`, `bindsTheGuardMailTransportTranslatorAndViolationKeyMap`) | coded |
 | Item 12: per-item TTL, an expired entry is gone from `doFetch` and `doHave` | tests/Cache/MoodleMucAdapterTtlTest | coded |
 | Item 13: ids with any character map to valid MUC keys on a `simpleKeys` area | tests/Cache/MoodleMucAdapterKeysTest | coded |
 | Item 14: an empty namespace purges the area, a namespace uses versioning and leaves another namespace intact | tests/Cache/MoodleMucAdapterClearTest | coded |
