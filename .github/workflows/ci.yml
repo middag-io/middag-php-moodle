@@ -464,9 +464,8 @@ jobs:
       # php-fpm + nginx, the serving path Moodle documents, so the HTTP tests
       # send real requests (session cookies, the plugin entry, r.php). php-fpm
       # runs as the runner user from the PHP setup-php installed; nginx runs
-      # from its official image on the host network. On PHP 8.4 the pool
-      # disables the JIT: SIGSEGV in execute_ex on 8.4.28 with the JIT on.
-      # A crashed worker fails the job (see "No PHP worker crashed").
+      # from its official image on the host network. The pool disables the
+      # JIT (see below), never retried. A crashed worker fails the job (see "No PHP worker crashed").
       - name: Start php-fpm and nginx
         env:
           PHP_VERSION: ${{ matrix.php }}
@@ -483,10 +482,11 @@ jobs:
           for ext in pgsql intl sodium zip gd soap curl; do
             "$fpm" -m | grep -qx "$ext" || { echo "::error::php-fpm lacks the $ext extension"; exit 1; }
           done
-          opcache_line='; opcache left at the PHP default'
-          if [ "$PHP_VERSION" = "8.4" ]; then
-            opcache_line='php_admin_value[opcache.jit] = disable'
-          fi
+          # The JIT is disabled in the pool on every cell: setup-php turns it on
+          # (opcache.jit=1235), and with it on the workers crashed with SIGSEGV
+          # on PHP 8.4.28 (render gate of the boilerplate) and on PHP 8.3.37
+          # here (every worker of the Moodle 4.5 cell, run 47618371763).
+          opcache_line='php_admin_value[opcache.jit] = disable'
           echo "opcache in the pool: ${opcache_line}"
           cat > "$WEB_DIR/php-fpm.conf" <<EOF
           [global]
