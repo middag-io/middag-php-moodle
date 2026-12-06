@@ -33,6 +33,10 @@ if ($lock === false) {
 }
 
 echo "locked\n";
+fwrite(STDERR, sprintf("locked cron_adhoc_%d at %.3f, pid %s\n", (int) ($argv[1] ?? 0), microtime(true), (string) $DB->get_field_sql('SELECT pg_backend_pid()')));
+register_shutdown_function(static function (): void {
+    fwrite(STDERR, sprintf("shutdown at %.3f\n", microtime(true)));
+});
 
 $deadline = time() + max(1, (int) ($argv[2] ?? 10));
 
@@ -45,4 +49,5 @@ while (time() < $deadline && !feof(STDIN)) {
     }
 }
 
+fwrite(STDERR, sprintf("releasing at %.3f, input %s\n", microtime(true), feof(STDIN) ? 'closed' : 'open'));
 $lock->release();

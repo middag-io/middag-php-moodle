@@ -94,7 +94,8 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
                 $mine->release();
             }
 
-            self::assertFalse($mine);
+            $status = proc_get_status($process);
+            self::assertFalse($mine, sprintf('at %.3f the holder is %s: %s', microtime(true), json_encode($status), $status['running'] ? '' : (string) stream_get_contents($pipes[2])));
 
             $factory = FixtureOne::get(WorkerServices::FACTORY_ID);
             self::assertInstanceOf(WorkerFactory::class, $factory);
