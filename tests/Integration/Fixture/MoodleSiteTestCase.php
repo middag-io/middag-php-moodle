@@ -16,6 +16,7 @@ use context_system;
 use core\session\manager;
 use core_user;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -97,7 +98,17 @@ abstract class MoodleSiteTestCase extends TestCase
         $user = $this->userWith($capabilities);
         self::assertTrue(validate_internal_user_password(core_user::get_user((int) $user->id, '*', MUST_EXIST), $this->passwords[(int) $user->id]), 'the stored password does not match');
         $browser = SiteBrowser::forSite();
-        $browser->login($user->username, $this->passwords[(int) $user->id]);
+
+        try {
+            $browser->login($user->username, $this->passwords[(int) $user->id]);
+        } catch (RuntimeException $runtimeException) {
+            global $DB;
+
+            // Moodle's own reason, from its failed-login event.
+            $failure = $DB->get_records('logstore_standard_log', ['eventname' => '\core\event\user_login_failed'], 'id DESC', 'id, other', 0, 1);
+
+            throw new RuntimeException($runtimeException->getMessage() . ' Moodle logged: ' . json_encode(array_values(array_map(static fn ($row) => $row->other, $failure))), 0, $runtimeException);
+        }
 
         return $browser;
     }
