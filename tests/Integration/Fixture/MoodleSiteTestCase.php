@@ -117,6 +117,24 @@ abstract class MoodleSiteTestCase extends TestCase
     }
 
     /**
+     * A browser that went through Moodle's login form as the user, whether or
+     * not Moodle then asks for a pending step (password change, profile,
+     * policy) before any other page.
+     */
+    protected function browserLoggedInAs(stdClass $user): SiteBrowser
+    {
+        $browser = SiteBrowser::forSite();
+
+        try {
+            $browser->login($user->username, $this->passwords[(int) $user->id]);
+        } catch (RuntimeException) {
+            // The pending step answered the profile page: the session exists.
+        }
+
+        return $browser;
+    }
+
+    /**
      * A new user granted only the given capabilities at system level.
      *
      * @param list<string> $capabilities
