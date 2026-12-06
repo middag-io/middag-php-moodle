@@ -118,6 +118,10 @@ final class FacadeLoaderDirectoriesTest extends TestCase
     {
         mkdir($this->root . '/classes/Fixture');
         // PHP resolves class names case-insensitively: the file name differs, the key is the declared name.
+        // Load the fixture first: on a case-sensitive filesystem the PSR-4
+        // lookup of the lowercase name finds no file, so the class must already
+        // be declared for class_exists() to resolve it, whatever the test order.
+        self::assertTrue(class_exists(ProductAGreeterFacade::class));
         file_put_contents($this->root . '/classes/Fixture/productagreeterfacade.php', '<?php');
 
         self::assertSame(['ProductAGreeterFacade' => ProductAGreeterFacade::class], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture']))->getDefinitions());
