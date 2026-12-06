@@ -23,19 +23,34 @@ concurrency:
 # The runtime allowlist of the OSS purity check, shared by the purity
 # job and by the red-fixture job, so both read one list. The packages are the
 # runtime closure of composer.json; the namespaces are the Moodle host API,
-# which is not a Composer package.
+# which is not a Composer package. The closure includes the packages that
+# middag-io/framework (rc.10) and symfony/mailer require: doctrine/*,
+# dragonmantank/cron-expression, egulias/email-validator, phpdocumentor/*,
+# phpstan/phpdoc-parser and webmozart/assert. The host API includes the core
+# MFA tool (tool_mfa) and the Slim router Moodle ships for its own routes.
 env:
   PURITY_ALLOWED_PACKAGES: |
+    doctrine/deprecations
+    doctrine/lexer
+    dragonmantank/cron-expression
+    egulias/email-validator
     middag-io/framework
     middag-io/ui
     monolog/monolog
     nyholm/psr7
+    phpdocumentor/reflection-common
+    phpdocumentor/reflection-docblock
+    phpdocumentor/type-resolver
+    phpstan/phpdoc-parser
     psr/*
     symfony/*
+    webmozart/assert
   PURITY_ALLOWED_NAMESPACES: |
     core
     core_*
     message_*
+    Slim
+    tool_mfa
 
 jobs:
   # The reusable CI of the library family (php-library-ci of
