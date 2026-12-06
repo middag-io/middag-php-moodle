@@ -289,10 +289,12 @@ abstract class Kernel implements HostKernelInterface
             throw new LogicException(sprintf('The container of %s was compiled without %s::register().', $product, FacadeSwapPass::class));
         }
 
-        $registry->swap($id, $instance);
-
+        // Clear the facade's cached instance and any earlier facade swap first:
+        // clearing after the swap would forget the override just set.
         $facadeBase = static::facadeBase();
         $facadeBase::clearResolvedInstance($id);
+
+        $registry->swap($id, $instance);
     }
 
     /**
