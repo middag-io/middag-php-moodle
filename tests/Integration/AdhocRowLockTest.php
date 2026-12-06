@@ -71,12 +71,12 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
         $id = (int) $DB->get_field('task_adhoc', 'id', ['classname' => '\\' . queue_task::class, 'userid' => $user->id]);
         self::assertGreaterThan(0, $id);
 
-        // Cron's lock on the row, held by another process for 20 s at most;
-        // `timeout` ends that process whatever happens.
+        // Cron's lock on the row, held by another process until this test
+        // closes its input; `timeout` ends that process whatever happens.
         $pipes = [];
         $process = proc_open(
-            ['timeout', '30', PHP_BINARY, __DIR__ . '/Probe/hold-adhoc-lock.php', (string) $id, '20'],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            ['timeout', '60', PHP_BINARY, __DIR__ . '/Probe/hold-adhoc-lock.php', (string) $id, '45'],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );
         self::assertIsResource($process);
@@ -85,28 +85,34 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
             $read = [$pipes[1]];
             $none = [];
             $line = stream_select($read, $none, $none, 15) === 1 ? (string) fgets($pipes[1]) : 'no answer within 15 s';
-            self::assertStringStartsWith('locked ', $line, $line . stream_get_contents($pipes[2]));
+            self::assertSame("locked\n", $line, $line . stream_get_contents($pipes[2]));
 
             // The lock is the one cron and the tick ask for: this process is refused it.
             $mine = lock_config::get_lock_factory('cron')->get_lock('adhoc_' . $id, 0);
-            $held = json_encode(array_values($DB->get_records_sql("SELECT pid || ':' || objid AS k, granted FROM pg_locks WHERE locktype = 'advisory'")));
 
             if ($mine instanceof lock) {
                 $mine->release();
             }
 
-            self::assertFalse($mine, sprintf('Probe %s; probe status %s; this backend %s; advisory locks %s', trim($line), json_encode(proc_get_status($process)), (string) $DB->get_field_sql('SELECT pg_backend_pid()'), (string) $held));
+            self::assertFalse($mine);
 
             $factory = FixtureOne::get(WorkerServices::FACTORY_ID);
             self::assertInstanceOf(WorkerFactory::class, $factory);
             $this->transport()->drain($factory, new WorkerRunOptions(stopWhenIdle: true, sleepMicroseconds: 0));
 
-            self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker), (string) $held);
+            // The holder still held the lock through the whole tick.
+            self::assertTrue(proc_get_status($process)['running']);
+            self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
             self::assertTrue($DB->record_exists('task_adhoc', ['id' => $id]));
         } finally {
-            proc_terminate($process);
+            fclose($pipes[0]);
             proc_close($process);
         }
+
+        // Released, the row runs once under cron.
+        $cron = self::runCron();
+        self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
+        unset_config('run_' . $marker, 'local_fixtureone');
     }
 
     private function queue(int $userId): string

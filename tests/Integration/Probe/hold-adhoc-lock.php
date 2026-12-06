@@ -15,7 +15,9 @@ use core\lock\lock_config;
 /*
  * Run by AdhocRowLockTest under a hard `timeout`: takes the cron lock of the
  * adhoc row argv[1] from Moodle's lock factory, the lock cron holds while it
- * runs a row, prints "locked" and its database backend, holds it for argv[2] seconds, releases it.
+ * runs a row, prints "locked", and holds it until its standard input closes or
+ * argv[2] seconds pass. It waits on its input, not in sleep(): a signal ends a
+ * sleep() early, and the lock would go with it.
  */
 
 define('CLI_SCRIPT', true);
@@ -30,8 +32,17 @@ if ($lock === false) {
     exit(1);
 }
 
-$factory = lock_config::get_lock_factory_class();
-$held = $DB->count_records_sql("SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()");
-echo 'locked ' . $DB->get_field_sql('SELECT pg_backend_pid()') . ' ' . $factory . ' ' . $held . "\n";
-sleep(max(1, (int) ($argv[2] ?? 10)));
+echo "locked\n";
+
+$deadline = time() + max(1, (int) ($argv[2] ?? 10));
+
+while (time() < $deadline && !feof(STDIN)) {
+    $read = [STDIN];
+    $none = [];
+
+    if (@stream_select($read, $none, $none, 1) === 1 && fgets(STDIN) === false) {
+        break;
+    }
+}
+
 $lock->release();
