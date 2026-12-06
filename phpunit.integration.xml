@@ -25,6 +25,11 @@
             <exclude>tests/Integration/Engine</exclude>
             <exclude>tests/Integration/fixtures</exclude>
         </testsuite>
+        <!-- The framework's port conformance kits on the site's database, MUC,
+             string manager and dataroot; Engines runs it on every engine. -->
+        <testsuite name="Ports">
+            <directory>tests/Integration/Ports</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
