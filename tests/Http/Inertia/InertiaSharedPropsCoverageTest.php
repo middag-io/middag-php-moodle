@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Inertia;
 
+use Closure;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
@@ -69,8 +70,8 @@ final class InertiaSharedPropsCoverageTest extends TestCase
             self::assertArrayHasKey($key, $schema['properties'], $key);
         }
 
-        self::assertInstanceOf(\Closure::class, $props['navigation']);
-        self::assertInstanceOf(\Closure::class, $props['auth']);
+        self::assertInstanceOf(Closure::class, $props['navigation']);
+        self::assertInstanceOf(Closure::class, $props['auth']);
         self::assertIsString($props['locale']);
 
         // flash, errors and csrfToken come from the framework's listeners.

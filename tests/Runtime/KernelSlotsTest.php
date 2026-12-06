@@ -15,15 +15,15 @@ namespace Middag\Moodle\Tests\Runtime\Fixture;
 namespace Middag\Moodle\Tests\Runtime;
 
 use LogicException;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Kernel\Facade\HookFacade;
 use Middag\Framework\Kernel\FrameworkDefaults;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
+use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductBModel;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductCKernel;

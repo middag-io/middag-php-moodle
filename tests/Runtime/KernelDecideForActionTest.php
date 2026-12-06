@@ -127,6 +127,7 @@ final class KernelDecideForActionTest extends AccessTestCase
         $main = Request::create('https://moodle.example/local/producta/index.php/open-opt-out', 'POST');
         $main->headers->set('Origin', 'https://evil.example');
         $main->attributes->set('_controller', [AccessPageController::class, 'openOptOut']);
+
         $stack->push($main);
 
         try {
@@ -158,6 +159,7 @@ final class KernelDecideForActionTest extends AccessTestCase
         // The kernel serves an API route; a callback decides a public page action.
         $main = Request::create('https://moodle.example/local/producta/index.php/api/hook');
         $main->attributes->set('_controller', [AccessApiController::class, 'hook']);
+
         $stack->push($main);
 
         try {

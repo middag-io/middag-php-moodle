@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaManager;
+use Middag\Framework\Http\Inertia\InertiaRequestListener;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
@@ -57,7 +58,7 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
         $priorities = [];
 
         foreach ($dispatcher->getListeners(KernelEvents::REQUEST) as $listener) {
-            if (\is_array($listener) && $listener[0] instanceof \Middag\Framework\Http\Inertia\InertiaRequestListener) {
+            if (\is_array($listener) && $listener[0] instanceof InertiaRequestListener) {
                 $priorities[] = $dispatcher->getListenerPriority(KernelEvents::REQUEST, $listener);
             }
         }

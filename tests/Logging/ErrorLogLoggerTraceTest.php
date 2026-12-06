@@ -78,7 +78,7 @@ final class ErrorLogLoggerTraceTest extends TestCase
     public function thePlaceholdersAreInterpolatedFromTheContext(): void
     {
         (new ErrorLogLogger())->warning('The library version guard of {kernel} failed: {message} ({count}, {on}, {missing}, {exception})', [
-            'kernel' => 'Acme\\Kernel',
+            'kernel' => 'Acme\Kernel',
             'message' => 'boom',
             'count' => 3,
             'on' => false,
@@ -88,7 +88,7 @@ final class ErrorLogLoggerTraceTest extends TestCase
 
         $record = (string) file_get_contents($this->logFile);
 
-        self::assertStringContainsString('[middag.warning] The library version guard of Acme\\Kernel failed: boom (3, false, {missing}, {exception})', $record);
+        self::assertStringContainsString('[middag.warning] The library version guard of Acme\Kernel failed: boom (3, false, {missing}, {exception})', $record);
         self::assertStringContainsString(RuntimeException::class . ': cause', $record);
         self::assertStringNotContainsString('ctx-value', $record);
     }

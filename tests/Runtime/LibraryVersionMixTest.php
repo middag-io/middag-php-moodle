@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime;
 
-use Closure;
 use core\check\result;
 use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;

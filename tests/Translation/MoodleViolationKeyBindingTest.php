@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Translation;
 
 use Middag\Framework\Http\Validation\ValidationErrorBag;
-use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Http\ValidationErrorSerializer;
+use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\StandaloneTranslator;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
