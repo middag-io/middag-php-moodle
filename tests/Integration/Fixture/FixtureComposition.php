@@ -31,6 +31,7 @@ use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
@@ -160,6 +161,10 @@ final class FixtureComposition
             ->setArguments([[self::VIEW_KEY => self::capability($component)]]);
 
         (new MoodleBootstrap($component, failureTable: $component . '_failed'))->configure($builder);
+
+        $builder->register(PrivacyRepositoryInterface::class, FixturePrivacyRepository::class)
+            ->setArguments([$component])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         $builder->register('cache.app', MoodleMucAdapter::class)
             ->setArguments([$component, self::CACHE_AREA]);
