@@ -68,7 +68,7 @@ abstract class MoodleSiteTestCase extends TestCase
     {
         global $CFG;
 
-        $command = [PHP_BINARY, $CFG->dirroot . '/admin/cli/adhoc_task.php', '--execute'];
+        $command = [PHP_BINARY, $CFG->dirroot . '/admin/tool/task/cli/adhoc_task.php', '--execute'];
         $pipes = [];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);

@@ -64,10 +64,19 @@ final readonly class SiteBrowser
         // A refused login answers the form again or sends back to it; an
         // accepted one sets the session, whatever the redirect Moodle chose.
         // The proof: a page that needs a login answers without a redirect.
+        $hops = [$answer->status . ' ' . ($answer->header('location') ?? '')];
+
+        // Follow Moodle's own redirects (the session cookie test among them).
+        for ($hop = 0; $hop < 5 && in_array($answer->status, [302, 303], true); ++$hop) {
+            $location = (string) $answer->header('location');
+            $answer = $this->get(str_starts_with($location, $this->wwwroot) ? substr($location, strlen($this->wwwroot)) : $location);
+            $hops[] = $answer->status . ' ' . ($answer->header('location') ?? '');
+        }
+
         $profile = $this->get('/user/profile.php');
 
-        if ($answer->status === 200 || $profile->status !== 200) {
-            throw new RuntimeException(sprintf('The login of %s was refused (%d, then %d on the profile page).', $username, $answer->status, $profile->status));
+        if ($profile->status !== 200) {
+            throw new RuntimeException(sprintf('The login of %s was refused: %s; then %d %s on the profile page.', $username, implode(' -> ', $hops), $profile->status, $profile->header('location') ?? ''));
         }
     }
 
