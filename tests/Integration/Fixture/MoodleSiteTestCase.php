@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Integration\Fixture;
+
+use context_system;
+use core\session\manager;
+use core_user;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+
+/**
+ * Base of the integration tests: each test starts as the site admin and ends
+ * as nobody, with the users and role it created removed.
+ */
+abstract class MoodleSiteTestCase extends TestCase
+{
+    /** @var list<int> */
+    private array $createdUsers = [];
+
+    /** @var list<int> */
+    private array $createdRoles = [];
+
+    protected function setUp(): void
+    {
+        manager::set_user(get_admin());
+    }
+
+    protected function tearDown(): void
+    {
+        global $DB;
+
+        manager::set_user(new stdClass());
+
+        foreach ($this->createdUsers as $id) {
+            $user = $DB->get_record('user', ['id' => $id]);
+
+            if ($user !== false) {
+                delete_user($user);
+            }
+        }
+
+        foreach ($this->createdRoles as $id) {
+            delete_role($id);
+        }
+
+        $this->createdUsers = [];
+        $this->createdRoles = [];
+    }
+
+    /**
+     * A new user granted only the given capabilities at system level.
+     *
+     * @param list<string> $capabilities
+     */
+    protected function userWith(array $capabilities): stdClass
+    {
+        global $CFG;
+
+        require_once $CFG->dirroot . '/user/lib.php';
+
+        $suffix = bin2hex(random_bytes(4));
+        $id = user_create_user((object) [
+            'username' => 'it' . $suffix,
+            'password' => 'It-' . $suffix . '-1',
+            'firstname' => 'Integration',
+            'lastname' => $suffix,
+            'email' => 'it' . $suffix . '@example.com',
+            'confirmed' => 1,
+            'mnethostid' => $CFG->mnet_localhost_id,
+        ], true, false);
+        $this->createdUsers[] = $id;
+
+        if ($capabilities !== []) {
+            $role = create_role('Integration ' . $suffix, 'it' . $suffix, '');
+            $this->createdRoles[] = $role;
+            $system = context_system::instance();
+            set_role_contextlevels($role, [CONTEXT_SYSTEM]);
+
+            foreach ($capabilities as $capability) {
+                assign_capability($capability, CAP_ALLOW, $role, $system->id, true);
+            }
+
+            role_assign($role, $id, $system->id);
+            $system->mark_dirty();
+        }
+
+        return core_user::get_user($id, '*', MUST_EXIST);
+    }
+}

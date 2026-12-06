@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/fixturetwo/db" VERSION="2026120600" COMMENT="Integration fixture two"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
+    <TABLES>
+        <TABLE NAME="local_fixturetwo_failed" COMMENT="Messenger failure table of the fixture">
+            <FIELDS>
+                <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+                <FIELD NAME="body" TYPE="text" NOTNULL="true" SEQUENCE="false" />
+                <FIELD NAME="headers" TYPE="text" NOTNULL="true" SEQUENCE="false" />
+                <FIELD NAME="transport" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" />
+                <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+            </FIELDS>
+            <KEYS>
+                <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+            </KEYS>
+            <INDEXES>
+                <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated" />
+            </INDEXES>
+        </TABLE>
+    </TABLES>
+</XMLDB>

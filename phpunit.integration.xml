@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Integration suite: the library inside a real Moodle site.
+
+    Needs MIDDAG_MOODLE_ROOT (the Moodle dirroot, with its config.php) and the
+    two fixture plugins of tests/Integration/fixtures installed in that site
+    (local/fixtureone and local/fixturetwo). The bootstrap fails, rather than
+    skipping, when either is missing. The tests run on the site itself, not on
+    a PHPUnit copy of it, and remove what they write. Never part of the unit run:
+    the unit bootstrap stubs Moodle functions that a real Moodle defines.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/Integration/bootstrap.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache/integration"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnSkipped="true"
+         failOnIncomplete="true"
+         processIsolation="false">
+    <testsuites>
+        <testsuite name="Integration">
+            <directory>tests/Integration</directory>
+            <exclude>tests/Integration/Engine</exclude>
+            <exclude>tests/Integration/fixtures</exclude>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+</phpunit>

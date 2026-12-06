@@ -70,6 +70,7 @@
     },
     "exclude-from-classmap": [
       "/tests/fixtures/",
+      "/tests/Integration/fixtures/",
       "/tests/phpstan/",
       "/tests/stubs/"
     ]
@@ -118,6 +119,7 @@
     "test:unit": "phpunit",
     "test:cov": "XDEBUG_MODE=coverage phpunit --coverage-text",
     "test:no-host": "phpunit --configuration=phpunit.no-host.xml",
+    "test:integration": "phpunit --configuration=phpunit.integration.xml",
     "test:no-host:cov": "XDEBUG_MODE=coverage phpunit --configuration=phpunit.no-host.xml --coverage-text",
     "lint:php83": "bin/lint-php83.sh"
   }
