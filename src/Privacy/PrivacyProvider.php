@@ -15,7 +15,9 @@ namespace Middag\Moodle\Privacy;
 use context;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
+use core_privacy\local\request\userlist;
 use LogicException;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
@@ -29,7 +31,8 @@ use Traversable;
  *
  * Moodle calls static methods of the plugin's provider class, whose signatures
  * are fixed. Each of them passes the product's own `Kernel` class and its
- * arguments to the method of the same name here, so every product reads its
+ * arguments to the method of the same name here (the `core_user_data_provider`
+ * and the `core_userlist_provider` methods), so every product reads its
  * own container and no other. The delegate builds no kernel, holds no query
  * and no business rule: it calls the one {@see PrivacyRepositoryInterface}
  * first and then every {@see PrivacyProviderInterface} the tagged iterator
@@ -128,6 +131,34 @@ final class PrivacyProvider
             'delete_data_for_user',
             static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($contextlist): void {
                 $target->deleteDataForUser($contextlist);
+            },
+        );
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function get_users_in_context(string $kernelClass, userlist $userlist): void
+    {
+        self::run(
+            $kernelClass,
+            'get_users_in_context',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userlist): void {
+                $target->addUsersInContext($userlist);
+            },
+        );
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    public static function delete_data_for_users(string $kernelClass, approved_userlist $userlist): void
+    {
+        self::run(
+            $kernelClass,
+            'delete_data_for_users',
+            static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userlist): void {
+                $target->deleteDataForUsers($userlist);
             },
         );
     }

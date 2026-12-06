@@ -22,7 +22,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 
 /**
- * The delegate mirrors the four request methods with the product's `Kernel`
+ * The delegate mirrors the six request methods (user data and userlist) with the product's `Kernel`
  * class first, and holds no query.
  *
  * @internal
@@ -31,9 +31,9 @@ use ReflectionParameter;
 final class PrivacyProviderShapeTest extends TestCase
 {
     #[Test]
-    public function theFourRequestMethodsTakeTheKernelClassFirst(): void
+    public function theSixRequestMethodsTakeTheKernelClassFirst(): void
     {
-        foreach (['get_contexts_for_userid', 'export_user_data', 'delete_data_for_all_users_in_context', 'delete_data_for_user'] as $name) {
+        foreach (['get_contexts_for_userid', 'export_user_data', 'delete_data_for_all_users_in_context', 'delete_data_for_user', 'get_users_in_context', 'delete_data_for_users'] as $name) {
             $method = new ReflectionMethod(PrivacyProvider::class, $name);
             $first = $method->getParameters()[0];
 

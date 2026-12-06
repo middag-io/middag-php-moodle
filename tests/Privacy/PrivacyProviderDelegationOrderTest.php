@@ -14,7 +14,9 @@ namespace Middag\Moodle\Tests\Privacy;
 
 use context;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
+use core_privacy\local\request\userlist;
 use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
@@ -80,5 +82,27 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
 
         $id = (string) spl_object_id($list);
         self::assertSame(['repository:deleteUser:' . $id, 'a:deleteUser:' . $id, 'b:deleteUser:' . $id], PrivacyLog::$calls);
+    }
+
+    #[Test]
+    public function usersInAContextAreAddedRepositoryFirstThenEachProvider(): void
+    {
+        $list = new userlist();
+
+        PrivacyProvider::get_users_in_context(ProductAKernel::class, $list);
+
+        $id = (string) spl_object_id($list);
+        self::assertSame(['repository:addUsers:' . $id, 'a:addUsers:' . $id, 'b:addUsers:' . $id], PrivacyLog::$calls);
+    }
+
+    #[Test]
+    public function deleteForUsersPassesTheSameListToEveryone(): void
+    {
+        $list = new approved_userlist();
+
+        PrivacyProvider::delete_data_for_users(ProductAKernel::class, $list);
+
+        $id = (string) spl_object_id($list);
+        self::assertSame(['repository:deleteUsers:' . $id, 'a:deleteUsers:' . $id, 'b:deleteUsers:' . $id], PrivacyLog::$calls);
     }
 }

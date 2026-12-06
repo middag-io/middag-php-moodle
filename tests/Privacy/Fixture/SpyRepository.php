@@ -14,7 +14,9 @@ namespace Middag\Moodle\Tests\Privacy\Fixture;
 
 use context;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
+use core_privacy\local\request\userlist;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 
 /**
@@ -41,5 +43,15 @@ final class SpyRepository implements PrivacyRepositoryInterface
     {
         unset(PrivacyLog::$store['repository']);
         PrivacyLog::record('repository', 'deleteUser', spl_object_id($contextlist) . '');
+    }
+
+    public function addUsersInContext(userlist $userlist): void
+    {
+        PrivacyLog::record('repository', 'addUsers', spl_object_id($userlist) . '');
+    }
+
+    public function deleteDataForUsers(approved_userlist $userlist): void
+    {
+        PrivacyLog::record('repository', 'deleteUsers', spl_object_id($userlist) . '');
     }
 }

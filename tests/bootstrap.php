@@ -415,6 +415,12 @@ if (!class_exists('core_privacy\local\request\contextlist', false)) {
 if (!class_exists('core_privacy\local\request\approved_contextlist', false)) {
     eval('namespace core_privacy\local\request; class approved_contextlist {}');
 }
+if (!class_exists('core_privacy\local\request\userlist', false)) {
+    eval('namespace core_privacy\local\request; class userlist {}');
+}
+if (!class_exists('core_privacy\local\request\approved_userlist', false)) {
+    eval('namespace core_privacy\local\request; class approved_userlist {}');
+}
 if (!interface_exists('core_privacy\local\request\plugin\provider', false)) {
     eval('namespace core_privacy\local\request\plugin; interface provider {}');
 }

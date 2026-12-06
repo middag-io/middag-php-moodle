@@ -14,7 +14,9 @@ namespace Middag\Moodle\Tests\Privacy\Fixture;
 
 use context;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
+use core_privacy\local\request\userlist;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 
 /**
@@ -43,5 +45,15 @@ final readonly class SpyProvider implements PrivacyProviderInterface
     {
         unset(PrivacyLog::$store[$this->name]);
         PrivacyLog::record($this->name, 'deleteUser', spl_object_id($contextlist) . '');
+    }
+
+    public function addUsersInContext(userlist $userlist): void
+    {
+        PrivacyLog::record($this->name, 'addUsers', spl_object_id($userlist) . '');
+    }
+
+    public function deleteDataForUsers(approved_userlist $userlist): void
+    {
+        PrivacyLog::record($this->name, 'deleteUsers', spl_object_id($userlist) . '');
     }
 }

@@ -14,7 +14,9 @@ namespace Middag\Moodle\Privacy\Contract;
 
 use core\context;
 use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
+use core_privacy\local\request\userlist;
 
 /**
  * Contract for the Privacy API Data Extractor (Repository).
@@ -55,4 +57,14 @@ interface PrivacyRepositoryInterface
      * @param approved_contextlist $contextlist List of contexts where data should be deleted
      */
     public function deleteDataForUser(approved_contextlist $contextlist): void;
+
+    /**
+     * Appends the users who have data in the context of the list (core_userlist_provider).
+     */
+    public function addUsersInContext(userlist $userlist): void;
+
+    /**
+     * Deletes data for the approved users in the context of the list (core_userlist_provider).
+     */
+    public function deleteDataForUsers(approved_userlist $userlist): void;
 }

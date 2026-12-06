@@ -796,7 +796,9 @@ the outer `transaction()` returns.
 
 **Privacy.** `Privacy\PrivacyProvider` is a `final`, stateless delegate. The
 product's `classes/privacy/provider.php` passes its own `Kernel` class first to
-`metadata()` and to the request methods; the delegate reads the product's
+`metadata()` and to the request methods, those of `core_user_data_provider`
+and of `core_userlist_provider` (`get_users_in_context()`,
+`delete_data_for_users()`); the delegate reads the product's
 `PrivacyRepositoryInterface` and then each tagged `PrivacyProviderInterface` in
 order. A throwable is logged without personal data and rethrown, so Moodle
 reports the component as failed and an admin can repeat the request.
