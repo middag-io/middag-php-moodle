@@ -96,7 +96,22 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
 
         yield 'lock after an AS alias, before a join' => [
             'SELECT a.name FROM {t} AS a JOIN {u} b ON b.id = a.id WITH (UPDLOCK, ROWLOCK)',
-            'SELECT a.name FROM {t} AS a WITH (UPDLOCK, ROWLOCK) JOIN {u} b ON b.id = a.id',
+            'SELECT a.name FROM {t} AS a WITH (UPDLOCK, ROWLOCK) JOIN {u} b WITH (UPDLOCK, ROWLOCK) ON b.id = a.id',
+        ];
+
+        yield 'lock on every source: left join and comma' => [
+            'SELECT * FROM {t} a LEFT JOIN {u} AS b ON b.id = a.id, {v} WHERE a.id = 1 WITH (HOLDLOCK, ROWLOCK)',
+            'SELECT * FROM {t} a WITH (HOLDLOCK, ROWLOCK) LEFT JOIN {u} AS b WITH (HOLDLOCK, ROWLOCK) ON b.id = a.id, {v} WITH (HOLDLOCK, ROWLOCK) WHERE a.id = 1',
+        ];
+
+        yield 'lock before the pagination' => [
+            'SELECT * FROM {t} ORDER BY id WITH (UPDLOCK, ROWLOCK) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+            'SELECT * FROM {t} WITH (UPDLOCK, ROWLOCK) ORDER BY id OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'a hint written by hand in place runs as written' => [
+            'SELECT * FROM {t} WITH (UPDLOCK, ROWLOCK) WHERE id = 1',
+            'SELECT * FROM {t} WITH (UPDLOCK, ROWLOCK) WHERE id = 1',
         ];
 
         yield 'lock and pagination' => [
@@ -127,13 +142,32 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
     }
 
     #[Test]
-    public function aLockWithNoTopLevelTableIsRefused(): void
+    #[DataProvider('unlockableReads')]
+    public function aLockThatCannotCoverEveryTableIsRefused(string $sql): void
     {
         $db = $this->db('mssql');
         $db->expects($this->never())->method('get_recordset_sql');
 
         $this->expectException(MiddagPersistenceException::class);
-        (new MoodleConnectionAdapter($db, null, []))->fetchAll('SELECT * FROM (SELECT id FROM {t}) s WITH (UPDLOCK, ROWLOCK)');
+        (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unlockableReads(): iterable
+    {
+        yield 'derived table' => ['SELECT * FROM (SELECT id FROM {t}) s WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'derived table in a join' => ['SELECT * FROM {t} a JOIN (SELECT id FROM {u}) b ON b.id = a.id WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'CTE name' => ['WITH x AS (SELECT id FROM {t}) SELECT * FROM x WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'table without braces' => ['SELECT * FROM mdl_t WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'union' => ['SELECT id FROM {t} UNION SELECT id FROM {u} WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'apply' => ['SELECT * FROM {t} a CROSS APPLY (SELECT 1 AS x) b WITH (UPDLOCK, ROWLOCK)'];
+
+        yield 'no FROM' => ['SELECT 1 WITH (UPDLOCK, ROWLOCK)'];
     }
 
     #[Test]
@@ -150,8 +184,10 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
     #[DataProvider('upserts')]
     public function anUpsertRunsAsAMergeThatSelectsItsCount(string $sql, string $merge): void
     {
-        $batch = 'DECLARE @middag_nocount INT = @@OPTIONS & 512; SET NOCOUNT ON; ' . $merge
-            . ' DECLARE @middag_count INT = @@ROWCOUNT; IF @middag_nocount = 0 SET NOCOUNT OFF; SELECT @middag_count AS n';
+        $batch = 'DECLARE @middag_nocount INT = @@OPTIONS & 512; DECLARE @middag_count INT; SET NOCOUNT ON;'
+            . ' BEGIN TRY ' . $merge . ' SET @middag_count = @@ROWCOUNT; END TRY'
+            . ' BEGIN CATCH IF @middag_nocount = 0 SET NOCOUNT OFF; THROW; END CATCH;'
+            . ' IF @middag_nocount = 0 SET NOCOUNT OFF; SELECT @middag_count AS n';
         $transaction = new moodle_transaction();
         $db = $this->db('mssql', $transaction);
         $db->expects($this->never())->method('execute');
@@ -172,9 +208,17 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
             . ' WHEN NOT MATCHED THEN INSERT (id, name) VALUES (middag_source.id, middag_source.name);',
         ];
 
-        yield 'nothing to update, two rows, two keys' => [
-            "INSERT INTO {t} (a, b, c) VALUES (1, 'x, y', 3), (?, ?, ?) ON CONFLICT (a, b) DO NOTHING",
-            "MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (VALUES (1, 'x, y', 3), (?, ?, ?)) AS middag_source (a, b, c)"
+        yield 'nothing to update, one row' => [
+            'INSERT INTO {t} (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING',
+            'MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (VALUES (?, ?)) AS middag_source (id, name)'
+            . ' ON middag_target.id = middag_source.id'
+            . ' WHEN NOT MATCHED THEN INSERT (id, name) VALUES (middag_source.id, middag_source.name);',
+        ];
+
+        yield 'nothing to update, two rows, two keys: the first row of a key wins' => [
+            "INSERT INTO {t} (a, b, c) VALUES (1, 'x, (y)', 3), (?, ?, ?) ON CONFLICT (a, b) DO NOTHING",
+            'MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (SELECT a, b, c FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY a, b ORDER BY middag_row) AS middag_rank'
+            . " FROM (VALUES (1, 'x, (y)', 3, 1), (?, ?, ?, 2)) AS middag_rows (a, b, c, middag_row)) AS middag_ranked WHERE middag_rank = 1) AS middag_source (a, b, c)"
             . ' ON middag_target.a = middag_source.a AND middag_target.b = middag_source.b'
             . ' WHEN NOT MATCHED THEN INSERT (a, b, c) VALUES (middag_source.a, middag_source.b, middag_source.c);',
         ];

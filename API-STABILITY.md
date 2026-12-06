@@ -955,11 +955,18 @@ it runs (MDL-028, item 44):
   top-level ORDER BY gets `ORDER BY (SELECT NULL)`, so its order is
   unspecified: order the query when the page must be stable.
 - A row lock is the table hint `WITH (UPDLOCK, ROWLOCK)` (or `HOLDLOCK` to
-  share) on the first `{table}` of the top-level FROM; with a join, only that
-  table is locked. A lock on a query whose FROM does not start with a
-  `{table}` is refused.
+  share) on every table of the top-level FROM and its JOINs, so a join locks
+  every table, as `FOR UPDATE` does elsewhere. The supported shape for a
+  locked read on mssql is a single SELECT whose top-level sources are all
+  `{table}`s (with or without aliases). A locked read with a derived table, a
+  CTE, a table written without braces, `APPLY`, `UNION`/`EXCEPT`/`INTERSECT`,
+  or no FROM is refused with `MiddagPersistenceException`.
 - An upsert runs as a `MERGE ... WITH (HOLDLOCK)`, and its count is the rows
-  inserted or updated.
+  inserted or updated. A failing MERGE is an exception and leaves the session's
+  NOCOUNT as it was. With `DO NOTHING`, the first of several rows with the same
+  key is kept and the rest are skipped, as on postgres. Any
+  `INSERT ... ON CONFLICT` of the dialect's shape runs as a MERGE on mssql,
+  including one written by hand.
 
 The domain service contracts are declared here, in `Domain\*\Contract`, and
 their concretes are composition roots: nothing in the adapter builds them, so a

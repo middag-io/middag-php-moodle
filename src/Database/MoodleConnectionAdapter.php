@@ -98,8 +98,12 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
      */
     private const string LITERALS = '~(?<!\w)[Ee]\'(?:[^\'\\\]|\\\.|\'\')*\'|\'(?:[^\']|\'\')*\'|"(?:[^"]|"")*"|--[^\n]*|/\*.*?\*/|\$((?:[A-Za-z_]\w*)?)\$.*?\$\1\$~s';
 
-    /** The mssql lock hint the dialect appends to a SELECT. */
-    private const string MSSQL_LOCK = '~\s+WITH \((UPDLOCK|HOLDLOCK), ROWLOCK\)\s*\z~';
+    /**
+     * The mssql lock hint the dialect appends to a SELECT: at the very end, or
+     * followed only by the pagination. A hint anywhere else was placed by hand
+     * and runs as written.
+     */
+    private const string MSSQL_LOCK = '~\s+WITH \((UPDLOCK|HOLDLOCK), ROWLOCK\)(?=(?:\s+OFFSET \d+ ROWS(?: FETCH NEXT \d+ ROWS ONLY)?)?\s*\z)~';
 
     /** The mssql pagination the dialect appends to a SELECT. */
     private const string MSSQL_PAGE = '~\s+OFFSET \d+ ROWS(?: FETCH NEXT (\d+) ROWS ONLY)?\s*\z~';
@@ -108,7 +112,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     private const string MSSQL_UPSERT = '~\A\s*INSERT\s+INTO\s+(\{\w+\})\s*\(\s*(\w+(?:\s*,\s*\w+)*)\s*\)\s*VALUES\s*(.+?)\s+ON CONFLICT \((\w+(?:, \w+)*)\) DO (?:NOTHING|UPDATE SET (\w+ = excluded\.\w+(?:, \w+ = excluded\.\w+)*))\s*\z~s';
 
     /** Words that end a table reference instead of naming its alias. */
-    private const string NOT_AN_ALIAS = 'WHERE|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|OUTER|ORDER|GROUP|HAVING|UNION|EXCEPT|INTERSECT|OFFSET|ON|WITH';
+    private const string NOT_AN_ALIAS = 'WHERE|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|OUTER|APPLY|ORDER|GROUP|HAVING|UNION|EXCEPT|INTERSECT|OFFSET|ON|WITH';
 
     /** Moodle's own margin when it compares a query time with `logslow`. */
     private const float LOGSLOW_MARGIN = 0.00001;
@@ -132,6 +136,16 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         $this->dboptions = $dboptions ?? $this->connectionDboptions();
     }
 
+    /**
+     * RowLock and Upsert hold on postgres, the mysql family and mssql. On mssql
+     * they hold for the shapes the adapter can finish (MDL-028, item 44): a
+     * locked read must be a single SELECT whose top-level FROM and JOIN sources
+     * are all `{table}`s, and every one of them is locked; a locked read with a
+     * derived table, a CTE, a table without braces, APPLY, UNION, EXCEPT,
+     * INTERSECT or no FROM throws `MiddagPersistenceException` instead of
+     * running with a partial lock. An upsert is `INSERT ... VALUES ... ON
+     * CONFLICT` as the dialect writes it, run as a MERGE.
+     */
     public function supports(Capability $feature): bool
     {
         return match ($feature) {
@@ -150,7 +164,10 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
                 : true,
             // Moodle owns schema lifecycle via XMLDB/database_manager; no diffing here.
             Capability::SchemaDiff => false,
-            // FOR UPDATE / FOR SHARE (InnoDB, pgsql) and table hints (mssql).
+            // FOR UPDATE / FOR SHARE (InnoDB, pgsql) and table hints (mssql). On
+            // mssql a locked read must be a single SELECT whose top-level
+            // sources are all {table}s: a derived table, a CTE, a table
+            // without braces, APPLY or UNION is refused, never half-locked.
             Capability::RowLock => true,
         };
     }
@@ -374,7 +391,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
         if (preg_match(self::MSSQL_LOCK, $sql, $lock, PREG_OFFSET_CAPTURE) === 1) {
             $hint = ' WITH (' . $lock[1][0] . ', ROWLOCK)';
-            $sql = substr($sql, 0, $lock[0][1]);
+            $sql = substr($sql, 0, $lock[0][1]) . substr($sql, $lock[0][1] + \strlen($lock[0][0]));
         }
 
         if (preg_match(self::MSSQL_PAGE, $sql, $page, PREG_OFFSET_CAPTURE) === 1) {
@@ -393,28 +410,62 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     }
 
     /**
-     * Put a table hint after the first table (and its alias) of the top-level
-     * FROM. A statement whose top-level FROM does not start with a `{table}`
-     * is refused rather than run without its lock.
+     * Put a table hint after every table of the top-level FROM: the first one,
+     * each JOIN and each comma-separated source, after its alias. FOR UPDATE
+     * on postgres and mysql locks the matching rows of every table, so the
+     * hint goes on each. A locked read is refused instead of running with a
+     * partial lock when a source is not a `{table}` (a derived table, a CTE
+     * name, a table without braces), when there is no top-level FROM, or when
+     * the statement combines SELECTs (UNION, EXCEPT, INTERSECT) or uses APPLY.
      */
     private function placeHint(string $sql, string $hint): string
     {
-        $pattern = '~\bFROM\s+\{\w+\}(?:\s+(?:AS\s+)?(?!(?:' . self::NOT_AN_ALIAS . ')\b)[A-Za-z_]\w*)?~i';
+        $masked = $this->mask($sql);
+        $refuse = static fn (string $why): MiddagPersistenceException => new MiddagPersistenceException('SQL read failed: on mssql a row lock needs ' . $why . '.');
 
-        if (preg_match($pattern, $this->mask($sql), $from, PREG_OFFSET_CAPTURE) !== 1) {
-            throw new MiddagPersistenceException('SQL read failed: on mssql a row lock needs a top-level FROM {table} to hold the table hint.');
+        if (preg_match('~\b(?:UNION|EXCEPT|INTERSECT|APPLY)\b~i', $masked) === 1) {
+            throw $refuse('a single SELECT over tables, not UNION, EXCEPT, INTERSECT or APPLY');
         }
 
-        $end = $from[0][1] + \strlen($from[0][0]);
+        if (preg_match('~\bFROM\b~i', $masked, $from, PREG_OFFSET_CAPTURE) !== 1) {
+            throw $refuse('a top-level FROM');
+        }
 
-        return substr($sql, 0, $end) . $hint . substr($sql, $end);
+        $start = $from[0][1];
+        $end = preg_match('~\b(?:WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|OFFSET)\b~i', $masked, $stop, PREG_OFFSET_CAPTURE, $start) === 1 ? $stop[0][1] : \strlen($masked);
+        $sources = substr($masked, $start, $end - $start);
+        $pattern = '~(?:\bFROM|\bJOIN|,)\s+(?:(\{\w+\}(?:\s+(?:AS\s+)?(?!(?:' . self::NOT_AN_ALIAS . ')\b)[A-Za-z_]\w*)?)|(\S*))~i';
+        preg_match_all($pattern, $sources, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        $positions = [];
+
+        foreach ($matches as $match) {
+            if (($match[1][0] ?? '') === '') {
+                throw $refuse('every source of the top-level FROM to be a {table}');
+            }
+
+            $positions[] = $start + $match[1][1] + \strlen($match[1][0]);
+        }
+
+        foreach (array_reverse($positions) as $position) {
+            $sql = substr($sql, 0, $position) . $hint . substr($sql, $position);
+        }
+
+        return $sql;
     }
 
     /**
      * The T-SQL batch that runs the dialect's `INSERT ... ON CONFLICT` as a
-     * MERGE and selects the number of rows it inserted or updated. NOCOUNT is
-     * on while the MERGE runs, so the count is the batch's first result set,
-     * and is put back as it was before the SELECT.
+     * MERGE and selects the number of rows it inserted or updated.
+     *
+     * NOCOUNT is on while the MERGE runs, so the count is the batch's first
+     * result set. The MERGE runs in TRY/CATCH: on any error NOCOUNT is put back
+     * as it was and the error is rethrown (THROW), so the session keeps its
+     * setting and the caller gets an exception, never a count.
+     *
+     * With DO NOTHING and several rows, the source keeps the first row of each
+     * key, in VALUES order, as postgres does: a later row with the same key is
+     * skipped instead of hitting a duplicate key.
      *
      * @param array<int, string> $upsert the MSSQL_UPSERT match
      */
@@ -425,11 +476,28 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         $keys = explode(', ', $keyList);
         $updates = preg_match_all('~(\w+) = excluded\.\w+~', $upsert[5] ?? '', $matches) > 0 ? $matches[1] : [];
         $source = static fn (string $column): string => 'middag_source.' . $column;
+        $rows = $this->valueRows($values);
+
+        if ($updates === [] && \count($rows) > 1) {
+            $numbered = implode(', ', array_map(
+                static fn (string $row, int $index): string => substr($row, 0, -1) . ', ' . ($index + 1) . ')',
+                $rows,
+                array_keys($rows),
+            ));
+            $using = \sprintf(
+                '(SELECT %1$s FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY %2$s ORDER BY middag_row) AS middag_rank FROM (VALUES %3$s) AS middag_rows (%1$s, middag_row)) AS middag_ranked WHERE middag_rank = 1)',
+                implode(', ', $columns),
+                implode(', ', $keys),
+                $numbered,
+            );
+        } else {
+            $using = \sprintf('(VALUES %s)', $values);
+        }
 
         $merge = \sprintf(
-            'MERGE INTO %s WITH (HOLDLOCK) AS middag_target USING (VALUES %s) AS middag_source (%s) ON %s',
+            'MERGE INTO %s WITH (HOLDLOCK) AS middag_target USING %s AS middag_source (%s) ON %s',
             $table,
-            $values,
+            $using,
             implode(', ', $columns),
             implode(' AND ', array_map(static fn (string $key): string => \sprintf('middag_target.%s = middag_source.%s', $key, $key), $keys)),
         );
@@ -440,8 +508,39 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
         $merge .= \sprintf(' WHEN NOT MATCHED THEN INSERT (%s) VALUES (%s);', implode(', ', $columns), implode(', ', array_map($source, $columns)));
 
-        return 'DECLARE @middag_nocount INT = @@OPTIONS & 512; SET NOCOUNT ON; ' . $merge
-            . ' DECLARE @middag_count INT = @@ROWCOUNT; IF @middag_nocount = 0 SET NOCOUNT OFF; SELECT @middag_count AS n';
+        return 'DECLARE @middag_nocount INT = @@OPTIONS & 512; DECLARE @middag_count INT; SET NOCOUNT ON;'
+            . ' BEGIN TRY ' . $merge . ' SET @middag_count = @@ROWCOUNT; END TRY'
+            . ' BEGIN CATCH IF @middag_nocount = 0 SET NOCOUNT OFF; THROW; END CATCH;'
+            . ' IF @middag_nocount = 0 SET NOCOUNT OFF; SELECT @middag_count AS n';
+    }
+
+    /**
+     * The row tuples of a VALUES list, each with its parentheses, split at the
+     * top level (parentheses and commas inside literals do not count).
+     *
+     * @return list<string>
+     */
+    private function valueRows(string $values): array
+    {
+        $blank = static fn (array $match): string => str_repeat(' ', \strlen($match[0]));
+        $masked = preg_replace_callback(self::LITERALS, $blank, $values) ?? $values;
+        $rows = [];
+        $depth = 0;
+        $open = 0;
+
+        foreach (str_split($masked) as $offset => $char) {
+            if ($char === '(') {
+                if ($depth === 0) {
+                    $open = $offset;
+                }
+
+                ++$depth;
+            } elseif ($char === ')' && --$depth === 0) {
+                $rows[] = substr($values, $open, $offset - $open + 1);
+            }
+        }
+
+        return $rows;
     }
 
     /**
