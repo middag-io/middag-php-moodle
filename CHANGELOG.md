@@ -1,5 +1,47 @@
 # Changelog
 
+## [2.0.0-rc.15](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.14...v2.0.0-rc.15) (2026-12-06)
+
+
+### Features
+
+* count affected rows in MoodleConnectionAdapter::execute() ([348ed16](https://github.com/middag-io/middag-php-moodle/commit/348ed169bfb8be956dbb311a0b2ab7a8ee3ca56d))
+* run the connection kit and the query-log guard on every engine ([7b931b2](https://github.com/middag-io/middag-php-moodle/commit/7b931b2f490b328180a9d445b5e74f3952ad5b60))
+* write T-SQL pagination, row locks and upserts on mssql ([2bb2399](https://github.com/middag-io/middag-php-moodle/commit/2bb23999edc9118cd718209d63b9203eb9f670ad))
+
+
+### Bug Fixes
+
+* dearmor the Microsoft key without a prompt in the sqlsrv engine jobs ([8ff7cfd](https://github.com/middag-io/middag-php-moodle/commit/8ff7cfd0099514158ae58989c67e84c7477c1671))
+* exclude the connection kit's updateOrInsert case from the integration job ([c6122ae](https://github.com/middag-io/middag-php-moodle/commit/c6122ae490752a860bb80c9db32bf041bc0f456d))
+* hint every mssql source however it is spaced and restore NOCOUNT after an aborted MERGE ([129c94a](https://github.com/middag-io/middag-php-moodle/commit/129c94a3246c01a4e6efa4af64ab590190370cae))
+* install the Microsoft ODBC driver for the sqlsrv engine jobs ([08487d8](https://github.com/middag-io/middag-php-moodle/commit/08487d871291bbfd6c6c416ac651241dbca77b9e))
+* keep a double hyphen out of the integration config comment ([9e3d6c1](https://github.com/middag-io/middag-php-moodle/commit/9e3d6c1244e7babac53ef40f259c740509fad223))
+* leave the sqlsrv dialect cases out of the sqlsrv engine jobs ([ee91d92](https://github.com/middag-io/middag-php-moodle/commit/ee91d926697a0defedcfd477ab26d820cbb00c3d))
+* lock every joined table on mssql and keep a failed MERGE from leaving NOCOUNT on ([3e646fb](https://github.com/middag-io/middag-php-moodle/commit/3e646fbec4ffd5d06b182cc65c7061b390f7dba9))
+* merge main into the mssql dialect ([4418cf2](https://github.com/middag-io/middag-php-moodle/commit/4418cf28ada102a418f15f7ef7de2e404eda0d14))
+* merge the execute() failure wrapping and connection dboptions into the engine checks ([d17d194](https://github.com/middag-io/middag-php-moodle/commit/d17d194d9d6db1882b9b13994ceae9eb135dd7cf))
+* merge the integration job exclusion of the kit's updateOrInsert case ([6e973ee](https://github.com/middag-io/middag-php-moodle/commit/6e973ee4d57dfe345213add7bb569b809ef7e637))
+* pin the VALUES row split with a nested call in the mssql upsert test ([95faefa](https://github.com/middag-io/middag-php-moodle/commit/95faefaab4a4ea5458929d3e7815a7aba04a66f8))
+* read dollar quotes in the RETURNING guard and pin the logslow boundary ([667041a](https://github.com/middag-io/middag-php-moodle/commit/667041a35bc02fe0d819c0dbb0f24b1c83036ad9))
+* read the whole mssql FROM list before locking and order DISTINCT and UNION pages by column ([5e4d402](https://github.com/middag-io/middag-php-moodle/commit/5e4d4027822697d58afb4d37e545ad14bf0d7c58))
+* rebuild Moodle's adhoc candidate queue before a tick decides no row is due ([d2c0347](https://github.com/middag-io/middag-php-moodle/commit/d2c03472a8ae71be3c6fe87fac207c99c3852a17))
+* refuse a course-bound login-as on routes outside that course ([e025b64](https://github.com/middag-io/middag-php-moodle/commit/e025b64f3af4a48d7964a1ed540b871f80404437))
+* refuse a login-as bound to any context below the system, and document its reach, the public-route user and the mobile service ([99c6f5e](https://github.com/middag-io/middag-php-moodle/commit/99c6f5e0c37e5b236e7c009fbd9ff32c130626d5))
+* refuse a login-as session whose context cannot be read ([0e1bd90](https://github.com/middag-io/middag-php-moodle/commit/0e1bd909955c99eb9147fbb0a8d26f8852ef0dbc))
+* refuse a tick inside a running Moodle task, and document the dead tick, the miniqueue reset cost and the lowest tested 4.5 release ([1d5d712](https://github.com/middag-io/middag-php-moodle/commit/1d5d712cf385c524231f15286e7438ff3b786f4d))
+* wrap every execute() failure and read the guard from the connection ([36b8ac7](https://github.com/middag-io/middag-php-moodle/commit/36b8ac776cd6e15d9b35ddc179d1e4da547161e2))
+
+
+### Documentation
+
+* bearer reaches the framework from Moodle 4.5 to 5.2 and is answered by Moodle from 5.3 ([f5fce0b](https://github.com/middag-io/middag-php-moodle/commit/f5fce0b68b8c6627bc900f500df3ff9be3ed3f03))
+* describe the native route as live from Moodle 4.5 and bearer handling per version ([a5c63d0](https://github.com/middag-io/middag-php-moodle/commit/a5c63d05734419b9b19d5b7dbb07f4970d6df10c))
+* describe the real-Moodle integration suite and how to run it ([8566e11](https://github.com/middag-io/middag-php-moodle/commit/8566e11e38c99caba492cf6b750657a74531a739))
+* note when the kit's updateOrInsert exclusion comes out ([30fc540](https://github.com/middag-io/middag-php-moodle/commit/30fc5407b78d7082a32c8a9a613e9ae2da86d3ea))
+* record why the guarded client kit runs with a stand-in helper ([e9d9254](https://github.com/middag-io/middag-php-moodle/commit/e9d9254f342283658402e00bbc124250c9271dd1))
+* state the same-version condition of two products and the guard that reports it ([b5ee166](https://github.com/middag-io/middag-php-moodle/commit/b5ee1666c2c15f44b497f6910ed3cce357afe54d))
+
 ## [2.0.0-rc.14](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.13...v2.0.0-rc.14) (2026-12-06)
 
 
