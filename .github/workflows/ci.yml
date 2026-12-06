@@ -456,9 +456,11 @@ jobs:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
         run: |
           vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox
+          # A distinct seed per pass, printed so a failing order can be replayed.
           for run in 1 2; do
-            echo "--- random order, run ${run}"
-            vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random
+            seed=$(( (RANDOM << 15 | RANDOM) + run ))
+            echo "--- random order, run ${run}, seed ${seed}"
+            vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random --random-order-seed="${seed}"
           done
 
   # One stable check name for the branch rules: it fails unless every job
