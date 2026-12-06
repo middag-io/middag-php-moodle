@@ -107,6 +107,16 @@ final class KernelDecideForActionTest extends AccessTestCase
         self::assertSame(AccessOutcome::CapabilityDenied, ProductBKernel::decideForAction(AccessPageController::class, 'manage'));
     }
 
+    #[Test]
+    public function theSesskeyOptOutOfTheDecidedActionExemptsTheCallback(): void
+    {
+        $this->globalsFor('/course/view.php', '', 'POST');
+
+        // A POST without a sesskey: refused unless the action itself opted out.
+        self::assertSame(AccessOutcome::CsrfRejected, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
+        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'openOptOut'));
+    }
+
     private function stack(): RequestStack
     {
         $stack = ProductAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);

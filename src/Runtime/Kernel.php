@@ -41,6 +41,7 @@ use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Routing\MoodleRouter;
+use Middag\Moodle\Http\Security\SesskeyDeclarationReader;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
 use Psr\Container\ContainerInterface;
@@ -189,6 +190,12 @@ abstract class Kernel implements HostKernelInterface
         }
 
         $requirements = $reader->forAction($class, $method);
+
+        // The sesskey opt-out of the decided action, never of the request's route.
+        if ((new SesskeyDeclarationReader())->optsOutFor($class, $method)) {
+            $requirements = $requirements->withCsrf(true, $requirements->csrfTokenId);
+        }
+
         $main = $stack->getMainRequest();
 
         if ($main instanceof Request) {
