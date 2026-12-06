@@ -23,7 +23,7 @@ use ReflectionMethod;
 
 /**
  * The controller contract and the bases carry no login, capability or CSRF
- * flag: the gate decides from `#[Auth]`, `#[Csrf]` and `#[Sesskey]`.
+ * flag: the gate decides from `#[Auth]` and `#[Csrf]`.
  *
  * @internal
  */

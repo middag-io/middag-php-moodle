@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Http\Security\Fixture;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Attribute\Csrf;
 use Middag\Moodle\Http\Controller\AbstractController;
-use Middag\Moodle\Security\Attribute\Sesskey;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -52,7 +51,7 @@ final class AccessPageController extends AbstractController
     }
 
     #[Auth(login: false)]
-    #[Sesskey(require: false)]
+    #[Csrf(disabled: true)]
     public function openOptOut(): Response
     {
         return $this->ran('openOptOut');

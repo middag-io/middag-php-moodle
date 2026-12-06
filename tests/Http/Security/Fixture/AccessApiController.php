@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http\Security\Fixture;
 
 use Middag\Framework\Http\Attribute\Auth;
+use Middag\Framework\Http\Attribute\Csrf;
 use Middag\Moodle\Http\Controller\AbstractApiController;
-use Middag\Moodle\Security\Attribute\Sesskey;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
@@ -39,7 +39,7 @@ final class AccessApiController extends AbstractApiController
     }
 
     #[Auth(login: false)]
-    #[Sesskey(require: false)]
+    #[Csrf(disabled: true)]
     public function receive(): JsonResponse
     {
         return $this->ran('receive');

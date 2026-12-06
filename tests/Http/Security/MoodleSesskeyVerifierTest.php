@@ -13,10 +13,10 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http\Security;
 
 use Middag\Framework\Http\Security\AbstractCsrfTokenVerifier;
+use Middag\Framework\Http\Session\HostSessionStorage;
 use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
-use Middag\Moodle\Http\Security\SesskeyTokenCheck;
 use Middag\Moodle\Tests\Http\Security\Fixture\SecurityTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
@@ -35,7 +35,6 @@ use Symfony\Component\HttpFoundation\Request;
  * @internal
  */
 #[CoversClass(MoodleSesskeyVerifier::class)]
-#[CoversClass(SesskeyTokenCheck::class)]
 final class MoodleSesskeyVerifierTest extends SecurityTestCase
 {
     #[Test]
@@ -47,7 +46,7 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
         $authenticator = $this->statelessFor($request);
         $GLOBALS['__middag_test_sesskey'] = false;
 
-        self::assertTrue((new MoodleSesskeyVerifier($authenticator))->isRequestValid($request, 'middag'));
+        self::assertTrue($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($request, 'middag'));
     }
 
     #[Test]
@@ -102,7 +101,7 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
         self::assertFalse($verifier->isRequestValid($request, 'middag'));
 
         // The comparison is hash_equals(), never ===.
-        $source = $this->body(new ReflectionMethod(SesskeyTokenCheck::class, 'isTokenValid'));
+        $source = $this->body(new ReflectionMethod(MoodleSesskeyVerifier::class, 'isTokenValid'));
         self::assertStringContainsString('hash_equals(', $source);
         self::assertStringNotContainsString('===', $source);
     }
@@ -161,21 +160,40 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
     #[Test]
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function onlyAStatelessRequestSkipsTheOriginCheck(): void
+    public function theStatelessHookRunsOnlyAfterTheOriginCheckAndWithTheSessionClosed(): void
     {
+        $request = $this->post();
+        $authenticator = $this->statelessFor($request);
+
+        // Same origin, the host session closed: the hook accepts without a token.
+        self::assertTrue($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($request, 'middag'));
+
+        // A cross-site stateless request is refused by the origin check first.
         $crossSite = $this->post();
         $crossSite->headers->set('Origin', 'https://evil.example');
+        self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($crossSite, 'middag'));
 
-        self::assertTrue((new MoodleSesskeyVerifier($this->statelessFor($crossSite)))->isRequestValid($crossSite, 'middag'));
+        // With the host session open the hook is never consulted: the token decides.
+        self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), true)->isRequestValid($request, 'middag'));
 
-        $session = $this->post();
-        $session->headers->set('Origin', 'https://evil.example');
-        $session->request->set('sesskey', 'sesskey000');
-        self::assertFalse($this->verifier($session)->isRequestValid($session, 'middag'));
+        // Without the storage the hook stays closed.
+        self::assertFalse((new MoodleSesskeyVerifier($authenticator))->isRequestValid($request, 'middag'));
 
-        // Every other request goes through the framework's final method.
+        // The framework's method is final and the verifier extends the framework base.
         self::assertTrue((new ReflectionMethod(AbstractCsrfTokenVerifier::class, 'isRequestValid'))->isFinal());
-        self::assertTrue((new ReflectionClass(SesskeyTokenCheck::class))->isSubclassOf(AbstractCsrfTokenVerifier::class));
+        self::assertTrue((new ReflectionClass(MoodleSesskeyVerifier::class))->isSubclassOf(AbstractCsrfTokenVerifier::class));
+    }
+
+    #[Test]
+    public function aRequestThatIsNotStatelessGetsNullFromTheHookAndTheTokenDecides(): void
+    {
+        $request = $this->post();
+        $verifier = $this->withHostSession($this->verifier(Request::create('/')), false);
+        self::assertFalse($verifier->isRequestValid($request, 'middag'));
+
+        $signed = $this->post();
+        $signed->request->set('sesskey', 'sesskey000');
+        self::assertTrue($verifier->isRequestValid($signed, 'middag'));
     }
 
     #[Test]
@@ -211,6 +229,15 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
         $request->headers->set('Origin', 'https://moodle.example');
 
         self::assertFalse($this->verifier(Request::create('/'))->isRequestValid($request, 'middag'));
+    }
+
+    private function withHostSession(MoodleSesskeyVerifier $verifier, bool $active): MoodleSesskeyVerifier
+    {
+        $storage = $this->createStub(HostSessionStorage::class);
+        $storage->method('hostSessionActive')->willReturn($active);
+        $verifier->useHostSession($storage);
+
+        return $verifier;
     }
 
     private function verifier(Request $main): MoodleSesskeyVerifier

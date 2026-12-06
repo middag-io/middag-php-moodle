@@ -211,7 +211,7 @@ final class AccessThroughKernelTest extends AccessTestCase
         // A visitor posts with the sesskey of their own session.
         self::assertSame(200, $this->serve('/page/open', 'POST', post: ['sesskey' => self::SESSKEY])->getStatusCode());
 
-        // The opt-outs: #[Sesskey(require: false)] and #[Csrf(disabled: true)].
+        // The opt-out: #[Csrf(disabled: true)], a requirement of the decided action.
         self::assertSame(200, $this->serve('/page/open-opt-out', 'POST')->getStatusCode());
         self::assertSame(200, $this->serve('/api/receive', 'POST')->getStatusCode());
         self::assertSame(200, $this->serve('/page/neutral', 'POST')->getStatusCode());

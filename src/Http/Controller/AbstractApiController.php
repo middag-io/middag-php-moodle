@@ -30,8 +30,7 @@ use Symfony\Component\HttpFoundation\Response;
  * without `#[Auth]` requires login like a page route, and the framework's gate
  * refuses it with a 401. A webhook receiver or a token endpoint declares
  * `#[Auth(login: false)]` on its method and answers without a session or a
- * token; a POST to it also declares `#[Sesskey(require: false)]` or
- * `#[Csrf(disabled: true)]`. A web-service token is authenticated by the
+ * token; a POST to it also declares `#[Csrf(disabled: true)]`. A web-service token is authenticated by the
  * Moodle authenticator, for the external services the product declares.
  *
  * @api

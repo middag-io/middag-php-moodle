@@ -50,7 +50,7 @@ use Symfony\Contracts\Service\Attribute\Required;
  * - Response helpers (HTML, JSON, Redirects).
  *
  * The base carries no access step: login, capability and CSRF are decided by
- * the framework's access gate from `#[Auth]`, `#[Csrf]` and `#[Sesskey]`
+ * the framework's access gate from `#[Auth]` and `#[Csrf]`
  * before the controller runs. {@see self::preHandle()} carries only the
  * course and enrolment check of `require_login($course, $cm)`.
  *

@@ -109,13 +109,33 @@ final class KernelDecideForActionTest extends AccessTestCase
     }
 
     #[Test]
-    public function theSesskeyOptOutOfTheDecidedActionExemptsTheCallback(): void
+    public function theCsrfOptOutOfTheDecidedActionExemptsTheCallback(): void
     {
         $this->globalsFor('/course/view.php', '', 'POST');
 
         // A POST without a sesskey: refused unless the action itself opted out.
         self::assertSame(AccessOutcome::CsrfRejected, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
         self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'openOptOut'));
+    }
+
+    #[Test]
+    public function theOptOutOfTheMainRequestDoesNotCarryToACallback(): void
+    {
+        $this->globalsFor('/local/producta/index.php', '', 'POST');
+        $stack = $this->stack();
+        // The main request serves a route that opted out, cross-site and without a sesskey.
+        $main = Request::create('https://moodle.example/local/producta/index.php/open-opt-out', 'POST');
+        $main->headers->set('Origin', 'https://evil.example');
+        $main->attributes->set('_controller', [AccessPageController::class, 'openOptOut']);
+        $stack->push($main);
+
+        try {
+            // A callback that decides a protected action in the same request is refused.
+            self::assertSame(AccessOutcome::CsrfRejected, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
+            self::assertSame(AccessOutcome::CsrfRejected, ProductAKernel::decideForAction(AccessPageController::class, 'mutate'));
+        } finally {
+            $stack->pop();
+        }
     }
 
     #[Test]

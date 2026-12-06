@@ -29,8 +29,7 @@ carries exactly one of the two tags.
 The public surface is the set of `@api`-annotated types: the adapter's
 consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Contract/` service interfaces; the `Settings\*` and `Definition\*` builders; the
-`Security` value objects, plus `Security\Attribute\Sesskey`,
-`Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
+`Security` value objects, plus `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 `Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
 consumer's own user-navigation dropdown (the library ships no menu items; the
@@ -270,10 +269,12 @@ fails with a `LogicException` that says so, and there is no `getService()`.
 `AbstractApiController` extends `AbstractController` and uses the framework's
 `ApiResponses`.
 
-**CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
+**CSRF.** The framework's access gate verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
-It is on by default. A route or a class opts out with
-`#[Sesskey(require: false)]`. The token is read from the `X-CSRF-Token` header,
+It is on by default. A route or a class opts out with the framework's
+`#[Csrf(disabled: true)]` in the concrete controller, which the gate reads as a
+requirement of the decided action, on a route and on a callback alike; the
+Moodle attribute `#[Sesskey]` is removed. The token is read from the `X-CSRF-Token` header,
 then `X-XSRF-TOKEN`, then a `sesskey` or `_token` field of the payload or query.
 A missing or wrong token is refused with a 403. The check applies only to a
 caller riding a logged-in Moodle session; a caller with no session has nothing
@@ -323,7 +324,7 @@ same gate (the kernel refuses `#[Auth]` outside the adapter base).
 
 **Controller lifecycle.** For each request the kernel calls `setContainer()`,
 then `setRequest()`, then `beginRoute()`, then forwards the route's `#[Auth]`
-and `#[Sesskey]` flags, then calls `preHandle()`, then the action; a page
+flags, then calls `preHandle()`, then the action; a page
 action calls `handle()` when it renders. One controller instance may serve
 several requests (a container that shares it, a long-lived process). Binding it
 to another `Request` object, and every route the kernel starts on it, restore
@@ -807,7 +808,6 @@ reports the component as failed and an admin can repeat the request.
 
 ### Security
 
-- `Middag\Moodle\Security\Attribute\Sesskey`
 - `Middag\Moodle\Security\Enum\CapabilityRisk`
 - `Middag\Moodle\Security\Enum\CapabilityType`
 - `Middag\Moodle\Security\MoodleCapabilityChecker`

@@ -67,7 +67,7 @@ final class MoodleXsrfCookieListener
 
             $response->headers->removeCookie($cookie->getName(), $cookie->getPath(), $cookie->getDomain());
 
-            if ($shares && !$response->isServerError() && SesskeyTokenCheck::sessionKey() !== '') {
+            if ($shares && !$response->isServerError() && MoodleSesskeyVerifier::sessionKey() !== '') {
                 $response->headers->setCookie($this->cookie((string) $cookie->getValue(), $request));
             }
         }

@@ -44,7 +44,6 @@ use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Routing\MoodleRouter;
-use Middag\Moodle\Http\Security\SesskeyDeclarationReader;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
 use Psr\Container\ContainerInterface;
@@ -194,12 +193,9 @@ abstract class Kernel implements HostKernelInterface
 
         $loginPolicy = static::get(HostLoginPolicyInterface::class);
 
+        // The requirements of the decided action, its CSRF opt-out included;
+        // the verifier never reads the route of the request.
         $requirements = $reader->forAction($class, $method);
-
-        // The sesskey opt-out of the decided action, never of the request's route.
-        if ((new SesskeyDeclarationReader())->optsOutFor($class, $method)) {
-            $requirements = $requirements->withCsrf(true, $requirements->csrfTokenId);
-        }
 
         $page = !is_subclass_of($class, AbstractApiController::class);
         $main = $stack->getMainRequest();

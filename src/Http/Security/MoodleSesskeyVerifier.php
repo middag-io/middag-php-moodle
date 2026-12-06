@@ -12,58 +12,84 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Security;
 
-use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
-use Middag\Framework\Http\Security\SafeRequest;
+use Middag\Framework\Http\Security\AbstractCsrfTokenVerifier;
 use Symfony\Component\HttpFoundation\Request;
+use Throwable;
 
 /**
  * The CSRF strategy of the access gate on Moodle: the sesskey.
  *
- * Two cases are decided here, before the framework method:
+ * The framework's final `isRequestValid()` runs unchanged: safe methods pass,
+ * the same-origin check refuses a cross-site request, the stateless hook is
+ * consulted only when the host session is closed, then any candidate that
+ * equals the session's sesskey in constant time validates.
  *
- * - a stateless request (a token Moodle accepted, or Moodle's web-service
- *   server) is valid without a token and before the origin check, because it
- *   carries no session cookie to ride; the authenticator that ran `check()` in
- *   the same gate decision says whether it is;
- * - a `#[Sesskey(require: false)]` opt-out in the body of the concrete
- *   controller ({@see SesskeyDeclarationReader}).
+ * - The stateless hook answers true for a request that the authenticator,
+ *   which ran `check()` in the same gate decision, marked stateless (a token
+ *   Moodle accepted, or Moodle's web-service server), and null otherwise, so
+ *   the token decides.
+ * - The candidates are the framework's (`X-CSRF-Token`, `X-XSRF-TOKEN`,
+ *   `_token`) plus `sesskey` in the query and in the payload.
+ * - The sesskey is read only on a session entry; an empty candidate or an
+ *   empty sesskey never validates, and `$USER->ignoresesskey` is not read.
+ * - The token id is ignored: Moodle keeps one sesskey per session.
  *
- * Every other request goes through the framework's `AbstractCsrfTokenVerifier`
- * unchanged ({@see SesskeyTokenCheck}). The framework method is final, so the
- * verifier composes it instead of extending it.
+ * The verifier never reads the route of the request: an opt-out is the
+ * requirement `#[Csrf(disabled: true)]` of the decided action, which the gate
+ * reads before it asks the verifier.
  *
  * @internal
  */
-final readonly class MoodleSesskeyVerifier implements CsrfTokenVerifierInterface
+final class MoodleSesskeyVerifier extends AbstractCsrfTokenVerifier
 {
-    private SesskeyTokenCheck $check;
+    public const string SESSKEY_FIELD = 'sesskey';
 
     public function __construct(
-        private MoodleAuthenticator $authenticator,
-        private SesskeyDeclarationReader $declarations = new SesskeyDeclarationReader(),
-    ) {
-        $this->check = new SesskeyTokenCheck();
+        private readonly MoodleAuthenticator $authenticator,
+    ) {}
+
+    /** The session's sesskey, or an empty string on an entry without a session. */
+    public static function sessionKey(): string
+    {
+        if (!MoodleEntry::hasSession()) {
+            return '';
+        }
+
+        // Moodle answers false when the session holds no user yet.
+        return sesskey() ?: '';
     }
 
     public function getToken(Request $request, string $tokenId): string
     {
-        return $this->check->getToken($request, $tokenId);
+        return self::sessionKey();
     }
 
-    public function isRequestValid(Request $request, string $tokenId): bool
+    protected function statelessRequestIsValid(Request $request, string $tokenId): ?bool
     {
-        if (SafeRequest::check($request)) {
-            return true;
+        return $this->authenticator->isStateless($request) ? true : null;
+    }
+
+    protected function candidates(Request $request): array
+    {
+        $values = parent::candidates($request);
+        $values[] = $request->query->all()[self::SESSKEY_FIELD] ?? null;
+
+        try {
+            $values[] = $request->getPayload()->all()[self::SESSKEY_FIELD] ?? null;
+        } catch (Throwable) {
+            // A body that is not a form or JSON carries no field.
         }
 
-        if ($this->authenticator->isStateless($request)) {
-            return true;
-        }
+        return array_values(array_unique(array_filter(
+            $values,
+            static fn (mixed $value): bool => \is_string($value) && $value !== '',
+        )));
+    }
 
-        if ($this->declarations->optsOut($request)) {
-            return true;
-        }
+    protected function isTokenValid(Request $request, string $tokenId, string $value): bool
+    {
+        $key = self::sessionKey();
 
-        return $this->check->isRequestValid($request, $tokenId);
+        return $key !== '' && $value !== '' && hash_equals($key, $value);
     }
 }
