@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Runtime;
+
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Http\Contract\AuthenticatorInterface;
+use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
+use Middag\Framework\Http\Contract\ResponseEmitterInterface;
+use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Http\Inertia\InertiaConfiguration;
+use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
+use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
+use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
+use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
+use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Moodle\Config\MoodleConfigResolver;
+use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleResponseEmitter;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Http\Security\MoodleLoginPolicy;
+use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
+use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Output\Contract\ViewAdapterInterface;
+use Middag\Moodle\Output\MoodleView;
+use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Runtime\MoodleComponentNameResolver;
+use Middag\Moodle\Runtime\MoodleHostContext;
+use Middag\Moodle\Runtime\MoodleLibraryVersionNotice;
+use Middag\Moodle\Runtime\MoodleMaintenanceGate;
+use Middag\Moodle\Security\MoodleCapabilityChecker;
+use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+
+/**
+ * `configure()` binds every framework port to its Moodle adapter, and the
+ * result compiles with the framework passes. The guard, mail transport,
+ * translator and violation key map bindings are MDL-HTTP and rc.11 rows.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleBootstrap::class)]
+final class MoodleBootstrapRegisterTest extends TestCase
+{
+    /** Port id to the Moodle class its definition builds. */
+    private const array PORTS = [
+        HostComponentContextInterface::class => MoodleHostContext::class,
+        ComponentNameResolverInterface::class => MoodleComponentNameResolver::class,
+        ConfigResolverInterface::class => MoodleConfigResolver::class,
+        ConnectionAdapterInterface::class => MoodleConnectionAdapter::class,
+        MaintenanceGateInterface::class => MoodleMaintenanceGate::class,
+        ViewAdapterInterface::class => MoodleView::class,
+        LoggerInterface::class => MoodleLogger::class,
+        ResponseEmitterInterface::class => MoodleResponseEmitter::class,
+        AuthenticatorInterface::class => MoodleAuthenticator::class,
+        CapabilityCheckerInterface::class => MoodleCapabilityChecker::class,
+        CsrfTokenVerifierInterface::class => MoodleSesskeyVerifier::class,
+        HostLoginPolicyInterface::class => MoodleLoginPolicy::class,
+        LibraryVersionNoticeInterface::class => MoodleLibraryVersionNotice::class,
+    ];
+
+    #[Test]
+    public function bindsEveryPort(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+
+        foreach (self::PORTS as $port => $concrete) {
+            self::assertTrue($builder->has($port), $port . ' is not bound.');
+            self::assertSame($concrete, $builder->findDefinition($port)->getClass(), $port);
+        }
+
+        $inertia = $builder->findDefinition(InertiaConfiguration::class);
+        self::assertSame([MoodleInertiaBootstrap::class, 'configuration'], $inertia->getFactory());
+        self::assertSame('local_example', $inertia->getArgument(1));
+    }
+
+    #[Test]
+    public function compilesWithTheFrameworkPasses(): void
+    {
+        $GLOBALS['__middag_test_component_dir'] = __DIR__;
+
+        try {
+            $container = FixtureComposition::compile('local_example');
+        } finally {
+            unset($GLOBALS['__middag_test_component_dir']);
+        }
+
+        self::assertTrue($container->isCompiled());
+        // The framework passes ran: the HTTP kernel entry is a public host entry.
+        self::assertTrue($container->has(HttpKernelFactory::KERNEL_ID));
+        self::assertInstanceOf(HttpKernelInterface::class, $container->get(HttpKernelFactory::KERNEL_ID));
+    }
+}

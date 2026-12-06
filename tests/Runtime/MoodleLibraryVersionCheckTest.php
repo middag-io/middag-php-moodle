@@ -15,12 +15,14 @@ namespace Middag\Moodle\Tests\Runtime;
 use Closure;
 use core\check\result;
 use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
+use Middag\Moodle\Runtime\MoodleLibraryVersionNotice;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 
 /**
  * The status check runs the guard without a kernel when the report renders.
@@ -113,6 +115,34 @@ final class MoodleLibraryVersionCheckTest extends KernelTestCase
         $result = (new MoodleLibraryVersionCheck(ProductAKernel::class, $this->sets('v2.0.0-rc.9')))->get_result();
 
         self::assertStringNotContainsString($this->root, $result->get_summary() . $result->get_details());
+    }
+
+    #[Test]
+    public function aProductThatAlwaysBootsFirstStillShowsTheMix(): void
+    {
+        // The product boots before the report renders, as on every page.
+        ProductAKernel::init();
+
+        $result = (new MoodleLibraryVersionCheck(ProductAKernel::class, $this->sets('v2.0.0-rc.9')))->get_result();
+
+        self::assertSame(result::ERROR, $result->get_status());
+        self::assertStringContainsString('v2.0.0-rc.9', $result->get_details());
+    }
+
+    #[Test]
+    public function anUninstalledProductClearsItsNotice(): void
+    {
+        $notice = new MoodleLibraryVersionNotice('local_producta', new NullLogger());
+        (new MoodleLibraryVersionCheck(ProductAKernel::class, $this->sets('v2.0.0-rc.9')))->get_result();
+        self::assertCount(1, $notice->stored());
+
+        // The other product is gone: only the product's own set is registered.
+        $own = $this->sets('v2.0.0-rc.10');
+        $alone = static fn (): array => \array_slice($own(), 0, 1, true);
+        $result = (new MoodleLibraryVersionCheck(ProductAKernel::class, $alone))->get_result();
+
+        self::assertSame(result::OK, $result->get_status());
+        self::assertSame([], $notice->stored());
     }
 
     #[Test]
