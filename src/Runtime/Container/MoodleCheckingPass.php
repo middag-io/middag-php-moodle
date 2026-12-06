@@ -13,8 +13,11 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Framework\Bus\DependencyInjection\RecurringCommandPass;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Kernel\Version\NullLibraryVersionNotice;
 use Middag\Moodle\Bus\RecurringCommandRules;
 use Middag\Moodle\Exception\MoodleConfigurationException;
+use Middag\Moodle\Runtime\MoodleLibraryVersionNotice;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -42,6 +45,29 @@ final class MoodleCheckingPass implements CompilerPassInterface
     {
         $this->checkRecurringCommands($container);
         $this->refuseSchedulerTasks($container);
+        $this->refuseNullVersionNotice($container);
+    }
+
+    /**
+     * A host reports library version mismatches to its administrators: the
+     * framework's null notice would keep them in the log only.
+     */
+    private function refuseNullVersionNotice(ContainerBuilder $container): void
+    {
+        if (!$container->has(LibraryVersionNoticeInterface::class)) {
+            return;
+        }
+
+        $class = $container->findDefinition(LibraryVersionNoticeInterface::class)->getClass();
+
+        if ($class !== null && is_a($class, NullLibraryVersionNotice::class, true)) {
+            throw new MoodleConfigurationException(sprintf(
+                'The container binds %s to %s. A Moodle product reports library version mismatches through %s, which MoodleBootstrap::configure() binds.',
+                LibraryVersionNoticeInterface::class,
+                NullLibraryVersionNotice::class,
+                MoodleLibraryVersionNotice::class,
+            ));
+        }
     }
 
     private function checkRecurringCommands(ContainerBuilder $container): void

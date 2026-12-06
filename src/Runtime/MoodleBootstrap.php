@@ -30,6 +30,8 @@ use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
@@ -166,6 +168,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
 
         $this->configureMessenger($builder);
+        $this->configureLibraryGuard($builder);
 
         // The product's privacy providers, read by the privacy delegate through the kernel.
         $builder->register(PrivacyProvider::PROVIDERS_ID, PrivacyProviders::class)
@@ -320,6 +323,23 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->addTag('messenger.transport_factory');
 
         $builder->register('messenger.middleware.' . MoodleUserContextMiddleware::ID, MoodleUserContextMiddleware::class);
+    }
+
+    /**
+     * The framework's library version guard with the Moodle notice. Both log
+     * through the kernel's error logger, never `MoodleLogger`; the kernel runs
+     * the guard at the end of its first boot, and the checking pass refuses a
+     * container that binds the null notice.
+     */
+    private function configureLibraryGuard(ContainerBuilder $builder): void
+    {
+        $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID);
+
+        $builder->register(LibraryVersionNoticeInterface::class, MoodleLibraryVersionNotice::class)
+            ->setArguments([$this->component, $logger]);
+        $builder->register(LibraryVersionGuard::class, LibraryVersionGuard::class)
+            ->setArguments([$logger, new Reference(LibraryVersionNoticeInterface::class)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
     }
 
     /**

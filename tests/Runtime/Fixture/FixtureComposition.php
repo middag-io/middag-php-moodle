@@ -17,6 +17,7 @@ use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\Contract\ModuleInterface;
 use Middag\Framework\Kernel\FrameworkDefaults;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Security\MoodleCapabilityMap;
@@ -101,6 +102,8 @@ final class FixtureComposition
         // product maps nothing, so every capability is denied.
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
         (new MoodleBootstrap($component, $component . '_failed'))->configure($builder);
+        // A fixture product has no vendor directory of its own: its guard results are not logged.
+        $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
 
         $builder->register(FixtureGreeter::class, FixtureGreeter::class)
             ->setArguments([$component])

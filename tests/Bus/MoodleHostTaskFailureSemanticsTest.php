@@ -19,6 +19,7 @@ use Middag\Framework\Bus\Conformance\HostTaskFailureSemanticsConformanceTestCase
 use Middag\Framework\Bus\MessageBusFactory;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerServices;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Tests\Bus\Fixture\FailableInMemoryTransport;
@@ -29,6 +30,7 @@ use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\AbstractLogger;
@@ -164,6 +166,7 @@ final class MoodleHostTaskFailureSemanticsTest extends HostTaskFailureSemanticsC
         $container->set(WorkerServices::FACTORY_ID, new WorkerFactory($dispatcher, $bus, null, null, $logger));
         $container->set(CommandSerializer::class, $serializer);
         $container->set(LoggerInterface::class, $logger);
+        $container->set(LibraryVersionGuard::class, new LibraryVersionGuard($logger, new SeenLibraryVersionNotice()));
 
         FixtureComposition::$builders[ProductAKernel::class] = static fn (): Container => $container;
 

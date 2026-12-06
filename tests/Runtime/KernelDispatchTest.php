@@ -14,16 +14,20 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use LogicException;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 
 /**
  * Kernel::dispatch() keeps the Symfony signature and never wraps an
@@ -41,6 +45,9 @@ final class KernelDispatchTest extends KernelTestCase
         FixtureComposition::$builders[ProductAKernel::class] = static function (RouterInterface $router): ContainerBuilder {
             $builder = new ContainerBuilder();
             $builder->register(RouterInterface::class)->setSynthetic(true)->setPublic(true);
+            $builder->register(LibraryVersionGuard::class, LibraryVersionGuard::class)
+                ->setArguments([new Definition(NullLogger::class), new Definition(SeenLibraryVersionNotice::class)])
+                ->setPublic(true);
             $builder->compile();
             $builder->set(RouterInterface::class, $router);
 

@@ -12,8 +12,13 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Logging;
 
+use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Runtime\HostCallback;
+use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Runtime\MoodleLibraryVersionNotice;
+use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Logging\Fixture\ThrowingLogger;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
@@ -27,6 +32,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -93,6 +99,33 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
         self::assertStringContainsString('[middag.critical] The kernel of', $logged);
         self::assertStringContainsString(ProductAKernel::class, $logged);
         self::assertArrayNotHasKey('__middag_test_debugging', $GLOBALS);
+    }
+
+    #[Test]
+    public function theVersionNoticeUsesTheContainerLogger(): void
+    {
+        // MoodleBootstrap binds the notice to the kernel's error logger.
+        $configured = new ContainerBuilder();
+        $configured->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
+        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($configured);
+        self::assertSame(HttpKernelFactory::ERROR_LOGGER_ID, (string) $configured->getDefinition(LibraryVersionNoticeInterface::class)->getArgument(1));
+
+        // The same binding over the fixture product, whose store fails: the line reaches the container logger.
+        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+            $builder->register(LibraryVersionNoticeInterface::class, MoodleLibraryVersionNotice::class)
+                ->setArguments(['local_producta', new Reference(HttpKernelFactory::ERROR_LOGGER_ID)]);
+        });
+        $GLOBALS['__middag_test_cache_make_throws'] = true;
+
+        try {
+            ProductAKernel::init();
+        } finally {
+            unset($GLOBALS['__middag_test_cache_make_throws']);
+        }
+
+        $messages = array_column(RecordingLogger::$records, 'message');
+        self::assertContains('The library version results of {component} cannot be stored: {message}', $messages);
+        self::assertArrayNotHasKey('__middag_test_debugging', $GLOBALS, 'MoodleLogger would have called debugging()');
     }
 
     private function failing(): Request

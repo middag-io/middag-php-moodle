@@ -33,6 +33,7 @@ use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Facade\FacadeSwapRegistry;
 use Middag\Framework\Kernel\ShutdownCleanup;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 use Middag\Moodle\Exception\KernelBootException;
@@ -745,12 +746,38 @@ abstract class Kernel implements HostKernelInterface
 
             $this->bindModelSlot($modelBase, $this->container);
             $this->bootModules($this->container);
+            $this->checkLibraryVersions($this->container);
         } catch (Throwable $throwable) {
             $this->factory->reset();
             $this->unbindModelSlot();
             $this->container = null;
 
             throw $throwable;
+        }
+    }
+
+    /**
+     * Run the framework's library version guard over the product's own
+     * `vendor/`. A mismatch is reported, never repaired, and nothing the guard
+     * does stops the product.
+     */
+    private function checkLibraryVersions(ContainerInterface $container): void
+    {
+        $guard = $container->get(LibraryVersionGuard::class);
+
+        if (!$guard instanceof LibraryVersionGuard) {
+            throw new LogicException(sprintf('The "%s" service of %s is not the framework\'s guard.', LibraryVersionGuard::class, static::class));
+        }
+
+        $component = static::component();
+
+        try {
+            $guard->check($component->componentName(), ($component->basePath() ?? '') . '/vendor');
+        } catch (Throwable $throwable) {
+            static::errorLogger()->warning('The library version guard of {kernel} failed: {message}', [
+                'kernel' => static::class,
+                'message' => $throwable->getMessage(),
+            ]);
         }
     }
 

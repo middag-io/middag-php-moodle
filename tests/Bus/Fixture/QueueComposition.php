@@ -20,6 +20,7 @@ use Middag\Framework\Bus\Worker\WorkerServices;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\FrameworkDefaults;
+use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
@@ -29,6 +30,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
+use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -76,6 +78,7 @@ final class QueueComposition
             $facades = FrameworkDefaults::register($builder);
             $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
             (new MoodleBootstrap(self::COMPONENT, $failureTable ?? self::TABLE))->configure($builder);
+            $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
 
             if ($recordingLogger) {
                 $builder->register(LoggerInterface::class, RecordingLogger::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);

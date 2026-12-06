@@ -58,6 +58,7 @@ A consumer therefore *has* to name the host-bridge concretes it registers or
 instantiates at boot, so those are `@api` — `Runtime\Kernel`,
 `Runtime\MoodleBootstrap`, `Runtime\MoodleContainerCache`,
 `Runtime\HostCallback`, `Runtime\MoodleEnvironmentHint`,
+`Runtime\MoodleLibraryVersionCheck`,
 `Exception\KernelBootException`,
 `Runtime\MoodleComponentNameResolver`, `Runtime\Loader\FacadeLoader`,
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
@@ -738,6 +739,7 @@ a `cid:` part, and more than one From or Reply-To address. A `false` result of
 - `Middag\Moodle\Runtime\MoodleComponentNameResolver`
 - `Middag\Moodle\Runtime\MoodleContainerCache`
 - `Middag\Moodle\Runtime\MoodleEnvironmentHint`
+- `Middag\Moodle\Runtime\MoodleLibraryVersionCheck`
 - `Middag\Moodle\Runtime\MoodleHostContext`
 
 The base `Kernel` is abstract and keeps one instance per product class; its

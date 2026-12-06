@@ -64,6 +64,13 @@ if (!class_exists('core_cache\cache', false)) {
                 return new self();
             }
 
+            public static function make_from_params($mode, $component, $area, array $identifiers = [], array $options = [])
+            {
+                $GLOBALS['__middag_test_cache_params'] = [$mode, $component, $area];
+
+                return self::make($component, $area);
+            }
+
             // With __middag_test_cache_simple_keys set, get/set/delete refuse a key
             // outside [a-zA-Z0-9_], as a Moodle area with simpleKeys does.
             private static function assertSimpleKey($key): void
@@ -161,6 +168,10 @@ if (!class_exists('core_cache\cache', false)) {
             }
         }
         PHP);
+}
+
+if (!class_exists('core_cache\store', false)) {
+    eval('namespace core_cache; class store { public const MODE_APPLICATION = 1; public const MODE_SESSION = 2; public const MODE_REQUEST = 4; }');
 }
 
 // --- LockSupport ---
