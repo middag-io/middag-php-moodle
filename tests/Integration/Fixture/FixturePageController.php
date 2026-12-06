@@ -12,15 +12,25 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration\Fixture;
 
+use context_system;
 use core\notification;
 use LogicException;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Framework\Http\Session\FlashedErrors;
+use Middag\Moodle\Form\MformFieldMapper;
+use Middag\Moodle\Form\MformRenderer;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Ui\Form\Contract\FieldInterface;
+use Middag\Ui\Form\Contract\FormInterface;
+use Middag\Ui\Form\FieldConstraints;
+use Middag\Ui\Form\FieldDefinition;
+use Middag\Ui\Form\FieldMessage;
 use Middag\Ui\Form\FormErrors;
+use Middag\Ui\Form\FormState;
+use Middag\Ui\Shared\Enum\FieldType;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,6 +55,8 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  * - `/api/hello` is the route the native router bridge reaches on Moodle 5.1+;
  * - `/inertia/urls` generates each product's index route through the Inertia
  *   URL generator the serving product wrote;
+ * - `/form` renders a one-field form through the library's mform renderer,
+ *   with a value and a field error, on Moodle's own formslib;
  * - `/other/nested` handles the other product's `/inertia/urls` inside this
  *   request, and `/other/callback` asks the other product's gate for its
  *   index page, as a callback of that product would on this page.
@@ -122,6 +134,66 @@ abstract class FixturePageController extends AbstractController
         }
 
         return new JsonResponse(['component' => static::component(), 'urls' => $urls]);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form', name: 'form', methods: ['GET'])]
+    public function form(): Response
+    {
+        global $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form');
+
+        $title = new FieldDefinition('title', FieldType::Text, 'Title', null, null, new FieldConstraints(required: true), [], [], []);
+        $state = new FormState(['title' => 'Draft'], ['title' => new FieldMessage('Title is too short.', 'validation.min', 'validators')]);
+
+        $form = new readonly class($title, $state) implements FormInterface {
+            public function __construct(private FieldDefinition $title, private FormState $state) {}
+
+            public function schema(): array
+            {
+                return [new readonly class($this->title) implements FieldInterface {
+                    public function __construct(private FieldDefinition $definition) {}
+
+                    public function toDefinition(): FieldDefinition
+                    {
+                        return $this->definition;
+                    }
+
+                    public function name(): string
+                    {
+                        return $this->definition->name;
+                    }
+                }];
+            }
+
+            public function hydrate(array $input): void {}
+
+            public function validate(): void {}
+
+            public function isSubmittedAndValid(): bool
+            {
+                return false;
+            }
+
+            public function validated(): array
+            {
+                return [];
+            }
+
+            public function errors(): array
+            {
+                return [];
+            }
+
+            public function state(): FormState
+            {
+                return $this->state;
+            }
+        };
+
+        return new Response((new MformRenderer(new MformFieldMapper()))->render($form)->body);
     }
 
     #[Auth(login: true)]
