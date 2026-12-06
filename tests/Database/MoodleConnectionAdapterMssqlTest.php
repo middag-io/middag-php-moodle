@@ -216,9 +216,9 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         ];
 
         yield 'nothing to update, two rows, two keys: the first row of a key wins' => [
-            "INSERT INTO {t} (a, b, c) VALUES (1, 'x, (y)', 3), (?, ?, ?) ON CONFLICT (a, b) DO NOTHING",
+            "INSERT INTO {t} (a, b, c) VALUES (1, 'x, (y)', 3), (?, COALESCE(?, 'z'), ?) ON CONFLICT (a, b) DO NOTHING",
             'MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (SELECT a, b, c FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY a, b ORDER BY middag_row) AS middag_rank'
-            . " FROM (VALUES (1, 'x, (y)', 3, 1), (?, ?, ?, 2)) AS middag_rows (a, b, c, middag_row)) AS middag_ranked WHERE middag_rank = 1) AS middag_source (a, b, c)"
+            . " FROM (VALUES (1, 'x, (y)', 3, 1), (?, COALESCE(?, 'z'), ?, 2)) AS middag_rows (a, b, c, middag_row)) AS middag_ranked WHERE middag_rank = 1) AS middag_source (a, b, c)"
             . ' ON middag_target.a = middag_source.a AND middag_target.b = middag_source.b'
             . ' WHEN NOT MATCHED THEN INSERT (a, b, c) VALUES (middag_source.a, middag_source.b, middag_source.c);',
         ];
