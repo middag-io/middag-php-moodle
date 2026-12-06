@@ -25,11 +25,17 @@
             <exclude>tests/Integration/Engine</exclude>
             <exclude>tests/Integration/fixtures</exclude>
             <exclude>tests/Integration/Ports</exclude>
+            <exclude>tests/Integration/Database</exclude>
         </testsuite>
         <!-- The framework's port conformance kits on the site's MUC, string
              manager and dataroot; Engines runs it on every engine. -->
         <testsuite name="Ports">
             <directory>tests/Integration/Ports</directory>
+        </testsuite>
+        <!-- The framework's connection kit and the affected-row counts on the
+             site's $DB; Engines runs it on every engine. -->
+        <testsuite name="Database">
+            <directory>tests/Integration/Database</directory>
         </testsuite>
     </testsuites>
     <source>

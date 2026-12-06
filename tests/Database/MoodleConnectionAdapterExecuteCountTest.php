@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Database;
+
+use dml_read_exception;
+use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Moodle\Database\MoodleConnectionAdapter;
+use moodle_database;
+use moodle_transaction;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+/**
+ * execute() returns the affected-row count: which statements are counted, how
+ * each database family counts, the log guard, and the delegated transaction.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleConnectionAdapter::class)]
+final class MoodleConnectionAdapterExecuteCountTest extends TestCase
+{
+    #[Test]
+    #[DataProvider('uncountedStatements')]
+    public function aStatementThatIsNotCountedRunsThroughExecuteAndReturnsZero(string $sql): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('execute')->with($sql, null);
+        $db->expects($this->never())->method('get_field_sql');
+        $db->expects($this->never())->method('start_delegated_transaction');
+
+        $this->assertSame(0, (new MoodleConnectionAdapter($db, null, []))->execute($sql));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function uncountedStatements(): iterable
+    {
+        yield 'create' => ['CREATE TABLE {t} (id INTEGER)'];
+
+        yield 'drop' => ['DROP TABLE IF EXISTS {t}'];
+
+        yield 'alter after a comment' => ["-- INSERT\nALTER TABLE {t} ADD c INTEGER"];
+
+        yield 'truncate after a block comment' => ['/* DELETE */ TRUNCATE TABLE {t}'];
+
+        yield 'select' => ['SELECT 1'];
+
+        yield 'empty' => ['   '];
+    }
+
+    #[Test]
+    #[DataProvider('countedStatements')]
+    public function postgresCountsThroughADataModifyingCte(string $sql): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->never())->method('execute');
+        $db->expects($this->once())->method('get_field_sql')
+            ->with("WITH middag_affected AS ({$sql} RETURNING 1) SELECT COUNT(*) FROM middag_affected", ['a' => 1])
+            ->willReturn('3');
+
+        $this->assertSame(3, (new MoodleConnectionAdapter($db, null, []))->execute($sql, ['a' => 1]));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function countedStatements(): iterable
+    {
+        yield 'insert' => ['INSERT INTO {t} (id) VALUES (1)'];
+
+        yield 'lower-case update' => ['update {t} set a = 1'];
+
+        yield 'delete after comments' => ["  -- note\n /* x */\tDELETE FROM {t}"];
+    }
+
+    #[Test]
+    public function postgresRefusesAStatementThatStartsWithWith(): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->never())->method('get_field_sql');
+        $db->expects($this->never())->method('start_delegated_transaction');
+
+        $this->expectException(MiddagPersistenceException::class);
+        (new MoodleConnectionAdapter($db, null, []))->execute('WITH x AS (SELECT 1) DELETE FROM {t}');
+    }
+
+    #[Test]
+    public function postgresRefusesATopLevelReturning(): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->never())->method('get_field_sql');
+
+        $this->expectException(MiddagPersistenceException::class);
+        (new MoodleConnectionAdapter($db, null, []))->execute('UPDATE {t} SET a = 1 RETURNING id');
+    }
+
+    #[Test]
+    public function postgresAllowsReturningInsideParenthesesLiteralsAndComments(): void
+    {
+        $sql = "UPDATE {t} SET a = 'returning' /* RETURNING */ WHERE id IN (SELECT id FROM (SELECT 1 AS returning) s) -- RETURNING\n";
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('get_field_sql')->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql));
+    }
+
+    #[Test]
+    public function postgresWrapsAReadFailure(): void
+    {
+        $failure = new dml_read_exception('dmlreadexception');
+        $db = $this->db('postgres');
+        $db->method('get_field_sql')->willThrowException($failure);
+
+        try {
+            (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+            $this->fail('No exception.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($failure, $middagPersistenceException->getPrevious());
+        }
+    }
+
+    #[Test]
+    #[DataProvider('secondQueryFamilies')]
+    public function aSecondQueryReadsTheCountRightAfterTheStatement(string $family, string $countSql): void
+    {
+        $calls = [];
+        $db = $this->db($family);
+        $db->expects($this->once())->method('execute')->with('UPDATE {t} SET a = :a', ['a' => 1])
+            ->willReturnCallback(static function () use (&$calls): bool {
+                $calls[] = 'execute';
+
+                return true;
+            });
+        $db->expects($this->once())->method('get_field_sql')->with($countSql)
+            ->willReturnCallback(static function () use (&$calls): string {
+                $calls[] = 'count';
+
+                return '2';
+            });
+
+        $this->assertSame(2, (new MoodleConnectionAdapter($db, null, []))->execute('UPDATE {t} SET a = :a', ['a' => 1]));
+        $this->assertSame(['execute', 'count'], $calls);
+    }
+
+    #[Test]
+    public function aNegativeCountOfAStatementThatReturnedRowsReadsAsZero(): void
+    {
+        $db = $this->db('mysql');
+        $db->method('get_field_sql')->willReturn('-1');
+
+        $this->assertSame(0, (new MoodleConnectionAdapter($db, null, []))->execute('WITH x AS (SELECT 1) SELECT * FROM x'));
+    }
+
+    #[Test]
+    public function anUnsupportedFamilyThrowsForACountedStatement(): void
+    {
+        $db = $this->db('oracle');
+        $db->expects($this->never())->method('execute');
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('unsupported database family "oracle"');
+        (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+    }
+
+    #[Test]
+    public function anUnsupportedFamilyStillRunsAStatementThatIsNotCounted(): void
+    {
+        $db = $this->db('oracle');
+        $db->expects($this->once())->method('execute');
+
+        $this->assertSame(0, (new MoodleConnectionAdapter($db, null, []))->execute('DROP TABLE {t}'));
+    }
+
+    #[Test]
+    #[DataProvider('secondQueryFamilies')]
+    public function logallRefusesACountedStatementBeforeItRuns(string $family): void
+    {
+        $db = $this->db($family);
+        $db->expects($this->never())->method('execute');
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('logall');
+        (new MoodleConnectionAdapter($db, null, ['logall' => 1]))->execute('DELETE FROM {t}');
+    }
+
+    #[Test]
+    public function logallDoesNotTouchPostgres(): void
+    {
+        $db = $this->db('postgres');
+        $db->method('get_field_sql')->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, ['logall' => 1, 'logslow' => 0.000001]))->execute('DELETE FROM {t}'));
+    }
+
+    #[Test]
+    #[DataProvider('secondQueryFamilies')]
+    public function logslowRefusesAStatementSlowEnoughToBeLoggedAndRollsItBack(string $family): void
+    {
+        $transaction = new moodle_transaction();
+        $db = $this->db($family, $transaction);
+        $db->expects($this->once())->method('execute')->willReturnCallback(static function (): bool {
+            usleep(20000);
+
+            return true;
+        });
+        $db->expects($this->never())->method('get_field_sql');
+        $db->expects($this->once())->method('rollback_delegated_transaction')->with($transaction, $this->isInstanceOf(MiddagPersistenceException::class));
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('logslow');
+        (new MoodleConnectionAdapter($db, null, ['logslow' => 0.01]))->execute('DELETE FROM {t}');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function secondQueryFamilies(): iterable
+    {
+        yield 'mysql' => ['mysql', 'SELECT ROW_COUNT()'];
+
+        yield 'mssql' => ['mssql', 'SELECT @@ROWCOUNT AS n'];
+    }
+
+    #[Test]
+    public function logslowLetsAFastStatementCount(): void
+    {
+        $db = $this->db('mysql');
+        $db->method('get_field_sql')->willReturn('4');
+
+        $this->assertSame(4, (new MoodleConnectionAdapter($db, null, ['logslow' => 30]))->execute('DELETE FROM {t}'));
+    }
+
+    #[Test]
+    public function theDboptionsDefaultToTheSiteConfiguration(): void
+    {
+        global $CFG;
+        $previous = $CFG ?? null;
+        $CFG = (object) ['dboptions' => ['logall' => true]];
+
+        try {
+            $db = $this->db('mysql');
+            $db->expects($this->never())->method('execute');
+
+            $this->expectException(MiddagPersistenceException::class);
+            (new MoodleConnectionAdapter($db))->execute('DELETE FROM {t}');
+        } finally {
+            $CFG = $previous;
+        }
+    }
+
+    #[Test]
+    public function aCountOpensACommittedDelegatedTransactionWhenNoneIsOpen(): void
+    {
+        $transaction = new moodle_transaction();
+        $db = $this->db('mysql', $transaction);
+        $db->expects($this->once())->method('start_delegated_transaction');
+        $db->method('get_field_sql')->willReturn(1);
+
+        (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+
+        $this->assertTrue($transaction->committed);
+    }
+
+    #[Test]
+    public function aCountJoinsAnOpenTransaction(): void
+    {
+        $db = $this->db('postgres');
+        $db->method('is_transaction_started')->willReturn(true);
+        $db->expects($this->never())->method('start_delegated_transaction');
+        $db->method('get_field_sql')->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}'));
+    }
+
+    #[Test]
+    public function aFailedCountRollsBackAndRethrows(): void
+    {
+        $transaction = new moodle_transaction();
+        $failure = new RuntimeException('boom');
+        $db = $this->db('mssql', $transaction);
+        $db->method('execute')->willThrowException($failure);
+        $db->expects($this->once())->method('rollback_delegated_transaction')->with($transaction, $failure);
+
+        try {
+            (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+            $this->fail('No exception.');
+        } catch (RuntimeException $runtimeException) {
+            $this->assertSame($failure, $runtimeException);
+        }
+
+        $this->assertFalse($transaction->committed);
+    }
+
+    /**
+     * @return MockObject&moodle_database
+     */
+    private function db(string $family, ?moodle_transaction $transaction = null): MockObject
+    {
+        $db = $this->createMock(moodle_database::class);
+        $db->method('get_dbfamily')->willReturn($family);
+        $db->method('start_delegated_transaction')->willReturn($transaction ?? new moodle_transaction());
+
+        return $db;
+    }
+}

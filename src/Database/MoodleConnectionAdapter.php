@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Database;
 
+use dml_read_exception;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
@@ -35,17 +36,60 @@ use Throwable;
  * Moodle's DML applies the table prefix internally, so the record helpers strip the
  * `{...}` braces the dialect emits before handing the name to `$DB`.
  *
+ * `execute()` returns the number of affected rows. Only a statement whose first
+ * keyword (after whitespace and comments) is INSERT, UPDATE, DELETE or WITH is
+ * counted; anything else (DDL included) runs through `$DB->execute()` and returns
+ * 0. A counted statement runs inside a delegated transaction (a new one when none
+ * is open), and the count comes from the database family:
+ *
+ * - postgres: the statement runs as `WITH middag_affected AS (<sql> RETURNING 1)
+ *   SELECT COUNT(*) FROM middag_affected` through `get_field_sql()`. SQL that
+ *   already starts with WITH or has a top-level RETURNING is refused. With a read
+ *   replica configured (`$CFG->dboptions['readonly']`), Moodle routes a
+ *   `get_field_sql()` to the replica unless the request has already written the
+ *   table; list the tables a counted write touches (claim tables in particular)
+ *   in `readonly['exclude_tables']` so the write always reaches the primary.
+ * - mysql (mysqli, mariadb, auroramysql): `execute()` then `SELECT ROW_COUNT()`.
+ *   Moodle's mysqli connection does not set `MYSQLI_CLIENT_FOUND_ROWS` and offers
+ *   no dboption for it, so the count is changed rows, not matched rows: an UPDATE
+ *   that writes the values a row already holds counts 0.
+ * - mssql (sqlsrv): `execute()` then `SELECT @@ROWCOUNT AS n`.
+ * - any other family (oracle on Moodle 4.5): a counted statement throws
+ *   `MiddagPersistenceException` ("unsupported database family").
+ *
+ * On mysql and mssql the count is read by a second query, so nothing may run in
+ * between. Moodle's query log (`dboptions` `logall`, `logslow`) inserts into
+ * `log_queries` right after the statement and would replace the count; with
+ * `logall` a counted statement is refused, and with `logslow` it is refused when
+ * the statement took long enough to be logged. Either refusal rolls back the
+ * statement when this adapter opened the transaction.
+ *
  * @internal
  */
 final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterface
 {
+    /** The first keywords whose statement is counted. */
+    private const array COUNTED = ['INSERT', 'UPDATE', 'DELETE', 'WITH'];
+
+    /** Moodle's own margin when it compares a query time with `logslow`. */
+    private const float LOGSLOW_MARGIN = 0.00001;
+
     private SqlDialectInterface $dialect;
 
+    /** @var array<string, mixed> */
+    private array $dboptions;
+
+    /**
+     * @param null|array<string, mixed> $dboptions the site's database options;
+     *                                             null reads `$CFG->dboptions`
+     */
     public function __construct(
         private moodle_database $db,
         ?SqlDialectInterface $dialect = null,
+        ?array $dboptions = null,
     ) {
         $this->dialect = $dialect ?? new MoodleSqlDialect($db);
+        $this->dboptions = $dboptions ?? $this->siteDboptions();
     }
 
     public function supports(Capability $feature): bool
@@ -68,10 +112,6 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             Capability::SchemaDiff => false,
             // InnoDB / pgsql support SELECT ... FOR UPDATE / FOR SHARE.
             Capability::RowLock => true,
-            // The enum is open: a capability this adapter does not list,
-            // AffectedRows included (Moodle's DML reports no count), is not
-            // supported.
-            default => false,
         };
     }
 
@@ -82,12 +122,23 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function execute(string $sql, array $params = []): int
     {
-        $this->db->execute($sql, $params === [] ? null : $params);
+        $bound = $params === [] ? null : $params;
 
-        // Moodle's execute() returns bool (throws on failure); the contract expects
-        // an affected-row count, which Moodle does not expose here. Report 0 to mean
-        // "succeeded, count unknown" rather than fabricate a number.
-        return 0;
+        if (!\in_array($this->firstKeyword($sql), self::COUNTED, true)) {
+            $this->db->execute($sql, $bound);
+
+            return 0;
+        }
+
+        $family = $this->db->get_dbfamily();
+        $count = match ($family) {
+            'postgres' => $this->postgresCount($sql, $bound),
+            'mysql' => $this->countAfter($sql, $bound, 'SELECT ROW_COUNT()'),
+            'mssql' => $this->countAfter($sql, $bound, 'SELECT @@ROWCOUNT AS n'),
+            default => throw new MiddagPersistenceException(\sprintf('SQL execute failed: unsupported database family "%s" for an affected-row count.', $family)),
+        };
+
+        return $this->inTransaction($count);
     }
 
     public function fetch(string $sql, array $params = []): ?array
@@ -176,6 +227,127 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             }
         } finally {
             $recordset->close();
+        }
+    }
+
+    /**
+     * The first keyword of a statement, upper-cased, after leading whitespace and
+     * comments; '' when the statement does not start with a word.
+     */
+    private function firstKeyword(string $sql): string
+    {
+        $rest = preg_replace('~\A(?:\s+|--[^\n]*(?:\n|\z)|/\*.*?\*/)*~s', '', $sql) ?? $sql;
+
+        return preg_match('~\A([A-Za-z]+)~', $rest, $match) === 1 ? strtoupper($match[1]) : '';
+    }
+
+    /**
+     * Whether RETURNING appears outside literals, comments and parentheses.
+     */
+    private function hasTopLevelReturning(string $sql): bool
+    {
+        $flat = preg_replace(
+            ["~'(?:[^']|'')*'~", '~"(?:[^"]|"")*"~', '~--[^\n]*~', '~/\*.*?\*/~s'],
+            ["''", '""', ' ', ' '],
+            $sql,
+        ) ?? $sql;
+
+        do {
+            $flat = preg_replace('~\([^()]*\)~', ' ', $flat, -1, $replaced) ?? $flat;
+        } while ($replaced > 0);
+
+        return preg_match('~\bRETURNING\b~i', $flat) === 1;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function siteDboptions(): array
+    {
+        global $CFG;
+
+        $options = isset($CFG) ? ($CFG->dboptions ?? null) : null;
+
+        return \is_array($options) ? $options : [];
+    }
+
+    /**
+     * A postgres count: the statement becomes a data-modifying CTE whose rows
+     * are counted by the SELECT around it.
+     *
+     * @param null|array<int|string, mixed> $params
+     *
+     * @return callable(): int
+     */
+    private function postgresCount(string $sql, ?array $params): callable
+    {
+        if ($this->firstKeyword($sql) === 'WITH' || $this->hasTopLevelReturning($sql)) {
+            throw new MiddagPersistenceException('SQL execute failed: on postgres a counted statement may not start with WITH or carry its own RETURNING.');
+        }
+
+        return function () use ($sql, $params): int {
+            try {
+                return (int) $this->db->get_field_sql(
+                    "WITH middag_affected AS ({$sql} RETURNING 1) SELECT COUNT(*) FROM middag_affected",
+                    $params,
+                );
+            } catch (dml_read_exception $dmlreadexception) {
+                throw new MiddagPersistenceException('SQL execute failed: ' . $dmlreadexception->getMessage(), 0, $dmlreadexception);
+            }
+        };
+    }
+
+    /**
+     * A count read by a second query right after the statement (mysql, mssql).
+     *
+     * @param null|array<int|string, mixed> $params
+     *
+     * @return callable(): int
+     */
+    private function countAfter(string $sql, ?array $params, string $countSql): callable
+    {
+        if (!empty($this->dboptions['logall'])) {
+            throw new MiddagPersistenceException('SQL execute failed: dboptions "logall" logs every query between the statement and its row count; the count would be wrong.');
+        }
+
+        $logslow = empty($this->dboptions['logslow']) ? null : (float) $this->dboptions['logslow'];
+
+        return function () use ($sql, $params, $countSql, $logslow): int {
+            $start = microtime(true);
+            $this->db->execute($sql, $params);
+            $elapsed = microtime(true) - $start;
+
+            if ($logslow !== null && $logslow < $elapsed + self::LOGSLOW_MARGIN) {
+                throw new MiddagPersistenceException(\sprintf('SQL execute failed: the statement took %.6f s, over dboptions "logslow" (%s s), so its log entry replaced the row count.', $elapsed, $logslow));
+            }
+
+            // A statement that returned rows (a WITH ... SELECT) reports -1.
+            return max(0, (int) $this->db->get_field_sql($countSql));
+        };
+    }
+
+    /**
+     * Run a count inside the open delegated transaction, or in a new one.
+     *
+     * @param callable(): int $count
+     */
+    private function inTransaction(callable $count): int
+    {
+        if ($this->db->is_transaction_started()) {
+            return $count();
+        }
+
+        $transaction = $this->db->start_delegated_transaction();
+
+        try {
+            $result = $count();
+            $transaction->allow_commit();
+
+            return $result;
+        } catch (Throwable $throwable) {
+            $this->db->rollback_delegated_transaction($transaction, $throwable);
+
+            throw $throwable;
         }
     }
 
