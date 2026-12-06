@@ -29,19 +29,19 @@ carries exactly one of the two tags.
 The public surface is the set of `@api`-annotated types: the adapter's
 consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
 `Contract/` service interfaces; the `Settings\*` and `Definition\*` builders; the
-`Security` value objects and `Contract/` interfaces, plus `Security\Attribute\Sesskey`,
+`Security` value objects, plus `Security\Attribute\Sesskey`,
 `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 `Output\Contract\ViewAdapterInterface` and `Output\NavbarService`, which renders the
 consumer's own user-navigation dropdown (the library ships no menu items; the
 consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
-`Http\MoodleResponseEmitter`, the host emitter that sends a response with Moodle's headers already queued, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
+`Http\Session\MoodleSessionStorage`, `Http\MoodleResponseEmitter`, the host emitter that sends a response with Moodle's headers already queued, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
 that sends Moodle's bot user agent and applies the outbound destination policy
 described below (Moodle's proxy, proxy type and proxy bypass; http and https
 only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
-security helpers, on every redirect hop); the security adapters `Security\Authentication`, `Security\Authorizer` and
-`Security\MoodleCapabilityChecker`; the `Support\Moodle`
+security helpers, on every redirect hop); the Moodle access strategies `Http\Security\MoodleAuthenticator`,
+`Security\MoodleCapabilityChecker` and `Security\MoodleCapabilityMap`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
 extension base a plugin's UI blocks/widgets subclass; `Form\DraftFileValueMapper`,
@@ -205,7 +205,11 @@ supported and who guarantees it. A change to a supported behaviour follows
 |---|---|---|
 | CSRF (sesskey) | Yes | This adapter |
 | Login and capability gate | Yes | This adapter, with the framework's `#[Auth]` resolution |
-| Refusal responses | Yes | This adapter |
+| Refusal responses | Yes | This adapter, with the framework's refusal table |
+| Kernel entries, host emitter and native router bridge | Yes; the bridge does not stream | This adapter |
+| Session and flash | Yes | This adapter, over the framework's host session contract |
+| Transactions | No after-commit hook | Moodle's delegated transaction |
+| Privacy | Delegated | This adapter's delegate, with the product's providers |
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
@@ -286,21 +290,32 @@ mixed sources, a level that is not a Moodle context level and a requirement
 that cannot be built are denied, never skipped. A refusal is answered by
 `MoodleExceptionRenderer` for the kind of request:
 
-- HTML: a missing capability shows Moodle's permission page (403); a caller
-  who is not logged in, or is the guest, is sent to the login page and returned
-  to the requested page afterwards. A logged-in caller refused by the login
-  check (not enrolled, a hidden course) gets the permission page.
-- Inertia visit: the login case answers 409 with `X-Inertia-Location` set to the
-  login page, so the client leaves with a full visit; a missing capability is
-  the same 403 page.
-- JSON: 401 with the code `unauthenticated` for a caller who must log in, 403
-  with the code `forbidden` for a missing capability.
+- A caller who is not logged in, is the guest, or has a Moodle step pending
+  (a forced password change, an incomplete profile, the site policy, the
+  second factor of `tool_mfa`, a course-bound "login as"): a browser request
+  gets a 303 to the step Moodle is waiting for, an Inertia visit gets a 409
+  with `X-Inertia-Location` set to that URL, and a request that expects JSON
+  gets a 401 with `WWW-Authenticate`. The page asked for is kept in
+  `$SESSION->wantsurl` as the `$CFG->wwwroot` origin plus the validated local
+  path, never the host of the request.
+- A missing capability is a 403 in the same three shapes.
+- A route of an `AbstractApiController` always answers its refusals as JSON,
+  whatever the `Accept` header, and never records a return URL: an Inertia visit
+  to an API route gets the JSON 401, not the 409.
 
-This covers Moodle's own refusals and the gate's (a missing route capability, a
-wrong CSRF token, an API caller who is not logged in), which are answered the
-same way. A route of an `AbstractApiController` always answers
-its refusals as JSON, whatever the caller's `Accept` header, and never records a
-return URL: an Inertia visit to an API route gets JSON 401, not 409.
+A route with no `#[Auth]` requires login, on a page and on an API controller. A
+route is public only through `#[Auth(login: false)]` in the body of the concrete
+controller class. With `$CFG->forcelogin` on, a public page asks for the login
+and refuses the guest, as Moodle's `require_course_login()` does, while a public
+route of an `AbstractApiController` stays open, as Moodle's external functions
+declared `loginrequired => false` do. Access is decided by surface: a session
+entry runs `require_login(null, false, null, false, true)` and refuses the
+guest, the closed list of Moodle refusal codes and a pending `tool_mfa` factor;
+a token counts only on an entry without Moodle cookies, only for the product's
+own main request, and only for an external service the consumer lists; a web
+service entry is stateless and authenticates once. The starting `$USER` and
+`$SESSION` are restored after each check. The answer is kept per main request
+and user id.
 
 A consumer's own implementation of `MoodleControllerInterface` must apply the
 same gate (the kernel refuses `#[Auth]` outside the adapter base).
@@ -361,8 +376,11 @@ the payload sets `success` itself. An error from `errorResponse()`, `notFound()`
 `forbidden()` or `unauthorized()` is the framework's envelope, written by its
 `ApiResponses` trait: `success: false`, `error` (the code of the status) and
 `message`, plus `debug` only on a 5xx of a request marked as debug. There is no
-`error_code` member. A refusal raised by the gate is rendered as in the JSON
-case above.
+`error_code` member. A client that asks for `application/problem+json` (RFC 9457)
+gets the framework's problem document instead of the envelope, for an error
+raised outside the controller too; a validation failure carries the framework's
+error list in both. A refusal raised by the gate is rendered as in the JSON case
+above.
 
 **Web service tokens.** A token authenticates an API request only on an entry
 point that runs without Moodle cookies (`NO_MOODLE_COOKIES`), through Moodle's own
@@ -666,6 +684,8 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Http\Controller\AbstractController`
 - `Middag\Moodle\Http\Contract\RouterInterface`
 - `Middag\Moodle\Http\MoodleResponseEmitter`
+- `Middag\Moodle\Http\Security\MoodleAuthenticator`
+- `Middag\Moodle\Http\Session\MoodleSessionStorage`
 
 ### Logging
 
@@ -732,17 +752,60 @@ for the resolutions after it; an object built before keeps the original.
 `FacadeLoader` reads only the directories it is given under `classes/`
 (default `classes/facade`).
 
+**Entries.** `Kernel::handle(?string $baseUrl = null)` builds the request with
+`Kernel::request($baseUrl)`, runs the product's `http_kernel` as the main
+request, emits through `MoodleResponseEmitter` and terminates inline. A failure
+of `emit()` or of `terminate()` is logged and not rethrown, because the status
+and part of the body are already sent. `$baseUrl` is the plugin entry script
+(`/local/example/index.php`) and goes into `SCRIPT_NAME`, `SCRIPT_FILENAME` and
+`PHP_SELF`, so the router builds URLs under it. `handleReturning(?string
+$baseUrl = null)` and `handleRequest(Request)` return the `Response` and
+register `terminate()` with Moodle's shutdown manager. `request()` is the only
+caller of `createFromGlobals()`: the scheme follows `is_https()` and the proxy
+setting, and host and port come from `$CFG->wwwroot`, never from the `Host`
+header. The native router bridge of Moodle 5.1 and later converts with the
+PSR-7 bridge and **does not stream**: a `StreamedResponse` is buffered and a
+`BinaryFileResponse` is read from the file. This is a host exception, because
+Moodle's router needs a PSR-7 response; use the plugin entry for a download or
+a stream.
+
+`MoodleResponseEmitter` sends the first value of each header with replace and
+the rest as appended values, always appends `Set-Cookie`, keeps a `no-store`
+and the protective headers Moodle queued, sends only the body when the headers
+were already sent (one warning with file and line), streams through
+`sendContent()` and never calls `send()`, `fastcgi_finish_request()` or
+`flush()`.
+
+**Session and flash.** `Http\Session\MoodleSessionStorage` is the storage the
+bootstrap binds for each product. It does not save, does not regenerate and
+never calls `session_set_save_handler()`: the id and the write belong to Moodle.
+`start()` and `getBag()` throw `HostSessionInactiveException` once Moodle closed
+the session, and `regenerate()`, `setId()` and `setName()` throw
+`HostSessionOwnedException`. Bag keys are `_middag_<component>_attributes`,
+`_flashes` and `_meta`, so products on one site never read each other's flash.
+The flash is Symfony's `FlashBag`; the messages of `\core\notification` are
+merged into the `flash` prop. A response that used the session is `private`.
+The flash does not survive a Moodle session reset.
+
+**Transactions.** The connection adapter exposes Moodle's delegated transaction
+and nothing after it: there is no after-commit hook, so a side effect dispatched
+inside `transaction()` runs even when the outer transaction rolls back. Act after
+the outer `transaction()` returns.
+
+**Privacy.** `Privacy\PrivacyProvider` is a `final`, stateless delegate. The
+product's `classes/privacy/provider.php` passes its own `Kernel` class first to
+`metadata()` and to the request methods; the delegate reads the product's
+`PrivacyRepositoryInterface` and then each tagged `PrivacyProviderInterface` in
+order. A throwable is logged without personal data and rethrown, so Moodle
+reports the component as failed and an admin can repeat the request.
+
 ### Security
 
 - `Middag\Moodle\Security\Attribute\Sesskey`
-- `Middag\Moodle\Security\Authentication`
-- `Middag\Moodle\Security\Authorizer`
-- `Middag\Moodle\Security\Contract\AuthenticationInterface`
-- `Middag\Moodle\Security\Contract\AuthorizerInterface`
-- `Middag\Moodle\Security\Contract\CapabilityInterface`
 - `Middag\Moodle\Security\Enum\CapabilityRisk`
 - `Middag\Moodle\Security\Enum\CapabilityType`
 - `Middag\Moodle\Security\MoodleCapabilityChecker`
+- `Middag\Moodle\Security\MoodleCapabilityMap`
 - `Middag\Moodle\Security\ValueObject\Capability`
 - `Middag\Moodle\Security\ValueObject\Sesskey`
 
