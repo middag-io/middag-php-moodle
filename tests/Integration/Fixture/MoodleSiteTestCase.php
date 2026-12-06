@@ -68,7 +68,14 @@ abstract class MoodleSiteTestCase extends TestCase
     {
         global $CFG;
 
-        $command = [PHP_BINARY, $CFG->dirroot . '/admin/tool/task/cli/adhoc_task.php', '--execute'];
+        // Moodle 5.1+ keeps admin/cli/ outside public/, next to config.php.
+        $script = $CFG->dirroot . '/admin/cli/adhoc_task.php';
+
+        if (!is_file($script)) {
+            $script = dirname($CFG->dirroot) . '/admin/cli/adhoc_task.php';
+        }
+
+        $command = [PHP_BINARY, $script, '--execute'];
         $pipes = [];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);

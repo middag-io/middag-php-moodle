@@ -228,8 +228,8 @@ jobs:
           --config="$MOODLE_DIR/config.php"
           --autoload="$CONSUMER_DIR/vendor/autoload.php"
 
-      # The framework's port conformance kits (connection and dialect,
-      # translator, filesystem, cache) against this Moodle on this engine.
+      # The framework's port conformance kits (translator, filesystem, cache)
+      # against this Moodle on this engine.
       - name: Install this library with its dev dependencies
         working-directory: lib
         run: composer install --no-interaction --no-progress --prefer-dist

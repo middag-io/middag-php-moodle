@@ -76,7 +76,9 @@ final readonly class SiteBrowser
         $profile = $this->get('/user/profile.php');
 
         if ($profile->status !== 200) {
-            throw new RuntimeException(sprintf('The login of %s was refused: %s; then %d %s on the profile page.', $username, implode(' -> ', $hops), $profile->status, $profile->header('location') ?? ''));
+            $error = preg_match('/id="loginerrormessage"[^>]*>(.*?)</s', $answer->body, $found) === 1 ? trim(strip_tags($found[1])) : 'no error shown';
+
+            throw new RuntimeException(sprintf('The login of %s was refused: %s (%s; cookie on the form: %s); then %d %s on the profile page.', $username, implode(' -> ', $hops), $error, $form->header('set-cookie') ?? 'none', $profile->status, $profile->header('location') ?? ''));
         }
     }
 
