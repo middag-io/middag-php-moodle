@@ -49,7 +49,7 @@ The adapter's entry point is a static Kernel. Moodle reaches a plugin through `l
 |---|---|---|
 | No proprietary MIDDAG namespace and no product table literal in `src/` | test `tests/AdapterPluginIsolationTest.php` | coded |
 | Every class loads without a Moodle runtime, with documented exclusions | test `tests/ClassLoadabilityTest.php` | coded |
-| Identity is injected at runtime and no composition root is shipped | tests `tests/Config/ComponentContextTest.php` (`testNameThrowsWhenUnconfigured`), `tests/Runtime/ContainerFactoryTest.php` (`getInstanceThrowsWhenNoBuilderIsRegistered`) | coded |
+| Identity is injected at runtime and no composition root is shipped | tests `tests/Runtime/MoodleBootstrapShapeTest.php` (`projectRootIsTheComponentDirectory`), `tests/Runtime/ContainerFactorySeamTest.php` (`noStaticContainerExists`), `tests/Runtime/KernelSlotPerProductTest.php` (`buildReadsTheComponentDuringBoot`) | coded |
 | Framework port to Moodle implementation mapping | doc `docs-middag-dev:docs/framework/reference/bridge-contracts.md` | coded |
 | Moodle API whitelist and plugin-API adapters | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/boundary-whitelist.md` | coded |
 | SPA page and theme host bridge | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/frontend-build-detail.md` | coded |
