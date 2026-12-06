@@ -13,13 +13,17 @@ declare(strict_types=1);
 namespace Middag\Moodle\Exception;
 
 use Middag\Framework\Exception\MiddagInfrastructureException;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
- * Raised when a Moodle transport operation is unsupported or invalid.
+ * Raised when the outbound HTTP client refuses a destination.
  *
- * A host-boundary failure in the framework exception family: the kernel
- * maps it to HTTP 500, like any other infrastructure failure.
+ * It implements Symfony's `TransportExceptionInterface`, so a refused
+ * destination and a transport failure are caught as one type. It belongs to
+ * the HTTP client only: a queue failure throws Messenger's own exception.
+ * In the framework exception family the kernel maps it to HTTP 500, like any
+ * other infrastructure failure.
  *
  * @api
  */
-final class MoodleTransportException extends MiddagInfrastructureException {}
+final class MoodleTransportException extends MiddagInfrastructureException implements TransportExceptionInterface {}

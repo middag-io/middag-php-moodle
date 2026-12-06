@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Http\Client;
+
+use Closure;
+use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Moodle\Exception\MoodleTransportException;
+use Middag\Moodle\Http\Client\MoodleDestinationGuard;
+use Middag\Moodle\Tests\Http\Client\Fixture\FakeCurlSecurityHelper;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
+use Throwable;
+
+/**
+ * A URL blocked by Moodle's `curl_security_helper` or by a plugin helper is
+ * refused with `MoodleTransportException` on the first request and on every
+ * redirect hop, before the inner client is asked for it.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleDestinationGuard::class)]
+final class MoodleDestinationGuardTest extends TestCase
+{
+    /** @var list<string> */
+    private array $reached = [];
+
+    #[Test]
+    public function aUrlBlockedByMoodleIsRefusedOnTheFirstRequest(): void
+    {
+        $helper = new FakeCurlSecurityHelper(['blocked.example']);
+        $client = $this->client($helper, static fn (): array => [], []);
+
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://blocked.example/x')->getContent());
+        self::assertSame([], $this->reached);
+        self::assertSame(['http://blocked.example/x'], $helper->asked);
+    }
+
+    #[Test]
+    public function aUrlBlockedByMoodleIsRefusedOnEveryRedirectHop(): void
+    {
+        $helper = new FakeCurlSecurityHelper(['blocked.example']);
+        $client = $this->client($helper, static fn (): array => [], [
+            'one.example' => 'http://two.example/',
+            'two.example' => 'http://blocked.example/admin',
+        ]);
+
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://one.example/')->getContent());
+        self::assertSame(['http://one.example/', 'http://two.example/'], $this->reached);
+        self::assertContains('http://blocked.example/admin', $helper->asked);
+    }
+
+    #[Test]
+    public function aUrlBlockedByAPluginHelperIsRefusedOnEveryHop(): void
+    {
+        $plugin = new FakeCurlSecurityHelper(['plugin-blocked.example']);
+        $client = $this->client(new FakeCurlSecurityHelper(), static fn (): array => [$plugin], [
+            'one.example' => 'http://plugin-blocked.example/',
+        ]);
+
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://one.example/')->getContent());
+        self::assertSame(['http://one.example/'], $this->reached);
+        self::assertSame(['http://one.example/', 'http://plugin-blocked.example/'], $plugin->asked);
+
+        $this->reached = [];
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://plugin-blocked.example/')->getContent());
+        self::assertSame([], $this->reached);
+    }
+
+    #[Test]
+    public function everyPluginHelperIsAsked(): void
+    {
+        $first = new FakeCurlSecurityHelper();
+        $second = new FakeCurlSecurityHelper(['second.example']);
+        $client = $this->client(new FakeCurlSecurityHelper(), static fn (): array => [$first, 'not a helper', $second], []);
+
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://second.example/')->getContent());
+        self::assertSame(['http://second.example/'], $first->asked);
+    }
+
+    #[Test]
+    public function aFailingPluginHelperRefusesTheRequest(): void
+    {
+        $client = $this->client(new FakeCurlSecurityHelper(), static function (): array {
+            throw new RuntimeException('plugin broke');
+        }, []);
+
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://any.example/')->getContent());
+        self::assertSame([], $this->reached);
+    }
+
+    #[Test]
+    public function aNameThatResolvesToABlockedAddressIsRefused(): void
+    {
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34', '10.0.0.8']);
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->pin('mixed.example', 'http://mixed.example/');
+    }
+
+    #[Test]
+    public function anUnresolvableNameIsRefused(): void
+    {
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => []);
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->pin('nowhere.example', 'http://nowhere.example/');
+    }
+
+    #[Test]
+    public function aSchemeOtherThanHttpIsRefused(): void
+    {
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34']);
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->pin('files.example', 'ftp://files.example/');
+    }
+
+    #[Test]
+    public function withoutMoodlesHelperTheGuardIsNotBuilt(): void
+    {
+        $this->expectException(MoodleTransportException::class);
+        MoodleDestinationGuard::fromMoodle();
+    }
+
+    /**
+     * @param Closure(): iterable<mixed> $plugins
+     * @param array<string, string>      $redirects
+     */
+    private function client(FakeCurlSecurityHelper $helper, Closure $plugins, array $redirects): GuardedHttpClient
+    {
+        $guard = new MoodleDestinationGuard($helper, $plugins, static fn (): array => ['93.184.216.34']);
+
+        return new GuardedHttpClient(new MockHttpClient(function (string $method, string $url) use ($redirects): MockResponse {
+            $this->reached[] = $url;
+            $host = (string) parse_url($url, PHP_URL_HOST);
+
+            return isset($redirects[$host])
+                ? new MockResponse('', ['http_code' => 302, 'redirect_url' => $redirects[$host]])
+                : new MockResponse('ok');
+        }), $guard);
+    }
+
+    private function assertRefusedByMoodle(Closure $call): void
+    {
+        try {
+            $call();
+        } catch (TransportExceptionInterface $transportException) {
+            for ($e = $transportException; $e instanceof Throwable; $e = $e->getPrevious()) {
+                if ($e instanceof MoodleTransportException) {
+                    $this->addToAssertionCount(1);
+
+                    return;
+                }
+            }
+
+            self::fail('The refusal is not a MoodleTransportException: ' . $transportException::class);
+        }
+
+        self::fail('The request was not refused.');
+    }
+}

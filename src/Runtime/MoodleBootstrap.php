@@ -14,11 +14,15 @@ namespace Middag\Moodle\Runtime;
 
 use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
+use core_useragent;
 use LogicException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Http\Client\DestinationGuardInterface;
+use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
+use Middag\Framework\Http\HttpClientFactory;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Http\Inertia\SharedPropsProviderInterface;
@@ -43,6 +47,7 @@ use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
+use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
@@ -70,11 +75,14 @@ use Middag\Moodle\Support\TaskSupport;
 use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
+use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\HttpClient\Psr18Client;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBag;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -82,6 +90,7 @@ use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -104,7 +113,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * The framework's gate receives them by constructor.
  *
  * The ports bind here too: the mail transport ({@see MoodleMailTransport}) with
- * a `MailerInterface` over it, and the translator with its probe. The cache
+ * a `MailerInterface` over it, the translator with its probe, and the outbound
+ * HTTP client: the framework's `GuardedHttpClient` with the Moodle destination
+ * guard, as `HttpClientInterface`, and its PSR-18 view as `ClientInterface`. The cache
  * service `cache.app` is the composition root's: the adapter needs the
  * product's own component and MUC area. A composition that
  * exposes an API to web-service tokens sets `$acceptedTokenServices` on the
@@ -243,6 +254,30 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
+     * The factory of the outbound HTTP client: `GuardedHttpClient` over
+     * `HttpClient::create()`, with the proxy options of the guard given to both
+     * the transport and the guarded client, so they agree on which URL is
+     * proxied. Redirects are followed by `GuardedHttpClient`, each hop checked.
+     *
+     * @internal
+     */
+    public static function httpClient(MoodleDestinationGuard $guard): GuardedHttpClient
+    {
+        $proxyOptions = $guard->clientOptions();
+        $options = $proxyOptions + [
+            'timeout' => 30,
+            'verify_peer' => true,
+            'verify_host' => true,
+        ];
+
+        if (class_exists(core_useragent::class)) {
+            $options['headers'] = ['User-Agent' => core_useragent::get_moodlebot_useragent()];
+        }
+
+        return (new GuardedHttpClient(HttpClient::create($options), $guard))->withOptions($proxyOptions);
+    }
+
+    /**
      * The product's `Session`: a `HostSession` over its {@see MoodleSessionStorage},
      * with bag keys of the product, the framework's session listeners (no save
      * listener: Moodle writes and closes the session) and the merge of Moodle's
@@ -305,6 +340,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         // product swaps it by redefining that id in its composition root.
         $builder->register(ViolationKeyMap::class, ViolationKeyMap::class);
 
+        $this->configureHttpClient($builder);
+
         // Moodle's own refusals are not server errors: they log at notice with the status they answer.
         $mapping = $builder->hasParameter('middag.exceptions_mapping') ? $builder->getParameter('middag.exceptions_mapping') : [];
         $mapping = is_array($mapping) ? $mapping : [];
@@ -317,6 +354,24 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         }
 
         $builder->setParameter('middag.exceptions_mapping', $mapping);
+    }
+
+    /**
+     * The outbound HTTP client: `GuardedHttpClient` over Symfony's client, with
+     * the Moodle destination guard, and its PSR-18 view. No definition holds a
+     * `$CFG` value: the guard reads the proxy settings when it is built.
+     */
+    private function configureHttpClient(ContainerBuilder $builder): void
+    {
+        $builder->register(MoodleDestinationGuard::class, MoodleDestinationGuard::class)
+            ->setFactory([MoodleDestinationGuard::class, 'fromMoodle']);
+        $builder->setAlias(DestinationGuardInterface::class, MoodleDestinationGuard::class);
+        $builder->register(HttpClientInterface::class, GuardedHttpClient::class)
+            ->setFactory([self::class, 'httpClient'])
+            ->setArguments([new Reference(MoodleDestinationGuard::class)]);
+        $builder->register(ClientInterface::class, Psr18Client::class)
+            ->setFactory([HttpClientFactory::class, 'createPsr18'])
+            ->setArguments([new Reference(HttpClientInterface::class)]);
     }
 
     /**

@@ -35,11 +35,7 @@ contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
 consumer's own user-navigation dropdown (the library ships no menu items; the
 consumer also names the capability that shows it and any extra template data); `Http\Contract\MoodleControllerInterface`, the controller
 bases `Http\Controller\AbstractController` and `Http\Controller\AbstractApiController`,
-`Http\Session\MoodleSessionStorage`, `Http\MoodleResponseEmitter`, the host emitter that sends a response with Moodle's headers already queued, and `Http\Client\HttpClientAdapter`, the outbound HTTP client
-that sends Moodle's bot user agent and applies the outbound destination policy
-described below (Moodle's proxy, proxy type and proxy bypass; http and https
-only; Moodle's cURL blocked hosts and allowed ports, and the plugins' cURL
-security helpers, on every redirect hop); the Moodle access strategies `Http\Security\MoodleAuthenticator`,
+`Http\Session\MoodleSessionStorage`, `Http\MoodleResponseEmitter`, the host emitter that sends a response with Moodle's headers already queued; the Moodle access strategies `Http\Security\MoodleAuthenticator`,
 `Security\MoodleCapabilityChecker` and `Security\MoodleCapabilityMap`; the `Support\Moodle`
 façade and the public `Support\*` Moodle API wrappers; the adapter-specific
 `Exception\*` types; the `Output\Table` helpers; the `Output\AbstractBlock`
@@ -138,9 +134,9 @@ it is not runtime API of this adapter.
   named extension point is `final`, the entities that extend
   `Domain\AbstractMoodleEntity` included.
 - **Compose, do not extend.** A consumer that needs its own client or service
-  on top of a `final` concrete composes it. `Http\Client\HttpClientAdapter`
-  is the typical case: a plugin's HTTP client wraps an adapter instance or
-  takes one as a constructor dependency, and does not extend it.
+  on top of a `final` concrete composes it. A plugin's HTTP client takes the
+  container's `HttpClientInterface` as a constructor dependency and does not
+  wrap or extend it.
 - **Parameter names.** Parameter names of `@api` methods are part of the
   contract: callers may pass named arguments, so renaming a parameter is a
   breaking change. They are camelCase. Moodle ids keep Moodle's one-word
@@ -213,8 +209,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
-| Outbound multipart encoding | Yes | This adapter |
-| Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
+| Outbound HTTP client | Yes, Symfony's contract | The framework's `GuardedHttpClient`, with this adapter's destination guard over Moodle's own proxy and cURL security settings |
 | Routing | Yes | This adapter, over the framework's route loader |
 | Queue transport and one-envelope task | Yes | This adapter, over Moodle's adhoc queue |
 | Recurring command projection | Yes | This adapter, over Moodle's cron fields |
@@ -410,88 +405,65 @@ no token is accepted until the consumer declares its services (deny by default).
 A request authenticated by a token is exempt from the CSRF check; a request on a
 Moodle session is not.
 
-**Outbound multipart encoding.** `HttpClientAdapter::postMultipart()` builds the
-body as RFC 7578 `multipart/form-data`. The part `name` and `filename` are
-written as quoted-strings, with a backslash or a double quote escaped by a
-backslash (`a"b` is sent as `filename="a\"b"`). A CR, LF or NUL in a part name,
-filename, part header name or part header value, a part header name that is not
-an RFC 9110 token, and a name, filename or header value that is not a scalar
-are refused with `\InvalidArgumentException` before anything is sent; no stream
-given as `contents` is read or closed in that case.
+**Outbound HTTP client.** The contract is Symfony's
+`Symfony\Contracts\HttpClient\HttpClientInterface`. `MoodleBootstrap::configure()`
+binds it to the framework's `GuardedHttpClient` over Symfony's client, with
+the library's destination guard (`@internal`; a product that needs another
+policy writes its own `DestinationGuardInterface` and its own binding), and
+binds PSR-18's `Psr\Http\Client\ClientInterface` to
+`HttpClientFactory::createPsr18()` over it (Symfony's `Psr18Client`). Type-hint
+one of the two interfaces; the library has no client class of its own. The
+client sends Moodle's bot user agent, with a 30-second idle timeout and TLS
+peer and host verification.
 
-**Outbound destination policy.** `HttpClientAdapter` honours these Moodle
-settings:
-
+- **Destination check on every hop.** `GuardedHttpClient` follows redirects
+  itself and asks the guard before the first request and before every hop. Only
+  `http` and `https` URLs with a host are sent. The guard asks Moodle's
+  `\core\files\curl_security_helper` (`$CFG->curlsecurityblockedhosts` and
+  `$CFG->curlsecurityallowedports`), then the helper of every plugin that
+  returns one from its `curl_security_helper` callback. A URL any of them
+  blocks, or a plugin helper that throws, is refused.
+- **Address pinning.** The connection goes to the address that was checked:
+  the first address the helper reports for the host (`get_resolve_info()`), or,
+  when it reports none, the first address of one DNS answer whose every address
+  passes the helper as a literal URL. It is pinned through Symfony's `resolve`
+  option, so DNS is not asked again; a caller's `resolve` option never reaches
+  the transport. The address the transport reports it connected to
+  (`primary_ip`) must be the one checked for that host.
 - **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
-  (user and password URL-encoded). `$CFG->proxytype` `SOCKS5` selects a SOCKS5
-  proxy, any other value an HTTP proxy; a SOCKS5 proxy needs PHP's curl
-  extension, and without it the request fails as a connection error.
-- **Proxy bypass.** A URL for which Moodle's `is_proxybypass()` (driven by
-  `$CFG->proxybypass`) returns true is sent without the proxy. It is asked only
-  when a proxy host is set, and it alone decides: a `no_proxy` / `NO_PROXY`
-  environment variable never skips the Moodle proxy.
-- **Proxy environment.** Without `$CFG->proxyhost` the transport keeps the
-  standard proxy environment variables (`http_proxy`, `https_proxy`,
-  `all_proxy`, `no_proxy`, and `HTTP_PROXY` on the CLI), as libcurl does for
-  Moodle's own curl class. A request is taken to go through such a proxy as
-  Symfony HttpClient decides it: `http_proxy` (`HTTP_PROXY` only on the CLI),
-  else `all_proxy` / `ALL_PROXY`, replaced by `https_proxy` / `HTTPS_PROXY`
-  for an `https` URL, unless `no_proxy` / `NO_PROXY` holds `*`, the host or
-  one of its parent domains, compared as libcurl does (case-insensitive, one
-  trailing dot removed from the host and from each rule). When that proxy
-  resolves the target name itself, which its URL scheme tells (`http`,
-  `https`, no scheme, `socks5h` or `socks4a`), the request is neither pinned
-  to a vetted address nor held to IPv4 (see below). A `socks5` or `socks4`
-  proxy, or any other scheme, leaves name resolution to the local resolver, so
-  the request keeps the pin and the IPv4 hold, as through Moodle's SOCKS5
-  proxy.
-- **Schemes.** Only `http` and `https` URLs with a host are sent, the first
-  request and every redirect hop alike.
-- **Base URI.** A request URI is joined to the constructor's base URI unless it
-  is an `http` or `https` URL (scheme matched case-insensitively) with a host;
-  a relative path that merely starts with `http`, such as `httpbin/x`, is
-  joined. A URI with any other scheme followed by `://` (`ftp://`, `file://`,
-  or `http:///path` without a host) is not joined but kept as given, so it is
-  refused by the scheme rule above.
-- **Blocked hosts and ports.** Every destination, the first request and every
-  redirect hop alike, goes through Moodle's `\core\files\curl_security_helper`
-  (`$CFG->curlsecurityblockedhosts` and `$CFG->curlsecurityallowedports`)
-  before it is sent. Every request sent directly or through the Moodle proxy
-  is pinned to the address the helper vetted when the helper reports one
-  (`get_resolve_info()`), so a second DNS answer cannot move it: a direct or
-  SOCKS5 request is held to that address, and an HTTP proxy, which resolves
-  the name itself, ignores the pin. The helper only checks a name's IPv4
-  addresses, so when it is enabled and reports no address for a DNS name, a
-  direct or SOCKS5 request is sent over IPv4 only; this applies only when the
-  helper resolved names on that check (`get_resolve_info()` reports entries)
-  or has no `get_resolve_info()`. When it reports none (`[]`, as when no IP
-  rule is configured), the request is sent without forcing IPv4.
-- **Plugin security helpers.** As Moodle's own curl class does, every
-  destination, the first request and every redirect hop alike, is also checked
-  by the helper each plugin returns from its `curl_security_helper` callback
-  (`get_plugins_with_function('curl_security_helper')`): a URL any of them
-  blocks (`url_is_blocked()`) is refused. A callback or check that throws
-  refuses the destination too.
-- **Redirects.** The transport never follows redirects; the adapter follows up
-  to `HttpClientAdapter::MAX_REDIRECTS` (20) hops itself, checking each
-  `Location` as above. A 303, or a 301 or 302 answering a `POST`, becomes a
-  body-less `GET`; any other redirect (a 307 or 308, or a 301 or 302
-  answering a `PUT` or `PATCH`) keeps the method and body. Once a hop leaves
-  the original scheme, host and port, only `User-Agent` and `Accept` are kept;
-  every other header (`Authorization`, `Cookie` and anything set with
-  `setHeader()`) is dropped. A hop from `https` to `http` is refused like a
-  blocked destination, and so is any hop that would still carry a request body
-  to another scheme, host or port, whatever its status: a 307 or 308 answering
-  a `POST`, `PUT` or `PATCH`, and a 301 or 302 answering a `PUT` or `PATCH`.
-  Past the limit the last 3xx response is returned.
-
-A refused destination is not sent: the call returns `null` and a debug trace
-names the reason, as for a connection failure. The security helper, the bypass
-check, the Symfony transport and the source of the plugin security helpers can
-be passed to the constructor (for tests or a custom policy); by default the
-adapter uses Moodle's own when they are loaded, runs no core destination check
-where `\core\files\curl_security_helper` does not exist, and asks no plugin
-helper where `get_plugins_with_function()` does not exist.
+  (user and password URL-encoded). `proxytype` `SOCKS5` selects a `socks5h://`
+  proxy and any other value an HTTP proxy, so the proxy always resolves the
+  destination name. With credentials, curl offers Basic and NTLM proxy
+  authentication (`CURLOPT_PROXYAUTH`), as Moodle's own `curl` class does; a
+  transport other than curl sends Basic only. For a proxied URL the guard checks
+  the URL on every hop but pins nothing, and accepts on connect only the proxy's
+  own address; the proxy must block private destinations itself for what a URL
+  check cannot see. The guard and the client read the same settings, and where
+  they would disagree about a URL the request is refused. The proxy variables
+  of the environment are not used.
+- **Proxy bypass.** `$CFG->proxybypass` becomes the client's `no_proxy`, matched
+  the way the transport matches it, not the way Moodle's `is_proxybypass()`
+  does: an entry matches the host and every subdomain (`corp.example` also
+  bypasses `evil.corp.example`), `*.corp.example` also covers `corp.example`,
+  and `*` matches every host. A subnet entry (`10.0.0.0/8`) is dropped, so such
+  a URL goes through the proxy. A bypassed URL gets the full rules: pin and
+  connected-address check.
+- **Redirects.** Symfony's rules, applied by `GuardedHttpClient` up to
+  `max_redirects` (20 by default): a 303, or a 301 or 302 answering a `POST`,
+  becomes a body-less `GET`; a 307 or 308 keeps the method and the body, also
+  to another origin; `Authorization` and `Cookie` (and the `auth_*` options)
+  do not leave the original scheme, host and port, other headers do. A hop from
+  `https` to `http` is followed. Every hop passes the destination check.
+- **Time.** `max_duration` bounds the whole call: the redirect hops of one call
+  share one budget.
+- **Failures.** A refused destination throws
+  `Middag\Moodle\Exception\MoodleTransportException` (on a redirect hop,
+  wrapped by Symfony as the previous exception of its `TransportException`);
+  both are `TransportExceptionInterface`, like a transport failure. A status of
+  400 or above throws `ClientException` or `ServerException` when the content
+  or status is read, unless the caller passes `getContent(false)`. No call
+  returns `null` or a decoded error body. Through the PSR-18 view a refusal is
+  a `ClientExceptionInterface`.
 
 ## Enum evolution
 
@@ -698,7 +670,6 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 
 ### Http
 
-- `Middag\Moodle\Http\Client\HttpClientAdapter`
 - `Middag\Moodle\Http\Contract\MoodleControllerInterface`
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
@@ -942,6 +913,7 @@ declared in `middag-io/framework`. Depend on the **framework**
 | `SqlDialectInterface` | `Middag\Moodle\Database\MoodleSqlDialect` | `@internal` |
 | Symfony `TranslatorInterface` and `TranslationProbeInterface` | `Middag\Moodle\Translation\MoodleTranslator` | `@api`, `final` |
 | Symfony `TransportInterface` (through `AbstractHostTransport`) | `Middag\Moodle\Mail\MoodleMailTransport` | `@api`, `final` |
+| `DestinationGuardInterface` (for `GuardedHttpClient`) | `Middag\Moodle\Http\Client\MoodleDestinationGuard` | `@internal`, `final` |
 | `ConfigResolverInterface` | `Middag\Moodle\Config\MoodleConfigResolver` | `@internal` |
 | `UserContextResolverInterface` | `Middag\Moodle\Bus\MoodleUserContext` | `@api` |
 | `MaintenanceGateInterface` | `Middag\Moodle\Runtime\MoodleMaintenanceGate` | `@internal` |

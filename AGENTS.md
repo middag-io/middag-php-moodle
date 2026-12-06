@@ -36,7 +36,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Exception/` | Adapter exceptions for configuration, transport, version and host failures; each extends the framework `MiddagInfrastructureException` (FW-010) |
 | `Filesystem/` | `MoodledataFilesystem` (framework `FilesystemInterface` → dataroot) |
 | `Form/` | `MformRenderer` (ui `FormRendererInterface` → mforms), `MformFieldMapper`, `MformElementSpec` |
-| `Http/` | `MoodleResponseEmitter` (host emitter), `RequestOrigin`, `EventListener/MoodlePreHandleListener`, `Client/HttpClientAdapter`, `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
+| `Http/` | `MoodleResponseEmitter` (host emitter), `RequestOrigin`, `EventListener/MoodlePreHandleListener`, `Client/MoodleDestinationGuard` (guard of the framework's `GuardedHttpClient`), `Controller/{AbstractController,AbstractApiController}`, `Inertia/`, `Routing/{MoodleRouter,RouteLoader,MiddagProxy,PluginAwareUrlGenerator}` |
 | `Runtime/` | `Kernel` (singleton, framework `KernelInterface`), `ContainerFactory`, `MoodleBootstrap`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `Facade/AbstractFacade`, `Loader/{FacadeLoader,MoodleHookfileLoader}` |
 | `Logging/` | `MoodleLogger` (PSR-3 `AbstractLogger`), `MoodleActorResolver`, `MoodleOriginResolver` |
 | `Mail/` | `MoodleMailer` (framework `MailerInterface` → `email_to_user`) |
@@ -90,7 +90,7 @@ PSR ports: `Logging\MoodleLogger` (PSR-3), `Support\CacheSupportPsr16` (PSR-16).
   `MoodleView`, `MoodleRenderer`, `MoodleMailer`, `MoodleConnectionAdapter`, …
 - **No prefix** for names faithful to a Moodle API surface (`Mform*`,
   `Xmldb*`, `UsersTable`) and for low-ambiguity adapters (`RouteLoader`,
-  `HttpClientAdapter`, `TransactionManager`, `VersionTracker`,
+  `TransactionManager`, `VersionTracker`,
   `PrivacyProvider`).
 - `Definition/` classes are suffixed `*Definition`; `Support/` wrappers are
   suffixed `*Support`; local interfaces live in `Contract/` subdirectories.

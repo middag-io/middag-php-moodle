@@ -1,0 +1,303 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Http\Client;
+
+use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Moodle\Exception\MoodleTransportException;
+use Middag\Moodle\Http\Client\MoodleDestinationGuard;
+use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Tests\Http\Client\Fixture\FakeCurlSecurityHelper;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+use Symfony\Component\HttpClient\CurlHttpClient;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
+
+/**
+ * With `$CFG->proxyhost` set and the host outside `proxybypass`, the guard
+ * checks the URL, pins nothing and accepts only the proxy's own address; a
+ * guard and client that disagree about the proxy refuse the request; and
+ * `assertConnected()` runs on every reported `primary_ip`.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleDestinationGuard::class)]
+#[CoversClass(MoodleBootstrap::class)]
+final class MoodleDestinationGuardProxyTest extends TestCase
+{
+    private const string PROXY_IP = '10.20.30.40';
+
+    /** @var list<array{string, array<string, mixed>}> */
+    private array $reached = [];
+
+    #[Test]
+    public function theClientOptionsCarryMoodlesProxyAndItsBypassList(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyuser = 'us er';
+        $cfg->proxypassword = 'p@ss';
+        $cfg->proxybypass = 'localhost, *.intranet.example ,10.0.0.0/8 internal.example';
+
+        self::assertSame(
+            ['proxy' => 'http://us%20er:p%40ss@proxy.example:3128', 'no_proxy' => 'localhost,.intranet.example,internal.example', 'extra' => ['curl' => [CURLOPT_PROXYAUTH => CURLAUTH_BASIC | CURLAUTH_NTLM]]],
+            $this->guard($cfg)->clientOptions(),
+        );
+
+        $socks = $this->cfg();
+        $socks->proxytype = 'SOCKS5';
+        self::assertSame(['proxy' => 'socks5h://proxy.example:3128', 'no_proxy' => ''], $this->guard($socks)->clientOptions());
+
+        self::assertSame(['no_proxy' => '*'], $this->guard(null)->clientOptions());
+        self::assertSame(['no_proxy' => '*'], $this->guard(new stdClass())->clientOptions());
+    }
+
+    #[Test]
+    public function withoutCredentialsNoProxyAuthIsSet(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyuser = 'user';
+
+        self::assertArrayNotHasKey('extra', $this->guard($cfg)->clientOptions(), 'a user without a password sends no credentials');
+    }
+
+    #[Test]
+    public function theCurlTransportAcceptsTheProxyAuthOption(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyuser = 'user';
+        $cfg->proxypassword = 'secret';
+
+        $guard = $this->guard($cfg);
+
+        // CurlHttpClient validates extra.curl when the request is prepared; a refused option throws here.
+        $response = (new CurlHttpClient())->request('GET', 'http://127.0.0.1:1/', $guard->clientOptions() + ['timeout' => 0.01]);
+        self::assertSame(CURLAUTH_BASIC | CURLAUTH_NTLM, $guard->clientOptions()['extra']['curl'][CURLOPT_PROXYAUTH]);
+        $response->cancel();
+    }
+
+    #[Test]
+    public function aSocksProxyResolvesTheNameSoAnEmptyResolveIsSafe(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxytype = 'SOCKS5';
+
+        $guard = $this->guard($cfg);
+
+        // The proxy must resolve the destination (socks5h); with socks5 curl would resolve it locally, unpinned.
+        self::assertStringStartsWith('socks5h://', $guard->clientOptions()['proxy'] ?? '');
+        self::assertSame('ok', $this->proxiedClient($guard, [], self::PROXY_IP)->request('GET', 'http://far.example/')->getContent());
+        self::assertSame([], $this->reached[0][1]['resolve'] ?? []);
+        self::assertStringStartsWith('socks5h://', (string) $this->reached[0][1]['proxy']);
+    }
+
+    #[Test]
+    public function anUnpinnedRequestOnlyEverGoesThroughAProxyThatResolvesNames(): void
+    {
+        foreach (['HTTP', 'SOCKS5', 'anything'] as $type) {
+            $cfg = $this->cfg();
+            $cfg->proxytype = $type;
+            $guard = $this->guard($cfg);
+            $this->reached = [];
+
+            $this->proxiedClient($guard, [], self::PROXY_IP)->request('GET', 'http://far.example/')->getContent();
+
+            self::assertSame([], $this->reached[0][1]['resolve'] ?? []);
+            self::assertMatchesRegularExpression('#^(http|socks5h)://#', (string) $this->reached[0][1]['proxy'], $type);
+        }
+    }
+
+    #[Test]
+    public function aProxiedUrlIsCheckedButNotPinned(): void
+    {
+        $helper = new FakeCurlSecurityHelper();
+        $resolved = [];
+        $guard = new MoodleDestinationGuard($helper, static fn (): array => [], static function (string $host) use (&$resolved): array {
+            $resolved[] = $host;
+
+            return [self::PROXY_IP];
+        }, $this->cfg());
+
+        self::assertSame('', $guard->pin('far.example', 'http://far.example/x'));
+        self::assertSame(['http://far.example/x'], $helper->asked);
+        self::assertSame([], $resolved, 'the proxy resolves a proxied name, not the guard');
+    }
+
+    #[Test]
+    public function aBlockedUrlIsStillRefusedBehindTheProxy(): void
+    {
+        $client = $this->proxiedClient($this->guard($this->cfg(), ['inner.example']), [], self::PROXY_IP);
+
+        $this->expectException(TransportExceptionInterface::class);
+        $client->request('GET', 'http://inner.example/')->getContent();
+    }
+
+    #[Test]
+    public function throughTheProxyOnlyTheProxysAddressIsAccepted(): void
+    {
+        $guard = $this->guard($this->cfg());
+
+        self::assertSame('ok', $this->proxiedClient($guard, [], self::PROXY_IP)->request('GET', 'http://far.example/')->getContent());
+        self::assertSame([], $this->reached[0][1]['resolve'] ?? []);
+        self::assertSame([self::PROXY_IP], $guard->resolveProxy('proxy.example'));
+
+        $this->reached = [];
+        $this->expectException(TransportExceptionInterface::class);
+        $this->proxiedClient($guard, [], '93.184.216.34')->request('GET', 'http://far.example/')->getContent();
+    }
+
+    #[Test]
+    public function assertConnectedRefusesAnyAddressForAProxiedUrl(): void
+    {
+        $guard = $this->guard($this->cfg());
+        $guard->pin('far.example', 'http://far.example/');
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->assertConnected('93.184.216.34', 'http://far.example/');
+    }
+
+    #[Test]
+    public function aProxiedLiteralDestinationIsNotAcceptedAsTheConnectedAddress(): void
+    {
+        $guard = $this->guard($this->cfg());
+
+        self::assertSame('93.184.216.34', $guard->pin('93.184.216.34', 'http://93.184.216.34/'));
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->assertConnected('93.184.216.34', 'http://93.184.216.34/');
+    }
+
+    #[Test]
+    public function onlyTheConfiguredProxyHostIsResolvedAsTheProxy(): void
+    {
+        $guard = $this->guard($this->cfg());
+
+        try {
+            $guard->resolveProxy('other-proxy.example');
+            self::fail('another proxy host was accepted');
+        } catch (MoodleTransportException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->expectException(MoodleTransportException::class);
+        $this->guard(null)->resolveProxy('proxy.example');
+    }
+
+    #[Test]
+    public function aHostInProxyBypassGetsTheFullRules(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxybypass = '*.direct.example';
+
+        $guard = $this->guard($cfg);
+
+        $client = $this->proxiedClient($guard, [], '93.184.216.34');
+        self::assertSame('ok', $client->request('GET', 'http://api.direct.example/')->getContent());
+        self::assertSame(['api.direct.example' => '93.184.216.34'], $this->reached[0][1]['resolve']);
+
+        $this->reached = [];
+        $this->expectException(TransportExceptionInterface::class);
+        $this->proxiedClient($guard, [], '93.184.216.77')->request('GET', 'http://api.direct.example/')->getContent();
+    }
+
+    #[Test]
+    public function aGuardThatProxiesAndAClientThatDoesNotRefuseTheRequest(): void
+    {
+        $client = new GuardedHttpClient($this->inner([], '93.184.216.34'), $this->guard($this->cfg()));
+
+        $this->expectException(TransportExceptionInterface::class);
+        $client->request('GET', 'http://far.example/')->getContent();
+    }
+
+    #[Test]
+    public function aClientThatProxiesAndAGuardThatDoesNotRefuseTheRequest(): void
+    {
+        $client = (new GuardedHttpClient($this->inner([], self::PROXY_IP), $this->guard(null)))
+            ->withOptions(['proxy' => 'http://proxy.example:3128', 'no_proxy' => '']);
+
+        $this->expectException(TransportExceptionInterface::class);
+        $client->request('GET', 'http://far.example/')->getContent();
+    }
+
+    #[Test]
+    public function assertConnectedRunsOnEveryReportedPrimaryIp(): void
+    {
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => ['one.example' => ['93.184.216.34'], 'two.example' => ['93.184.216.35']][$host] ?? []);
+        $client = new GuardedHttpClient($this->inner(['one.example' => 'http://two.example/'], null, ['one.example' => '93.184.216.34', 'two.example' => '93.184.216.35']), $guard);
+
+        self::assertSame('ok', $client->request('GET', 'http://one.example/')->getContent());
+
+        // The second hop reports an address that was not pinned for its host.
+        $client = new GuardedHttpClient($this->inner(['one.example' => 'http://two.example/'], null, ['one.example' => '93.184.216.34', 'two.example' => '93.184.216.99']), $guard);
+
+        $this->expectException(TransportExceptionInterface::class);
+        $client->request('GET', 'http://one.example/')->getContent();
+    }
+
+    #[Test]
+    public function theBootstrapClientAndGuardAgreeOnTheProxy(): void
+    {
+        $guard = $this->guard($this->cfg());
+        $client = MoodleBootstrap::httpClient($guard);
+
+        self::assertInstanceOf(GuardedHttpClient::class, $client);
+        self::assertSame('', $guard->pin('far.example', 'http://far.example/'));
+    }
+
+    private function cfg(): stdClass
+    {
+        $cfg = new stdClass();
+        $cfg->proxyhost = 'proxy.example';
+        $cfg->proxyport = 3128;
+        $cfg->proxytype = 'HTTP';
+        $cfg->proxybypass = '';
+
+        return $cfg;
+    }
+
+    /**
+     * @param list<string> $blocked
+     */
+    private function guard(?object $cfg, array $blocked = []): MoodleDestinationGuard
+    {
+        return new MoodleDestinationGuard(new FakeCurlSecurityHelper($blocked), static fn (): array => [], static fn (string $host): array => 'proxy.example' === $host ? [self::PROXY_IP] : ['93.184.216.34'], $cfg);
+    }
+
+    /**
+     * @param array<string, string> $redirects
+     */
+    private function proxiedClient(MoodleDestinationGuard $guard, array $redirects, string $primaryIp): GuardedHttpClient
+    {
+        return (new GuardedHttpClient($this->inner($redirects, $primaryIp), $guard))->withOptions($guard->clientOptions());
+    }
+
+    /**
+     * @param array<string, string> $redirects
+     * @param array<string, string> $primaryIps host => primary_ip reported for it
+     */
+    private function inner(array $redirects, ?string $primaryIp, array $primaryIps = []): MockHttpClient
+    {
+        return new MockHttpClient(function (string $method, string $url, array $options) use ($redirects, $primaryIp, $primaryIps): MockResponse {
+            $this->reached[] = [$url, $options];
+            $host = (string) parse_url($url, PHP_URL_HOST);
+            $ip = $primaryIps[$host] ?? $primaryIp;
+            $info = null !== $ip ? ['primary_ip' => $ip] : [];
+
+            return isset($redirects[$host])
+                ? new MockResponse('', ['http_code' => 302, 'redirect_url' => $redirects[$host]] + $info)
+                : new MockResponse('ok', $info);
+        });
+    }
+}
