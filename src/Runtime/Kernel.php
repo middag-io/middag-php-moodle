@@ -194,10 +194,6 @@ abstract class Kernel implements HostKernelInterface
 
         $loginPolicy = static::get(HostLoginPolicyInterface::class);
 
-        if (!$loginPolicy instanceof HostLoginPolicyInterface) {
-            throw new LogicException(sprintf('The "%s" service of %s is not a login policy.', HostLoginPolicyInterface::class, static::class));
-        }
-
         $requirements = $reader->forAction($class, $method);
 
         // The sesskey opt-out of the decided action, never of the request's route.
