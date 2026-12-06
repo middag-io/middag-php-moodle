@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use core\task\manager;
 use Middag\Moodle\Runtime\Kernel;
 
 /*
@@ -41,7 +42,7 @@ $kernels = static function (): array {
     return array_keys((array) $instances->getValue());
 };
 
-$report = ['db' => [], 'lib' => []];
+$report = ['db' => [], 'defaults' => [], 'lib' => []];
 
 foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
     $directory = (string) core_component::get_component_directory($component);
@@ -58,6 +59,13 @@ foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
         })($file);
         $report['db'][$component . '/db/' . basename($file)] = $kernels();
     }
+}
+
+// Where Moodle reads a task's default outside an upgrade (the scheduled task
+// admin pages): it loads db/tasks.php again.
+foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
+    $defaults = manager::load_default_scheduled_tasks_for_component($component);
+    $report['defaults'][$component] = ['tasks' => count($defaults), 'kernels' => $kernels()];
 }
 
 foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {

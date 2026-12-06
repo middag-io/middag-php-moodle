@@ -70,6 +70,7 @@ final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
         $listed = (array) (json_decode((string) file_get_contents(__DIR__ . '/bundled-major-gaps.json'), true)['gaps'] ?? []);
         $report = [];
         $unlisted = [];
+        $observed = [];
 
         foreach ($this->overlaps() as $package => $overlap) {
             $ours = $this->major($overlap['ours']);
@@ -80,6 +81,8 @@ final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
                 continue;
             }
 
+            $observed[] = $package;
+
             if (!isset($listed[$package][$branch])) {
                 $unlisted[] = sprintf('%s (library %s, Moodle %s %s)', $package, $overlap['ours'], $branch, $overlap['moodle']);
             }
@@ -87,6 +90,13 @@ final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
 
         fwrite(STDERR, PHP_EOL . 'Packages overlapping Moodle ' . $branch . ':' . PHP_EOL . '  ' . implode(PHP_EOL . '  ', $report) . PHP_EOL);
         self::assertSame([], $unlisted, 'major gaps with the copy Moodle bundles that bundled-major-gaps.json does not list');
+
+        // A gap listed for this branch is one this branch really has.
+        $stale = array_values(array_filter(
+            array_keys($listed),
+            static fn (string $package): bool => isset($listed[$package][$branch]) && !in_array($package, $observed, true),
+        ));
+        self::assertSame([], $stale, 'gaps bundled-major-gaps.json lists for Moodle ' . $branch . ' that the site does not have');
     }
 
     /**

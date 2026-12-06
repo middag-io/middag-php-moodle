@@ -154,6 +154,36 @@ final class MoodleAuthenticatorTest extends SecurityTestCase
         self::assertSame(1, $GLOBALS['__middag_test_require_login_calls']);
     }
 
+    /**
+     * @param array<string, int|string> $context
+     */
+    #[Test]
+    #[DataProvider('loginAsBelowTheSystem')]
+    public function aLoginAsBelowTheSystemIsRefusedAtSystemContext(array $context): void
+    {
+        $GLOBALS['USER']->realuser = 2;
+        $GLOBALS['USER']->loginascontext = (object) $context;
+
+        $authenticator = $this->authenticator(Request::create('/'));
+
+        // A "login as" a third party bound to a category, a module or a user.
+        self::assertFalse($authenticator->check());
+        self::assertNull($authenticator->id());
+        self::assertStringNotContainsString('/course/view.php', $authenticator->loginPath());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int|string>}>
+     */
+    public static function loginAsBelowTheSystem(): iterable
+    {
+        yield 'category' => [['id' => 3, 'contextlevel' => 40, 'instanceid' => 2, 'path' => '/1/3']];
+
+        yield 'module' => [['id' => 21, 'contextlevel' => 70, 'instanceid' => 9, 'path' => '/1/3/20/21']];
+
+        yield 'user' => [['id' => 30, 'contextlevel' => 30, 'instanceid' => 5, 'path' => '/1/30']];
+    }
+
     #[Test]
     public function aSiteLevelLoginAsIsAuthenticated(): void
     {

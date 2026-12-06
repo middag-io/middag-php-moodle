@@ -13,7 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration;
 
 use Middag\Framework\Http\Security\AccessOutcome;
-use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\HostCallback;
+use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -31,7 +32,7 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversNothing]
 final class FixturePluginEntryTest extends MoodleSiteTestCase
 {
-    private const array ENTRIES = ['index.php', 'lib.php', 'classes/route/api/proxy.php', 'classes/task/queue_task.php'];
+    private const array ENTRIES = ['index.php', 'api.php', 'lib.php', 'classes/route/api/proxy.php', 'classes/task/queue_task.php'];
 
     #[Test]
     public function entriesCallOnlyTheProductKernel(): void
@@ -41,6 +42,8 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
                 $file = __DIR__ . '/../Integration/fixtures/' . $component . '/' . $entry;
                 $tokens = PhpToken::tokenize((string) file_get_contents($file));
 
+                $imports = $this->imports($tokens);
+
                 foreach ($tokens as $index => $token) {
                     // No object of the library is built in an entry, and no static
                     // call goes to a library class other than the bridge's.
@@ -48,14 +51,19 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
                         self::fail(sprintf('%s/%s builds an object', $component, $entry));
                     }
 
-                    if ($token->is(T_DOUBLE_COLON)) {
-                        $class = $this->previousName($tokens, $index);
-                        self::assertContains(
-                            $class,
-                            ['Kernel', $component . '\app\Kernel', 'HomeController', $component . '\app\HomeController', 'RouterBridgeSupport', 'AccessOutcome', AccessOutcome::class, Kernel::class],
-                            sprintf('%s/%s calls %s statically', $component, $entry, $class),
-                        );
+                    if (!$token->is(T_DOUBLE_COLON) || ($tokens[$index + 1] ?? null)?->is(T_CLASS)) {
+                        continue;
                     }
+
+                    // A call, resolved through the file's imports: only the
+                    // product's own Kernel, never the library's base Kernel.
+                    $name = $this->previousName($tokens, $index);
+                    $class = $imports[$name] ?? $name;
+                    self::assertContains(
+                        $class,
+                        [$component . '\app\Kernel', $component . '\app\HomeController', RouterBridgeSupport::class, AccessOutcome::class, HostCallback::class],
+                        sprintf('%s/%s calls %s statically', $component, $entry, $class),
+                    );
                 }
             }
         }
@@ -69,6 +77,25 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
         self::assertStringContainsString('Kernel::decideForAction(', $code);
         self::assertMatchesRegularExpression('/!== AccessOutcome::Granted\) \{\s*return false;/', $code);
         self::assertLessThan(strpos($code, 'get_file_storage()'), strpos($code, 'decideForAction('), 'the gate decides before the file is read');
+    }
+
+    /**
+     * @param list<PhpToken> $tokens
+     *
+     * @return array<string, string> short name => imported class
+     */
+    private function imports(array $tokens): array
+    {
+        $imports = [];
+
+        foreach ($tokens as $index => $token) {
+            if ($token->is(T_USE) && ($tokens[$index + 2] ?? null)?->is([T_NAME_QUALIFIED, T_STRING])) {
+                $class = ltrim($tokens[$index + 2]->text, '\\');
+                $imports[substr((string) strrchr('\\' . $class, '\\'), 1)] = $class;
+            }
+        }
+
+        return $imports;
     }
 
     /**

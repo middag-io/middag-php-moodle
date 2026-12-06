@@ -337,10 +337,10 @@ jobs:
       matrix:
         include:
           - moodle: '4.5'
-            moodle-tag: v4.5.16
+            moodle-tag: v4.5.17
             php: '8.3'
           - moodle: '5.3'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
     services:
       # The mail sink: Moodle sends over SMTP to it, and the mail kit reads

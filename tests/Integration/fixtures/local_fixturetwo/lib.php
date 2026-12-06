@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 use local_fixturetwo\app\HomeController;
 use Middag\Framework\Http\Security\AccessOutcome;
+use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\Kernel;
 
 /*
@@ -68,4 +69,14 @@ function local_fixturetwo_pluginfile($course, $cm, $context, $filearea, $args, $
     send_stored_file($file, 0, 0, $forcedownload, $options);
 
     return true;
+}
+
+/**
+ * An interface callback Moodle runs while it builds the navigation of a page:
+ * it boots the product, and a boot failure answers the neutral value and
+ * logs one critical line instead of breaking the page.
+ */
+function local_fixturetwo_extend_navigation(global_navigation $navigation): void
+{
+    HostCallback::forInterfaceCallback(static fn (): object => local_fixturetwo\app\Kernel::container());
 }

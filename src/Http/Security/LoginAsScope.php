@@ -13,14 +13,15 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Security;
 
 /**
- * Where a "login as" session may go: a session bound to a course stays in
- * that course, as Moodle's `require_login()` keeps it with
- * `loginasonecourse`. A "login as" at system context, or any other level, is
- * not bound by this rule.
+ * Where a "login as" session may go: a session bound to any context below
+ * the system (a course, as Moodle's `require_login()` keeps it with
+ * `loginasonecourse`, and also a category, a module or a user context, which
+ * a third party can create through `core\session\manager::loginas()`) stays
+ * inside that context. Only a "login as" at system context is not bound.
  *
  * In the HTTP gate the authenticator always passes the system context, so
- * every framework route counts as outside the course and a course-bound
- * "login as" reaches no framework route. The branch that accepts a context
+ * every framework route counts as outside the bound context and a "login as"
+ * below the system reaches no framework route. The branch that accepts a context
  * inside the course is there for a future route-context check.
  *
  * Both contexts are read through Moodle's context fields (`contextlevel`,
@@ -30,28 +31,28 @@ namespace Middag\Moodle\Http\Security;
  */
 final class LoginAsScope
 {
-    /** Moodle's `CONTEXT_COURSE`. */
-    private const int COURSE_LEVEL = 50;
+    /** Moodle's `CONTEXT_SYSTEM`. */
+    private const int SYSTEM_LEVEL = 10;
 
     /**
      * Whether a "login as" session in `$loginAs` is refused on a route whose
-     * context is `$route`: true when `$loginAs` is a course context and
-     * `$route` is neither that context nor inside it. A route context without
-     * a path is outside every course.
+     * context is `$route`: true when `$loginAs` is any context but the
+     * system one and `$route` is neither that context nor inside it. A
+     * context without a path is outside every bound context.
      */
     public static function refuses(?object $loginAs, object $route): bool
     {
-        if ($loginAs === null || (int) ($loginAs->contextlevel ?? 0) !== self::COURSE_LEVEL) {
+        if ($loginAs === null || (int) ($loginAs->contextlevel ?? 0) === self::SYSTEM_LEVEL) {
             return false;
         }
 
-        $course = (string) ($loginAs->path ?? '');
+        $bound = (string) ($loginAs->path ?? '');
         $path = (string) ($route->path ?? '');
 
-        if ($course === '' || $path === '') {
+        if ($bound === '' || $path === '') {
             return true;
         }
 
-        return $path !== $course && !str_starts_with($path, $course . '/');
+        return $path !== $bound && !str_starts_with($path, $bound . '/');
     }
 }

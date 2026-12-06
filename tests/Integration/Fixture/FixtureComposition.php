@@ -31,10 +31,12 @@ use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
+use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -47,9 +49,10 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * follows).
  *
  * The plugins differ only by their component, their failure table, their MUC
- * area and their capability map. Besides what a product publishes, the
- * fixture tags the per-product services the integration tests compare across
- * the two products, so a test reads them through Kernel::get().
+ * area, their capability map and the external service whose tokens they
+ * accept. Besides what a product publishes, the fixture tags the per-product
+ * services the integration tests compare across the two products, so a test
+ * reads them through Kernel::get().
  */
 final class FixtureComposition
 {
@@ -93,6 +96,10 @@ final class FixtureComposition
         array $exclude,
         string $taskClass,
     ): ContainerInterface {
+        if (is_file(self::brokenFlag($component))) {
+            throw new RuntimeException('The boot of ' . $component . ' is broken on purpose by an integration test.');
+        }
+
         $cache = new MoodleContainerCache($component, Environment::getEnvironment(), MoodleContainerCache::debug());
         $container = $cache->load();
 
@@ -145,12 +152,25 @@ final class FixtureComposition
         $builder->register(FixtureCommandHandler::class, FixtureCommandHandler::class)
             ->setArguments([$component])
             ->addTag('messenger.message_handler');
+        $builder->register(FixtureRecurringCommandHandler::class, FixtureRecurringCommandHandler::class)
+            ->setArguments([$component])
+            ->addTag('messenger.message_handler');
+        $builder->register(FixtureRecurringCommand::class, FixtureRecurringCommand::class)->setAutoconfigured(true);
 
         $facades = FrameworkDefaults::register($builder, $hookFacades, false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)
             ->setArguments([[self::VIEW_KEY => self::capability($component)]]);
 
         (new MoodleBootstrap($component, failureTable: $component . '_failed'))->configure($builder);
+
+        // The product exposes its API to the tokens of its own service only
+        // (db/services.php), on its cookieless entry api.php.
+        $builder->getDefinition(MoodleAuthenticator::class)
+            ->setArgument('$acceptedTokenServices', [self::tokenService($component)]);
+
+        $builder->register(PrivacyRepositoryInterface::class, FixturePrivacyRepository::class)
+            ->setArguments([$component])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         $builder->register('cache.app', MoodleMucAdapter::class)
             ->setArguments([$component, self::CACHE_AREA]);
@@ -179,5 +199,23 @@ final class FixtureComposition
     public static function capability(string $component): string
     {
         return preg_replace('/_/', '/', $component, 1) . ':view';
+    }
+
+    /**
+     * The shortname of a fixture's external service: `local_x` gives `x_api`.
+     */
+    public static function tokenService(string $component): string
+    {
+        return substr($component, 6) . '_api';
+    }
+
+    /**
+     * The file whose presence makes a fixture's boot fail, in the site's dataroot.
+     */
+    public static function brokenFlag(string $component): string
+    {
+        global $CFG;
+
+        return $CFG->dataroot . '/' . $component . '.broken';
     }
 }

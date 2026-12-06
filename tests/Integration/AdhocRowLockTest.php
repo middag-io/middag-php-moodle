@@ -44,6 +44,12 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
         $claimed = iterator_to_array($transport->get(), false);
         self::assertCount(1, $claimed);
 
+        // As under cron, the claimed row records its start, host and process.
+        $row = $DB->get_record('task_adhoc', ['classname' => '\\' . queue_task::class, 'userid' => $user->id], '*', MUST_EXIST);
+        self::assertNotEmpty($row->timestarted);
+        self::assertSame(gethostname(), $row->hostname);
+        self::assertSame(getmypid(), (int) $row->pid);
+
         $cron = self::runCron();
         self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
 

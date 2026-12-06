@@ -299,7 +299,7 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     {
         try {
             require_login(null, false, null, false, true);
-            $this->refuseLoginAsOutsideItsCourse(system::instance());
+            $this->refuseLoginAsOutsideItsContext(system::instance());
         } catch (require_login_exception) {
             return [false, null];
         } catch (moodle_exception $moodleException) {
@@ -323,12 +323,14 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 
     /**
      * Throw Moodle's `loginasonecourse` refusal when the session is a "login
-     * as" bound to a course and `$route` is not inside that course, or a
-     * "login as" whose context is missing or unreadable.
+     * as" bound to a context below the system (course, category, module,
+     * user) and `$route` is not inside it, or a "login as" whose context is
+     * missing or unreadable. The step is the course page for a course, and
+     * Moodle's login page for any other level.
      *
      * @throws moodle_exception
      */
-    private function refuseLoginAsOutsideItsCourse(object $route): void
+    private function refuseLoginAsOutsideItsContext(object $route): void
     {
         if (!manager::is_loggedinas()) {
             return;
@@ -345,7 +347,9 @@ final class MoodleAuthenticator implements AuthenticatorInterface
             return;
         }
 
-        throw new moodle_exception('loginasonecourse', '', $this->wwwroot() . '/course/view.php?id=' . (int) $loginAs->instanceid);
+        $step = (int) $loginAs->contextlevel === CONTEXT_COURSE ? $this->wwwroot() . '/course/view.php?id=' . (int) ($loginAs->instanceid ?? 0) : '';
+
+        throw new moodle_exception('loginasonecourse', '', $step);
     }
 
     /**

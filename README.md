@@ -44,6 +44,20 @@ call on the base class throws.
   value; every other callback lets the exception propagate.
 - `Kernel::resetAll()` is for tests only and throws outside PHPUnit and Behat.
 
+### Two products on one site
+
+Two framework-based products work in the same Moodle request on one
+condition: both ship the same versions of the `middag-io/*` libraries and the
+same minor of every `symfony/*` package. Classes are not prefixed, so a
+class name loads once per process, from the plugin whose autoloader answers
+first. The kernel checks the condition at its first boot: the framework's
+library version guard compares the plugin's `vendor/` with the other products'
+(`symfony/*` by minor, `X.Y`, and `middag-io/*` by version), logs a difference, and the
+plugin's status check (`Middag\Moodle\Runtime\MoodleLibraryVersionCheck`, returned
+from `<component>_status_checks()`) reports it to administrators in Moodle's
+status report. Namespace-prefix isolation and a shared runtime plugin are not
+part of 2.0.0.
+
 ### What it does not include
 
 - No product features, business rules, or governed domain capabilities.

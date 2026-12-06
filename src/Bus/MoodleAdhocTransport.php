@@ -115,13 +115,28 @@ final class MoodleAdhocTransport implements TransportInterface
      */
     public function get(): iterable
     {
+        $refreshed = false;
+
         while (true) {
-            $task = manager::get_next_adhoc_task(MoodleClock::time(), false, $this->taskClass);
+            $task = manager::get_next_adhoc_task(MoodleClock::time(), true, $this->taskClass);
+
+            if (!$task instanceof adhoc_task && !$refreshed) {
+                // Moodle keeps a per-process queue of candidate rows and only
+                // rebuilds it when the number of queued classes changes: a row
+                // queued since it was built is found once the queue is reset.
+                manager::reset_state();
+                $refreshed = true;
+
+                continue;
+            }
 
             if (!$task instanceof adhoc_task) {
                 return [];
             }
 
+            // As cron does: the row records its start, host and process, so
+            // Moodle's running-task report and stuck-task cleanup see it.
+            manager::adhoc_task_starting($task);
             $id = (int) $task->get_id();
             $envelope = $this->decode($task, $id);
 

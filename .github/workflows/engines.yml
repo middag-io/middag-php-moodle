@@ -63,7 +63,7 @@ jobs:
           # Moodle tag and the highest PHP that both the Moodle version and
           # this library (^8.3) support.
           - moodle: '4.5'
-            moodle-tag: v4.5.16
+            moodle-tag: v4.5.17
             php: '8.3'
           - moodle: '5.1'
             moodle-tag: v5.1.9
@@ -72,7 +72,7 @@ jobs:
             moodle-tag: v5.2.5
             php: '8.4'
           - moodle: '5.3'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
           - db: pgsql
             image: postgres:17
@@ -95,7 +95,7 @@ jobs:
           - moodle: '5.3'
             db: mysqli
             logslow: '0.000001'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
             image: mysql:8.4
             port: '3306'
@@ -238,6 +238,12 @@ jobs:
           require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
           PHP
 
+      # Before Moodle installs the fixture plugins: their db/tasks.php loads
+      # the library through the vendor link below.
+      - name: Install this library with its dev dependencies
+        working-directory: lib
+        run: composer install --no-interaction --no-progress --prefer-dist
+
       # The fixture plugins of the integration suite: the port kits read the
       # language file and the MUC area of local_fixtureone.
       - name: Put the fixture plugins into Moodle
@@ -288,10 +294,6 @@ jobs:
       # The framework's port conformance kits (translator, filesystem, cache)
       # against this Moodle on this engine. The mail kit needs the mail sink
       # of the integration job and runs there.
-      - name: Install this library with its dev dependencies
-        working-directory: lib
-        run: composer install --no-interaction --no-progress --prefer-dist
-
       - name: Run the port conformance kits
         if: matrix.db != 'sqlsrv'
         working-directory: lib

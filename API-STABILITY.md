@@ -289,8 +289,9 @@ that cannot be built are denied, never skipped. A refusal is answered by
 
 - A caller who is not logged in, is the guest, or has a Moodle step pending
   (a forced password change, an incomplete profile, the site policy, the
-  second factor of `tool_mfa`, a course-bound "login as"): a browser request
-  gets a 303 to the step Moodle is waiting for, an Inertia visit gets a 409
+  second factor of `tool_mfa`, a "login as" bound below the system
+  context): a browser request gets a 303 to the step Moodle is waiting
+  for, an Inertia visit gets a 409
   with `X-Inertia-Location` set to that URL, and a request that expects JSON
   gets a 401 with `WWW-Authenticate`. The page asked for is kept in
   `$SESSION->wantsurl` as the `$CFG->wwwroot` origin plus the validated local
