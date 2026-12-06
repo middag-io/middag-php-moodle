@@ -9,7 +9,7 @@
     a PHPUnit copy of it, and remove what they write. Never part of the unit run:
     the unit bootstrap stubs Moodle functions that a real Moodle defines.
 
-    CI runs this suite with --exclude-filter on the framework kit's
+    CI runs this suite with an exclude filter on the framework kit's
     updateOrInsertOfAnIdenticalRow case: the kit hands QueryBuilder::on() the
     braced {table} form, which the builder refuses. MoodleConnectionAffectedRowsTest
     runs the same case with the logical name. The exclusion comes out when
