@@ -30,6 +30,7 @@ use Middag\Moodle\Output\Widget;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
+use Middag\Moodle\Security\LoginAsScope;
 use Middag\Moodle\Shared\Util\Debug;
 use Middag\Moodle\Support\ContextSupport;
 use Middag\Moodle\Support\LangSupport;
@@ -422,6 +423,12 @@ abstract class AbstractController implements MoodleControllerInterface
                 $this->course?->get_id(),
                 true,
             );
+
+            // A "login as" session bound below the system context stays in
+            // that context, as Moodle keeps it with loginasonecourse.
+            if (LoginAsScope::refusesCurrentSession()) {
+                throw new moodle_exception('loginasonecourse', '', LoginAsScope::returnUrl());
+            }
             $this->requiredLogin = true;
         }
 

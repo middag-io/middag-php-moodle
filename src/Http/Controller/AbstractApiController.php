@@ -14,6 +14,7 @@ namespace Middag\Moodle\Http\Controller;
 
 use core\session\manager;
 use Middag\Framework\Exception\MiddagAuthenticationException;
+use Middag\Moodle\Security\LoginAsScope;
 use Middag\Moodle\Support\DbSupport;
 use Middag\Moodle\Support\LangSupport;
 use stdClass;
@@ -141,6 +142,14 @@ abstract class AbstractApiController extends AbstractController
     {
         if ($this->requireLogin) {
             if (!$this->authentication()->isLoggedIn() || $this->authentication()->isGuest()) {
+                throw new MiddagAuthenticationException(
+                    LangSupport::get('api_unauthorized'),
+                );
+            }
+
+            // A "login as" session bound below the system context reaches no
+            // adapter route (see LoginAsScope).
+            if (LoginAsScope::refusesCurrentSession()) {
                 throw new MiddagAuthenticationException(
                     LangSupport::get('api_unauthorized'),
                 );

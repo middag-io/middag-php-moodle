@@ -230,6 +230,30 @@ final class AbstractApiControllerCoverageTest extends TestCase
         $controller->exposeRequireLogin();
     }
 
+    #[Test]
+    public function testRequireLoginRefusesALoginAsBelowSystemContext(): void
+    {
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+
+        try {
+            $auth = $this->makeAuth();
+            $auth->loggedIn = true;
+            $controller = $this->makeController(
+                $this->request(),
+                $this->makeContainer([AuthenticationInterface::class => $auth]),
+            );
+            $controller->setRequireLogin();
+
+            $this->expectException(MiddagAuthenticationException::class);
+            $controller->exposeRequireLogin();
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+        }
+    }
+
     // The sesskey assertions that lived here moved to CsrfGateTest: the check
     // is no longer reached from requireLogin() (which handle() runs lazily, and
     // handle() never runs on Inertia mutations) but from preHandle(), which the
