@@ -48,7 +48,7 @@ final class Kernel extends BaseKernel
             dirname(__DIR__, 2),
             [ProductHookFacade::class],
             [HomeController::class],
-            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php'],
+            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php', 'route'],
         );
     }
 }

@@ -29,6 +29,9 @@ abstract class MoodleSiteTestCase extends TestCase
     /** @var list<int> */
     private array $createdRoles = [];
 
+    /** @var array<int, string> */
+    private array $passwords = [];
+
     protected function setUp(): void
     {
         manager::set_user(get_admin());
@@ -58,6 +61,21 @@ abstract class MoodleSiteTestCase extends TestCase
     }
 
     /**
+     * A browser logged in to the served site as a new user granted only the
+     * given capabilities.
+     *
+     * @param list<string> $capabilities
+     */
+    protected function browserAs(array $capabilities): SiteBrowser
+    {
+        $user = $this->userWith($capabilities);
+        $browser = SiteBrowser::forSite();
+        $browser->login($user->username, $this->passwords[(int) $user->id]);
+
+        return $browser;
+    }
+
+    /**
      * A new user granted only the given capabilities at system level.
      *
      * @param list<string> $capabilities
@@ -71,6 +89,7 @@ abstract class MoodleSiteTestCase extends TestCase
         $suffix = bin2hex(random_bytes(4));
         $id = user_create_user((object) [
             'username' => 'it' . $suffix,
+            'auth' => 'manual',
             'password' => 'It-' . $suffix . '-1',
             'firstname' => 'Integration',
             'lastname' => $suffix,
@@ -79,6 +98,7 @@ abstract class MoodleSiteTestCase extends TestCase
             'mnethostid' => $CFG->mnet_localhost_id,
         ], true, false);
         $this->createdUsers[] = $id;
+        $this->passwords[$id] = 'It-' . $suffix . '-1';
 
         if ($capabilities !== []) {
             $role = create_role('Integration ' . $suffix, 'it' . $suffix, '');

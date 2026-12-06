@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Integration\Fixture;
+
+use core\notification;
+use LogicException;
+use Middag\Framework\Http\Attribute\Auth;
+use Middag\Moodle\Http\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * The pages of a fixture product. Each fixture plugin extends it with its
+ * route name prefix, so both products serve the same paths from their own
+ * kernels.
+ *
+ * - `/` needs the product's view capability (a refusal is a 403, no login a
+ *   redirect to the login page);
+ * - `/session/write` leaves a flash, a flashed validation error and an
+ *   intended URL in the product's session bags;
+ * - `/session/read` reports what the product's bags hold, and the sesskey;
+ * - `/notifications/add` and `/notifications/fetch` queue and drain Moodle's
+ *   notification queue;
+ * - `/api/hello` is the route the native router bridge reaches on Moodle 5.1+.
+ */
+abstract class FixturePageController extends AbstractController
+{
+    public const string INTENDED_KEY = 'fixture.intended';
+
+    #[Auth(login: true, capabilities: [FixtureComposition::VIEW_KEY])]
+    #[Route('/', name: 'index', methods: ['GET'])]
+    public function index(): Response
+    {
+        return new Response(static::component());
+    }
+
+    #[Auth(login: true)]
+    #[Route('/session/write', name: 'session_write', methods: ['GET'])]
+    public function writeSession(Request $request): JsonResponse
+    {
+        $session = $request->getSession();
+
+        if (!$session instanceof FlashBagAwareSessionInterface) {
+            throw new LogicException('The fixture session has no flash bag.');
+        }
+
+        $session->getFlashBag()->add('success', 'from ' . static::component());
+        $session->getFlashBag()->set('errors', ['title' => 'Title is required.']);
+        $session->set(self::INTENDED_KEY, '/local/' . substr(static::component(), 6) . '/index.php');
+
+        return new JsonResponse(['sesskey' => sesskey()]);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/session/read', name: 'session_read', methods: ['GET'])]
+    public function readSession(Request $request): JsonResponse
+    {
+        $session = $request->getSession();
+
+        if (!$session instanceof FlashBagAwareSessionInterface) {
+            throw new LogicException('The fixture session has no flash bag.');
+        }
+
+        return new JsonResponse([
+            'component' => static::component(),
+            'flashes' => $session->getFlashBag()->peekAll(),
+            'intended' => $session->get(self::INTENDED_KEY),
+            'sesskey' => sesskey(),
+        ]);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/api/hello', name: 'api_hello', methods: ['GET'])]
+    public function hello(): Response
+    {
+        return new Response(static::component() . ':hello');
+    }
+
+    #[Auth(login: true)]
+    #[Route('/notifications/add', name: 'notifications_add', methods: ['GET'])]
+    public function addNotification(): Response
+    {
+        notification::success('site-wide from ' . static::component());
+
+        return new Response('queued');
+    }
+
+    #[Auth(login: true)]
+    #[Route('/notifications/fetch', name: 'notifications_fetch', methods: ['GET'])]
+    public function fetchNotifications(): JsonResponse
+    {
+        return new JsonResponse(array_map(
+            static fn (\core\output\notification $notification): string => (string) $notification->get_message(),
+            notification::fetch(),
+        ));
+    }
+
+    /**
+     * The fixture's component.
+     */
+    abstract protected static function component(): string;
+}
