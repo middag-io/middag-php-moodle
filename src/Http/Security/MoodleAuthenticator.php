@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Security;
 
+use core\context\system;
 use core\exception\require_login_exception;
 use core\session\manager;
 use LogicException;
@@ -35,6 +36,13 @@ use webservice_access_exception;
  * is waiting for (a forced password change, an incomplete profile, the site
  * policy, a course-bound "login as") and, on a session entry, for a pending
  * second factor of `tool_mfa`. Any other failure of Moodle is not caught.
+ *
+ * A "login as" bound to a course is refused by the adapter itself, with
+ * Moodle's own `loginasonecourse` refusal: `require_login()` raises it only
+ * for a course other than the site, and the check runs at system context. In
+ * the HTTP gate every framework route counts as outside the course, so a
+ * course-bound "login as" reaches no framework route. A "login as" whose
+ * context is missing or unreadable is refused as well.
  *
  * On an entry without Moodle cookies, a token of the main request is handed
  * to Moodle's `webservice::authenticate_user()` and accepted only for one of
@@ -291,6 +299,7 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     {
         try {
             require_login(null, false, null, false, true);
+            $this->refuseLoginAsOutsideItsContext(system::instance());
         } catch (require_login_exception) {
             return [false, null];
         } catch (moodle_exception $moodleException) {
@@ -310,6 +319,37 @@ final class MoodleAuthenticator implements AuthenticatorInterface
         }
 
         return [true, null];
+    }
+
+    /**
+     * Throw Moodle's `loginasonecourse` refusal when the session is a "login
+     * as" bound to a context below the system (course, category, module,
+     * user) and `$route` is not inside it, or a "login as" whose context is
+     * missing or unreadable. The step is the course page for a course, and
+     * Moodle's login page for any other level.
+     *
+     * @throws moodle_exception
+     */
+    private function refuseLoginAsOutsideItsContext(object $route): void
+    {
+        if (!manager::is_loggedinas()) {
+            return;
+        }
+
+        $loginAs = $GLOBALS['USER']->loginascontext ?? null;
+
+        if (!\is_object($loginAs) || !isset($loginAs->contextlevel)) {
+            // Fail closed: a "login as" whose scope cannot be read.
+            throw new moodle_exception('loginasonecourse');
+        }
+
+        if (!LoginAsScope::refuses($loginAs, $route)) {
+            return;
+        }
+
+        $step = (int) $loginAs->contextlevel === CONTEXT_COURSE ? $this->wwwroot() . '/course/view.php?id=' . (int) ($loginAs->instanceid ?? 0) : '';
+
+        throw new moodle_exception('loginasonecourse', '', $step);
     }
 
     /**

@@ -289,8 +289,9 @@ that cannot be built are denied, never skipped. A refusal is answered by
 
 - A caller who is not logged in, is the guest, or has a Moodle step pending
   (a forced password change, an incomplete profile, the site policy, the
-  second factor of `tool_mfa`, a course-bound "login as"): a browser request
-  gets a 303 to the step Moodle is waiting for, an Inertia visit gets a 409
+  second factor of `tool_mfa`, a "login as" bound below the system
+  context): a browser request gets a 303 to the step Moodle is waiting
+  for, an Inertia visit gets a 409
   with `X-Inertia-Location` set to that URL, and a request that expects JSON
   gets a 401 with `WWW-Authenticate`. The page asked for is kept in
   `$SESSION->wantsurl` as the `$CFG->wwwroot` origin plus the validated local
@@ -947,6 +948,33 @@ framework's `ConnectionInterface::execute()` requires, with these host limits
   after the commit could go to a replica that has not caught up.
 - On oracle (Moodle 4.5) a counted statement throws "unsupported database
   family".
+
+On mssql (sqlsrv) the dialect writes T-SQL and the adapter finishes it before
+it runs (MDL-028, item 44):
+
+- Pagination is `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`. A query with no
+  top-level ORDER BY gets `ORDER BY (SELECT NULL)` (`ORDER BY 1` after
+  `DISTINCT` or on a `UNION`, `EXCEPT` or `INTERSECT`), so its order is
+  unspecified: order the query when the page must be stable. A paginated
+  subquery, derived table or UNION member must carry its own ORDER BY;
+  without one it is refused with `MiddagPersistenceException`.
+- A row lock is the table hint `WITH (UPDLOCK, ROWLOCK)` (or `HOLDLOCK` to
+  share) on every table of the top-level FROM and its JOINs, so a join locks
+  every table, as `FOR UPDATE` does elsewhere. The supported shape for a
+  locked read on mssql is a single SELECT whose top-level sources are all
+  `{table}`s (with or without aliases). A locked read with a derived table or
+  a CTE as a top-level source, a table written without braces, a quoted or bracketed alias, a source
+  with its own table hint, `APPLY`, `UNION`/`EXCEPT`/`INTERSECT`, or no FROM
+  is refused with `MiddagPersistenceException`. Subqueries and CTEs outside
+  the top-level FROM (in a WHERE, for example) are not locked, as with
+  `FOR UPDATE` on postgres and mysql.
+- An upsert runs as a `MERGE ... WITH (HOLDLOCK)`, and its count is the rows
+  inserted or updated. A failing MERGE is an exception and leaves the session's
+  NOCOUNT as it was. With `DO NOTHING`, the first of several rows with the same
+  key is kept and the rest are skipped, as on postgres; rows with a NULL key
+  are all kept. Any
+  `INSERT ... ON CONFLICT` of the dialect's shape runs as a MERGE on mssql,
+  including one written by hand.
 
 The domain service contracts are declared here, in `Domain\*\Contract`, and
 their concretes are composition roots: nothing in the adapter builds them, so a

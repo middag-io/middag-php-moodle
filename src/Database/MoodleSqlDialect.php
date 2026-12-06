@@ -14,6 +14,7 @@ namespace Middag\Moodle\Database;
 
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\MysqlSqlDialect;
+use Middag\Framework\Database\SqlIdentifier;
 use Middag\Framework\Database\StandardSqlDialect;
 use moodle_database;
 
@@ -33,6 +34,14 @@ use const SQL_PARAMS_NAMED;
  *  - `postgres`: `LIMIT ALL OFFSET n`, `ON CONFLICT (...) DO UPDATE SET col = excluded.col`
  *    and `FOR UPDATE` / `FOR SHARE`;
  *  - `mysql` (mysqli and mariadb): the framework {@see MysqlSqlDialect} idioms;
+ *  - `mssql` (sqlsrv): `OFFSET n ROWS FETCH NEXT m ROWS ONLY`, the table hints
+ *    `WITH (UPDLOCK, ROWLOCK)` / `WITH (HOLDLOCK, ROWLOCK)`, and the same
+ *    `ON CONFLICT` text as postgres. None of the three is valid T-SQL where the
+ *    contract appends it, so {@see MoodleConnectionAdapter} finishes the
+ *    statement on mssql before it runs: it adds `ORDER BY (SELECT NULL)` when
+ *    a paginated query has no top-level ORDER BY (OFFSET needs one), moves the
+ *    lock hint to the first table after the top-level FROM, and runs an
+ *    `INSERT ... ON CONFLICT` as a `MERGE`;
  *  - any other family is not handled: {@see self::supportsUpsert()} is false and
  *    the clauses fall back to the MySQL idioms, which the caller must not rely on.
  *
@@ -46,6 +55,8 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
     private const string FAMILY_POSTGRES = 'postgres';
 
     private const string FAMILY_MYSQL = 'mysql';
+
+    private const string FAMILY_MSSQL = 'mssql';
 
     private MysqlSqlDialect $mysql;
 
@@ -62,7 +73,7 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
      */
     public function supportsUpsert(): bool
     {
-        return in_array($this->family(), [self::FAMILY_POSTGRES, self::FAMILY_MYSQL], true);
+        return in_array($this->family(), [self::FAMILY_POSTGRES, self::FAMILY_MYSQL, self::FAMILY_MSSQL], true);
     }
 
     public function table(string $logicalName): string
@@ -100,6 +111,10 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
 
     public function limitOffset(?int $limit, ?int $offset): string
     {
+        if ($this->family() === self::FAMILY_MSSQL) {
+            return $this->mssqlLimitOffset($limit, $offset);
+        }
+
         if ($this->family() !== self::FAMILY_POSTGRES) {
             return $this->mysql->limitOffset($limit, $offset);
         }
@@ -126,16 +141,56 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
             return $this->standard->lockClause($mode);
         }
 
+        if ($this->family() === self::FAMILY_MSSQL) {
+            // A table hint; the adapter moves it after the locked table.
+            return $mode === 'share' ? ' WITH (HOLDLOCK, ROWLOCK)' : ' WITH (UPDLOCK, ROWLOCK)';
+        }
+
         return $this->mysql->lockClause($mode);
     }
 
     public function upsertClause(array $uniqueBy, array $update): string
     {
+        if ($this->family() === self::FAMILY_MSSQL) {
+            // The adapter runs `INSERT ... ON CONFLICT` as a MERGE on mssql;
+            // Moodle owns the quoting, so the names stay bare.
+            $uniqueBy = array_map(SqlIdentifier::name(...), $uniqueBy);
+            $update = array_map(SqlIdentifier::name(...), $update);
+            $conflict = implode(', ', $uniqueBy);
+
+            if ($update === []) {
+                return \sprintf(' ON CONFLICT (%s) DO NOTHING', $conflict);
+            }
+
+            return \sprintf(' ON CONFLICT (%s) DO UPDATE SET %s', $conflict, implode(', ', array_map(
+                static fn (string $column): string => \sprintf('%s = excluded.%s', $column, $column),
+                $update,
+            )));
+        }
+
         if ($this->family() === self::FAMILY_POSTGRES) {
             return $this->standard->upsertClause($uniqueBy, $update);
         }
 
         return $this->mysql->upsertClause($uniqueBy, $update);
+    }
+
+    /**
+     * T-SQL pagination. A limit with no offset starts at row 0; the adapter
+     * adds the ORDER BY that OFFSET requires when the query has none.
+     */
+    private function mssqlLimitOffset(?int $limit, ?int $offset): string
+    {
+        $hasLimit = $limit !== null && $limit >= 0;
+        $hasOffset = $offset !== null && $offset > 0;
+
+        if (!$hasLimit && !$hasOffset) {
+            return '';
+        }
+
+        $sql = ' OFFSET ' . ($hasOffset ? $offset : 0) . ' ROWS';
+
+        return $hasLimit ? $sql . ' FETCH NEXT ' . $limit . ' ROWS ONLY' : $sql;
     }
 
     private function family(): string
