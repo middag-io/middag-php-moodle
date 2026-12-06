@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -51,16 +52,71 @@ final class MoodleDestinationGuardProxyTest extends TestCase
         $cfg->proxybypass = 'localhost, *.intranet.example ,10.0.0.0/8 internal.example';
 
         self::assertSame(
-            ['proxy' => 'http://us%20er:p%40ss@proxy.example:3128', 'no_proxy' => 'localhost,.intranet.example,internal.example'],
+            ['proxy' => 'http://us%20er:p%40ss@proxy.example:3128', 'no_proxy' => 'localhost,.intranet.example,internal.example', 'extra' => ['curl' => [CURLOPT_PROXYAUTH => CURLAUTH_BASIC | CURLAUTH_NTLM]]],
             $this->guard($cfg)->clientOptions(),
         );
 
         $socks = $this->cfg();
         $socks->proxytype = 'SOCKS5';
-        self::assertSame(['proxy' => 'socks5://proxy.example:3128', 'no_proxy' => ''], $this->guard($socks)->clientOptions());
+        self::assertSame(['proxy' => 'socks5h://proxy.example:3128', 'no_proxy' => ''], $this->guard($socks)->clientOptions());
 
         self::assertSame(['no_proxy' => '*'], $this->guard(null)->clientOptions());
         self::assertSame(['no_proxy' => '*'], $this->guard(new stdClass())->clientOptions());
+    }
+
+    #[Test]
+    public function withoutCredentialsNoProxyAuthIsSet(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyuser = 'user';
+
+        self::assertArrayNotHasKey('extra', $this->guard($cfg)->clientOptions(), 'a user without a password sends no credentials');
+    }
+
+    #[Test]
+    public function theCurlTransportAcceptsTheProxyAuthOption(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyuser = 'user';
+        $cfg->proxypassword = 'secret';
+
+        $guard = $this->guard($cfg);
+
+        // CurlHttpClient validates extra.curl when the request is prepared; a refused option throws here.
+        $response = (new CurlHttpClient())->request('GET', 'http://127.0.0.1:1/', $guard->clientOptions() + ['timeout' => 0.01]);
+        self::assertSame(CURLAUTH_BASIC | CURLAUTH_NTLM, $guard->clientOptions()['extra']['curl'][CURLOPT_PROXYAUTH]);
+        $response->cancel();
+    }
+
+    #[Test]
+    public function aSocksProxyResolvesTheNameSoAnEmptyResolveIsSafe(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxytype = 'SOCKS5';
+
+        $guard = $this->guard($cfg);
+
+        // The proxy must resolve the destination (socks5h); with socks5 curl would resolve it locally, unpinned.
+        self::assertStringStartsWith('socks5h://', $guard->clientOptions()['proxy'] ?? '');
+        self::assertSame('ok', $this->proxiedClient($guard, [], self::PROXY_IP)->request('GET', 'http://far.example/')->getContent());
+        self::assertSame([], $this->reached[0][1]['resolve'] ?? []);
+        self::assertStringStartsWith('socks5h://', (string) $this->reached[0][1]['proxy']);
+    }
+
+    #[Test]
+    public function anUnpinnedRequestOnlyEverGoesThroughAProxyThatResolvesNames(): void
+    {
+        foreach (['HTTP', 'SOCKS5', 'anything'] as $type) {
+            $cfg = $this->cfg();
+            $cfg->proxytype = $type;
+            $guard = $this->guard($cfg);
+            $this->reached = [];
+
+            $this->proxiedClient($guard, [], self::PROXY_IP)->request('GET', 'http://far.example/')->getContent();
+
+            self::assertSame([], $this->reached[0][1]['resolve'] ?? []);
+            self::assertMatchesRegularExpression('#^(http|socks5h)://#', (string) $this->reached[0][1]['proxy'], $type);
+        }
     }
 
     #[Test]

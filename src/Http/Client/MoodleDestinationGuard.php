@@ -48,9 +48,11 @@ use Throwable;
  *
  * The proxy and its bypass list come from the same `$CFG` for the guard and for
  * the client ({@see self::clientOptions()}), so both decide alike whether a
- * URL is proxied. A `proxybypass` entry is matched the way the transport
- * matches `no_proxy`: a host, a domain suffix (`.example.com`,
- * `*.example.com`) or `*`. A subnet entry is not passed on: such a URL goes
+ * URL is proxied. A SOCKS5 proxy is `socks5h://`, so the proxy, not curl,
+ * resolves a name that is not pinned. A `proxybypass` entry is matched the way
+ * the transport matches `no_proxy` (not as `is_proxybypass()` does): it covers
+ * the host and every subdomain, `*.example.com` also covers `example.com`, and
+ * `*` covers every host. A subnet entry is not passed on: such a URL goes
  * through the proxy.
  *
  * @internal bound by `MoodleBootstrap::configure()`; a product that needs another
@@ -66,10 +68,12 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
 
     private readonly string $noProxy;
 
+    private readonly bool $proxyAuth;
+
     /**
-     * The binary addresses pin() returned, by lower-cased host.
+     * The binary address the last pin() returned, by host key.
      *
-     * @var array<string, array<string, true>>
+     * @var array<string, string>
      */
     private array $pinned = [];
 
@@ -88,6 +92,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         $this->proxy = $this->proxyUrl($cfg);
         $this->proxyHost = $this->proxy === null ? null : $this->hostOf($this->proxy);
         $this->noProxy = $this->proxy === null ? '' : $this->noProxyList($cfg);
+        $this->proxyAuth = $this->proxy !== null && !empty($cfg->proxyuser) && !empty($cfg->proxypassword);
     }
 
     /**
@@ -127,7 +132,11 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
      * client and this guard agree on which URL is proxied. Without a proxy,
      * `no_proxy` is `*`, which also keeps the environment's proxy variables out.
      *
-     * @return array{proxy?: string, no_proxy: string}
+     * With proxy credentials, `CURLOPT_PROXYAUTH` offers Basic and NTLM, as
+     * Moodle's own `curl` class does; a transport other than curl ignores it
+     * and only Basic is sent.
+     *
+     * @return array{proxy?: string, no_proxy: string, extra?: array{curl: array<int, int>}}
      */
     public function clientOptions(): array
     {
@@ -135,18 +144,25 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             return ['no_proxy' => '*'];
         }
 
-        return ['proxy' => $this->proxy, 'no_proxy' => $this->noProxy];
+        $options = ['proxy' => $this->proxy, 'no_proxy' => $this->noProxy];
+
+        if ($this->proxyAuth && defined('CURLOPT_PROXYAUTH')) {
+            $options['extra'] = ['curl' => [CURLOPT_PROXYAUTH => CURLAUTH_BASIC | CURLAUTH_NTLM]];
+        }
+
+        return $options;
     }
 
     public function pin(string $host, string $url): string
     {
-        $host = strtolower(rtrim(trim($host, "[] \t\n\r\0\x0B"), '.'));
+        $host = $this->hostKey($host);
         $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
 
         if ($host === '' || !in_array($scheme, self::ALLOWED_SCHEMES, true)) {
             throw new MoodleTransportException(sprintf('Only http and https URLs with a host are allowed, "%s" is refused.', $url));
         }
 
+        $url = $this->withoutTrailingDot($url);
         $this->assertAllowed($url);
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
@@ -196,14 +212,14 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             throw new MoodleTransportException(sprintf('The connected address "%s" is not an IP address, refused for "%s".', $ip, $url));
         }
 
-        $host = strtolower(rtrim(trim((string) parse_url($url, PHP_URL_HOST), '[]'), '.'));
+        $host = $this->hostKey((string) parse_url($url, PHP_URL_HOST));
 
         if ($this->isProxied($host)) {
             // Only the proxy's own address is accepted, and the client accepts that one before asking.
             throw new MoodleTransportException(sprintf('The connected address "%s" is not the proxy\'s, refused for "%s".', $ip, $url));
         }
 
-        if (!isset($this->pinned[$host][$packed])) {
+        if (($this->pinned[$host] ?? null) !== $packed) {
             throw new MoodleTransportException(sprintf('The connected address "%s" is not the address checked for "%s".', $ip, $url));
         }
     }
@@ -292,7 +308,37 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
 
     private function remember(string $host, string $ip): void
     {
-        $this->pinned[$host][(string) inet_pton($ip)] = true;
+        $this->pinned[$host] = (string) inet_pton($ip);
+    }
+
+    /**
+     * The lower-cased host without brackets and trailing dot; an IP literal in
+     * its canonical form, so `2001:DB8:0::1` and `2001:db8::1` are one host.
+     */
+    private function hostKey(string $host): string
+    {
+        $host = strtolower(rtrim(trim($host, "[] \t\n\r\0\x0B"), '.'));
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return (string) inet_ntop((string) inet_pton($host));
+        }
+
+        return $host;
+    }
+
+    /**
+     * The URL with the trailing dot of its host removed, so the helpers see the
+     * host they would see without it (`example.com.` is `example.com`).
+     */
+    private function withoutTrailingDot(string $url): string
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        if (!is_string($host) || !str_ends_with($host, '.') || str_starts_with($host, '[')) {
+            return $url;
+        }
+
+        return (string) preg_replace('#^([a-z][a-z0-9+.-]*://(?:[^/?\#@]*@)?)' . preg_quote($host, '#') . '(?=[:/?\#]|$)#i', '${1}' . rtrim($host, '.'), $url, 1);
     }
 
     /**
@@ -353,7 +399,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             return null;
         }
 
-        $scheme = strtoupper((string) ($cfg->proxytype ?? 'HTTP')) === 'SOCKS5' ? 'socks5' : 'http';
+        $scheme = strtoupper((string) ($cfg->proxytype ?? 'HTTP')) === 'SOCKS5' ? 'socks5h' : 'http';
         $host = (string) $cfg->proxyhost;
         $proxy = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? '[' . $host . ']' : $host;
 

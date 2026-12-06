@@ -20,6 +20,7 @@ use Middag\Moodle\Tests\Http\Client\Fixture\ResolvingCurlSecurityHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -129,6 +130,53 @@ final class MoodleDestinationGuardPinTest extends TestCase
 
         $this->expectException(MoodleTransportException::class);
         $guard->assertConnected('93.184.216.34', 'http://never-pinned.example/');
+    }
+
+    #[Test]
+    public function anIpv6LiteralIsCanonicalInPinAndAssertConnected(): void
+    {
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => []);
+
+        self::assertSame('2606:2800:220:1::1', $guard->pin('[2606:2800:0220:0001:0:0:0:1]', 'http://[2606:2800:0220:0001:0:0:0:1]/'));
+        $guard->assertConnected('2606:2800:220:1:0::1', 'http://[2606:2800:220:1::1]/');
+        $guard->assertConnected('[2606:2800:220:1::1]', 'http://[2606:2800:0220:0001::1]/');
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->assertConnected('2606:2800:220:1::2', 'http://[2606:2800:220:1::1]/');
+    }
+
+    #[Test]
+    public function onlyTheLastPinOfAHostIsKept(): void
+    {
+        $answers = [['93.184.216.34'], ['93.184.216.35']];
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static function () use (&$answers): array {
+            return array_shift($answers) ?? [];
+        });
+
+        $guard->pin('moving.example', 'http://moving.example/');
+        $guard->pin('moving.example', 'http://moving.example/');
+        $guard->assertConnected('93.184.216.35', 'http://moving.example/');
+
+        $pinned = (new ReflectionProperty(MoodleDestinationGuard::class, 'pinned'))->getValue($guard);
+        self::assertCount(1, $pinned);
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->assertConnected('93.184.216.34', 'http://moving.example/');
+    }
+
+    #[Test]
+    public function theHelpersSeeTheHostWithoutItsTrailingDot(): void
+    {
+        $helper = new FakeCurlSecurityHelper(['blocked.example']);
+        $plugin = new FakeCurlSecurityHelper();
+        $guard = new MoodleDestinationGuard($helper, static fn (): array => [$plugin], static fn (): array => ['93.184.216.34']);
+
+        $guard->pin('fine.example.', 'https://user@FINE.example.:8443/a.b?x=fine.example.');
+        self::assertSame('https://user@FINE.example:8443/a.b?x=fine.example.', $helper->asked[0]);
+        self::assertSame('https://user@FINE.example:8443/a.b?x=fine.example.', $plugin->asked[0]);
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->pin('blocked.example.', 'http://blocked.example./');
     }
 
     /**
