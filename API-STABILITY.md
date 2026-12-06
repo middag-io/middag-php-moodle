@@ -65,7 +65,6 @@ the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentServi
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
 `Domain\File\FileService`, `Domain\Platform\PlatformService`,
 `Domain\Task\AdhocService`, `Domain\Task\ScheduledService`),
-`Database\TransactionManager`,
 `Logging\MoodleActorResolver`, `Logging\MoodleOriginResolver`,
 `Translation\MoodleTranslator`, `Output\MoodleView`,
 `Database\Schema\XmldbSchemaAdapter`, `Persistence\VersionTracker`,

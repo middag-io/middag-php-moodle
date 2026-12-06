@@ -2,7 +2,7 @@
 title: 'Container boot and host visibility: the consumer owns the composition root, each product boots its own kernel, services are private by default'
 status: accepted
 date: 2026-12-04
-last-updated: 2026-12-04
+last-updated: 2026-12-06
 lang: en
 domains: [moodle, container, runtime, security]
 deciders: [leadership]
@@ -168,7 +168,7 @@ public function execute(): void {
 }
 ```
 
-`Middag\Moodle\Runtime\Kernel` is `@api` and `abstract`, and implements the framework's `KernelInterface` (FW-024). Its public methods are static, read the instance of `static::class` through `static::`, never `self::`, and are the whole host API:
+`Middag\Moodle\Runtime\Kernel` is `@experimental` and `abstract`: it implements the framework's `HostKernelInterface` (FW-024), which the framework marks `@experimental`. Its public methods are static, read the instance of `static::class` through `static::`, never `self::`, and are the whole host API:
 
 ```php
 public static function init(): void;                     // boots this product's kernel; nothing once it is booted

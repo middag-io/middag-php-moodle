@@ -16,8 +16,10 @@ access, HTTP and Inertia, Messenger transports) plus stateless Moodle API
 wrappers (`Support/`), the typed host domain (`Domain/`), declarative plugin
 definitions (`Definition/`) and admin settings types (`Settings/`).
 
-- **Depends on** `middag-io/framework` and `middag-io/ui` (`Form/` implements
-  the ui form contracts), each required with `^2.0`, on PHP 8.3 to 8.6.
+- **Depends on** `middag-io/framework` `^2.0` and `middag-io/ui` `^2.0`; while
+  `2.0` is a release candidate, `composer.json` requires the lowest candidate of
+  each that this release needs (`Form/` implements the ui form contracts), on
+  PHP 8.3 to 8.6.
   `composer.json` is the source of truth for every constraint.
 - **Consumed by** a Moodle plugin (any `local_*`/`mod_*`) that declares its own
   `final class Kernel extends \Middag\Moodle\Runtime\Kernel` and its own
@@ -144,7 +146,9 @@ The integration suite (`phpunit.integration.xml`) needs a real Moodle site.
     (`tests/Architecture/DomainContractsAreNotFrameworkPortsTest.php`).
 11. **`Support/` holds no state** outside the closed list of
     `tests/Architecture/SupportHoldsNoStateTest.php` (a registration seam the
-    composition root writes, or a cache of immutable host data). A new piece of
+    composition root writes, a cache of immutable host data, or a per-instance
+    handle or memo of immutable host data, such as the plugin manager or the
+    event list). A new piece of
     state is listed there with its category, or the test fails.
 
 ## Decision records

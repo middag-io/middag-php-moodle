@@ -940,7 +940,7 @@ No consumer impact: documentation-only release.
 
 ### ⚠ BREAKING CHANGES
 
-* **moodle:** enum FQCNs moved and @api method names changed; product (local_middag, §P/LB-PLG-00) must rewire.
+* **moodle:** enum FQCNs moved and @api method names changed; product (local_middag) must rewire.
 
 ### Refactoring
 
@@ -1014,12 +1014,12 @@ No consumer impact: documentation-only release.
 
 ### Features
 
-* **http:** honor per-requirement capability context from rich #[Auth] [LB-2-04] ([8eccb30](https://github.com/middag-io/middag-php-moodle/commit/8eccb30c9d5670ff2f559038d67922dbc2ad9aba))
+* **http:** honor per-requirement capability context from rich #[Auth] ([8eccb30](https://github.com/middag-io/middag-php-moodle/commit/8eccb30c9d5670ff2f559038d67922dbc2ad9aba))
 
 
 ### Bug Fixes
 
-* **http:** resolve #[Auth] string context instead of degrading to SYSTEM [N-03/LB-2-04] ([718a8a0](https://github.com/middag-io/middag-php-moodle/commit/718a8a0f7f9251f78f4feef267bfa2a2a5421d28))
+* **http:** resolve #[Auth] string context instead of degrading to SYSTEM ([718a8a0](https://github.com/middag-io/middag-php-moodle/commit/718a8a0f7f9251f78f4feef267bfa2a2a5421d28))
 
 
 ### Refactoring

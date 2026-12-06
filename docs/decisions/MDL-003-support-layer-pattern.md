@@ -28,7 +28,7 @@ Most of Moodle's API is procedural: global functions, globals such as `$DB` and 
 
 ## Decision
 
-Each Moodle subsystem the adapter covers has one `*Support` class. It translates Moodle's procedural interface into typed calls and makes no decisions of its own. Support classes hold no state. The only exceptions are the categories FW-016 allows: a registration seam the composition root writes, and a cache of immutable host data such as the Moodle version. The `Support\Moodle` aggregator is the single static entry point to all of them. The adapters that implement framework ports delegate to these wrappers. The facade mechanism is generic, but the facades themselves are written for and owned by the consumer plugin, never added to this package.
+Each Moodle subsystem the adapter covers has one `*Support` class. It translates Moodle's procedural interface into typed calls and makes no decisions of its own. Support classes hold no state. The only exceptions are the categories FW-016 allows: a registration seam the composition root writes, and a cache of immutable host data such as the Moodle version, kept either statically or per instance as a memo or handle of that data (the plugin manager, the list of events). The `Support\Moodle` aggregator is the single static entry point to all of them. The adapters that implement framework ports delegate to these wrappers. The facade mechanism is generic, but the facades themselves are written for and owned by the consumer plugin, never added to this package.
 
 ## Consequences
 
