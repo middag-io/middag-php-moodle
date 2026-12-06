@@ -339,13 +339,9 @@ jobs:
           - moodle: '4.5'
             moodle-tag: v4.5.16
             php: '8.3'
-            jit: ''
-          # PHP 8.4 with the JIT on crashed in execute_ex (SIGSEGV, 8.4.28)
-          # under Moodle; the JIT is disabled on this cell, never retried.
           - moodle: '5.3'
             moodle-tag: v5.3.1
             php: '8.4'
-            jit: ', opcache.jit=disable'
     services:
       # The mail sink: Moodle sends over SMTP to it, and the mail kit reads
       # what arrived through its HTTP API.
@@ -405,7 +401,10 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: curl, exif, gd, iconv, intl, mbstring, pgsql, soap, sodium, xml, xmlreader, zip
-          ini-values: max_input_vars=5000, memory_limit=512M${{ matrix.jit }}
+          # The JIT is off for the suite's CLI too, as in the php-fpm pool
+          # (see "Start php-fpm and nginx"): setup-php turns it on, and with it
+          # on PHP crashed under Moodle on 8.3 and 8.4. Never retried.
+          ini-values: max_input_vars=5000, memory_limit=512M, opcache.jit=disable
           coverage: none
           tools: composer:v2
 
@@ -451,8 +450,10 @@ jobs:
           $CFG->prefix    = 'mdl_';
           $CFG->dboptions = ['dbpersist' => 0, 'dbport' => (int) getenv('DB_PORT'), 'dbsocket' => ''];
           $CFG->wwwroot   = 'http://127.0.0.1:8000';
-          // Mail goes to the job's sink, never out.
+          // Mail goes to the job's sink, never out, from a valid no-reply
+          // address (the default, noreply@127.0.0.1, is not one).
           $CFG->smtphosts = '127.0.0.1:' . getenv('SMTP_PORT');
+          $CFG->noreplyaddress = 'noreply@example.com';
           $CFG->dataroot  = getenv('MOODLE_DATA');
           $CFG->admin     = 'admin';
           $CFG->directorypermissions = 02777;
@@ -487,7 +488,7 @@ jobs:
       - name: Start php-fpm and nginx
         env:
           PHP_VERSION: ${{ matrix.php }}
-          NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28-alpine
+          NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
         run: |
           mkdir -p "$WEB_DIR"
           fpm="$(command -v "php-fpm${PHP_VERSION}" || true)"
