@@ -37,6 +37,31 @@ use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 #[CoversClass(MoodleAdhocTransport::class)]
 final class MoodleAdhocTransportReceiveTest extends TransportTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        unset($GLOBALS['__middag_test_adhoc_reset_state'], $GLOBALS['__middag_test_adhoc_started']);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_adhoc_reset_state'], $GLOBALS['__middag_test_adhoc_started']);
+        parent::tearDown();
+    }
+
+    #[Test]
+    public function aClaimedRowRecordsItsStartAsCronDoes(): void
+    {
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('now')));
+
+        $yielded = iterator_to_array($transport->get(), false);
+
+        self::assertCount(1, $yielded);
+        self::assertCount(1, $GLOBALS['__middag_test_adhoc_started'] ?? []);
+        self::assertArrayNotHasKey('__middag_test_adhoc_reset_state', $GLOBALS, 'a found row needs no reset');
+    }
+
     #[Test]
     public function getYieldsOnlyDueRows(): void
     {
@@ -61,12 +86,15 @@ final class MoodleAdhocTransportReceiveTest extends TransportTestCase
         $transport->send(new Envelope(new QueuedCommand('later'), [new DelayStamp(60_000)]));
 
         self::assertSame([], iterator_to_array($transport->get(), false));
-        self::assertSame([[1_000_000, false, QueueTask::class]], LiveAdhocQueue::$claims, 'the claim carries the clock of Moodle and the task class, without the limits');
+        // An empty answer is asked again once, after Moodle's per-process
+        // candidate queue is reset; each claim honours the concurrency limits.
+        self::assertSame([[1_000_000, true, QueueTask::class], [1_000_000, true, QueueTask::class]], LiveAdhocQueue::$claims, 'the claim carries the clock of Moodle, the limits and the task class');
+        self::assertSame(1, $GLOBALS['__middag_test_adhoc_reset_state'] ?? 0);
 
         LiveAdhocQueue::$now += 60;
 
         self::assertCount(1, iterator_to_array($transport->get(), false));
-        self::assertSame(1_000_060, LiveAdhocQueue::$claims[1][0]);
+        self::assertSame(1_000_060, LiveAdhocQueue::$claims[2][0]);
     }
 
     #[Test]

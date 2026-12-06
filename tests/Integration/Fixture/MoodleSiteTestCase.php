@@ -192,10 +192,5 @@ abstract class MoodleSiteTestCase extends TestCase
             $DB->delete_records('task_adhoc', ['classname' => '\\' . $component . '\task\queue_task']);
             $DB->delete_records($component . '_failed');
         }
-
-        // Moodle keeps a per-process queue of candidate adhoc tasks and only
-        // rebuilds it when the number of queued classes changes: a tick in this
-        // process would otherwise miss a row queued after that queue was built.
-        \core\task\manager::reset_state();
     }
 }

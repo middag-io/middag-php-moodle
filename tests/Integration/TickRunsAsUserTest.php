@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration;
 
 use local_fixtureone\app\Kernel as FixtureOne;
+use local_fixturetwo\app\Kernel as FixtureTwo;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
@@ -137,6 +138,30 @@ final class TickRunsAsUserTest extends MoodleSiteTestCase
         self::assertIsInt($send, implode(', ', $classes));
         self::assertLessThan($context, $failed);
         self::assertLessThan($send, $context);
+    }
+
+    #[Test]
+    public function aSecondDrainInTheSameProcessSeesANewRow(): void
+    {
+        $user = $this->userWith([]);
+
+        // A row of the other product stays queued, so Moodle's per-process
+        // candidate queue is not empty after the first drain, and the number
+        // of queued classes does not change when the next row arrives.
+        $other = FixtureTwo::get(MessageBusInterface::class);
+        self::assertInstanceOf(MessageBusInterface::class, $other);
+        $other->dispatch(new FixtureCommand('other' . bin2hex(random_bytes(4))), [new UserContextStamp((int) $user->id)]);
+
+        $first = $this->queue((int) $user->id);
+        $this->tick();
+        self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $first));
+
+        $second = $this->queue((int) $user->id);
+        $this->tick();
+        self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $second));
+
+        unset_config('run_' . $first, 'local_fixtureone');
+        unset_config('run_' . $second, 'local_fixtureone');
     }
 
     private function queue(int $userId): string
