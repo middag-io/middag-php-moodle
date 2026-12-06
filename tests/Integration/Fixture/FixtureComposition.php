@@ -145,6 +145,10 @@ final class FixtureComposition
         $builder->register(FixtureCommandHandler::class, FixtureCommandHandler::class)
             ->setArguments([$component])
             ->addTag('messenger.message_handler');
+        $builder->register(FixtureRecurringCommandHandler::class, FixtureRecurringCommandHandler::class)
+            ->setArguments([$component])
+            ->addTag('messenger.message_handler');
+        $builder->register(FixtureRecurringCommand::class, FixtureRecurringCommand::class)->setAutoconfigured(true);
 
         $facades = FrameworkDefaults::register($builder, $hookFacades, false);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)
