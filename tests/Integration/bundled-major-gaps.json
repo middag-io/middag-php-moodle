@@ -1,0 +1,4 @@
+{
+  "comment": "Accepted major gaps between a package this library requires and the copy Moodle bundles, by Moodle branch, each with its reason. A gap that is not listed fails BundledNamespaceOverlapTest.",
+  "gaps": {}
+}
