@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
+use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -20,9 +21,9 @@ use PHPUnit\Framework\Attributes\Test;
 /**
  * The native router bridge through Moodle's real router: the same framework
  * route answers by the plugin entry and by r.php (live from 4.5); a bearer
- * header alone never opens it; where core ships its API authentication
- * middleware Moodle intercepts a bearer request, elsewhere a bearer header
- * with a session is ignored; a CORS preflight never reaches the framework.
+ * header alone never opens it nor runs a state-changing route; from Moodle
+ * 5.3 Moodle intercepts a bearer request, from 4.5 to 5.2 a bearer header with
+ * a session is ignored by the framework; a CORS preflight never reaches it.
  *
  * @internal
  */
@@ -35,7 +36,13 @@ final class RouterBridgeMoodleRouterTest extends MoodleSiteTestCase
 
     private const string ANSWER = 'local_fixtureone:hello';
 
-    private const string BEARER_MIDDLEWARE = 'core\router\middleware\moodle_api_authentication_middleware';
+    private const string NATIVE_COUNTER = '/r.php/api/rest/v2/local_fixtureone/counter';
+
+    protected function tearDown(): void
+    {
+        unset_config(FixturePageController::COUNTER_KEY, 'local_fixtureone');
+        parent::tearDown();
+    }
 
     #[Test]
     public function theSameRouteAnswersByThePluginEntryAndByRphp(): void
@@ -56,43 +63,40 @@ final class RouterBridgeMoodleRouterTest extends MoodleSiteTestCase
     #[Test]
     public function aBearerHeaderAloneNeverOpensTheNativeRoute(): void
     {
-        $answer = SiteBrowser::forSite()->get(self::NATIVE, ['Authorization' => 'Bearer integration-not-a-token']);
+        $browser = SiteBrowser::forSite();
+        $headers = ['Authorization' => 'Bearer ' . bin2hex(random_bytes(16))];
 
+        $answer = $browser->get(self::NATIVE, $headers);
+        self::assertContains($answer->status, [302, 303, 401, 403], $answer->body);
         self::assertNotSame(self::ANSWER, $answer->body);
+
+        // The state-changing route does not run either.
+        $post = $browser->post(self::NATIVE_COUNTER, ['value' => '1'], $headers);
+        self::assertContains($post->status, [302, 303, 401, 403], $post->body);
+        self::assertSame(0, FixturePageController::counter('local_fixtureone'));
     }
 
     /**
-     * Where core ships its API authentication middleware (5.3), Moodle
-     * answers a bearer request on r.php itself, even with a session.
+     * Moodle 5.3's API authentication middleware reads the bearer header and
+     * answers on r.php itself, even with a session. From 4.5 to 5.2 Moodle does
+     * not read it (5.0 to 5.2 ship the middleware, which only checks the
+     * cookie login): the header reaches the framework, which ignores it for a
+     * session request and serves the session's user.
      */
     #[Test]
-    public function aBearerRequestIsInterceptedByMoodle(): void
+    public function aBearerRequestWithASessionIsInterceptedFrom53AndIgnoredBefore(): void
     {
-        if (!$this->coreInterceptsBearer()) {
-            self::assertFalse(class_exists(self::BEARER_MIDDLEWARE), 'no bearer interception expected without the middleware');
+        global $CFG;
+
+        $answer = $this->browserAs([])->get(self::NATIVE, ['Authorization' => 'Bearer ' . bin2hex(random_bytes(16))]);
+
+        if ((int) $CFG->branch >= 503) {
+            self::assertNotSame(200, $answer->status, $answer->body);
+            self::assertNotSame(self::ANSWER, $answer->body);
 
             return;
         }
 
-        $answer = $this->browserAs([])->get(self::NATIVE, ['Authorization' => 'Bearer integration-not-a-token']);
-        self::assertNotSame(self::ANSWER, $answer->body);
-        self::assertNotSame(200, $answer->status);
-    }
-
-    /**
-     * Without that middleware (4.5) the header reaches the framework, which
-     * ignores it for a session request: the session's user is served.
-     */
-    #[Test]
-    public function aBearerHeaderWithASessionIsIgnoredWithoutTheMiddleware(): void
-    {
-        if ($this->coreInterceptsBearer()) {
-            self::assertTrue(class_exists(self::BEARER_MIDDLEWARE));
-
-            return;
-        }
-
-        $answer = $this->browserAs([])->get(self::NATIVE, ['Authorization' => 'Bearer integration-not-a-token']);
         self::assertSame(200, $answer->status, $answer->body);
         self::assertSame(self::ANSWER, $answer->body);
     }
@@ -109,10 +113,5 @@ final class RouterBridgeMoodleRouterTest extends MoodleSiteTestCase
         // Whatever Moodle answers, the framework's CORS rules never ran: it
         // sets no credentials header on a preflight.
         self::assertNull($answer->header('access-control-allow-credentials'));
-    }
-
-    private function coreInterceptsBearer(): bool
-    {
-        return class_exists(self::BEARER_MIDDLEWARE);
     }
 }

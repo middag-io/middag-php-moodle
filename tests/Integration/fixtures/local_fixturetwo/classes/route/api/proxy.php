@@ -22,8 +22,8 @@ use Psr\Http\Message\ServerRequestInterface;
 require_once __DIR__ . '/../../../lib.php';
 
 /**
- * The fixture's native route on Moodle 5.1+: r.php/api/rest/v2/local_fixturetwo/...
- * reaches the product's kernel through the bridge. Moodle 4.5 never loads it.
+ * The fixture's native route (Moodle's router serves it from 4.5 on): r.php/api/rest/v2/local_fixturetwo/...
+ * reaches the product's kernel through the bridge.
  */
 #[route(path: '')]
 final class proxy
