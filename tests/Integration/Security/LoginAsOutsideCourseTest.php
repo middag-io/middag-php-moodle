@@ -22,9 +22,9 @@ use PHPUnit\Framework\Attributes\Test;
 use stdClass;
 
 /**
- * A "login as" session over HTTP. One bound to a course does not reach a
- * system route of a product, even when the user it acts as holds the route's
- * capability: the route does not run and the browser is sent to the course.
+ * A "login as" session over HTTP. One bound to a course reaches no framework
+ * route of a product, even when the user it acts as holds the route's
+ * capability: the page is sent to the course and an AJAX request is a 401.
  * A "login as" at system context reaches the route as before.
  *
  * @internal
@@ -33,6 +33,8 @@ use stdClass;
 final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
 {
     private const string PAGE = '/local/fixtureone/index.php';
+
+    private const string AJAX = '/local/fixtureone/index.php/api/hello';
 
     private const string CAPABILITY = 'local/fixtureone:view';
 
@@ -82,6 +84,12 @@ final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
             self::assertContains($answer->status, [302, 303], $answer->status . ' ' . substr($answer->body, 0, 600));
             self::assertStringContainsString('/course/view.php?id=' . $course->id, (string) $answer->header('location'));
             self::assertStringNotContainsString('local_fixtureone', $answer->body);
+
+            $ajax = $browser->get(self::AJAX, ['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
+            $this->report('GET ' . self::AJAX . ' (AJAX)', $ajax);
+
+            self::assertSame(401, $ajax->status, substr($ajax->body, 0, 600));
+            self::assertStringNotContainsString(':hello', $ajax->body);
         } finally {
             delete_course($course, false);
         }

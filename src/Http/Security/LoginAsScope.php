@@ -18,6 +18,11 @@ namespace Middag\Moodle\Http\Security;
  * `loginasonecourse`. A "login as" at system context, or any other level, is
  * not bound by this rule.
  *
+ * In the HTTP gate the authenticator always passes the system context, so
+ * every framework route counts as outside the course and a course-bound
+ * "login as" reaches no framework route. The branch that accepts a context
+ * inside the course is there for a future route-context check.
+ *
  * Both contexts are read through Moodle's context fields (`contextlevel`,
  * `path`), so a context record and a `core\context` answer alike.
  *

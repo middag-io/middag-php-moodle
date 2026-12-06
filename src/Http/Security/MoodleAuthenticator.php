@@ -37,10 +37,12 @@ use webservice_access_exception;
  * policy, a course-bound "login as") and, on a session entry, for a pending
  * second factor of `tool_mfa`. Any other failure of Moodle is not caught.
  *
- * A "login as" bound to a course is refused by the adapter itself on every
- * route whose context is not inside that course, with Moodle's own
- * `loginasonecourse` refusal: `require_login()` raises it only for a course
- * other than the site, and the check runs at system context.
+ * A "login as" bound to a course is refused by the adapter itself, with
+ * Moodle's own `loginasonecourse` refusal: `require_login()` raises it only
+ * for a course other than the site, and the check runs at system context. In
+ * the HTTP gate every framework route counts as outside the course, so a
+ * course-bound "login as" reaches no framework route. A "login as" whose
+ * context is missing or unreadable is refused as well.
  *
  * On an entry without Moodle cookies, a token of the main request is handed
  * to Moodle's `webservice::authenticate_user()` and accepted only for one of
@@ -321,7 +323,8 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 
     /**
      * Throw Moodle's `loginasonecourse` refusal when the session is a "login
-     * as" bound to a course and `$route` is not inside that course.
+     * as" bound to a course and `$route` is not inside that course, or a
+     * "login as" whose context is missing or unreadable.
      *
      * @throws moodle_exception
      */
@@ -333,7 +336,12 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 
         $loginAs = $GLOBALS['USER']->loginascontext ?? null;
 
-        if (!LoginAsScope::refuses(\is_object($loginAs) ? $loginAs : null, $route)) {
+        if (!\is_object($loginAs) || !isset($loginAs->contextlevel)) {
+            // Fail closed: a "login as" whose scope cannot be read.
+            throw new moodle_exception('loginasonecourse');
+        }
+
+        if (!LoginAsScope::refuses($loginAs, $route)) {
             return;
         }
 

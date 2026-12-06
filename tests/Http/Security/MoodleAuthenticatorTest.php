@@ -167,6 +167,38 @@ final class MoodleAuthenticatorTest extends SecurityTestCase
     }
 
     #[Test]
+    #[DataProvider('unreadableLoginAsContexts')]
+    public function aLoginAsWithoutAReadableContextIsRefused(mixed $context): void
+    {
+        $GLOBALS['USER']->realuser = 2;
+        $GLOBALS['USER']->loginascontext = $context;
+
+        if ($context === 'absent') {
+            unset($GLOBALS['USER']->loginascontext);
+        }
+
+        $authenticator = $this->authenticator(Request::create('/'));
+
+        self::assertFalse($authenticator->check());
+        self::assertNull($authenticator->id());
+        self::assertSame('https://moodle.test/login/index.php', $authenticator->loginPath());
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function unreadableLoginAsContexts(): iterable
+    {
+        yield 'absent' => ['absent'];
+
+        yield 'null' => [null];
+
+        yield 'not an object' => [50];
+
+        yield 'no level' => [(object) ['id' => 20, 'path' => '/1/3/20']];
+    }
+
+    #[Test]
     public function aCourseContextOutsideALoginAsSessionIsIgnored(): void
     {
         // Not a "login as" session: a stale context field decides nothing.
