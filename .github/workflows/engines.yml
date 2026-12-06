@@ -30,7 +30,12 @@ concurrency:
 # tests/Integration/Engine/run-db-support-probe.php: every public sql* helper
 # builds SQL that is executed against a fixture table and compared with the
 # expected result. Engines: PostgreSQL (pgsql), MySQL (mysqli) and MariaDB
-# (mariadb). SQL Server is not tested; Oracle is not tested yet.
+# (mariadb). Every engine also runs the Database suite: the framework's
+# connection kit and the affected-row counts of MoodleConnectionAdapter.
+# SQL Server (sqlsrv, Moodle 4.5 and 5.3) runs the Database suite only,
+# without the dialect cases it cannot run yet; one
+# extra MySQL job runs it with a low dboptions logslow, where a counted
+# statement must be refused. Oracle is not tested.
 #
 # Database images satisfy the minimum of every Moodle version in the matrix
 # (admin/environment.xml: PostgreSQL 17, MySQL 8.4 and MariaDB 11.4 for 5.3)
@@ -39,7 +44,7 @@ concurrency:
 
 jobs:
   dbsupport:
-    name: DbSupport SQL (Moodle ${{ matrix.moodle }}, ${{ matrix.db }})
+    name: DbSupport SQL (Moodle ${{ matrix.moodle }}, ${{ matrix.db }}${{ matrix.logslow && ', logslow' || '' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -48,7 +53,13 @@ jobs:
       fail-fast: false
       matrix:
         moodle: ['4.5', '5.1', '5.2', '5.3']
-        db: [pgsql, mysqli, mariadb]
+        db: [pgsql, mysqli, mariadb, sqlsrv]
+        logslow: ['']
+        exclude:
+          - moodle: '5.1'
+            db: sqlsrv
+          - moodle: '5.2'
+            db: sqlsrv
         include:
           # Moodle tag and the highest PHP that both the Moodle version and
           # this library (^8.3) support.
@@ -76,6 +87,20 @@ jobs:
             image: mariadb:11.4
             port: '3306'
             health-cmd: healthcheck.sh --connect --innodb_initialized
+          - db: sqlsrv
+            image: mcr.microsoft.com/mssql/server:2022-latest
+            port: '1433'
+            health-cmd: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Probe-Sa-Pass-1 -Q 'SELECT 1'
+          # A low logslow: every counted statement is slow enough to be
+          # logged, so the second-query count must be refused.
+          - moodle: '5.3'
+            db: mysqli
+            logslow: '0.000001'
+            moodle-tag: v5.3.1
+            php: '8.4'
+            image: mysql:8.4
+            port: '3306'
+            health-cmd: mysqladmin ping -h 127.0.0.1 -umoodle -pmoodle --silent
     services:
       db:
         image: ${{ matrix.image }}
@@ -91,6 +116,8 @@ jobs:
           MARIADB_DATABASE: moodle
           MARIADB_USER: moodle
           MARIADB_PASSWORD: moodle
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: Probe-Sa-Pass-1
         ports:
           - ${{ matrix.port }}
         options: >-
@@ -128,20 +155,43 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # The sqlsrv extension needs Microsoft's ODBC driver, which the runner
+      # image does not ship.
+      - name: Install the Microsoft ODBC driver
+        if: matrix.db == 'sqlsrv'
+        run: |
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
+          curl -fsSL "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list" | sudo tee /etc/apt/sources.list.d/mssql-release.list > /dev/null
+          sudo apt-get update -q
+          sudo ACCEPT_EULA=Y apt-get install -y -q msodbcsql18 unixodbc-dev
+
       - name: Set up PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: curl, exif, gd, iconv, intl, mbstring, mysqli, pgsql, soap, sodium, xml, xmlreader, zip
+          extensions: curl, exif, gd, iconv, intl, mbstring, mysqli, pgsql, soap, sodium, xml, xmlreader, zip${{ matrix.db == 'sqlsrv' && ', sqlsrv' || '' }}
           ini-values: max_input_vars=5000, memory_limit=512M
           coverage: none
           tools: composer:v2
 
       - name: Pin the MySQL/MariaDB database collation
-        if: matrix.db != 'pgsql'
+        if: matrix.db == 'mysqli' || matrix.db == 'mariadb'
         run: >-
           mysql --protocol=TCP -h 127.0.0.1 -P "$DB_PORT" -uroot -pmoodle
           -e "ALTER DATABASE moodle CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+
+      # Moodle's SQL Server requirements: an accent-insensitive collation and
+      # row versioning on READ COMMITTED.
+      - name: Create the SQL Server database
+        if: matrix.db == 'sqlsrv'
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: >-
+          docker exec "$DB_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Probe-Sa-Pass-1 -b
+          -Q "CREATE DATABASE moodle COLLATE Latin1_General_CI_AI;
+          ALTER DATABASE moodle SET READ_COMMITTED_SNAPSHOT ON;
+          ALTER DATABASE moodle SET ANSI_NULLS ON;
+          ALTER DATABASE moodle SET QUOTED_IDENTIFIER ON;"
 
       # Moodle 5.1+ manages its third-party libraries with Composer.
       - name: Install Moodle's Composer dependencies
@@ -165,12 +215,19 @@ jobs:
           $CFG->dblibrary = 'native';
           $CFG->dbhost    = '127.0.0.1';
           $CFG->dbname    = 'moodle';
-          $CFG->dbuser    = 'moodle';
-          $CFG->dbpass    = 'moodle';
+          $CFG->dbuser    = $CFG->dbtype === 'sqlsrv' ? 'sa' : 'moodle';
+          $CFG->dbpass    = $CFG->dbtype === 'sqlsrv' ? 'Probe-Sa-Pass-1' : 'moodle';
           $CFG->prefix    = 'mdl_';
           $CFG->dboptions = ['dbpersist' => 0, 'dbport' => (int) getenv('DB_PORT'), 'dbsocket' => ''];
-          if ($CFG->dbtype !== 'pgsql') {
+          if ($CFG->dbtype === 'mysqli' || $CFG->dbtype === 'mariadb') {
               $CFG->dboptions['dbcollation'] = 'utf8mb4_unicode_ci';
+          }
+          if ($CFG->dbtype === 'sqlsrv') {
+              $CFG->dboptions['extrainfo'] = ['TrustServerCertificate' => true];
+          }
+          // Set only on the steps that test the query-log guard.
+          if ((string) getenv('DB_LOGSLOW') !== '') {
+              $CFG->dboptions['logslow'] = (float) getenv('DB_LOGSLOW');
           }
           $CFG->wwwroot   = 'http://localhost';
           $CFG->dataroot  = getenv('MOODLE_DATA');
@@ -229,6 +286,7 @@ jobs:
           test "$(readlink -f "$CONSUMER_DIR/vendor/middag-io/moodle")" = "$(readlink -f "$GITHUB_WORKSPACE/lib")"
 
       - name: Run the DbSupport engine probe
+        if: matrix.db != 'sqlsrv'
         run: >-
           php lib/tests/Integration/Engine/run-db-support-probe.php
           --config="$MOODLE_DIR/config.php"
@@ -238,7 +296,38 @@ jobs:
       # against this Moodle on this engine. The mail kit needs the mail sink
       # of the integration job and runs there.
       - name: Run the port conformance kits
+        if: matrix.db != 'sqlsrv'
         working-directory: lib
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
         run: vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Ports --exclude-group=mail-sink --testdox
+
+      # The framework's connection kit and the affected-row counts. The kit's
+      # updateOrInsert case hands QueryBuilder::on() the dialect's {table}
+      # form, which the builder refuses; MoodleConnectionAffectedRowsTest runs
+      # that case with the logical name instead. On sqlsrv the dialect does not
+      # yet write T-SQL for LIMIT/OFFSET, row locks or upserts, so the cases
+      # that build them (updateOrInsert included, through exists()) are left
+      # out there; every counting case runs on every engine.
+      - name: Run the connection kit and the affected-row counts
+        if: matrix.logslow == ''
+        working-directory: lib
+        env:
+          MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
+          KIT_EXCLUDE: >-
+            ${{ matrix.db == 'sqlsrv'
+            && 'updateOrInsertOfAnIdenticalRow|theDialectBuildsRowLocks|theDialectBuildsLimitAndOffset|theDialectBuildsAnUpsert'
+            || 'MoodleConnectionConformanceTest::updateOrInsertOfAnIdenticalRow' }}
+        run: >-
+          vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Database --testdox
+          --exclude-filter "$KIT_EXCLUDE"
+
+      - name: Run the query-log guard with a low logslow
+        if: matrix.logslow != ''
+        working-directory: lib
+        env:
+          MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
+          DB_LOGSLOW: ${{ matrix.logslow }}
+        run: >-
+          vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Database --testdox
+          --filter MoodleConnectionAffectedRowsTest

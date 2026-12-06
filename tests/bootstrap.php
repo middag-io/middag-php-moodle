@@ -380,6 +380,7 @@ if (!class_exists('moodle_database', false)) {
         public function sql_like_escape($text, $escapechar = "\\\") { return $text; }
         public function execute($sql, ?array $params = null) { return true; }
         public function get_record_sql($sql, ?array $params = null, $strictness = 0) { return false; }
+        public function get_field_sql($sql, ?array $params = null, $strictness = 0) { return false; }
         public function get_records_sql($sql, ?array $params = null, $limitfrom = 0, $limitnum = 0) { return []; }
         public function get_record($table, ?array $conditions = null, $fields = "*", $strictness = 0) { return false; }
         public function get_records($table, ?array $conditions = null, $sort = "", $fields = "*", $limitfrom = 0, $limitnum = 0) { return []; }
@@ -390,6 +391,7 @@ if (!class_exists('moodle_database', false)) {
         public function start_delegated_transaction() { return new \moodle_transaction(); }
         public function rollback_delegated_transaction($transaction, $e) {}
         public function is_transaction_started() { return false; }
+        public function export_dbconfig() { return new \stdClass(); }
     }');
 }
 
@@ -445,6 +447,23 @@ if (!class_exists('core\exception\require_login_exception', false)) {
 // capability asked is kept in $GLOBALS['__middag_test_last_capability'], and
 // each capability with the class and id of its context in
 // $GLOBALS['__middag_test_capability_contexts'].
+// Moodle's DML read failure, thrown by get_field_sql() and friends.
+if (!class_exists('dml_exception')) {
+    eval('class dml_exception extends \moodle_exception {}');
+}
+if (!class_exists('dml_write_exception')) {
+    eval('class dml_write_exception extends \dml_exception {}');
+}
+if (!class_exists('ddl_exception')) {
+    eval('class ddl_exception extends \moodle_exception {}');
+}
+if (!class_exists('ddl_change_structure_exception')) {
+    eval('class ddl_change_structure_exception extends \ddl_exception {}');
+}
+if (!class_exists('dml_read_exception')) {
+    eval('class dml_read_exception extends \dml_exception {}');
+}
+
 if (!function_exists('has_capability')) {
     function has_capability($capability, $context, $user = null, $doanything = true): bool
     {
