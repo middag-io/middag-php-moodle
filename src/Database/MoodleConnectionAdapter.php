@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Database;
 
-use dml_read_exception;
+use core\exception\coding_exception;
+use ddl_exception;
+use dml_exception;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
@@ -43,12 +45,17 @@ use Throwable;
  * is open), and the count comes from the database family:
  *
  * - postgres: the statement runs as `WITH middag_affected AS (<sql> RETURNING 1)
- *   SELECT COUNT(*) FROM middag_affected` through `get_field_sql()`. SQL that
- *   already starts with WITH or has a top-level RETURNING is refused. With a read
- *   replica configured (`$CFG->dboptions['readonly']`), Moodle routes a
- *   `get_field_sql()` to the replica unless the request has already written the
- *   table; list the tables a counted write touches (claim tables in particular)
- *   in `readonly['exclude_tables']` so the write always reaches the primary.
+ *   SELECT COUNT(*) FROM middag_affected` through `get_field_sql()`, after a
+ *   trailing `;` and whitespace are trimmed (RETURNING goes on its own line, so
+ *   a trailing `--` comment cannot swallow it). SQL that already starts with
+ *   WITH or has a top-level RETURNING is refused; a table with a `DO INSTEAD` or
+ *   `DO ALSO` rule is not supported (postgres refuses such a table in a
+ *   data-modifying CTE). With a read replica configured (`dboptions`
+ *   `readonly`), the write itself reaches the primary, since it runs inside a
+ *   transaction, but Moodle sees a read and does not mark the table as written
+ *   for the request; a later read of that table after the commit can then go
+ *   to a lagging replica. List the tables a counted write touches (claim tables
+ *   in particular) in `readonly['exclude_tables']`.
  * - mysql (mysqli, mariadb, auroramysql): `execute()` then `SELECT ROW_COUNT()`.
  *   Moodle's mysqli connection does not set `MYSQLI_CLIENT_FOUND_ROWS` and offers
  *   no dboption for it, so the count is changed rows, not matched rows: an UPDATE
@@ -57,8 +64,14 @@ use Throwable;
  * - any other family (oracle on Moodle 4.5): a counted statement throws
  *   `MiddagPersistenceException` ("unsupported database family").
  *
+ * MERGE and REPLACE are outside the counted set and return 0. Every failure,
+ * counted or not, DDL included, is a `MiddagPersistenceException` whose
+ * `previous` is Moodle's exception (`dml_exception`, `ddl_exception`, or the
+ * `coding_exception` Moodle throws for a `;` in `execute()`).
+ *
  * On mysql and mssql the count is read by a second query, so nothing may run in
- * between. Moodle's query log (`dboptions` `logall`, `logslow`) inserts into
+ * between. Moodle's query log (the connection's own `dboptions` `logall`,
+ * `logslow`) inserts into
  * `log_queries` right after the statement and would replace the count; with
  * `logall` a counted statement is refused, and with `logslow` it is refused when
  * the statement took long enough to be logged. Either refusal rolls back the
@@ -80,8 +93,9 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     private array $dboptions;
 
     /**
-     * @param null|array<string, mixed> $dboptions the site's database options;
-     *                                             null reads `$CFG->dboptions`
+     * @param null|array<string, mixed> $dboptions the connection's database
+     *                                             options; null reads them from
+     *                                             `$db->export_dbconfig()`
      */
     public function __construct(
         private moodle_database $db,
@@ -89,7 +103,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         ?array $dboptions = null,
     ) {
         $this->dialect = $dialect ?? new MoodleSqlDialect($db);
-        $this->dboptions = $dboptions ?? $this->siteDboptions();
+        $this->dboptions = $dboptions ?? $this->connectionDboptions();
     }
 
     public function supports(Capability $feature): bool
@@ -122,23 +136,11 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function execute(string $sql, array $params = []): int
     {
-        $bound = $params === [] ? null : $params;
-
-        if (!\in_array($this->firstKeyword($sql), self::COUNTED, true)) {
-            $this->db->execute($sql, $bound);
-
-            return 0;
+        try {
+            return $this->run($sql, $params === [] ? null : $params);
+        } catch (coding_exception|ddl_exception|dml_exception $exception) {
+            throw new MiddagPersistenceException('SQL execute failed: ' . $exception->getMessage(), 0, $exception);
         }
-
-        $family = $this->db->get_dbfamily();
-        $count = match ($family) {
-            'postgres' => $this->postgresCount($sql, $bound),
-            'mysql' => $this->countAfter($sql, $bound, 'SELECT ROW_COUNT()'),
-            'mssql' => $this->countAfter($sql, $bound, 'SELECT @@ROWCOUNT AS n'),
-            default => throw new MiddagPersistenceException(\sprintf('SQL execute failed: unsupported database family "%s" for an affected-row count.', $family)),
-        };
-
-        return $this->inTransaction($count);
     }
 
     public function fetch(string $sql, array $params = []): ?array
@@ -231,6 +233,28 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     }
 
     /**
+     * @param null|array<int|string, mixed> $params
+     */
+    private function run(string $sql, ?array $params): int
+    {
+        if (!\in_array($this->firstKeyword($sql), self::COUNTED, true)) {
+            $this->db->execute($sql, $params);
+
+            return 0;
+        }
+
+        $family = $this->db->get_dbfamily();
+        $count = match ($family) {
+            'postgres' => $this->postgresCount($sql, $params),
+            'mysql' => $this->countAfter($sql, $params, 'SELECT ROW_COUNT()'),
+            'mssql' => $this->countAfter($sql, $params, 'SELECT @@ROWCOUNT AS n'),
+            default => throw new MiddagPersistenceException(\sprintf('SQL execute failed: unsupported database family "%s" for an affected-row count.', $family)),
+        };
+
+        return $this->inTransaction($count);
+    }
+
+    /**
      * The first keyword of a statement, upper-cased, after leading whitespace and
      * comments; '' when the statement does not start with a word.
      */
@@ -262,11 +286,9 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     /**
      * @return array<string, mixed>
      */
-    private function siteDboptions(): array
+    private function connectionDboptions(): array
     {
-        global $CFG;
-
-        $options = isset($CFG) ? ($CFG->dboptions ?? null) : null;
+        $options = $this->db->export_dbconfig()->dboptions ?? null;
 
         return \is_array($options) ? $options : [];
     }
@@ -285,16 +307,12 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             throw new MiddagPersistenceException('SQL execute failed: on postgres a counted statement may not start with WITH or carry its own RETURNING.');
         }
 
-        return function () use ($sql, $params): int {
-            try {
-                return (int) $this->db->get_field_sql(
-                    "WITH middag_affected AS ({$sql} RETURNING 1) SELECT COUNT(*) FROM middag_affected",
-                    $params,
-                );
-            } catch (dml_read_exception $dmlreadexception) {
-                throw new MiddagPersistenceException('SQL execute failed: ' . $dmlreadexception->getMessage(), 0, $dmlreadexception);
-            }
-        };
+        $statement = rtrim($sql, " \t\n\r\0\x0B;");
+
+        return fn (): int => (int) $this->db->get_field_sql(
+            "WITH middag_affected AS ({$statement}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected",
+            $params,
+        );
     }
 
     /**

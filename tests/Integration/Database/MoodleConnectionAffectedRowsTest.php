@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration\Database;
 
+use dml_exception;
+use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Framework\Persistence\Query\QueryBuilder;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use moodle_database;
@@ -72,5 +74,40 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
 
         $this->assertTrue(QueryBuilder::on($adapter, 'middag_kit_counts')->updateOrInsert(['id' => 1], ['name' => 'same']));
         $this->assertSame(1, (int) $this->db->count_records_sql('SELECT COUNT(*) FROM ' . self::TABLE));
+    }
+
+    #[Test]
+    public function aDuplicateKeyIsAPersistenceExceptionWithMoodlesExceptionAsPrevious(): void
+    {
+        $adapter = new MoodleConnectionAdapter($this->db, null, []);
+
+        try {
+            $adapter->execute('INSERT INTO ' . self::TABLE . " (id, name) VALUES (1, 'again')");
+            $this->fail('A duplicate key was accepted.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertInstanceOf(dml_exception::class, $middagPersistenceException->getPrevious());
+        }
+
+        $this->assertSame(1, (int) $this->db->count_records_sql('SELECT COUNT(*) FROM ' . self::TABLE));
+    }
+
+    #[Test]
+    public function aFailedDdlIsAPersistenceExceptionWithMoodlesExceptionAsPrevious(): void
+    {
+        try {
+            (new MoodleConnectionAdapter($this->db, null, []))->execute('DROP TABLE {middag_kit_missing}');
+            $this->fail('Dropping a missing table succeeded.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertInstanceOf(dml_exception::class, $middagPersistenceException->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function aTrailingLineCommentDoesNotSwallowTheCount(): void
+    {
+        $count = (new MoodleConnectionAdapter($this->db, null, []))
+            ->execute('DELETE FROM ' . self::TABLE . ' WHERE id = :id -- the claim', ['id' => 1]);
+
+        $this->assertSame(1, $count);
     }
 }

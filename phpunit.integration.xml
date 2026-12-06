@@ -39,7 +39,7 @@
             <directory>tests/Integration/Ports</directory>
         </testsuite>
         <!-- The framework's connection kit and the affected-row counts on the
-             site's $DB; Engines runs it on every engine. -->
+             site's $DB; the CI integration job runs it with the rest. -->
         <testsuite name="Database">
             <directory>tests/Integration/Database</directory>
         </testsuite>

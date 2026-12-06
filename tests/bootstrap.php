@@ -391,6 +391,7 @@ if (!class_exists('moodle_database', false)) {
         public function start_delegated_transaction() { return new \moodle_transaction(); }
         public function rollback_delegated_transaction($transaction, $e) {}
         public function is_transaction_started() { return false; }
+        public function export_dbconfig() { return new \stdClass(); }
     }');
 }
 
@@ -449,6 +450,15 @@ if (!class_exists('core\exception\require_login_exception', false)) {
 // Moodle's DML read failure, thrown by get_field_sql() and friends.
 if (!class_exists('dml_exception')) {
     eval('class dml_exception extends \moodle_exception {}');
+}
+if (!class_exists('dml_write_exception')) {
+    eval('class dml_write_exception extends \dml_exception {}');
+}
+if (!class_exists('ddl_exception')) {
+    eval('class ddl_exception extends \moodle_exception {}');
+}
+if (!class_exists('ddl_change_structure_exception')) {
+    eval('class ddl_change_structure_exception extends \ddl_exception {}');
 }
 if (!class_exists('dml_read_exception')) {
     eval('class dml_read_exception extends \dml_exception {}');
