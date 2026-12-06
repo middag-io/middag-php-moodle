@@ -45,7 +45,7 @@ final class HostVisibilityTest extends TestCase
 
         self::assertFalse($container->has('fixture.private'));
 
-        foreach ([ConfigResolverInterface::class, ConnectionAdapterInterface::class, ViewAdapterInterface::class] as $binding) {
+        foreach ([ConfigResolverInterface::class, ViewAdapterInterface::class] as $binding) {
             self::assertFalse($container->has($binding), $binding . ' must stay private');
         }
     }

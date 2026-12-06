@@ -64,7 +64,10 @@ final class ContainerDumpFreshnessTest extends TestCase
         // The dump and the metadata of ConfigCache, and no temporary file left behind.
         self::assertContains(basename($cache->path()), $files);
         self::assertSame([], array_filter($files, static fn (string $file): bool => !str_starts_with($file, $cache->className())));
-        self::assertStringEndsWith('}' . "\n", (string) file_get_contents($cache->path()));
+        // A complete dump parses; a truncated one does not.
+        $dump = (string) file_get_contents($cache->path());
+        self::assertStringEndsWith("\n", $dump);
+        self::assertNotSame([], \PhpToken::tokenize($dump, TOKEN_PARSE));
     }
 
     #[Test]

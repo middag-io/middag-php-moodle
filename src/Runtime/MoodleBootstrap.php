@@ -139,8 +139,13 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->register(moodle_database::class, moodle_database::class)
             ->setFactory([self::class, 'database']);
+        // A host entry: Kernel::bindModelSlot() reads it at boot. It is a lazy
+        // proxy of the interface, so the boot reads no `$DB` before a query.
         $builder->register(ConnectionAdapterInterface::class, MoodleConnectionAdapter::class)
-            ->setArguments([new Reference(moodle_database::class)]);
+            ->setArguments([new Reference(moodle_database::class)])
+            ->setLazy(true)
+            ->addTag('proxy', ['interface' => ConnectionAdapterInterface::class])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         // The router the composition root binds is the container's URL
         // generator: the framework's redirectToRoute() and Inertia redirects

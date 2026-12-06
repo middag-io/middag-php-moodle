@@ -23,7 +23,11 @@ use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Psr\Log\LoggerInterface;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -51,6 +55,11 @@ final class HostEntryIdsTest extends KernelTestCase
         RecurringCommandCatalog::class,
         WorkerServices::FACTORY_ID,
         'messenger.bus.default',
+        // The ids Kernel reads from the compiled container itself.
+        ConnectionAdapterInterface::class,
+        EventDispatcherRegistrar::SERVICE_ID,
+        FacadeSwapPass::REGISTRY_ID,
+        LoggerInterface::class,
     ];
 
     #[Test]

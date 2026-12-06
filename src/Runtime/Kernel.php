@@ -788,12 +788,16 @@ abstract class Kernel implements HostKernelInterface
      */
     private function bindModelSlot(string $modelBase, ContainerInterface $container): void
     {
+        // MoodleBootstrap binds the connection as a host entry; a composition
+        // without the bootstrap may bind none.
         if ($container->has(ConnectionAdapterInterface::class)) {
             $connection = $container->get(ConnectionAdapterInterface::class);
 
-            if ($connection instanceof ConnectionAdapterInterface) {
-                $modelBase::setConnection($connection);
+            if (!$connection instanceof ConnectionAdapterInterface) {
+                throw new LogicException(sprintf('The "%s" service of %s is not a connection adapter.', ConnectionAdapterInterface::class, static::class));
             }
+
+            $modelBase::setConnection($connection);
         }
 
         $modelBase::setCastResolver($container);

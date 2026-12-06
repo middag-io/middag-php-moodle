@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime\Composition;
 
+use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Moodle\Runtime\Kernel;
+use moodle_database;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureModule;
@@ -75,5 +77,24 @@ final class MoodleCompositionShapeTest extends KernelTestCase
 
         self::assertSame(['facade' => 'local_producta', 'dispatcher' => true], $seen['register']);
         self::assertSame(['facade' => 'local_producta', 'dispatcher' => true], $seen['boot']);
+    }
+
+    #[Test]
+    public function theBootBindsMoodlesDatabaseOnTheModelBase(): void
+    {
+        global $DB;
+        $DB = null;
+
+        // The boot needs no $DB: the connection is a lazy proxy.
+        ProductAKernel::init();
+
+        $resolver = ProductAModel::getConnectionResolver();
+        self::assertNotNull($resolver);
+        self::assertInstanceOf(ConnectionAdapterInterface::class, $resolver->connection());
+
+        $DB = $this->createMock(moodle_database::class);
+        $DB->expects(self::once())->method('get_record')->with('user', ['id' => 2])->willReturn((object) ['id' => 2]);
+
+        self::assertSame(['id' => 2], $resolver->connection()->find('user', ['id' => 2]));
     }
 }
