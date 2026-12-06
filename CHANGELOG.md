@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.0.0-rc.16](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.15...v2.0.0-rc.16) (2026-12-06)
+
+
+### Features
+
+* promote the experimental port implementations to [@api](https://github.com/api) and retire the tier ([93d7aa6](https://github.com/middag-io/middag-php-moodle/commit/93d7aa66e60f5d27382d184c43c2f04d70c6b5c3))
+
+
+### Bug Fixes
+
+* close a doomed transaction at the outermost boundary ([b6be291](https://github.com/middag-io/middag-php-moodle/commit/b6be291a1d89ba75d8e55e63f25f46fa75bce6cc))
+* **deps:** require middag-io/framework ^2.0.0-rc.14 ([73f28c2](https://github.com/middag-io/middag-php-moodle/commit/73f28c27648b0e33a4110737d46a8654d0f96471))
+* refuse two facade classes with the same short name ([6aa87ad](https://github.com/middag-io/middag-php-moodle/commit/6aa87adc799d9980c5bae40c98a8501355dd42d8))
+* wrap a non-Exception Throwable with Moodle's dmltransactionexception string ([3d3c189](https://github.com/middag-io/middag-php-moodle/commit/3d3c189adfe3ad4d793e7fc281717cd0e3a05b8b))
+
+
+### Documentation
+
+* experimental kernel in the decision records, sibling floors and support state categories ([308b63b](https://github.com/middag-io/middag-php-moodle/commit/308b63b8a75d94aa09e3ed82e62b75d65f6d2c04))
+* security guarantees, ports, experimental types and static entry points of the adapter ([476c704](https://github.com/middag-io/middag-php-moodle/commit/476c7042ca4583b9d7345e326550f641a73131c6))
+* session writes go through the plugin entry, not r.php ([f38026b](https://github.com/middag-io/middag-php-moodle/commit/f38026b6e11a0dc60634130176ad053ea16abd87))
+* state Moodle's nested transaction behaviour and pin it ([fa033ae](https://github.com/middag-io/middag-php-moodle/commit/fa033ae5bae9bbfd6d663a25a9286b57683666b0))
+* state the kernel's choice for each host-defined lifecycle point ([9ffc97b](https://github.com/middag-io/middag-php-moodle/commit/9ffc97bdfd70cc462babff6a9f854a30c6773699))
+
 ## [2.0.0-rc.15](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.14...v2.0.0-rc.15) (2026-12-06)
 
 
