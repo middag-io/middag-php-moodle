@@ -370,6 +370,8 @@ jobs:
           {
             echo "DB_PORT=${MAPPED_PORT}"
             echo "MOODLE_DATA=${RUNNER_TEMP}/moodledata"
+            echo "WEB_DIR=${RUNNER_TEMP}/web"
+            echo "PHP_ERROR_LOG=${RUNNER_TEMP}/php-error.log"
           } >> "$GITHUB_ENV"
 
       - name: Check out this library
@@ -412,9 +414,14 @@ jobs:
           else
             docroot=moodle
           fi
+          # Each fixture's vendor/ is this checkout's: the fixture's pages load
+          # the library from it, and the library version guard finds the
+          # product's vendor directory among the registered ones.
           for fixture in fixtureone fixturetwo; do
             cp -a "lib/tests/Integration/fixtures/local_${fixture}" "${docroot}/local/${fixture}"
+            ln -s "$GITHUB_WORKSPACE/lib/vendor" "${docroot}/local/${fixture}/vendor"
           done
+          echo "MOODLE_DOCROOT=$GITHUB_WORKSPACE/${docroot}" >> "$GITHUB_ENV"
 
       - name: Write config.php
         run: |
@@ -432,12 +439,16 @@ jobs:
           $CFG->dbpass    = 'moodle';
           $CFG->prefix    = 'mdl_';
           $CFG->dboptions = ['dbpersist' => 0, 'dbport' => (int) getenv('DB_PORT'), 'dbsocket' => ''];
-          $CFG->wwwroot   = 'http://localhost';
+          $CFG->wwwroot   = 'http://127.0.0.1:8000';
           $CFG->dataroot  = getenv('MOODLE_DATA');
           $CFG->admin     = 'admin';
           $CFG->directorypermissions = 02777;
+          // Full debugging, logged instead of displayed: a notice printed into
+          // a response would corrupt the JSON the tests read.
           $CFG->debug = E_ALL;
-          $CFG->debugdisplay = 1;
+          $CFG->debugdisplay = 0;
+          @ini_set('log_errors', '1');
+          @ini_set('error_log', getenv('PHP_ERROR_LOG'));
           // Moodle 5.1+ keeps lib/ under public/.
           require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
           PHP
@@ -449,6 +460,85 @@ jobs:
           [ -f "$script" ] || script=public/admin/cli/install_database.php
           php "$script" --agree-license --adminuser=admin --adminpass='Integration-Admin-1' \
             --adminemail=admin@example.com --fullname='Integration' --shortname=integration
+
+      # php-fpm + nginx, the serving path Moodle documents, so the HTTP tests
+      # send real requests (session cookies, the plugin entry, r.php). php-fpm
+      # runs as the runner user from the PHP setup-php installed; nginx runs
+      # from its official image on the host network. On PHP 8.4 the pool
+      # disables the JIT: SIGSEGV in execute_ex on 8.4.28 with the JIT on.
+      # A crashed worker fails the job (see "No PHP worker crashed").
+      - name: Start php-fpm and nginx
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+          NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28-alpine
+        run: |
+          mkdir -p "$WEB_DIR"
+          fpm="$(command -v "php-fpm${PHP_VERSION}" || true)"
+          if [ -z "$fpm" ]; then
+            echo 'DPkg::Lock::Timeout "300";' | sudo tee /etc/apt/apt.conf.d/99-dpkg-lock-timeout > /dev/null
+            sudo apt-get install -y -q "php${PHP_VERSION}-fpm" > /dev/null
+            fpm="$(command -v "php-fpm${PHP_VERSION}" || echo "/usr/sbin/php-fpm${PHP_VERSION}")"
+          fi
+          "$fpm" -v | head -n 1
+          for ext in pgsql intl sodium zip gd soap curl; do
+            "$fpm" -m | grep -qx "$ext" || { echo "::error::php-fpm lacks the $ext extension"; exit 1; }
+          done
+          opcache_line='; opcache left at the PHP default'
+          if [ "$PHP_VERSION" = "8.4" ]; then
+            opcache_line='php_admin_value[opcache.jit] = disable'
+          fi
+          echo "opcache in the pool: ${opcache_line}"
+          cat > "$WEB_DIR/php-fpm.conf" <<EOF
+          [global]
+          pid = ${WEB_DIR}/php-fpm.pid
+          error_log = ${WEB_DIR}/php-fpm.log
+          daemonize = yes
+
+          [moodle]
+          listen = 127.0.0.1:9000
+          pm = static
+          pm.max_children = 4
+          clear_env = no
+          catch_workers_output = yes
+          php_admin_value[memory_limit] = 512M
+          php_admin_value[max_input_vars] = 5000
+          ${opcache_line}
+          EOF
+          "$fpm" --fpm-config "$WEB_DIR/php-fpm.conf"
+
+          cat > "$WEB_DIR/nginx.conf" <<EOF
+          server {
+              listen 127.0.0.1:8000;
+              root ${MOODLE_DOCROOT};
+              index index.php index.html;
+
+              location ~ [^/]\.php(/|\$) {
+                  fastcgi_split_path_info ^(.+?\.php)(/.*)\$;
+                  fastcgi_pass 127.0.0.1:9000;
+                  include fastcgi_params;
+                  fastcgi_param PATH_INFO \$fastcgi_path_info;
+                  fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
+              }
+
+              location / {
+                  try_files \$uri \$uri/ /r.php\$is_args\$args;
+              }
+          }
+          EOF
+          name="nginx-${GITHUB_RUN_ID}-${GITHUB_JOB}-${{ strategy.job-index }}"
+          docker run -d --name "$name" --network host \
+            -v "$MOODLE_DIR:$MOODLE_DIR:ro" \
+            -v "$WEB_DIR/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            "$NGINX_IMAGE" > /dev/null
+          echo "NGINX_CONTAINER=${name}" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8000/login/index.php; then exit 0; fi
+            sleep 1
+          done
+          echo "Moodle did not answer on http://127.0.0.1:8000" >&2
+          cat "$WEB_DIR/php-fpm.log" >&2 || true
+          docker logs "$name" >&2 || true
+          exit 1
 
       - name: Integration suite
         working-directory: lib
@@ -462,6 +552,29 @@ jobs:
             echo "--- random order, run ${run}, seed ${seed}"
             vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random --random-order-seed="${seed}"
           done
+
+      - name: No PHP worker crashed
+        if: always()
+        run: |
+          if [ ! -f "$WEB_DIR/php-fpm.log" ]; then echo "No php-fpm log; the server never started."; exit 0; fi
+          if grep -E 'exited on signal|exited with code [1-9]' "$WEB_DIR/php-fpm.log"; then
+            echo "::error::A php-fpm worker died while the suite ran (see above)"
+            exit 1
+          fi
+          echo "No php-fpm worker died."
+
+      - name: Dump the web server and PHP logs
+        if: failure()
+        run: |
+          echo "--- php-fpm"; tail -n 100 "$WEB_DIR/php-fpm.log" || true
+          echo "--- php errors"; tail -n 200 "$PHP_ERROR_LOG" || true
+          echo "--- nginx"; docker logs --tail 100 "$NGINX_CONTAINER" 2>&1 || true
+
+      - name: Stop nginx and php-fpm
+        if: always()
+        run: |
+          if [ -n "${NGINX_CONTAINER:-}" ]; then docker rm -f "$NGINX_CONTAINER" > /dev/null || true; fi
+          if [ -f "$WEB_DIR/php-fpm.pid" ]; then kill "$(cat "$WEB_DIR/php-fpm.pid")" || true; fi
 
   # One stable check name for the branch rules: it fails unless every job
   # above succeeded, so the rules do not list each PHP or Moodle version of
