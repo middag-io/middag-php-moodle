@@ -13,6 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Http\Client\DestinationGuardInterface;
+use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
@@ -30,6 +32,7 @@ use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
@@ -54,6 +57,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -80,6 +84,8 @@ final class MoodleBootstrapRegisterTest extends TestCase
         CsrfTokenVerifierInterface::class => MoodleSesskeyVerifier::class,
         HostLoginPolicyInterface::class => MoodleLoginPolicy::class,
         LibraryVersionNoticeInterface::class => MoodleLibraryVersionNotice::class,
+        DestinationGuardInterface::class => MoodleDestinationGuard::class,
+        HttpClientInterface::class => GuardedHttpClient::class,
     ];
 
     #[Test]
@@ -104,6 +110,8 @@ final class MoodleBootstrapRegisterTest extends TestCase
         $builder = new ContainerBuilder();
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
+        self::assertSame(MoodleDestinationGuard::class, $builder->findDefinition(DestinationGuardInterface::class)->getClass());
+        self::assertSame(GuardedHttpClient::class, $builder->findDefinition(HttpClientInterface::class)->getClass());
         self::assertSame(MoodleMailTransport::class, $builder->findDefinition(TransportInterface::class)->getClass());
         self::assertSame(MoodleTranslator::class, $builder->findDefinition(TranslatorInterface::class)->getClass());
         self::assertSame(LibraryVersionGuard::class, $builder->findDefinition(LibraryVersionGuard::class)->getClass());
