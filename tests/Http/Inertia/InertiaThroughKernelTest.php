@@ -47,6 +47,8 @@ final class InertiaThroughKernelTest extends EntryTestCase
     {
         parent::setUp();
 
+        $GLOBALS['USER'] ??= (object) ['id' => 7, 'email' => '', 'auth' => 'manual'];
+
         $GLOBALS['OUTPUT'] = new class {
             public function header(): string
             {
@@ -117,6 +119,10 @@ final class InertiaThroughKernelTest extends EntryTestCase
 
         self::assertSame('Dashboard', $page['component']);
         self::assertSame(1, $page['props']['n']);
+        // The host provider's shared props reach the page, resolved.
+        self::assertSame('7', $page['props']['auth']['id'] ?? null);
+        self::assertArrayHasKey('navigation', $page['props']);
+        self::assertArrayHasKey('locale', $page['props']);
     }
 
     #[Test]

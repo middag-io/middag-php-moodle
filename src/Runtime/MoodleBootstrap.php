@@ -42,6 +42,7 @@ use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Framework\Http\Inertia\SharedPropsProviderInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\MoodleResponseEmitter;
@@ -66,6 +67,7 @@ use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Support\TaskSupport;
 use Middag\Moodle\Translation\MoodleTranslator;
+use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Log\LoggerInterface;
@@ -156,7 +158,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         // The product's Inertia configuration, written by the framework's
         // InertiaRequestListener on the main request: the bundle path, the URL
         // generator over the router (Inertia redirects) and the first visit in
-        // Moodle's layout. No shared props: the host props are rc.11 providers.
+        // Moodle's layout. The shared props are provider services (configureSession).
         $builder->register(InertiaConfiguration::class, InertiaConfiguration::class)
             ->setFactory([MoodleInertiaBootstrap::class, 'configuration'])
             ->setArguments([new Reference(RouterInterface::class), $this->component]);
@@ -267,12 +269,13 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 'priority' => MoodleFlashShareListener::PRIORITY,
             ]);
 
+        // The host shared props: one private provider of this container.
         $builder->register(InertiaSharedProps::class, InertiaSharedProps::class)
             ->setArguments([
-                new Reference(HttpKernelFactory::REQUEST_STACK_ID),
                 new Reference(MoodleCapabilityMap::class),
                 new Reference(NavigationRegistryInterface::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
-            ]);
+            ])
+            ->addTag(SharedPropsProviderInterface::TAG);
     }
 
     /**
@@ -298,6 +301,9 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->setArguments([new Reference(HostComponentContextInterface::class)]);
         $builder->setAlias(TranslatorInterface::class, MoodleTranslator::class);
         $builder->setAlias(TranslationProbeInterface::class, MoodleTranslator::class);
+        // The violation key map is a private service under its class id; a
+        // product swaps it by redefining that id in its composition root.
+        $builder->register(ViolationKeyMap::class, ViolationKeyMap::class);
 
         // Moodle's own refusals are not server errors: they log at notice with the status they answer.
         $mapping = $builder->hasParameter('middag.exceptions_mapping') ? $builder->getParameter('middag.exceptions_mapping') : [];

@@ -25,7 +25,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Contract test: the default shared props match the ui shared-props schema.
@@ -134,7 +133,7 @@ final class InertiaSharedPropsContractTest extends TestCase
         $registry = self::createStub(NavigationRegistryInterface::class);
         $registry->method('build')->willReturn(new NavigationTree([], ''));
 
-        foreach ((new InertiaSharedProps(new RequestStack(), new MoodleCapabilityMap(), $registry))->props() as $key => $value) {
+        foreach ((new InertiaSharedProps(new MoodleCapabilityMap(), $registry))->provide(Request::create('/')) as $key => $value) {
             InertiaManager::share($key, $value);
         }
 

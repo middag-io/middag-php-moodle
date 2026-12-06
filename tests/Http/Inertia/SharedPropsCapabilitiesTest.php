@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
-use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * `auth.capabilities` comes only from the product: the keys of its capability
@@ -91,6 +91,6 @@ final class SharedPropsCapabilitiesTest extends TestCase
      */
     private function auth(MoodleCapabilityMap $map): array
     {
-        return (new InertiaSharedProps(new RequestStack(), $map))->props()['auth']();
+        return (new InertiaSharedProps($map))->provide(Request::create('/'))['auth']();
     }
 }

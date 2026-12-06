@@ -15,6 +15,7 @@ namespace Middag\Moodle\Http\Inertia;
 use Closure;
 use core\context\system;
 use core\output\user_picture;
+use Middag\Framework\Http\Inertia\SharedPropsProviderInterface;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use Middag\Ui\Navigation\NavigationTree;
@@ -22,20 +23,26 @@ use Middag\Ui\Shared\ValueObject\Identity;
 use Middag\Ui\Shared\ValueObject\SharedAuth;
 use Middag\Ui\Shared\ValueObject\SharedTheme;
 use stdClass;
-use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Request;
 use Throwable;
 
 /**
- * The Moodle shared props of one product, as closures resolved when a page
- * is built: `navigation`, `auth`, `theme`, `scope` and `locale`.
+ * The Moodle shared props of one product, as a provider service of its
+ * container (tag `middag.inertia.shared_props`): `navigation`, `auth` (the
+ * user and the capabilities it holds), `theme`, `scope` and `locale`. The
+ * framework's `InertiaRequestListener` calls {@see self::provide()} once, on
+ * the main request it serves. `navigation` and `auth` are closures the
+ * framework resolves when the page is built, after the gate; the rest are
+ * plain values.
  *
  * The other shared props come from the framework's listeners: `flash` and
  * `errors` from the session listeners (with Moodle's notification queue
- * merged into `flash`), `csrfToken` from the CSRF token share listener.
+ * merged into `flash`), `csrfToken` from the CSRF token share listener. The
+ * provider never returns those reserved keys.
  *
  * - `navigation` is the tree of the product's navigation registry, with the
  *   active route read from the `_route` attribute the router set on the main
- *   request; with no registry bound it is an empty tree.
+ *   request the listener passes; with no registry bound it is an empty tree.
  * - `auth.capabilities` lists only what the product declared: the keys of its
  *   {@see MoodleCapabilityMap} whose Moodle capability the user holds in the
  *   system context. The library shares no capability of its own, so a product
@@ -43,37 +50,38 @@ use Throwable;
  *
  * @internal
  */
-final readonly class InertiaSharedProps
+final readonly class InertiaSharedProps implements SharedPropsProviderInterface
 {
     public function __construct(
-        private RequestStack $requests,
         private MoodleCapabilityMap $capabilities,
         private ?NavigationRegistryInterface $navigation = null,
     ) {}
 
     /**
-     * @return array<string, Closure(): mixed>
+     * @return array{navigation: Closure(): array<string, mixed>, auth: Closure(): array<string, mixed>, theme: array<string, mixed>, scope: stdClass, locale: string}
      */
-    public function props(): array
+    public function provide(Request $request): array
     {
         return [
-            'navigation' => fn (): array => $this->navigation()->jsonSerialize(),
+            // Lazy: resolved when the page is built, after the gate accepted
+            // the request, so a refused request reads no user and no capability.
+            'navigation' => fn (): array => $this->navigation($request)->jsonSerialize(),
             'auth' => fn (): array => $this->auth()->jsonSerialize(),
-            'theme' => static fn (): array => (new SharedTheme())->jsonSerialize(),
-            // Extensions add scope data through their own shares; the base is
-            // an empty object (`{}` on the wire).
-            'scope' => static fn (): stdClass => new stdClass(),
-            'locale' => static fn (): string => current_language(),
+            'theme' => (new SharedTheme())->jsonSerialize(),
+            // Extensions add scope data through their own providers; the base
+            // is an empty object (`{}` on the wire).
+            'scope' => new stdClass(),
+            'locale' => current_language(),
         ];
     }
 
-    public function navigation(): NavigationTree
+    public function navigation(Request $request): NavigationTree
     {
         if (!$this->navigation instanceof NavigationRegistryInterface) {
             return new NavigationTree();
         }
 
-        $route = $this->requests->getMainRequest()?->attributes->get('_route');
+        $route = $request->attributes->get('_route');
 
         return $this->navigation->build(\is_string($route) ? $route : '');
     }

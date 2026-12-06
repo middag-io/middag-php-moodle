@@ -28,8 +28,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * the product's router, and the first-visit HTML bootstrap inside Moodle's
  * page layout. `MoodleBootstrap` binds it as a service and the framework's
  * `InertiaRequestListener`, its only reader, writes it on the main request.
- * No product calls an Inertia method at boot. It carries no shared props: the
- * host props become provider services in the framework rc.11 adoption.
+ * No product calls an Inertia method at boot. The shared props are not part of
+ * the configuration: the host props are the provider service
+ * {@see InertiaSharedProps}.
  *
  * @internal
  */

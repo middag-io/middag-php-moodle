@@ -23,7 +23,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * The Moodle shared props of a product: each is a closure resolved when a page
@@ -59,16 +58,20 @@ final class InertiaSharedPropsCoverageTest extends TestCase
     }
 
     #[Test]
-    public function thePropsAreClosuresWithUiKeys(): void
+    public function thePropsCarryTheUiKeysAndOnlyTheCostlyOnesAreLazy(): void
     {
-        $props = $this->shared()->props();
+        $props = $this->shared()->provide(Request::create('/'));
         $schema = SharedProps::jsonSchema();
 
         self::assertSame(['navigation', 'auth', 'theme', 'scope', 'locale'], array_keys($props));
 
-        foreach ($props as $key => $closure) {
+        foreach ($props as $key => $value) {
             self::assertArrayHasKey($key, $schema['properties'], $key);
         }
+
+        self::assertInstanceOf(\Closure::class, $props['navigation']);
+        self::assertInstanceOf(\Closure::class, $props['auth']);
+        self::assertIsString($props['locale']);
 
         // flash, errors and csrfToken come from the framework's listeners.
         self::assertArrayNotHasKey('flash', $props);
@@ -77,7 +80,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
     }
 
     #[Test]
-    public function theActiveRouteIsTheRouteOfTheMainRequest(): void
+    public function theActiveRouteIsTheRouteOfTheGivenRequest(): void
     {
         $asked = [];
         $registry = self::createStub(NavigationRegistryInterface::class);
@@ -87,15 +90,11 @@ final class InertiaSharedPropsCoverageTest extends TestCase
             return new NavigationTree([new NavigationNode(key: 'orders', label: 'Orders')], $route);
         });
 
-        $requests = new RequestStack();
         $main = Request::create('/orders');
         $main->attributes->set('_route', 'orders.index');
         $main->attributes->set('_route_params', ['id' => '5']);
 
-        $requests->push($main);
-        $requests->push(Request::create('/fragment'));
-
-        $payload = $this->shared($requests, $registry)->props()['navigation']();
+        $payload = $this->shared($registry)->provide($main)['navigation']();
 
         self::assertSame(['orders.index'], $asked);
         self::assertSame('orders.index', $payload['activeKey']);
@@ -108,13 +107,13 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         $registry = self::createStub(NavigationRegistryInterface::class);
         $registry->method('build')->willReturnCallback(static fn (string $route): NavigationTree => new NavigationTree([], $route));
 
-        self::assertSame('', $this->shared(new RequestStack(), $registry)->navigation()->activeKey);
+        self::assertSame('', $this->shared($registry)->navigation(Request::create('/'))->activeKey);
     }
 
     #[Test]
     public function withoutARegistryTheNavigationIsAnEmptyTree(): void
     {
-        self::assertSame(['tree' => [], 'activeKey' => '', 'footer' => []], $this->shared()->props()['navigation']());
+        self::assertSame(['tree' => [], 'activeKey' => '', 'footer' => []], $this->shared()->provide(Request::create('/'))['navigation']());
     }
 
     #[Test]
@@ -123,7 +122,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         $GLOBALS['__middag_test_fullname'] = 'Ada Lovelace';
         $GLOBALS['__middag_test_avatar_url'] = 'https://moodle.test/u/ada.png';
 
-        $auth = $this->shared()->props()['auth']();
+        $auth = $this->shared()->provide(Request::create('/'))['auth']();
 
         self::assertSame('42', $auth['id']);
         self::assertSame('Ada Lovelace', $auth['name']);
@@ -137,7 +136,7 @@ final class InertiaSharedPropsCoverageTest extends TestCase
         $GLOBALS['USER'] = (object) ['id' => 7];
         $GLOBALS['__middag_test_user_picture_throw'] = true;
 
-        $auth = $this->shared()->props()['auth']();
+        $auth = $this->shared()->provide(Request::create('/'))['auth']();
 
         self::assertSame('7', $auth['id']);
         self::assertArrayNotHasKey('email', $auth);
@@ -148,17 +147,17 @@ final class InertiaSharedPropsCoverageTest extends TestCase
     public function themeScopeAndLocale(): void
     {
         $GLOBALS['__middag_test_current_language'] = 'pt_br';
-        $props = $this->shared()->props();
+        $props = $this->shared()->provide(Request::create('/'));
 
-        $theme = $props['theme']();
+        $theme = $props['theme'];
         self::assertSame(['strings'], array_keys($theme));
         self::assertEquals(new stdClass(), $theme['strings']);
-        self::assertEquals(new stdClass(), $props['scope']());
-        self::assertSame('pt_br', $props['locale']());
+        self::assertEquals(new stdClass(), $props['scope']);
+        self::assertSame('pt_br', $props['locale']);
     }
 
-    private function shared(?RequestStack $requests = null, ?NavigationRegistryInterface $registry = null): InertiaSharedProps
+    private function shared(?NavigationRegistryInterface $registry = null): InertiaSharedProps
     {
-        return new InertiaSharedProps($requests ?? new RequestStack(), new MoodleCapabilityMap(), $registry);
+        return new InertiaSharedProps(new MoodleCapabilityMap(), $registry);
     }
 }

@@ -45,14 +45,20 @@ use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Translation\Resolver\ViolationKeyMap;
+use Middag\Moodle\Bus\MoodleUserContextMiddleware;
+use Middag\Moodle\Mail\MoodleMailTransport;
+use Middag\Moodle\Translation\MoodleTranslator;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
  * `configure()` binds every framework port to its Moodle adapter, and the
- * result compiles with the framework passes. The guard, mail transport,
- * translator and violation key map bindings are MDL-HTTP and rc.11 rows.
+ * result compiles with the framework passes, the violation key map included.
  *
  * @internal
  */
@@ -90,6 +96,39 @@ final class MoodleBootstrapRegisterTest extends TestCase
         $inertia = $builder->findDefinition(InertiaConfiguration::class);
         self::assertSame([MoodleInertiaBootstrap::class, 'configuration'], $inertia->getFactory());
         self::assertSame('local_example', $inertia->getArgument(1));
+    }
+
+    #[Test]
+    public function bindsTheGuardMailTransportTranslatorAndViolationKeyMap(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+
+        self::assertSame(MoodleMailTransport::class, $builder->findDefinition(TransportInterface::class)->getClass());
+        self::assertSame(MoodleTranslator::class, $builder->findDefinition(TranslatorInterface::class)->getClass());
+        self::assertSame(LibraryVersionGuard::class, $builder->findDefinition(LibraryVersionGuard::class)->getClass());
+        self::assertTrue($builder->has('messenger.middleware.' . MoodleUserContextMiddleware::ID));
+
+        $keyMap = $builder->getDefinition(ViolationKeyMap::class);
+        self::assertSame(ViolationKeyMap::class, $keyMap->getClass());
+        self::assertFalse($keyMap->isPublic(), 'the key map is private');
+        self::assertFalse($builder->hasAlias(ViolationKeyMap::class), 'a definition, swappable by id');
+    }
+
+    #[Test]
+    public function aProductSwapsTheViolationKeyMapById(): void
+    {
+        $GLOBALS['__middag_test_component_dir'] = __DIR__;
+
+        try {
+            $container = FixtureComposition::compile('local_example', static function (ContainerBuilder $builder): void {
+                $builder->register(ViolationKeyMap::class, ViolationKeyMap::class)->setArguments([['NotBlank' => 'custom.blank']]);
+            });
+        } finally {
+            unset($GLOBALS['__middag_test_component_dir']);
+        }
+
+        self::assertTrue($container->isCompiled());
     }
 
     #[Test]
