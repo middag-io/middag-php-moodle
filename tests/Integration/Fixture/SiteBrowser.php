@@ -120,6 +120,9 @@ final readonly class SiteBrowser
             CURLOPT_COOKIEFILE => $this->cookieJar,
             CURLOPT_HTTPHEADER => $lines,
             CURLOPT_TIMEOUT => 60,
+            // A browser user agent: Moodle treats a request without one as a
+            // client whose session it may not keep.
+            CURLOPT_USERAGENT => 'Mozilla/5.0 (X11; Linux x86_64) middag-integration',
             CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$responseHeaders): int {
                 $parts = explode(':', $line, 2);
 
