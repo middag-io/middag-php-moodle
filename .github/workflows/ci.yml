@@ -65,11 +65,15 @@ jobs:
   # run on 8.3, the floor; the audit and the tests (unit + no-host) run on
   # every version. On a pull request it also runs the release-tag guard.
   #
-  # Kept as jobs of this workflow, because the reusable workflow has no input
-  # for them: the lowest job (it asserts that Symfony resolved to 7.x), the
-  # highest jobs (they assert the Symfony 8.2 and 8.1 resolutions) and the
-  # purity job (it needs allowed-namespaces for the Moodle host API and blocks
-  # on high advisories of the pinned resolution).
+  # The lowest dependency versions run here too, as its "lowest dependencies"
+  # job on PHP 8.3 (lowest: true). That job takes no expect-majors, so the
+  # assertion that Symfony resolved to 7.x at the floor is no longer made.
+  #
+  # Kept as jobs of this workflow, each with its reason beside it: the
+  # highest job on Symfony 8.2 (the reusable expect-majors also applies to the
+  # checks job, which keeps the 8.3.0 platform pin and resolves Symfony 7.x),
+  # the highest job on Symfony 8.1 (the family rule), the purity job (the
+  # reusable purity has no allowlist of host namespaces) and its red fixture.
   ci:
     name: ci
     permissions:
@@ -82,7 +86,7 @@ jobs:
         check:lint
         check:stan:ceiling
       tool-cache-paths: .cache
-      lowest: false
+      lowest: true
       purity: false
       audit-blocking-severities: critical,high
 
@@ -91,7 +95,9 @@ jobs:
   # own, PHP core, an allowed package or the Moodle host API. The lock is the
   # one Composer resolves with the platform pin (no lock is committed), so a
   # transitive runtime package outside the list fails too. The same
-  # resolution is audited, blocking on critical and high advisories.
+  # resolution is audited, blocking on critical and high advisories. Kept
+  # local: the reusable purity job allows packages, not the global namespaces
+  # of the Moodle host API this adapter imports.
   purity:
     name: OSS purity and audit (allowlist)
     runs-on: ubuntu-24.04
@@ -121,7 +127,7 @@ jobs:
   # action, at the same commit as the purity job, runs with the same allowlist
   # on tests/fixtures/purity-outside-allowlist, a package that requires and
   # imports an unlisted vendor. The job passes only when the gate exits 1 and
-  # reports both hits.
+  # reports both hits. Kept local with the purity job it proves.
   purity-red-fixture:
     name: OSS purity gate fails outside the allowlist
     runs-on: ubuntu-24.04
@@ -174,7 +180,10 @@ jobs:
   # the highest dependency versions on the PHP of each job, then runs the
   # tests. Symfony 8.x needs PHP 8.4, so the job runs on 8.4, 8.5 and 8.6 and
   # asserts that every Symfony component this adapter requires resolved to
-  # 8.2. The static checks already run in the checks job of "ci".
+  # 8.2. The static checks already run in the checks job of "ci". Kept local:
+  # the reusable highest job reads the same expect-majors as the checks job,
+  # and the checks job resolves Symfony 7.x under the 8.3.0 platform pin, so
+  # an 8.2 expectation there would fail every checks run.
   php-library-check-highest:
     name: PHP library check, highest (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
@@ -209,8 +218,9 @@ jobs:
   # 8.1, the older 8.x minor still supported upstream. update-with passes the
   # ~8.1.0 constraints to composer update without editing composer.json
   # (the components the framework pulls in are held too, so the set stays
-  # coherent); expect-majors proves the 8.1 resolution. Remove the job when
-  # Symfony 8.1 leaves upstream support.
+  # coherent); expect-majors proves the 8.1 resolution. Kept local, as the
+  # reusable workflow has no update-with input, until 2027-01 under the family
+  # rule for the older supported Symfony minor; remove it then.
   php-library-check-highest-81:
     name: PHP library check, highest, Symfony 8.1 (PHP 8.4)
     runs-on: ubuntu-24.04
@@ -251,37 +261,6 @@ jobs:
             symfony/messenger:8.1
             symfony/psr-http-message-bridge:8.1
             symfony/routing:8.1
-          audit-blocking-severities: critical, high
-
-  # The same component at the other end of the range. Removes the
-  # platform pin and resolves the lowest dependency versions that satisfy
-  # composer.json (prefer-lowest, stable only) on PHP 8.3, then runs the
-  # tests. It proves the declared floors still hold, and asserts that every
-  # Symfony component resolved to 7.x.
-  php-library-check-lowest:
-    name: PHP library check, lowest (PHP 8.3)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: middag-io/actions/php-library-check@php-library-check-v1
-        with:
-          php-version: '8.3'
-          static-checks: "false"
-          dependency-versions: lowest
-          unset-platform-php: "true"
-          expect-majors: |
-            symfony/dependency-injection:7
-            symfony/http-client:7
-            symfony/http-foundation:7
-            symfony/messenger:7
-            symfony/psr-http-message-bridge:7
-            symfony/routing:7
           audit-blocking-severities: critical, high
 
   # Specific to this repository, so it stays inline: PHPStan against the
@@ -617,7 +596,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [ci, purity, purity-red-fixture, php-library-check-highest, php-library-check-highest-81, php-library-check-lowest, stan-matrix, integration]
+    needs: [ci, purity, purity-red-fixture, php-library-check-highest, php-library-check-highest-81, stan-matrix, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
