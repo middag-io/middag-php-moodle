@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
-use Middag\Framework\Shared\Util\Environment;
-use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
@@ -33,21 +31,21 @@ final class ContainerDumpPurgeTest extends MoodleSiteTestCase
     {
         global $CFG;
 
-        $cache = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());
-        $first = ContainerDumpClusterTest::node($CFG->localcachedir);
-        self::assertSame($cache->path(), $first['path']);
-        self::assertFileExists($cache->path());
+        // The path as a request of the site computes it.
+        $path = ContainerDumpClusterTest::node($CFG->localcachedir)['path'];
+        self::assertFileExists($path);
 
         purge_caches(['muc' => true]);
         clearstatcache();
-        self::assertFileExists($cache->path(), 'a purge without "other" removed the dump');
+        self::assertFileExists($path, 'a purge without "other" removed the dump');
 
         purge_caches();
         clearstatcache();
-        self::assertFileDoesNotExist($cache->path());
+        self::assertFileDoesNotExist($path);
 
         $next = ContainerDumpClusterTest::node($CFG->localcachedir);
         self::assertTrue($next['compiled']);
-        self::assertFileExists($cache->path());
+        self::assertSame($path, $next['path']);
+        self::assertFileExists($path);
     }
 }

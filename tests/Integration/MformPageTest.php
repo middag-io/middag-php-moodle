@@ -37,6 +37,7 @@ final class MformPageTest extends MoodleSiteTestCase
         self::assertMatchesRegularExpression('/<form[^>]+class="[^"]*mform/', $page->body);
         self::assertMatchesRegularExpression('/<input[^>]+name="title"[^>]+value="Draft"|<input[^>]+value="Draft"[^>]+name="title"/', $page->body);
         self::assertStringContainsString('Title is too short.', $page->body);
-        self::assertStringContainsString('name="sesskey" value="' . $sesskey . '"', $page->body);
+        self::assertIsString($sesskey);
+        self::assertMatchesRegularExpression('/<input name="sesskey" type="hidden" value="' . preg_quote($sesskey, '/') . '"/', $page->body);
     }
 }

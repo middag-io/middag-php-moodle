@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * given, `$CFG->localcachedirpurged`) set before lib/setup.php, as a node's
  * own config.php would. It calls make_localcache_directory() as a Moodle
  * request does, boots the first fixture product and prints, as JSON, the
- * dump path, whether the dump existed after that call and whether the boot
+ * dump path, whether a dump was left after that call and whether the boot
  * compiled.
  *
  * Usage: php container-dump-node.php <localcachedir> [<localcachedirpurged>]
@@ -56,9 +56,13 @@ try {
 
 require_once $CFG->dirroot . '/local/fixtureone/lib.php';
 
-$cache = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());
+// A dump of any key under this node, before and after Moodle's call.
+$dumps = static fn (): array => glob($CFG->localcachedir . '/middag/container/local_fixtureone/*.php') ?: [];
 make_localcache_directory('');
-$kept = is_file($cache->path());
+$kept = $dumps() !== [];
 $compiled = Kernel::container() instanceof ContainerBuilder;
+
+// The key is read after the boot, as the composition read it.
+$cache = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());
 
 echo json_encode(['path' => $cache->path(), 'kept' => $kept, 'compiled' => $compiled, 'exists' => is_file($cache->path())]);
