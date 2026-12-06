@@ -16,6 +16,7 @@ use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
+use moodle_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -122,6 +123,41 @@ final class CsrfGateTest extends TestCase
             $controller->preHandle();
 
             self::assertSame([], $controller->auth->confirmSesskeyTokens, $method);
+        }
+    }
+
+    #[Test]
+    public function aBoundLoginAsNeverReachesAPageActionThatRedirects(): void
+    {
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $prevCfg = $GLOBALS['CFG'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+        $GLOBALS['CFG'] = (object) ['wwwroot' => 'https://lms.example'];
+        $actionRan = false;
+
+        try {
+            // A valid sesskey: CSRF passes, so only the login-as check can stop it.
+            $controller = $this->pageController(
+                $this->request('POST', headers: ['HTTP_X_CSRF_TOKEN' => self::VALID]),
+            );
+
+            try {
+                // What the kernel does: preHandle(), then the action, which ends
+                // in a redirect and so never reaches handle().
+                $controller->preHandle();
+                $actionRan = true;
+                self::fail('a course-bound login-as reached a page action');
+            } catch (moodle_exception $e) {
+                self::assertSame('loginasonecourse', $e->errorcode);
+                self::assertSame('https://lms.example/course/view.php?id=7', $e->link);
+            }
+
+            self::assertFalse($actionRan);
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+            $GLOBALS['CFG'] = $prevCfg;
         }
     }
 

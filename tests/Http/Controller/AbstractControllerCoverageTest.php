@@ -16,6 +16,7 @@ use core\context;
 use core\context\course as context_course;
 use core\context\module as context_module;
 use core\exception\coding_exception;
+use core\exception\moodle_exception;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\url as moodle_url;
@@ -404,6 +405,56 @@ final class AbstractControllerCoverageTest extends TestCase
         $controller->callRequireLogin();
 
         self::assertSame([[7, true]], $auth->requireLoginArgs);
+    }
+
+    #[Test]
+    public function testRequireLoginRefusesALoginAsBoundToACourse(): void
+    {
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+        $prevWwwroot = $GLOBALS['CFG']->wwwroot ?? null;
+        $GLOBALS['CFG']->wwwroot = 'https://lms.example';
+
+        try {
+            $auth = $this->makeAuth();
+            $controller = $this->makeController(new Request(), $this->makeContainer([AuthenticationInterface::class => $auth]));
+            $controller->setRequireLogin($this->makeCourse(7));
+
+            try {
+                $controller->callRequireLogin();
+                self::fail('a course-bound login-as reached the route');
+            } catch (moodle_exception $e) {
+                self::assertSame('loginasonecourse', $e->errorcode);
+                self::assertSame('https://lms.example/course/view.php?id=7', $e->link);
+                self::assertSame([[7, true]], $auth->requireLoginArgs);
+            }
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+            $GLOBALS['CFG']->wwwroot = $prevWwwroot;
+        }
+    }
+
+    #[Test]
+    public function testRequireLoginAcceptsALoginAsAtSystemContext(): void
+    {
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 10, 'instanceid' => 0]];
+
+        try {
+            $auth = $this->makeAuth();
+            $controller = $this->makeController(new Request(), $this->makeContainer([AuthenticationInterface::class => $auth]));
+            $controller->setRequireLogin();
+
+            $controller->callRequireLogin();
+
+            self::assertSame([[null, true]], $auth->requireLoginArgs);
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+        }
     }
 
     // CSRF assertions moved to CsrfGateTest — requireLogin() no longer verifies

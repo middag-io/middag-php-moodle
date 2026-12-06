@@ -297,7 +297,7 @@ if (!class_exists('moodle_exception', false)) {
     // Mirrors Moodle's 6-arg constructor ($errorcode, $module, $link, $a,
     // $debuginfo, $previous) so callers that pass debuginfo/previous do not hit
     // Exception's 3-arg ArgumentCountError.
-    eval('class moodle_exception extends \Exception { public function __construct($errorcode = "", $module = "", $link = "", $a = null, $debuginfo = null, $previous = null) { parent::__construct((string) $errorcode, 0, $previous instanceof \Throwable ? $previous : null); } }');
+    eval('class moodle_exception extends \Exception { public $errorcode; public $module; public $link; public function __construct($errorcode = "", $module = "", $link = "", $a = null, $debuginfo = null, $previous = null) { $this->errorcode = $errorcode; $this->module = $module; $this->link = $link; parent::__construct((string) $errorcode, 0, $previous instanceof \Throwable ? $previous : null); } }');
 }
 if (!class_exists('core\exception\coding_exception', false)) {
     eval('namespace core\exception; class coding_exception extends \moodle_exception {}');

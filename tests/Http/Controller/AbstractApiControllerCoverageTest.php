@@ -102,6 +102,55 @@ final class AbstractApiControllerCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testPreHandleRefusesABoundLoginAsOnARouteWithoutAuthAttribute(): void
+    {
+        // No setRequireLogin(): a logged-in session returns early from
+        // authenticateApiRequest(), so only the eager check can refuse it.
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+
+        try {
+            $auth = $this->makeAuth();
+            $auth->loggedIn = true;
+            $controller = $this->makeController(
+                $this->request(),
+                $this->makeContainer([AuthenticationInterface::class => $auth]),
+            );
+
+            try {
+                $controller->preHandle();
+                self::fail('a course-bound login-as reached an authenticated API route');
+            } catch (MiddagAuthenticationException) {
+                self::assertSame(0, $controller->handleCalls);
+            }
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+        }
+    }
+
+    #[Test]
+    public function testPreHandleKeepsAPublicRouteOpenToALoginAs(): void
+    {
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+
+        try {
+            $controller = $this->makeController($this->request(), $this->makeContainer([]));
+            $controller->disableAuthentication();
+
+            $controller->preHandle();
+
+            self::assertSame(1, $controller->handleCalls);
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+        }
+    }
+
+    #[Test]
     public function testPreHandleSkipsAuthWhenRoutePublic(): void
     {
         $controller = $this->makeController($this->request(), $this->makeContainer([]));
@@ -228,6 +277,30 @@ final class AbstractApiControllerCoverageTest extends TestCase
 
         $this->expectException(MiddagAuthenticationException::class);
         $controller->exposeRequireLogin();
+    }
+
+    #[Test]
+    public function testRequireLoginRefusesALoginAsBelowSystemContext(): void
+    {
+        $prevUser = $GLOBALS['USER'] ?? null;
+        $GLOBALS['__middag_test_loginas'] = true;
+        $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+
+        try {
+            $auth = $this->makeAuth();
+            $auth->loggedIn = true;
+            $controller = $this->makeController(
+                $this->request(),
+                $this->makeContainer([AuthenticationInterface::class => $auth]),
+            );
+            $controller->setRequireLogin();
+
+            $this->expectException(MiddagAuthenticationException::class);
+            $controller->exposeRequireLogin();
+        } finally {
+            unset($GLOBALS['__middag_test_loginas']);
+            $GLOBALS['USER'] = $prevUser;
+        }
     }
 
     // The sesskey assertions that lived here moved to CsrfGateTest: the check

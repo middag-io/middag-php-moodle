@@ -30,6 +30,7 @@ use Middag\Moodle\Output\Widget;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
+use Middag\Moodle\Security\LoginAsScope;
 use Middag\Moodle\Shared\Util\Debug;
 use Middag\Moodle\Support\ContextSupport;
 use Middag\Moodle\Support\LangSupport;
@@ -196,7 +197,8 @@ abstract class AbstractController implements MoodleControllerInterface
      * Lifecycle hook run automatically by the kernel before the action.
      *
      * Subclasses should override it to configure auth and context centrally
-     * (flags + $this->handle()). Page controllers using lazy auth (flags
+     * (flags + $this->handle()), and must call parent::preHandle() first: it
+     * runs the CSRF and "login as" checks. Page controllers using lazy auth (flags
      * configured inside the action) do not need to override it: handle() is
      * still triggered by render() at the right moment.
      */
@@ -208,6 +210,11 @@ abstract class AbstractController implements MoodleControllerInterface
         // Inertia mutation, never reaches it. Verifying here is what makes the
         // default-on gate actually cover POST/PUT/PATCH/DELETE routes.
         $this->verifyCsrf();
+
+        // The "login as" scope is eager too: an action that ends in a redirect
+        // or a JSON response never reaches handle(). Page controllers have no
+        // public-route marker, so every page route refuses it.
+        $this->refuseBoundLoginAs();
 
         // Login/capabilities stay lazy: page controllers configure those flags
         // inside the action and handle() applies them at render time.
@@ -382,6 +389,19 @@ abstract class AbstractController implements MoodleControllerInterface
     }
 
     /**
+     * Refuse a "login as" session bound below the system context, as Moodle
+     * does with loginasonecourse.
+     *
+     * @throws moodle_exception loginasonecourse, linking to the bound course page
+     */
+    protected function refuseBoundLoginAs(): void
+    {
+        if (LoginAsScope::refusesCurrentSession()) {
+            throw new moodle_exception('loginasonecourse', '', LoginAsScope::returnUrl());
+        }
+    }
+
+    /**
      * The container, or an error that says what to do about its absence.
      *
      * `$container` is typed with no default, so before `setContainer()` it is not
@@ -422,6 +442,10 @@ abstract class AbstractController implements MoodleControllerInterface
                 $this->course?->get_id(),
                 true,
             );
+
+            // Also checked eagerly in preHandle(); kept for flags set inside
+            // the action.
+            $this->refuseBoundLoginAs();
             $this->requiredLogin = true;
         }
 

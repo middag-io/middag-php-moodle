@@ -14,6 +14,7 @@ namespace Middag\Moodle\Http\Controller;
 
 use core\session\manager;
 use Middag\Framework\Exception\MiddagAuthenticationException;
+use Middag\Moodle\Security\LoginAsScope;
 use Middag\Moodle\Support\DbSupport;
 use Middag\Moodle\Support\LangSupport;
 use stdClass;
@@ -68,6 +69,15 @@ abstract class AbstractApiController extends AbstractController
     {
         if ($this->requiresAuthentication()) {
             $this->authenticateApiRequest();
+
+            // A session request in a "login as" bound below the system context
+            // reaches no authenticated route; a token request carries its own
+            // credential. Public routes follow their own gate.
+            if (!$this->authenticatedByToken && LoginAsScope::refusesCurrentSession()) {
+                throw new MiddagAuthenticationException(
+                    LangSupport::get('api_unauthorized'),
+                );
+            }
         }
 
         // After authentication (so the wstoken exemption is known), before the
@@ -141,6 +151,14 @@ abstract class AbstractApiController extends AbstractController
     {
         if ($this->requireLogin) {
             if (!$this->authentication()->isLoggedIn() || $this->authentication()->isGuest()) {
+                throw new MiddagAuthenticationException(
+                    LangSupport::get('api_unauthorized'),
+                );
+            }
+
+            // A "login as" session bound below the system context reaches no
+            // adapter route (see LoginAsScope).
+            if (LoginAsScope::refusesCurrentSession()) {
                 throw new MiddagAuthenticationException(
                     LangSupport::get('api_unauthorized'),
                 );
