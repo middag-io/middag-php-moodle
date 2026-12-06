@@ -17,7 +17,7 @@ use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 /**
  * Answers the component of the product whose container holds it.
  *
- * @experimental
+ * @api
  */
 final readonly class MoodleComponentNameResolver implements ComponentNameResolverInterface
 {

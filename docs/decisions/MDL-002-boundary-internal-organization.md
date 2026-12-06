@@ -44,5 +44,10 @@ The Moodle host domain is surface of this adapter. Each Moodle subsystem the ada
 |---|---|---|
 | Layout of host-domain folders and local `Contract/` folders | doc `docs-middag-dev:docs/framework/reference/module-layout-convention.md` | coded |
 | Covered subsystems and the `@api`/`@internal` classification of their types | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/api-coverage-inventory.md` | coded |
-| Every type carries exactly one of `@api`, `@internal` or `@experimental`, and the `@experimental` types are the closed list of `API-STABILITY.md` | test `tests/Tooling/ApiStabilityTagTest.php` (`everyTypeInSrcCarriesExactlyOneStabilityTag`, `theExperimentalTypesAreTheClosedListOfApiStability`) | coded |
+| Every type carries exactly one of `@api` or `@internal` | test `tests/Tooling/ApiStabilityTagTest.php` (`everyTypeInSrcCarriesExactlyOneStabilityTag`) | coded |
+| No `@experimental` tag remains in `src/` | test `tests/Architecture/NoExperimentalTagTest.php` (`noFileInSrcCarriesTheExperimentalTag`) | coded |
 | Local `Contract/` interfaces are never framework ports | test `tests/Architecture/DomainContractsAreNotFrameworkPortsTest.php` (`noDomainContractExtendsAFrameworkType`, `theFrameworkNamesNoTypeOfThisPackage`) | coded |
+
+## Amendments
+
+- **2026-12-06.** The `@experimental` tier is retired. middag-io/framework 2.0.0-rc.14 promotes every port to `@api` and drops its own experimental tier, so the four adapter types that implemented an experimental port (`Runtime\Kernel`, `Runtime\Loader\FacadeLoader`, `Runtime\MoodleComponentNameResolver`, `Database\TransactionManager`) are `@api`. A type now carries exactly one of `@api` or `@internal`; the closed list of experimental types and its test are removed, and `NoExperimentalTagTest` refuses the tag in `src/`.

@@ -168,7 +168,7 @@ public function execute(): void {
 }
 ```
 
-`Middag\Moodle\Runtime\Kernel` is `@experimental` and `abstract`: it implements the framework's `HostKernelInterface` (FW-024), which the framework marks `@experimental`. Its public methods are static, read the instance of `static::class` through `static::`, never `self::`, and are the whole host API:
+`Middag\Moodle\Runtime\Kernel` is `@api` and `abstract`: it implements the framework's `HostKernelInterface` (FW-024), which the framework marks `@api`. Its public methods are static, read the instance of `static::class` through `static::`, never `self::`, and are the whole host API:
 
 ```php
 public static function init(): void;                     // boots this product's kernel; nothing once it is booted
@@ -553,3 +553,7 @@ Versions: 7.4 is `symfony/dependency-injection`, `symfony/http-kernel` and `symf
 - **The demo's Moodle shell:**
   - shows the composition root, the build order, the cache area binding and the entry lines of this record in one page, and the closed table of callbacks with one gated user callback and one system task;
   - shows `get()` of a private id failing with the tag in the message, a facade swap in a test and a two-products-in-one-process test.
+
+## Amendments
+
+- **2026-12-06.** `Runtime\Kernel`, `Runtime\Loader\FacadeLoader` and `Runtime\MoodleComponentNameResolver` are `@api`, no longer `@experimental`: middag-io/framework 2.0.0-rc.14 promotes their ports to `@api` and retires the experimental tier (MDL-002).
