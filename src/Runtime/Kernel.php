@@ -136,6 +136,7 @@ abstract class Kernel implements HostKernelInterface
      *
      * @return ($id is class-string<T> ? T : object)
      *
+     * @throws KernelBootException      when the boot of the product's kernel failed
      * @throws ServiceNotFoundException for an id that is not public; the message names the host entry tag
      */
     public static function get(string $id): object

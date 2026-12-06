@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Bus;
+
+use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Moodle\Logging\ErrorLogLogger;
+use Psr\Log\LoggerInterface;
+use stdClass;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
+use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\TransportInterface;
+use Throwable;
+
+/**
+ * A durable failure transport over a table the consumer declares.
+ *
+ * The consumer creates the table in its own `db/install.xml` and changes it in
+ * its own `db/upgrade.php` (see the decision record for the definition); the
+ * library ships no `install.xml` and no retention. A row leaves the table when
+ * its message is retried or removed: `ack()` and `reject()` delete it.
+ *
+ * The class reads Moodle's `$DB` at call time and holds no connection.
+ *
+ * @api for the constant NAME
+ */
+final readonly class MoodleFailureTransport implements TransportInterface, ListableReceiverInterface
+{
+    /** The conventional name of the failure transport. */
+    public const string NAME = 'failed';
+
+    /**
+     * @param string $table the table name without the Moodle prefix
+     */
+    public function __construct(
+        private string $table,
+        private SerializerInterface $serializer = new CommandSerializer(),
+        private ?LoggerInterface $logger = null,
+    ) {}
+
+    public function send(Envelope $envelope): Envelope
+    {
+        global $DB;
+
+        $failed = $envelope->last(SentToFailureTransportStamp::class);
+        $encoded = $this->serializer->encode($envelope);
+
+        $row = new stdClass();
+        $row->body = $encoded['body'];
+        $row->headers = json_encode($encoded['headers'] ?? [], JSON_THROW_ON_ERROR);
+        $row->transport = $failed instanceof SentToFailureTransportStamp ? $failed->getOriginalReceiverName() : '';
+        $row->timecreated = MoodleClock::time();
+
+        try {
+            $id = $DB->insert_record($this->table, $row);
+        } catch (Throwable $throwable) {
+            throw new TransportException('The failure table did not accept the message.', 0, $throwable);
+        }
+
+        if (!is_int($id) && !is_string($id)) {
+            throw new TransportException('The failure table did not accept the message.');
+        }
+
+        return $envelope->with(new TransportMessageIdStamp((int) $id));
+    }
+
+    /**
+     * The oldest row that can be decoded.
+     *
+     * @return iterable<Envelope>
+     */
+    public function get(): iterable
+    {
+        foreach ($this->rows(1) as $envelope) {
+            return [$envelope];
+        }
+
+        return [];
+    }
+
+    public function ack(Envelope $envelope): void
+    {
+        $this->delete($envelope);
+    }
+
+    public function reject(Envelope $envelope): void
+    {
+        $this->delete($envelope);
+    }
+
+    /**
+     * @return iterable<Envelope>
+     */
+    public function all(?int $limit = null): iterable
+    {
+        return $this->rows($limit);
+    }
+
+    public function find(mixed $id): ?Envelope
+    {
+        global $DB;
+
+        if (!is_int($id) && (!is_string($id) || !ctype_digit($id))) {
+            return null;
+        }
+
+        $row = $DB->get_record($this->table, ['id' => (int) $id]);
+
+        return $row instanceof stdClass ? $this->decode($row) : null;
+    }
+
+    /**
+     * @return list<Envelope>
+     */
+    private function rows(?int $limit): array
+    {
+        global $DB;
+
+        $envelopes = [];
+        $records = $DB->get_recordset($this->table, null, 'id ASC');
+
+        try {
+            foreach ($records as $row) {
+                $envelope = $this->decode($row);
+
+                if ($envelope instanceof Envelope) {
+                    $envelopes[] = $envelope;
+                }
+
+                if ($limit !== null && count($envelopes) >= $limit) {
+                    break;
+                }
+            }
+        } finally {
+            $records->close();
+        }
+
+        return $envelopes;
+    }
+
+    private function delete(Envelope $envelope): void
+    {
+        global $DB;
+
+        $stamp = $envelope->last(TransportMessageIdStamp::class);
+
+        if (!$stamp instanceof TransportMessageIdStamp) {
+            throw new TransportException('The envelope carries no failure table row id.');
+        }
+
+        $DB->delete_records($this->table, ['id' => (int) $stamp->getId()]);
+    }
+
+    /**
+     * The envelope of a row, or null for a row that cannot be decoded (logged, no payload).
+     */
+    private function decode(stdClass $row): ?Envelope
+    {
+        try {
+            $headers = json_decode((string) $row->headers, true, 512, JSON_THROW_ON_ERROR);
+            $envelope = $this->serializer->decode(['body' => (string) $row->body, 'headers' => $headers]);
+
+            if ($envelope->getMessage() instanceof MessageDecodingFailedException) {
+                return $this->skip($row);
+            }
+        } catch (Throwable) {
+            return $this->skip($row);
+        }
+
+        return $envelope->with(new TransportMessageIdStamp((int) $row->id));
+    }
+
+    private function skip(stdClass $row): null
+    {
+        ($this->logger ?? new ErrorLogLogger())->error(sprintf(
+            'The failure transport "%s" skipped the row %d: it cannot be decoded.',
+            self::NAME,
+            (int) $row->id,
+        ));
+
+        return null;
+    }
+}

@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Bus;
+
+use LogicException;
+use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
+use Middag\Moodle\Runtime\Kernel;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/**
+ * Runs `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over a product's container.
+ *
+ * A plugin's `cli/failed_messages.php` defines `CLI_SCRIPT` and calls
+ * `FailedMessagesCli::run(\local_example\Kernel::class, $argv)`. The library
+ * ships no script. The three commands are services tagged `middag.host_entry`
+ * (Symfony's own classes, wired by `MoodleBootstrap`), and nothing else is read
+ * from the container. The Worker the retry command runs goes through the
+ * bus middleware that sets up the message's Moodle user.
+ *
+ * @api
+ */
+final class FailedMessagesCli
+{
+    private const array COMMANDS = [
+        MessengerConsoleCommands::FAILED_SHOW,
+        MessengerConsoleCommands::FAILED_RETRY,
+        MessengerConsoleCommands::FAILED_REMOVE,
+    ];
+
+    /**
+     * @param class-string<Kernel> $kernelClass the product's kernel class
+     * @param list<string>         $argv        the script arguments, the script name first
+     * @param null|OutputInterface $output      where the command writes; the console of the script by default
+     *
+     * @return int the exit code of the command
+     *
+     * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
+     */
+    public static function run(string $kernelClass, array $argv, ?OutputInterface $output = null): int
+    {
+        CliGuard::require('FailedMessagesCli::run()');
+
+        $application = new Application('failed messages');
+        $application->setAutoExit(false);
+
+        foreach (self::COMMANDS as $id) {
+            $command = $kernelClass::get($id);
+
+            if (!$command instanceof Command) {
+                throw new LogicException(sprintf('The service "%s" is not a console command.', $id));
+            }
+
+            $application->addCommand($command);
+        }
+
+        return $application->run(new ArgvInput($argv), $output ?? new ConsoleOutput());
+    }
+}

@@ -12,168 +12,119 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
-use core\task\adhoc_task;
-use Middag\Framework\Bus\Command\CommandSerializer;
-use Middag\Framework\Bus\Contract\CommandInterface;
+use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
+use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
+use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
+use Middag\Framework\Bus\DependencyInjection\TransportOptions;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
-use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
-use Middag\Moodle\Exception\MoodleTransportException;
+use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
+use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
+use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
+use Middag\Moodle\Tests\Bus\Fixture\TransportTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 use stdClass;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Stamp\BusNameStamp;
+use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Transport\Serialization\Serializer;
+use Symfony\Component\Messenger\Transport\TransportInterface;
 
 /**
- * send() queues the command as an adhoc task carrying the
- * {@see CommandSerializer}-encoded envelope
- * (`body`+`headers`, plus whitelisted stamp headers) as custom data; the
- * receive side belongs to Moodle cron and throws.
+ * The transport is a Symfony `TransportInterface` built from the DSN by its
+ * factory, tagged as a receiver by the framework configurator and refuses what
+ * it cannot carry with Messenger's own exceptions.
  *
  * @internal
  */
 #[CoversClass(MoodleAdhocTransport::class)]
-final class MoodleAdhocTransportTest extends TestCase
+#[CoversClass(MoodleAdhocTransportFactory::class)]
+final class MoodleAdhocTransportTest extends TransportTestCase
 {
-    private const string TASK_CLASS = FakeAsyncTask::class;
-
-    public function testSendQueuesAdhocTaskWithSerializedEnvelope(): void
+    #[Test]
+    public function isATransportBuiltFromTheDsn(): void
     {
-        $command = new TransportRecordedCommand(42);
-        $task = new FakeAsyncTask();
+        $factory = new MoodleAdhocTransportFactory($this->adhoc);
+        $dsn = 'moodle-adhoc://async';
+        $options = ['task' => QueueTask::class, 'transport_name' => 'async'];
 
-        $adhoc = $this->createMock(AdhocServiceInterface::class);
-        $adhoc->expects(self::once())
-            ->method('create')
-            ->with(self::TASK_CLASS, [
-                'body' => '{"transaction_id":42}',
-                'headers' => ['type' => TransportRecordedCommand::class],
-            ])
-            ->willReturn($task);
-        $adhoc->expects(self::once())
-            ->method('queue')
-            ->with($task)
-            ->willReturn(true);
+        self::assertTrue($factory->supports($dsn, $options));
+        self::assertFalse($factory->supports('doctrine://default', $options));
 
-        $transport = new MoodleAdhocTransport($adhoc, self::TASK_CLASS);
+        $transport = $factory->createTransport($dsn, $options, new Serializer());
 
-        $envelope = new Envelope($command);
-
-        self::assertSame($envelope, $transport->send($envelope));
+        self::assertInstanceOf(MoodleAdhocTransport::class, $transport);
+        self::assertInstanceOf(TransportInterface::class, $transport);
     }
 
-    public function testSendPreservesWhitelistedStampsAsHeaders(): void
+    #[Test]
+    public function theConfiguratorTagsItAsReceiver(): void
     {
-        $command = new TransportRecordedCommand(42);
-        $task = new FakeAsyncTask();
+        $builder = new ContainerBuilder();
+        MessengerDefinitions::register($builder);
+        MessengerConfigurator::configure($builder, new MessengerOptions(
+            transports: [
+                'async' => new TransportOptions(dsn: 'moodle-adhoc://async', options: ['task' => QueueTask::class]),
+                'failed' => new TransportOptions(dsn: 'moodle-failed://default'),
+            ],
+            failureTransport: 'failed',
+            routing: [QueuedCommand::class => ['async']],
+        ));
 
-        $adhoc = $this->createMock(AdhocServiceInterface::class);
-        $adhoc->expects(self::once())
-            ->method('create')
-            ->with(self::TASK_CLASS, self::callback(static function (array $data): bool {
-                // The framework keys a stamp header by its stable alias
-                // (`bus-name`); assert that key only, so the test does not
-                // depend on whether the serializer also writes the FQCN key.
-                $headers = $data['headers'] ?? [];
+        $definition = $builder->getDefinition('messenger.transport.async');
 
-                return ($data['body'] ?? null) === '{"transaction_id":42}'
-                    && ($headers['type'] ?? null) === TransportRecordedCommand::class
-                    && ($headers['X-Message-Stamp-bus-name'] ?? null) === '[{"busName":"command_bus"}]';
-            }))
-            ->willReturn($task);
-        $adhoc->expects(self::once())
-            ->method('queue')
-            ->with($task)
-            ->willReturn(true);
+        self::assertSame('async', $definition->getTag('messenger.receiver')[0]['alias']);
+        self::assertSame(['moodle-adhoc://async', ['task' => QueueTask::class, 'transport_name' => 'async']], array_slice($definition->getArguments(), 0, 2));
 
-        $transport = new MoodleAdhocTransport($adhoc, self::TASK_CLASS);
+        $transports = $builder->getParameter(MessengerConfigurator::TRANSPORTS_PARAMETER);
 
-        $envelope = new Envelope($command, [new BusNameStamp('command_bus')]);
-
-        self::assertSame($envelope, $transport->send($envelope));
+        self::assertIsArray($transports);
+        self::assertSame('failed', $transports['async']['failure_transport']);
+        self::assertSame([QueuedCommand::class => ['async']], $builder->getParameter(MessengerConfigurator::ROUTING_PARAMETER));
+        self::assertSame('failed', $builder->getParameter(MessengerConfigurator::FAILURE_PARAMETER));
     }
 
-    public function testSendRejectsNonCommandMessages(): void
+    #[Test]
+    public function refusesANonCommand(): void
     {
-        $adhoc = $this->createMock(AdhocServiceInterface::class);
-        $adhoc->expects(self::never())->method('create');
+        $transport = $this->transport();
 
-        $transport = new MoodleAdhocTransport($adhoc, self::TASK_CLASS);
-
-        $this->expectException(MoodleTransportException::class);
-
-        $transport->send(new Envelope(new stdClass()));
+        try {
+            $transport->send(new Envelope(new stdClass()));
+            self::fail('A message that is not a command must be refused.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(0, $this->adhoc->queued, 'no task is created for a refused message');
+        }
     }
 
-    public function testReceiveSideIsUnsupported(): void
+    #[Test]
+    public function aFalseQueueThrowsTransportException(): void
     {
-        $transport = new MoodleAdhocTransport(
-            $this->createStub(AdhocServiceInterface::class),
-            self::TASK_CLASS,
-        );
+        $this->adhoc->accept = false;
 
-        $this->expectException(MoodleTransportException::class);
+        $this->expectException(TransportException::class);
 
-        $transport->get();
+        $this->transport()->send(new Envelope(new QueuedCommand()));
     }
 
-    public function testAckIsUnsupported(): void
+    #[Test]
+    public function aDsnHostThatDiffersFromTheTransportNameThrows(): void
     {
-        $transport = new MoodleAdhocTransport(
-            $this->createStub(AdhocServiceInterface::class),
-            self::TASK_CLASS,
-        );
+        $factory = new MoodleAdhocTransportFactory($this->adhoc);
 
-        $this->expectException(MoodleTransportException::class);
+        $this->expectException(InvalidArgumentException::class);
 
-        $transport->ack(new Envelope(new stdClass()));
+        $factory->createTransport('moodle-adhoc://other', ['task' => QueueTask::class, 'transport_name' => 'async'], new Serializer());
     }
 
-    public function testRejectIsUnsupported(): void
+    #[Test]
+    public function theTaskOptionMustBeAMessengerTask(): void
     {
-        $transport = new MoodleAdhocTransport(
-            $this->createStub(AdhocServiceInterface::class),
-            self::TASK_CLASS,
-        );
+        $factory = new MoodleAdhocTransportFactory($this->adhoc);
 
-        $this->expectException(MoodleTransportException::class);
+        $this->expectException(InvalidArgumentException::class);
 
-        $transport->reject(new Envelope(new stdClass()));
+        $factory->createTransport('moodle-adhoc://async', ['task' => stdClass::class, 'transport_name' => 'async'], new Serializer());
     }
-}
-
-/**
- * Serializable command fixture.
- *
- * @internal
- */
-final readonly class TransportRecordedCommand implements CommandInterface
-{
-    public function __construct(public int $transactionId) {}
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function toPayload(): array
-    {
-        return ['transaction_id' => $this->transactionId];
-    }
-
-    /**
-     * @param array<string, mixed> $payload
-     */
-    public static function fromPayload(array $payload): static
-    {
-        return new self((int) ($payload['transaction_id'] ?? 0));
-    }
-}
-
-/**
- * Concrete adhoc task fixture (base class stubbed in tests/bootstrap.php).
- *
- * @internal
- */
-final class FakeAsyncTask extends adhoc_task
-{
-    public function execute(): void {}
 }

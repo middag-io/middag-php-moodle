@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Runtime\Container;
+
+use Middag\Framework\Bus\DependencyInjection\RecurringCommandPass;
+use Middag\Moodle\Bus\RecurringCommandRules;
+use Middag\Moodle\Exception\MoodleConfigurationException;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+/**
+ * The checking pass of the Moodle bootstrap.
+ *
+ * It runs at priority 5: after the framework's {@see RecurringCommandPass} (10),
+ * so a module pass that tagged a recurring command has run, and before
+ * Symfony's `AddScheduleMessengerPass` (0). It fails the cold build, in
+ * development and in CI and before any install, for:
+ *
+ * - a recurring command that Moodle's cron cannot express: the same rules as
+ *   `ScheduledTaskProjection::row()`, read over the attribute so `transports`
+ *   is seen too;
+ * - a `scheduler.task` tag (`#[AsCronTask]`, `#[AsPeriodicTask]`): no process
+ *   consumes `scheduler_<name>` on Moodle, so the task would never run.
+ *
+ * @internal registered by MoodleBootstrap::configure()
+ */
+final class MoodleCheckingPass implements CompilerPassInterface
+{
+    public const int PRIORITY = 5;
+
+    public function process(ContainerBuilder $container): void
+    {
+        $this->checkRecurringCommands($container);
+        $this->refuseSchedulerTasks($container);
+    }
+
+    private function checkRecurringCommands(ContainerBuilder $container): void
+    {
+        foreach (array_keys($container->findTaggedResourceIds(RecurringCommandPass::TAG)) as $id) {
+            $class = $container->hasDefinition($id) ? ($container->getDefinition($id)->getClass() ?? $id) : $id;
+
+            if (!class_exists($class)) {
+                continue;
+            }
+
+            // One task class, one schedule: attributeOf() refuses none and more than one.
+            RecurringCommandRules::fields($class, RecurringCommandRules::attributeOf($class));
+        }
+    }
+
+    private function refuseSchedulerTasks(ContainerBuilder $container): void
+    {
+        $tasks = array_keys($container->findTaggedServiceIds('scheduler.task'));
+
+        if ($tasks === []) {
+            return;
+        }
+
+        throw new MoodleConfigurationException(sprintf(
+            'The container holds the "scheduler.task" tag on [%s]. No process consumes a Symfony scheduler on Moodle, so #[AsCronTask] and #[AsPeriodicTask] would never run: declare the schedule with #[RecurringCommand] and list its task class in db/tasks.php.',
+            implode(', ', $tasks),
+        ));
+    }
+}

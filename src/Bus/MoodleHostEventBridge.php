@@ -21,17 +21,15 @@ use Middag\Framework\Kernel\Contract\HostEventBridgeInterface;
  * Reference implementation of the framework's platform-agnostic, `@api`
  * {@see HostEventBridgeInterface} seam: delegates to the framework
  * {@see HookManagerInterface} so named events are broadcast as action hooks and
- * listeners are registered as action callbacks. Execution is synchronous and
- * in-process. The host wiring boundary binds this class to the interface, so
- * governed listeners depend only on the framework contract.
+ * listeners are registered as action callbacks.
  *
- * This is the basic host eventing seam — distinct from any richer signal layer
- * a downstream (non-OSS) package builds on top of it, which maps typed Moodle core events onto MIDDAG signals.
- *
- * Public surface: the consumer's composition root registers this concrete for the
- * framework `HostEventBridgeInterface`. It carried no stability tag at all until
- * now — the only `@api` above is prose about the interface — which made it
- * implicitly internal under this package's own policy.
+ * The bridge lives in memory, inside one PHP process, and is synchronous. It
+ * does not reach Moodle's own event system: a listener registered here never
+ * sees a Moodle core event, and an event dispatched here never reaches an
+ * observer in a plugin's `db/events.php` or a callback in `db/hooks.php`.
+ * Native Moodle code uses Moodle's Hooks API or Events API directly. The
+ * consumer's composition root binds this class to the interface, so listeners
+ * that depend only on the framework contract stay portable.
  *
  * @api
  */

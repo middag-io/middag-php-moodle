@@ -29,8 +29,13 @@ use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
+use Middag\Moodle\Bus\MoodleFailureTransportFactory;
+use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Domain\Task\AdhocService;
+use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleApiFormatListener;
@@ -43,10 +48,12 @@ use Middag\Moodle\Http\Session\MoodleSessionStorage;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
+use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Container\MoodleListenerPass;
 use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Moodle\Security\MoodleCapabilityMap;
+use Middag\Moodle\Support\TaskSupport;
 use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Log\LoggerInterface;
@@ -133,7 +140,10 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->setParameter('middag.moodle.component', $this->component);
         $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
 
+        $this->configureMessenger($builder);
+
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
     }
 
@@ -240,6 +250,32 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 new Reference(MoodleCapabilityMap::class),
                 new Reference(NavigationRegistryInterface::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
             ]);
+    }
+
+    /**
+     * The two transport factories and the middleware of Messenger on Moodle.
+     *
+     * The tagging pass completes the rest at compile time: the failure table
+     * check, the `messenger:failed:*` commands and the middleware position.
+     */
+    private function configureMessenger(ContainerBuilder $builder): void
+    {
+        if (!$builder->has(AdhocServiceInterface::class)) {
+            $builder->register(TaskSupport::class, TaskSupport::class);
+            $builder->register(AdhocServiceInterface::class, AdhocService::class)
+                ->setArguments([new Reference(TaskSupport::class), new Reference(ComponentNameResolverInterface::class)]);
+        }
+
+        $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE);
+
+        $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
+            ->setArguments([new Reference(AdhocServiceInterface::class), $logger])
+            ->addTag('messenger.transport_factory');
+        $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
+            ->setArguments([$this->failureTable, $logger])
+            ->addTag('messenger.transport_factory');
+
+        $builder->register('messenger.middleware.' . MoodleUserContextMiddleware::ID, MoodleUserContextMiddleware::class);
     }
 
     /**

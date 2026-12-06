@@ -134,6 +134,24 @@ Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
   external services listed in `AbstractApiController::acceptedTokenServices()`.
   The list is empty by default, so an API served to tokens overrides it with
   the shortnames from its `db/services.php`.
+- **Queue and schedule.** A queued transport is declared in `MessengerOptions` with
+  the DSN `moodle-adhoc://<name>` and the option `task`, a subclass of
+  `AbstractMessengerAdhocTask` that returns the product's kernel class from
+  `kernelClass()`. Cron runs one envelope per task through the framework's
+  Worker, so Symfony's retry and failure listeners are the only retry logic.
+  Failed messages go to a transport with the DSN `moodle-failed://default`,
+  kept in a table the plugin declares in its own `db/install.xml` and passes to
+  `MoodleBootstrap`; the container does not compile without it.
+  `cli/failed_messages.php` calls `FailedMessagesCli::run()` to list, retry and
+  remove them. A `#[RecurringCommand]` reaches Moodle's cron through a hand-written
+  `db/tasks.php` that calls `ScheduledTaskProjection::row()` once per
+  `AbstractRecurringCommandTask` subclass and boots nothing. Moodle's cron has five
+  clock fields, one time zone and one schedule per task class, so `every:`,
+  `timezone`, `jitter`, `transports`, a seconds field and macros such as `@daily`
+  are refused when the container compiles and when the row is built.
+- **Event bridge.** `MoodleHostEventBridge` lives in memory inside one process and
+  does not reach Moodle's Hooks API or Events API. Native Moodle code uses those
+  directly.
 
 The `@api` surface and its rules are in [`API-STABILITY.md`](API-STABILITY.md).
 

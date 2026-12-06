@@ -61,6 +61,8 @@ instantiates at boot, so those are `@api` — `Runtime\Kernel`,
 `Exception\KernelBootException`,
 `Runtime\MoodleComponentNameResolver`, `Runtime\Loader\FacadeLoader`,
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
+`Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
+`Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`,
 `Logging\MoodleLogger`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
@@ -95,8 +97,7 @@ internal HTTP / kernel / support plumbing — including `Http\Routing\MoodleRout
 which the kernel builds and hands out as `Http\Contract\RouterInterface`; depend
 on the interface instead.
 
-`Support\CrudConventionResolver` and `Support\TaskDefinitionBuilder` remain
-internal wiring/convention helpers. `Support\RouterBridgeSupport` is `@api`:
+`Support\CrudConventionResolver` remains an internal wiring/convention helper. `Support\RouterBridgeSupport` is `@api`:
 route proxy classes call it to forward Moodle's native router requests to the
 kernel. Static `db/*.php` generation belongs to internal development tooling;
 it is not runtime API of this adapter.
@@ -211,6 +212,29 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Outbound multipart encoding | Yes | This adapter |
 | Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
 | Route methods | Yes | This adapter |
+| Queue transport and one-envelope task | Yes | This adapter, over Moodle's adhoc queue |
+| Recurring command projection | Yes | This adapter, over Moodle's cron fields |
+| Failure table | The consumer's | The consumer, in its own `db/install.xml` |
+| Host event bridge | In memory only | This adapter |
+
+**Queue and schedule.** `MoodleAdhocTransport` is a complete Symfony transport over
+`task_adhoc`: the DSN is `moodle-adhoc://<name>` with the option `task`, a
+`DelayStamp` sets the next run time (rounded up to the cron tick) and a
+`UserContextStamp` sets the task's user (an integer above zero or a decimal
+string; anything else is refused, never cast). `AbstractMessengerAdhocTask` runs
+one envelope through the framework's Worker, so Symfony's retry and failure
+listeners are the only retry logic; the task rethrows only when the kernel fails
+to boot or the send to a retry or failure transport fails, so that Moodle's fail
+delay redelivers the row. A row that cannot be decoded, or whose user differs
+from the task's user, is logged without its payload and completed. Failed
+messages live in the table the consumer declares in its own `db/install.xml`
+and passes to `MoodleBootstrap`; the compile fails when an adhoc transport is
+declared without it. `ScheduledTaskProjection::row()` turns a `#[RecurringCommand]`
+into the row `db/tasks.php` returns, and refuses what Moodle's cron cannot
+express (`every:`, a time zone, a jitter, `transports`, six fields, macros) both
+when the container compiles and when the row is built. `MoodleHostEventBridge`
+lives in memory inside one process and does not reach Moodle's Hooks API or
+Events API; native code uses those directly.
 
 **Route methods.** A `#[Route]` that declares no `methods`, and a route
 registered with `RouterInterface::register()` without its `methods` argument,
@@ -465,9 +489,14 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 
 ### Bus
 
+- `Middag\Moodle\Bus\AbstractMessengerAdhocTask`
+- `Middag\Moodle\Bus\AbstractRecurringCommandTask`
+- `Middag\Moodle\Bus\FailedMessagesCli`
 - `Middag\Moodle\Bus\MoodleAdhocTransport`
+- `Middag\Moodle\Bus\MoodleFailureTransport`
 - `Middag\Moodle\Bus\MoodleHostEventBridge`
 - `Middag\Moodle\Bus\MoodleUserContext`
+- `Middag\Moodle\Bus\ScheduledTaskProjection`
 
 ### Cache
 

@@ -13,83 +13,229 @@ declare(strict_types=1);
 namespace Middag\Moodle\Bus;
 
 use core\task\adhoc_task;
+use core\task\manager;
+use LogicException;
 use Middag\Framework\Bus\Command\CommandSerializer;
-use Middag\Framework\Bus\Command\CommandWorker;
 use Middag\Framework\Bus\Contract\CommandInterface;
-use Middag\Framework\Bus\Contract\TransportInterface;
+use Middag\Framework\Bus\Worker\WorkerFactory;
+use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
-use Middag\Moodle\Exception\MoodleTransportException;
+use Middag\Moodle\Logging\ErrorLogLogger;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\TransportInterface;
+use Throwable;
 
 /**
- * Send-only Messenger transport over Moodle's adhoc task queue.
+ * A Messenger transport over Moodle's adhoc task queue.
  *
- * send() persists the envelope encoded by {@see CommandSerializer} (`body` +
- * `headers`, plus a whitelisted set of stamp headers) as the adhoc task's
- * custom data — the shape the task class deserializes back into a command in
- * cron context via {@see CommandSerializer::decode()}. The receive side
- * (get/ack/reject) is owned by Moodle cron, which instantiates and executes
- * the queued task itself; a {@see CommandWorker}
- * drain loop is therefore unsupported and those methods throw.
+ * `send()` queues one adhoc task per envelope. The task's custom data is the
+ * envelope encoded by the serializer (`body` and `headers`) plus the key
+ * `transport` with the name the transport is registered under. A `DelayStamp`
+ * sets the next run time and a `UserContextStamp` sets the task's user.
  *
- * The task class is injected as a string so this OSS adapter stays free of
- * non-OSS MIDDAG imports — the non-OSS product wiring decides which adhoc task
- * re-dispatches the command.
+ * In production cron consumes the queue: it claims a due row, sets up its user
+ * and runs {@see AbstractMessengerAdhocTask}. The receive side here serves a
+ * plugin tick that drains the transport from its own CLI script
+ * ({@see drain()}) and the conformance kit. Both paths take Moodle's own lock
+ * on the row, so a row never runs under cron and under a tick at once.
  *
- * Only stamps in {@see CommandSerializer}'s whitelist survive the round trip;
- * anything else is dropped. The task re-dispatches with a fresh ReceivedStamp
- * on execution regardless.
+ * The transport has no destructor. A row that was claimed and neither acked
+ * nor rejected goes back through {@see releaseUnacked()}, which the tick calls
+ * in a `finally`.
  *
  * @api
  */
-final readonly class MoodleAdhocTransport implements TransportInterface
+final class MoodleAdhocTransport implements TransportInterface
 {
+    /** The custom data key that carries the transport name. */
+    public const string TRANSPORT_KEY = 'transport';
+
+    /** @var array<int, adhoc_task> rows claimed by get() and not yet acked or rejected, by task id */
+    private array $claimed = [];
+
     /**
-     * @param AdhocServiceInterface    $adhocService creates and queues the adhoc task
-     * @param class-string<adhoc_task> $taskClass    adhoc task that re-dispatches the command in cron
-     * @param SerializerInterface      $serializer   encodes the envelope into the adhoc task's custom data
+     * @param class-string<AbstractMessengerAdhocTask> $taskClass the task that runs one envelope
+     * @param string                                   $name      the name the transport is registered under
      */
     public function __construct(
-        private AdhocServiceInterface $adhocService,
-        private string $taskClass,
-        private SerializerInterface $serializer = new CommandSerializer(),
+        private readonly AdhocServiceInterface $adhocService,
+        private readonly string $taskClass,
+        private readonly string $name,
+        private readonly SerializerInterface $serializer = new CommandSerializer(),
+        private readonly ?LoggerInterface $logger = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
     {
-        $command = $envelope->getMessage();
+        $message = $envelope->getMessage();
 
-        if (!$command instanceof CommandInterface) {
-            throw new MoodleTransportException(sprintf(
-                'MoodleAdhocTransport only carries %s messages; got %s.',
+        if (!$message instanceof CommandInterface) {
+            throw new InvalidArgumentException(sprintf(
+                'The transport "%s" only carries %s messages; got %s.',
+                $this->name,
                 CommandInterface::class,
-                $command::class,
+                $message::class,
             ));
         }
 
-        $task = $this->adhocService->create($this->taskClass, $this->serializer->encode($envelope));
+        $userId = AdhocUserId::ofEnvelope($envelope);
+        $data = $this->serializer->encode($envelope) + [self::TRANSPORT_KEY => $this->name];
 
-        $this->adhocService->queue($task);
+        $task = $this->adhocService->create($this->taskClass, $data, $userId);
+
+        $delay = $envelope->last(DelayStamp::class);
+
+        if ($delay instanceof DelayStamp && $delay->getDelay() > 0) {
+            // Moodle's clock, rounded up to a whole second.
+            $task->set_next_run_time(MoodleClock::time() + (int) ceil($delay->getDelay() / 1000));
+        }
+
+        if (!$this->adhocService->queue($task)) {
+            throw new TransportException(sprintf('Moodle did not queue the adhoc task of the transport "%s".', $this->name));
+        }
 
         return $envelope;
     }
 
     /**
+     * Claim the next due row of the task class and yield its envelope.
+     *
+     * A row the transport refuses (it cannot be decoded, or its user stamp
+     * differs from the task's user) is logged and completed, and the next due
+     * row is claimed in its place: a poison row never ends a tick.
+     *
      * @return iterable<Envelope>
      */
     public function get(): iterable
     {
-        throw new MoodleTransportException('Moodle cron owns the receive side; draining this transport is unsupported.');
+        while (true) {
+            $task = manager::get_next_adhoc_task(MoodleClock::time(), false, $this->taskClass);
+
+            if (!$task instanceof adhoc_task) {
+                return [];
+            }
+
+            $id = (int) $task->get_id();
+            $envelope = $this->decode($task, $id);
+
+            if ($envelope instanceof Envelope) {
+                $this->claimed[$id] = $task;
+
+                return [$envelope->with(new TransportMessageIdStamp($id))];
+            }
+
+            manager::adhoc_task_complete($task);
+        }
     }
 
-    public function ack(Envelope $envelope): never
+    public function ack(Envelope $envelope): void
     {
-        throw new MoodleTransportException('Moodle cron owns the receive side; ack is unsupported.');
+        $this->finish($envelope);
     }
 
-    public function reject(Envelope $envelope): never
+    public function reject(Envelope $envelope): void
     {
-        throw new MoodleTransportException('Moodle cron owns the receive side; reject is unsupported.');
+        $this->finish($envelope);
+    }
+
+    /**
+     * Hand every claimed row that was neither acked nor rejected back to Moodle.
+     *
+     * Moodle reschedules the row with its fail delay and releases its lock, so
+     * the message is due again later. Safe to call when nothing is claimed.
+     */
+    public function releaseUnacked(): void
+    {
+        $claimed = $this->claimed;
+        $this->claimed = [];
+
+        foreach ($claimed as $task) {
+            manager::adhoc_task_failed($task);
+        }
+    }
+
+    /**
+     * Run a tick: consume this transport through the Worker and give back what was left unacked.
+     *
+     * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
+     */
+    public function drain(WorkerFactory $factory, WorkerRunOptions $options): void
+    {
+        CliGuard::require('MoodleAdhocTransport::drain()');
+
+        try {
+            $factory->run([$this->name => $this], $options);
+        } finally {
+            $this->releaseUnacked();
+        }
+    }
+
+    private function finish(Envelope $envelope): void
+    {
+        $stamp = $envelope->last(TransportMessageIdStamp::class);
+        $id = $stamp instanceof TransportMessageIdStamp ? $stamp->getId() : null;
+        $task = is_int($id) ? ($this->claimed[$id] ?? null) : null;
+
+        if (!is_int($id) || !$task instanceof adhoc_task) {
+            throw new TransportException(sprintf('The transport "%s" holds no claimed row for this envelope.', $this->name));
+        }
+
+        unset($this->claimed[$id]);
+        manager::adhoc_task_complete($task);
+    }
+
+    /**
+     * The envelope of a row, or null for a row the transport refuses (logged, no payload).
+     */
+    private function decode(adhoc_task $task, int $id): ?Envelope
+    {
+        $data = json_decode($task->get_custom_data_as_string(), true);
+
+        try {
+            if (!is_array($data)) {
+                throw new InvalidArgumentException('The custom data is not an object.');
+            }
+
+            $envelope = $this->serializer->decode(['body' => $data['body'] ?? null, 'headers' => $data['headers'] ?? null]);
+
+            if ($envelope->getMessage() instanceof MessageDecodingFailedException) {
+                throw new InvalidArgumentException('The row could not be decoded.');
+            }
+
+            $stamped = AdhocUserId::ofEnvelope($envelope);
+        } catch (Throwable $throwable) {
+            $this->logger()->error(sprintf(
+                'The transport "%s" rejected the adhoc row %d: %s.',
+                $this->name,
+                $id,
+                $throwable::class,
+            ));
+
+            return null;
+        }
+
+        if (!AdhocUserId::agrees($stamped, $task)) {
+            $this->logger()->error(sprintf(
+                'The transport "%s" rejected the adhoc row %d: the user of the envelope differs from the user of the task.',
+                $this->name,
+                $id,
+            ));
+
+            return null;
+        }
+
+        return $envelope;
+    }
+
+    private function logger(): LoggerInterface
+    {
+        return $this->logger ?? new ErrorLogLogger();
     }
 }

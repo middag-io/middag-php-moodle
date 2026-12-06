@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Bus;
+
+use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Moodle\Bus\MoodleUserContextMiddleware;
+use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use stdClass;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
+use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
+use Symfony\Component\Messenger\Middleware\StackInterface;
+use Symfony\Component\Messenger\Middleware\StackMiddleware;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+
+/**
+ * A received message runs as the Moodle user of its stamp and the previous user
+ * is restored; a refused stamp, a missing user and an inactive user throw
+ * `UnrecoverableMessageHandlingException`; a message that was not received never
+ * switches user.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleUserContextMiddleware::class)]
+final class MoodleUserContextMiddlewareTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        global $USER;
+        $USER = new stdClass();
+        $USER->id = 0;
+
+        $GLOBALS['__middag_test_cron_sets_user'] = true;
+        unset($GLOBALS['__middag_test_cron_user'], $GLOBALS['__middag_test_missing_users'], $GLOBALS['__middag_test_inactive_users']);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_cron_sets_user'], $GLOBALS['__middag_test_cron_user'], $GLOBALS['__middag_test_missing_users'], $GLOBALS['__middag_test_inactive_users']);
+    }
+
+    #[Test]
+    public function aReceivedMessageRunsAsItsUserAndTheUserIsRestored(): void
+    {
+        $seen = [];
+        $envelope = $this->received(5);
+
+        $this->handle($envelope, function () use (&$seen): void {
+            $seen[] = $GLOBALS['USER']->id;
+        });
+
+        self::assertSame([5], $seen);
+        self::assertSame(0, $GLOBALS['USER']->id);
+    }
+
+    #[Test]
+    public function theUserIsRestoredWhenTheHandlerThrows(): void
+    {
+        try {
+            $this->handle($this->received(5), static function (): never {
+                throw new RuntimeException('handler');
+            });
+            self::fail('The exception must pass through.');
+        } catch (RuntimeException) {
+            self::assertSame(0, $GLOBALS['USER']->id);
+        }
+    }
+
+    #[Test]
+    public function theUserOfTheTaskIsLeftAlone(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 5];
+        unset($GLOBALS['__middag_test_cron_user']);
+
+        $this->handle($this->received(5), static function (): void {});
+
+        self::assertArrayNotHasKey('__middag_test_cron_user', $GLOBALS, 'cron already set the user up');
+    }
+
+    #[Test]
+    public function aMessageThatWasNotReceivedNeverSwitchesUser(): void
+    {
+        $seen = [];
+
+        $this->handle(new Envelope(new QueuedCommand(), [new UserContextStamp(5)]), function () use (&$seen): void {
+            $seen[] = $GLOBALS['USER']->id;
+        });
+
+        self::assertSame([0], $seen);
+        self::assertArrayNotHasKey('__middag_test_cron_user', $GLOBALS);
+    }
+
+    #[Test]
+    public function aRefusedStampIsUnrecoverable(): void
+    {
+        $this->expectException(UnrecoverableMessageHandlingException::class);
+
+        $this->handle($this->received('abc'), static function (): void {});
+    }
+
+    #[Test]
+    public function aMissingUserIsUnrecoverable(): void
+    {
+        $GLOBALS['__middag_test_missing_users'] = [5];
+
+        $this->expectException(UnrecoverableMessageHandlingException::class);
+
+        $this->handle($this->received(5), static function (): void {});
+    }
+
+    #[Test]
+    public function anInactiveUserIsUnrecoverable(): void
+    {
+        $GLOBALS['__middag_test_inactive_users'] = [5];
+        $ran = false;
+
+        try {
+            $this->handle($this->received(5), static function () use (&$ran): void {
+                $ran = true;
+            });
+            self::fail('An inactive user must be refused.');
+        } catch (UnrecoverableMessageHandlingException) {
+            self::assertFalse($ran);
+            self::assertSame(0, $GLOBALS['USER']->id);
+        }
+    }
+
+    private function received(int|string $user): Envelope
+    {
+        return new Envelope(new QueuedCommand(), [new UserContextStamp($user), new ReceivedStamp('async')]);
+    }
+
+    private function handle(Envelope $envelope, callable $next): void
+    {
+        $terminal = new class($next) implements MiddlewareInterface {
+            /** @param callable(): void $next */
+            public function __construct(private $next) {}
+
+            public function handle(Envelope $envelope, StackInterface $stack): Envelope
+            {
+                ($this->next)();
+
+                return $envelope;
+            }
+        };
+
+        // The bus calls the first middleware itself, with a stack whose iterator already sits on it.
+        $middleware = new MoodleUserContextMiddleware();
+        $middleware->handle($envelope, new StackMiddleware([$middleware, $terminal]));
+    }
+}

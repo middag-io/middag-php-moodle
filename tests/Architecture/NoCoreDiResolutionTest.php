@@ -18,7 +18,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * No file under src/ resolves a service from Moodle's `core\di`: the adapter
- * only adds exports to it.
+ * only adds exports to it. The one exception is the read of Moodle's clock by
+ * the queue transports, which stamps and compares rows with the clock Moodle's
+ * task manager uses.
  *
  * @internal
  */
@@ -33,7 +35,10 @@ final class NoCoreDiResolutionTest extends TestCase
         $hits = [];
 
         foreach (self::sources() as $path => $code) {
-            if (preg_match('/\\\?core\\\di::(get|get_container|set)\b|di::get\(/', self::codeOnly($code)) === 1) {
+            // The one allowed read is the clock of the queue transports (MoodleClock).
+            $stripped = $path === 'src/Bus/MoodleClock.php' ? str_replace('di::get(clock::class)', '', self::codeOnly($code)) : self::codeOnly($code);
+
+            if (preg_match('/\\\?core\\\di::(get|get_container|set)\b|di::get\(/', $stripped) === 1) {
                 $hits[] = $path;
             }
         }

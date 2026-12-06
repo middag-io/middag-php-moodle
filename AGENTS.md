@@ -28,7 +28,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 
 | Directory | Contents |
 |-----------|----------|
-| `Bus/` | `MoodleAdhocTransport` (framework `TransportInterface` → adhoc tasks), `MoodleHostEventBridge`, `MoodleUserContext` |
+| `Bus/` | `MoodleAdhocTransport` (Symfony `TransportInterface` over adhoc tasks), `AbstractMessengerAdhocTask` (one envelope per task), `MoodleFailureTransport` + `FailedMessagesCli`, `ScheduledTaskProjection` + `AbstractRecurringCommandTask` (`#[RecurringCommand]` → `db/tasks.php`), `MoodleHostEventBridge` (in memory only), `MoodleUserContext` |
 | `Config/` | `MoodleConfigResolver` (framework `ConfigResolverInterface`), `ComponentContext` (running-component name) |
 | `Database/` | `MoodleConnectionAdapter`, `MoodleSqlDialect`, `TransactionManager` (+ local `Contract/`), `Schema/XmldbSchemaAdapter` |
 | `Definition/` | Declarative plugin definitions, all suffixed `*Definition` (Cache, Capability, Check, Event, FileArea, Hook, Message, Service, WebService) + `Contract/DefinitionInterface` |
@@ -46,7 +46,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Security/` | `Authentication`, `Authorizer`, `MoodleCapabilityChecker` (+ `Contract/`, `Enum/`, `ValueObject/`, `Attribute/Sesskey`) |
 | `Settings/` | Settings-as-code family: root keeps the mechanism (`AbstractSetting`, `Page`, `SettingsNamingPolicy`, `SettingsResolver`, `Enum/SettingType`); `Settings/Type/` holds the 22 DSL classes mirroring Moodle's `admin_setting_*` types |
 | `Shared/` | Closed vocabulary: `Enum/`, `Util/` only |
-| `Support/` | 42 stateless Moodle API wrappers, named `*Support` + `Moodle` (static aggregator facade), `TaskDefinitionBuilder`, `CrudConventionResolver`, `CacheSupportPsr16` (PSR-16) |
+| `Support/` | 42 stateless Moodle API wrappers, named `*Support` + `Moodle` (static aggregator facade), `CrudConventionResolver`, `CacheSupportPsr16` (PSR-16) |
 | `Translation/` | `MoodleTranslator` (framework `TranslatorInterface` → `get_string`) |
 | `WebService/` | `AbstractExternal` (Moodle external API base) |
 
@@ -64,7 +64,7 @@ definitions (`Definition/`), and admin settings types (`Settings/`).
 | `Kernel\Contract\FacadeInterface` | `Runtime\Facade\AbstractFacade` |
 | `Kernel\Contract\FacadeLoaderInterface` | `Runtime\Loader\FacadeLoader` |
 | `Kernel\Loader\HookfileLoader` (extends) | `Runtime\Loader\MoodleHookfileLoader` |
-| `Bus\Contract\TransportInterface` | `Bus\MoodleAdhocTransport` |
+| Symfony `Messenger\Transport\TransportInterface` | `Bus\MoodleAdhocTransport` (`moodle-adhoc://<name>`), `Bus\MoodleFailureTransport` (`moodle-failed://default`) |
 | `Bus\Contract\UserContextResolverInterface` | `Bus\MoodleUserContext` |
 | `Database\Contract\ConnectionAdapterInterface` | `Database\MoodleConnectionAdapter` |
 | `Database\Contract\SqlDialectInterface` | `Database\MoodleSqlDialect` |
