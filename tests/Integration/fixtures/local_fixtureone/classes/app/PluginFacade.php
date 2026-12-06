@@ -12,13 +12,15 @@ declare(strict_types=1);
 
 namespace local_fixtureone\app;
 
-use Middag\Framework\Persistence\Model;
-use Middag\Framework\Persistence\OwnsModelSlot;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
 
 /**
- * Model base of the fixture: its own Model slot.
+ * Facade base of the fixture: its own slot.
  */
-abstract class ProductModel extends Model
+abstract class PluginFacade extends AbstractFacade
 {
-    use OwnsModelSlot;
+    protected static function facadeSlot(): string
+    {
+        return self::class;
+    }
 }

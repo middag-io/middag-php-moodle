@@ -19,7 +19,7 @@ use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryController;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingEmitter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -31,7 +31,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * `handleReturning()` and `handleRequest()` cannot terminate after emission,
- * so each registers the product's termination with Moodle's shutdown manager,
+ * so each registers the plugin's termination with Moodle's shutdown manager,
  * which runs it before it closes the session; `handle()` terminates inline and
  * registers nothing, so `kernel.terminate` is dispatched once per response.
  *
@@ -45,14 +45,14 @@ final class KernelTerminateTest extends EntryTestCase
     {
         parent::setUp();
 
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(ResponseEmitterInterface::class, RecordingEmitter::class)
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         });
         RecordingEmitter::$fail = false;
-        $this->runAsProductA('/hello');
+        $this->runAsPluginA('/hello');
 
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
         $dispatcher->addListener(KernelEvents::TERMINATE, static function (): void {
             EntryController::$seen[] = 'terminate';
@@ -62,8 +62,8 @@ final class KernelTerminateTest extends EntryTestCase
     #[Test]
     public function returningEntriesTerminateAtShutdown(): void
     {
-        ProductAKernel::handleReturning('/local/producta/index.php');
-        ProductAKernel::handleRequest(Request::create('/hello'));
+        PluginAKernel::handleReturning('/local/plugina/index.php');
+        PluginAKernel::handleRequest(Request::create('/hello'));
 
         self::assertCount(2, core_shutdown_manager::$functions);
         self::assertSame([], EntryController::$seen, 'Nothing terminates before the shutdown.');
@@ -80,7 +80,7 @@ final class KernelTerminateTest extends EntryTestCase
     #[Test]
     public function handleTerminatesInlineOnce(): void
     {
-        ProductAKernel::handle('/local/producta/index.php');
+        PluginAKernel::handle('/local/plugina/index.php');
 
         self::assertSame(['emit', 'terminate'], EntryController::$seen);
         self::assertSame([], core_shutdown_manager::$functions);

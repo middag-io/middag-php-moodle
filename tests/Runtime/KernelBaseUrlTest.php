@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,41 +39,41 @@ final class KernelBaseUrlTest extends EntryTestCase
     {
         // The globals name another entry script: the argument wins.
         $this->globalsFor('/r.php', '/echo');
-        $_SERVER['REQUEST_URI'] = '/local/producta/index.php/echo';
+        $_SERVER['REQUEST_URI'] = '/local/plugina/index.php/echo';
 
-        $request = ProductAKernel::request('/local/producta/index.php');
+        $request = PluginAKernel::request('/local/plugina/index.php');
 
-        self::assertSame('/local/producta/index.php', $request->getBaseUrl());
+        self::assertSame('/local/plugina/index.php', $request->getBaseUrl());
         self::assertSame('/echo', $request->getPathInfo());
-        self::assertSame('/local/producta/index.php', $request->server->get('SCRIPT_NAME'));
-        self::assertSame('/local/producta/index.php', $request->server->get('PHP_SELF'));
+        self::assertSame('/local/plugina/index.php', $request->server->get('SCRIPT_NAME'));
+        self::assertSame('/local/plugina/index.php', $request->server->get('PHP_SELF'));
         self::assertSame('index.php', $request->server->get('SCRIPT_FILENAME'));
     }
 
     #[Test]
     public function baseUrlSurvivesTheRouterListener(): void
     {
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->setAlias('test.request_context', RequestContext::class)->setPublic(true);
         });
-        $this->runAsProductA('/echo');
+        $this->runAsPluginA('/echo');
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
         $echo = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame('/echo', $echo['path'], 'The router matched the path under the base URL.');
-        self::assertSame('/local/producta/index.php', ProductAKernel::get('test.request_context')->getBaseUrl());
+        self::assertSame('/local/plugina/index.php', PluginAKernel::get('test.request_context')->getBaseUrl());
     }
 
     #[Test]
     public function nullBaseUrlKeepsTheRequestBase(): void
     {
-        $this->globalsFor('/local/producta/index.php', '/echo');
-        $_SERVER['SCRIPT_FILENAME'] = '/var/www/moodle/local/producta/index.php';
+        $this->globalsFor('/local/plugina/index.php', '/echo');
+        $_SERVER['SCRIPT_FILENAME'] = '/var/www/moodle/local/plugina/index.php';
 
-        $request = ProductAKernel::request();
+        $request = PluginAKernel::request();
 
-        self::assertSame('/local/producta/index.php', $request->getBaseUrl());
+        self::assertSame('/local/plugina/index.php', $request->getBaseUrl());
         self::assertSame('/echo', $request->getPathInfo());
     }
 }

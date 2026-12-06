@@ -29,7 +29,7 @@ final class LiveAdhocService implements AdhocServiceInterface
     public function create(string $classname, array $data = [], ?int $userid = null): adhoc_task
     {
         $task = new $classname();
-        $task->set_component('local_producta');
+        $task->set_component('local_plugina');
         $task->set_custom_data($data);
         $task->set_userid($userid);
 

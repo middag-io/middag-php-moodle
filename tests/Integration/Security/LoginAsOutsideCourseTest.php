@@ -23,7 +23,7 @@ use stdClass;
 
 /**
  * A "login as" session over HTTP. One bound to a course reaches no framework
- * route of a product, even when the user it acts as holds the route's
+ * route of a plugin, even when the user it acts as holds the route's
  * capability: the page is sent to the course and an AJAX request is a 401.
  * A "login as" at system context reaches the route as before.
  *

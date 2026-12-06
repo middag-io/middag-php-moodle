@@ -17,12 +17,12 @@ use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A product kernel with the Moodle session its bootstrap defines, serving the
+ * A plugin kernel with the Moodle session its bootstrap defines, serving the
  * routes of {@see SessionController} as the main request of its plugin entry,
  * inside an open Moodle session.
  *
@@ -51,7 +51,7 @@ abstract class SessionEntryTestCase extends EntryTestCase
         $this->openMoodleSession();
         SessionController::$seen = [];
         InertiaManager::flush();
-        self::installSessionProduct(ProductAKernel::class, 'local_producta');
+        self::installSessionPlugin(PluginAKernel::class, 'local_plugina');
     }
 
     protected function tearDown(): void
@@ -67,7 +67,7 @@ abstract class SessionEntryTestCase extends EntryTestCase
      * @param class-string<Kernel>                 $kernel
      * @param null|Closure(ContainerBuilder): void $extra
      */
-    protected static function installSessionProduct(string $kernel, string $component, ?Closure $extra = null): void
+    protected static function installSessionPlugin(string $kernel, string $component, ?Closure $extra = null): void
     {
         $routes = [];
 
@@ -91,7 +91,7 @@ abstract class SessionEntryTestCase extends EntryTestCase
     }
 
     /**
-     * Serve `$path` as the main request of `local_producta`'s entry, with the
+     * Serve `$path` as the main request of `local_plugina`'s entry, with the
      * browser's session cookie unless `$cookies` says otherwise.
      *
      * Each call is a new page: the kernels of the previous one are reset (one
@@ -105,9 +105,9 @@ abstract class SessionEntryTestCase extends EntryTestCase
     {
         Kernel::resetAll();
         InertiaManager::flush();
-        $this->runAsProductA($path);
+        $this->runAsPluginA($path);
         $_COOKIE = $cookies;
 
-        return ProductAKernel::handleReturning('/local/producta/index.php');
+        return PluginAKernel::handleReturning('/local/plugina/index.php');
     }
 }

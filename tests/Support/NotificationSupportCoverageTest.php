@@ -198,7 +198,7 @@ final class NotificationSupportCoverageTest extends TestCase
     {
         // The seam must resolve via late static binding: a host subclass
         // overriding defaultMessageName() reroutes sendSimple() to the
-        // provider its product actually registers in db/messages.php.
+        // provider its plugin actually registers in db/messages.php.
         $GLOBALS['__middag_test_message_send_result'] = 202;
 
         NotificationSupportWithCustomMessageName::sendSimple('local_example', 10, 'Subject', '<p>Message</p>');

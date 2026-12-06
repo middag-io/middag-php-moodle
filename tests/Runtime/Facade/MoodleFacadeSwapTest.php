@@ -21,8 +21,8 @@ use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\GreeterConsumer;
 use Middag\Moodle\Tests\Runtime\Fixture\GreeterController;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -45,7 +45,7 @@ final class MoodleFacadeSwapTest extends EntryTestCase
     {
         parent::setUp();
 
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(GreeterController::class, GreeterController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
             $builder->register(GreeterConsumer::class, GreeterConsumer::class)->setAutowired(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         }, routes: ['greet' => ['/greet', [GreeterController::class, 'greet']]]);
@@ -54,51 +54,51 @@ final class MoodleFacadeSwapTest extends EntryTestCase
     #[Test]
     public function aSwapReachesTheFacadeAndKernelGet(): void
     {
-        ProductAKernel::init();
+        PluginAKernel::init();
         $swapped = new FixtureGreeter('swapped');
 
-        ProductAGreeterFacade::swap($swapped);
+        PluginAGreeterFacade::swap($swapped);
 
-        self::assertSame('swapped', ProductAGreeterFacade::greet());
-        self::assertSame($swapped, ProductAKernel::get(FixtureGreeter::class));
+        self::assertSame('swapped', PluginAGreeterFacade::greet());
+        self::assertSame($swapped, PluginAKernel::get(FixtureGreeter::class));
     }
 
     #[Test]
     public function aSwapReachesAnActionArgument(): void
     {
-        ProductAKernel::init();
-        ProductAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
+        PluginAKernel::init();
+        PluginAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
 
-        self::assertSame('swapped', ProductAKernel::handleRequest(Request::create('/greet'))->getContent());
+        self::assertSame('swapped', PluginAKernel::handleRequest(Request::create('/greet'))->getContent());
     }
 
     #[Test]
     public function aNonAccessorIsRefused(): void
     {
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         $this->expectException(LogicException::class);
-        ProductAKernel::swap(GreeterConsumer::class, new GreeterConsumer(new FixtureGreeter()));
+        PluginAKernel::swap(GreeterConsumer::class, new GreeterConsumer(new FixtureGreeter()));
     }
 
     #[Test]
     public function aWrongTypeIsRefused(): void
     {
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         $this->expectException(InvalidArgumentException::class);
-        ProductAKernel::swap(FixtureGreeter::class, new stdClass());
+        PluginAKernel::swap(FixtureGreeter::class, new stdClass());
     }
 
     #[Test]
     public function aServiceBuiltBeforeKeepsTheOriginal(): void
     {
-        $before = ProductAKernel::get(GreeterConsumer::class);
+        $before = PluginAKernel::get(GreeterConsumer::class);
         $original = $before->greeter;
 
-        ProductAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
+        PluginAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
 
         self::assertSame($original, $before->greeter);
-        self::assertSame('local_producta', $before->greeter->greet());
+        self::assertSame('local_plugina', $before->greeter->greet());
     }
 }

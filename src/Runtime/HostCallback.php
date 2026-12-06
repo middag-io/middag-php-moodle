@@ -18,7 +18,7 @@ use Middag\Moodle\Logging\ErrorLogLogger;
 use Psr\Log\LoggerInterface;
 
 /**
- * What a Moodle callback does when its product's boot fails.
+ * What a Moodle callback does when its plugin's boot fails.
  *
  * Moodle does not catch an exception from an interface callback (navigation,
  * output hook, fragment, `pluginfile`), and catches only `\Exception` around an
@@ -26,7 +26,7 @@ use Psr\Log\LoggerInterface;
  * failure writes one `critical` line per process through the `error_log()`
  * logger, which needs no container, and the callback returns its neutral
  * value. Every other kind (tasks, privacy, upgrade steps, external functions,
- * DI export factories, any callback not listed) calls its product's kernel
+ * DI export factories, any callback not listed) calls its plugin's kernel
  * directly and lets the boot exception propagate. Only a boot failure is
  * handled here; any other failure propagates for every kind.
  *

@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Integration\Fixture;
 use RuntimeException;
 
 /**
- * Records each run of a fixture command in the product's plugin config, so a
+ * Records each run of a fixture command in the plugin's config, so a
  * test in another process reads which user it ran as and how many times.
  */
 final readonly class FixtureCommandHandler

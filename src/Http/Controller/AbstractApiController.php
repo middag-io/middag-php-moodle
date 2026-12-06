@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
  * refuses it with a 401. A webhook receiver or a token endpoint declares
  * `#[Auth(login: false)]` on its method and answers without a session or a
  * token; a POST to it also declares `#[Csrf(disabled: true)]`. A web-service token is authenticated by the
- * Moodle authenticator, for the external services the product declares.
+ * Moodle authenticator, for the external services the plugin declares.
  *
  * @api
  */

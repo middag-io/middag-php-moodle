@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The library ships no facade base: a product's facade base extends the
+ * The library ships no facade base: a plugin's facade base extends the
  * framework's AbstractFacade and declares its own slot.
  *
  * @internal

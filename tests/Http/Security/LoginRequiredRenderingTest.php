@@ -79,7 +79,7 @@ final class LoginRequiredRenderingTest extends AccessTestCase
     {
         $this->serve('/page/secured', headers: ['Accept' => 'text/html'], query: ['tab' => 'open']);
 
-        self::assertSame('https://moodle.example/local/producta/index.php/page/secured?tab=open', $GLOBALS['SESSION']->wantsurl ?? null);
+        self::assertSame('https://moodle.example/local/plugina/index.php/page/secured?tab=open', $GLOBALS['SESSION']->wantsurl ?? null);
     }
 
     #[Test]

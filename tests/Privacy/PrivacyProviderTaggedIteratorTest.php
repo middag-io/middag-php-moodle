@@ -20,7 +20,7 @@ use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,9 +42,9 @@ final class PrivacyProviderTaggedIteratorTest extends KernelTestCase
     #[Test]
     public function theProvidersServiceIsAHostEntry(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta');
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina');
 
-        $providers = ProductAKernel::get('middag.privacy_providers');
+        $providers = PluginAKernel::get('middag.privacy_providers');
 
         self::assertInstanceOf(PrivacyProviders::class, $providers);
         self::assertSame(['provider.a', 'provider.b'], array_keys(iterator_to_array($providers)));
@@ -62,9 +62,9 @@ final class PrivacyProviderTaggedIteratorTest extends KernelTestCase
     #[Test]
     public function aTaggedDefinitionJoinsAndThePriorityOrdersIt(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['low' => -5, 'plain' => 0, 'high' => 10]);
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['low' => -5, 'plain' => 0, 'high' => 10]);
 
-        PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 1);
+        PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 1);
 
         self::assertSame(['repository:add:1', 'high:add:1', 'plain:add:1', 'low:add:1'], PrivacyLog::$calls);
     }

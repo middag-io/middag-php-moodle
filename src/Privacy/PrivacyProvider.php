@@ -27,12 +27,12 @@ use Throwable;
 use Traversable;
 
 /**
- * The delegate behind a product's `classes/privacy/provider.php`.
+ * The delegate behind a plugin's `classes/privacy/provider.php`.
  *
  * Moodle calls static methods of the plugin's provider class, whose signatures
- * are fixed. Each of them passes the product's own `Kernel` class and its
+ * are fixed. Each of them passes the plugin's own `Kernel` class and its
  * arguments to the method of the same name here (the `core_user_data_provider`
- * and the `core_userlist_provider` methods), so every product reads its
+ * and the `core_userlist_provider` methods), so every plugin reads its
  * own container and no other. The delegate builds no kernel, holds no query
  * and no business rule: it calls the one {@see PrivacyRepositoryInterface}
  * first and then every {@see PrivacyProviderInterface} the tagged iterator
@@ -47,7 +47,7 @@ use Traversable;
  */
 final class PrivacyProvider
 {
-    /** The tag of the product's privacy providers. */
+    /** The tag of the plugin's privacy providers. */
     public const string PROVIDER_TAG = 'privacy.provider';
 
     /** The `@internal` service that holds the tagged providers, readable through the kernel. */

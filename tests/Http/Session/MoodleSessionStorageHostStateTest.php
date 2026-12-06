@@ -39,7 +39,7 @@ final class MoodleSessionStorageHostStateTest extends TestCase
     #[Test]
     public function onMoodleWithIsSessionActiveTheManagerAnswers(): void
     {
-        $storage = new MoodleSessionStorage('local_producta');
+        $storage = new MoodleSessionStorage('local_plugina');
 
         $GLOBALS['__middag_test_session_active'] = true;
         self::assertTrue($storage->hostSessionActive());
@@ -52,7 +52,7 @@ final class MoodleSessionStorageHostStateTest extends TestCase
     public function afterWriteCloseTheSessionIsInactive(): void
     {
         $GLOBALS['__middag_test_session_active'] = true;
-        $storage = new MoodleSessionStorage('local_producta');
+        $storage = new MoodleSessionStorage('local_plugina');
 
         manager::write_close();
 
@@ -68,7 +68,7 @@ final class MoodleSessionStorageHostStateTest extends TestCase
             public static function write_close(): void {}
         };
 
-        $storage = new MoodleSessionStorage('local_producta', new MoodleHostSessionState($legacy::class));
+        $storage = new MoodleSessionStorage('local_plugina', new MoodleHostSessionState($legacy::class));
 
         self::assertSame(\PHP_SESSION_ACTIVE === session_status(), $storage->hostSessionActive());
         self::assertFalse($storage->hostSessionActive());
@@ -80,7 +80,7 @@ final class MoodleSessionStorageHostStateTest extends TestCase
         $GLOBALS['__middag_test_session_active'] = true;
         \define('CLI_SCRIPT', true);
 
-        self::assertFalse((new MoodleSessionStorage('local_producta'))->hostSessionActive());
+        self::assertFalse((new MoodleSessionStorage('local_plugina'))->hostSessionActive());
     }
 
     #[Test]
@@ -89,7 +89,7 @@ final class MoodleSessionStorageHostStateTest extends TestCase
         $GLOBALS['__middag_test_session_active'] = true;
         \define('NO_MOODLE_COOKIES', true);
 
-        self::assertFalse((new MoodleSessionStorage('local_producta'))->hostSessionActive());
+        self::assertFalse((new MoodleSessionStorage('local_plugina'))->hostSessionActive());
     }
 
     #[Test]
@@ -98,6 +98,6 @@ final class MoodleSessionStorageHostStateTest extends TestCase
         $GLOBALS['__middag_test_session_active'] = true;
         \define('WS_SERVER', true);
 
-        self::assertFalse((new MoodleSessionStorage('local_producta'))->hostSessionActive());
+        self::assertFalse((new MoodleSessionStorage('local_plugina'))->hostSessionActive());
     }
 }

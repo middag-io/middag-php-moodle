@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\FileBag;
 use Throwable;
 
 /**
- * The bridge between Moodle's native router and the product kernels.
+ * The bridge between Moodle's native router and the plugin kernels.
  *
  * Moodle's router discovers a plugin's `route\api` classes from 4.5 on, so a
  * native route that calls {@see self::proxyRequest()} is live on the whole
@@ -46,9 +46,9 @@ use Throwable;
  * `X-Moodle-Sesskey` header, before MIDDAG sees it.
  *
  * The bridge is the one place where Moodle's PSR-7 router meets the
- * HttpFoundation kernel. A native route delegates to the product's kernel:
+ * HttpFoundation kernel. A native route delegates to the plugin's kernel:
  * the incoming PSR-7 request is shaped for the kernel, converted with
- * `HttpFoundationFactory`, handled by `handleRequest()` of the product's own
+ * `HttpFoundationFactory`, handled by `handleRequest()` of the plugin's own
  * `Kernel` class, and the `Response` is converted back with `PsrHttpFactory`
  * and copied onto the response Moodle passed in. The same controllers, access
  * decision and middleware run whichever router the request came through.
@@ -63,7 +63,7 @@ use Throwable;
  *   and `PsrHttpFactory` collects a `StreamedResponse`, and a
  *   `BinaryFileResponse` with `Content-Range`, into memory. A route that must
  *   stream, send a ranged download or hold a connection open is served by the
- *   plugin entry (`Kernel::handle()` on the product's own class).
+ *   plugin entry (`Kernel::handle()` on the plugin's own class).
  * - From Moodle 5.3, core's `moodle_api_authentication_middleware` reads
  *   `Authorization: Bearer` and Moodle answers it on r.php. From 4.5 to 5.2
  *   the header reaches MIDDAG (5.0 to 5.2 ship the middleware, which only
@@ -138,7 +138,7 @@ final class RouterBridgeSupport
     }
 
     /**
-     * Proxy a PSR-7 request from Moodle's native router to the product's kernel.
+     * Proxy a PSR-7 request from Moodle's native router to the plugin's kernel.
      *
      * The incoming request is forwarded whole: method, query string, headers,
      * cookies, parsed and raw body, uploaded files, attributes, protocol version
@@ -149,7 +149,7 @@ final class RouterBridgeSupport
      * derives no base path from `r.php` and matches the forwarded path as is.
      * An attribute whose name starts with an underscore is reserved by the
      * kernel and is not forwarded: no PSR-7 attribute marks the converted request
-     * as a web-service-token request or steers the router, only the product's
+     * as a web-service-token request or steers the router, only the plugin's
      * authenticator decides.
      *
      * The converted request gets the scheme, host and port of `$CFG->wwwroot`,
@@ -160,17 +160,17 @@ final class RouterBridgeSupport
      * stream. A failure of the bridge itself yields the framework's error
      * envelope with status 500 and no detail; the detail goes to the error log.
      *
-     * @param class-string<Kernel> $kernel   the product's own `Kernel` class
+     * @param class-string<Kernel> $kernel   the plugin's own `Kernel` class
      * @param object               $request  the PSR-7 ServerRequestInterface Moodle's router passes to the route
      * @param object               $response the PSR-7 ResponseInterface Moodle's router passes to the route
      * @param string               $path     the MIDDAG API path to forward to, relative to `/api/`
      *
-     * @throws InvalidArgumentException when $kernel is not a product kernel, or $request or $response is not the PSR-7 type above
+     * @throws InvalidArgumentException when $kernel is not a plugin kernel, or $request or $response is not the PSR-7 type above
      */
     public static function proxyRequest(string $kernel, object $request, object $response, string $path = ''): ResponseInterface
     {
         if (!is_subclass_of($kernel, Kernel::class)) {
-            throw new InvalidArgumentException(sprintf('RouterBridgeSupport::proxyRequest() expects $kernel to be the Kernel class of a product, which extends %s, %s given.', Kernel::class, $kernel));
+            throw new InvalidArgumentException(sprintf('RouterBridgeSupport::proxyRequest() expects $kernel to be the Kernel class of a plugin, which extends %s, %s given.', Kernel::class, $kernel));
         }
 
         if (!$request instanceof ServerRequestInterface) {

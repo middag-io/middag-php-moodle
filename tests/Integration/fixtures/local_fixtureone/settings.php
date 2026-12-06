@@ -17,7 +17,7 @@ use Middag\Moodle\Settings\Type\Checkbox;
 use Middag\Moodle\Settings\Type\Text;
 
 // The fixture's admin settings, declared with the typed classes and turned
-// into a Moodle settings page by the resolver under the product's own key
+// into a Moodle settings page by the resolver under the plugin's own key
 // prefix. It boots no kernel.
 
 if (!defined('MOODLE_INTERNAL')) {

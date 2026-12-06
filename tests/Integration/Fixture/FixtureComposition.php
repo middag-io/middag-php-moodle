@@ -45,13 +45,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * The composition root shared by the two fixture plugins of the integration
- * suite, in the build order of the library (the same order a product root
+ * suite, in the build order of the library (the same order a plugin root
  * follows).
  *
  * The plugins differ only by their component, their failure table, their MUC
  * area, their capability map and the external service whose tokens they
- * accept. Besides what a product publishes, the fixture tags the per-product
- * services the integration tests compare across the two products, so a test
+ * accept. Besides what a plugin publishes, the fixture tags the per-plugin
+ * services the integration tests compare across the two plugins, so a test
  * reads them through Kernel::get().
  */
 final class FixtureComposition
@@ -62,7 +62,7 @@ final class FixtureComposition
     /** MUC area of each fixture (db/caches.php), behind its cache.app service. */
     public const string CACHE_AREA = 'app';
 
-    /** Per-product services the tests read from outside the container. */
+    /** Per-plugin services the tests read from outside the container. */
     public const array EXPOSED = [
         HttpKernelFactory::ACCESS_GATE_ID,
         HttpKernelFactory::SESSION_ID,
@@ -80,10 +80,10 @@ final class FixtureComposition
     ];
 
     /**
-     * The container of a fixture product: the dump on a warm boot, else built,
+     * The container of a fixture plugin: the dump on a warm boot, else built,
      * compiled and dumped, then the router and its routes handed in.
      *
-     * @param list<class-string> $hookFacades the product's hook facades
+     * @param list<class-string> $hookFacades the plugin's hook facades
      * @param list<class-string> $controllers controllers whose routes are loaded
      * @param list<string>       $exclude     discovery exclusions under classes/
      */
@@ -137,7 +137,7 @@ final class FixtureComposition
         $builder->register(RouterInterface::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         $builder->register(RouteCollection::class)->setSynthetic(true)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
-        // Messenger: the adhoc transport of the product, run by its task
+        // Messenger: the adhoc transport of the plugin, run by its task
         // class under Moodle's cron, and the failure transport over its table.
         MessengerDefinitions::register($builder);
         MessengerConfigurator::configure($builder, new MessengerOptions(
@@ -163,7 +163,7 @@ final class FixtureComposition
 
         (new MoodleBootstrap($component, failureTable: $component . '_failed'))->configure($builder);
 
-        // The product exposes its API to the tokens of its own service only
+        // The plugin exposes its API to the tokens of its own service only
         // (db/services.php), on its cookieless entry api.php.
         $builder->getDefinition(MoodleAuthenticator::class)
             ->setArgument('$acceptedTokenServices', [self::tokenService($component)]);

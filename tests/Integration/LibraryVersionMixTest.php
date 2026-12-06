@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\Test;
  * in Moodle's status report on the served site: only a user with
  * `report/status:view` sees it; with one set of versions both rows are OK;
  * a second Composer set that ships another framework version, registered by
- * the first product's lib.php, raises the check on the second product's row.
+ * the first plugin's lib.php, raises the check on the second plugin's row.
  *
  * @internal
  */
@@ -62,22 +62,22 @@ final class LibraryVersionMixTest extends MoodleSiteTestCase
 
         foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
             self::assertStringContainsString('Library versions of ' . $component, $page);
-            self::assertStringContainsString($component . ': every product on the site ships the same library versions.', $page);
+            self::assertStringContainsString($component . ': every plugin on the site ships the same library versions.', $page);
         }
     }
 
     #[Test]
-    public function aMixRaisesTheCheckOnTheOtherProductsRequest(): void
+    public function aMixRaisesTheCheckOnTheOtherPluginsRequest(): void
     {
         $this->addMix();
         $page = $this->report();
 
-        self::assertStringContainsString('local_fixturetwo: products on the site ship different library versions.', $page);
-        self::assertStringNotContainsString('local_fixturetwo: every product on the site ships the same library versions.', $page);
+        self::assertStringContainsString('local_fixturetwo: plugins on the site ship different library versions.', $page);
+        self::assertStringNotContainsString('local_fixturetwo: every plugin on the site ships the same library versions.', $page);
 
         // The mix gone, the next report shows the match again.
         $this->tearDownMix();
-        self::assertStringContainsString('local_fixturetwo: every product on the site ships the same library versions.', $this->report());
+        self::assertStringContainsString('local_fixturetwo: every plugin on the site ships the same library versions.', $this->report());
     }
 
     private function report(): string

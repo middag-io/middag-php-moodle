@@ -23,9 +23,9 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The Moodle notice of the framework's library version guard, for one product.
+ * The Moodle notice of the framework's library version guard, for one plugin.
  *
- * It stores each result of its product under its fingerprint in one entry of
+ * It stores each result of its plugin under its fingerprint in one entry of
  * a Moodle application cache (`<component>`, area `libraryversions`), read
  * and written under a Moodle lock, so a standing mismatch is logged once per
  * site and again only when its fingerprint changes or after a cache purge.
@@ -38,7 +38,7 @@ use Throwable;
  */
 final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
 {
-    /** The cache area the product declares in its `db/caches.php`. */
+    /** The cache area the plugin declares in its `db/caches.php`. */
     public const string AREA = 'libraryversions';
 
     private const string KEY = 'results';
@@ -78,10 +78,10 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
     }
 
     /**
-     * The stored results of the product, by fingerprint. A store that cannot
+     * The stored results of the plugin, by fingerprint. A store that cannot
      * be read answers none.
      *
-     * @return array<string, array{kind: string, product: string, package: ?string, expected: ?string, found: ?string, lower_product: ?string, reason: ?string}>
+     * @return array<string, array{kind: string, plugin: string, package: ?string, expected: ?string, found: ?string, lower_plugin: ?string, reason: ?string}>
      */
     public function stored(): array
     {
@@ -124,17 +124,17 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
     /**
      * The stored form of a result: no directory, only names and versions.
      *
-     * @return array{kind: string, product: string, package: ?string, expected: ?string, found: ?string, lower_product: ?string, reason: ?string}
+     * @return array{kind: string, plugin: string, package: ?string, expected: ?string, found: ?string, lower_plugin: ?string, reason: ?string}
      */
     public static function record(LibraryVersionMismatch $mismatch): array
     {
         return [
             'kind' => $mismatch->kind,
-            'product' => $mismatch->product,
+            'plugin' => $mismatch->product,
             'package' => $mismatch->package,
             'expected' => $mismatch->expected,
             'found' => $mismatch->found,
-            'lower_product' => $mismatch->lowerProduct,
+            'lower_plugin' => $mismatch->lowerProduct,
             'reason' => $mismatch->reason,
         ];
     }
@@ -164,7 +164,7 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
     }
 
     /**
-     * @return array<string, array{kind: string, product: string, package: ?string, expected: ?string, found: ?string, lower_product: ?string, reason: ?string}>
+     * @return array<string, array{kind: string, plugin: string, package: ?string, expected: ?string, found: ?string, lower_plugin: ?string, reason: ?string}>
      */
     private function read(cache $cache): array
     {
@@ -177,14 +177,14 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
         $results = [];
 
         foreach ($stored as $fingerprint => $record) {
-            if (\is_string($fingerprint) && \is_array($record) && \is_string($record['kind'] ?? null) && \is_string($record['product'] ?? null)) {
+            if (\is_string($fingerprint) && \is_array($record) && \is_string($record['kind'] ?? null) && \is_string($record['plugin'] ?? null)) {
                 $results[$fingerprint] = [
                     'kind' => $record['kind'],
-                    'product' => $record['product'],
+                    'plugin' => $record['plugin'],
                     'package' => $this->text($record['package'] ?? null),
                     'expected' => $this->text($record['expected'] ?? null),
                     'found' => $this->text($record['found'] ?? null),
-                    'lower_product' => $this->text($record['lower_product'] ?? null),
+                    'lower_plugin' => $this->text($record['lower_plugin'] ?? null),
                     'reason' => $this->text($record['reason'] ?? null),
                 ];
             }
@@ -214,7 +214,7 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
                     'message' => $throwable->getMessage(),
                 ]);
             } catch (Throwable) {
-                // A failing logger never stops the product.
+                // A failing logger never stops the plugin.
             }
         }
 

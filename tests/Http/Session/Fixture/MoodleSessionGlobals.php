@@ -61,7 +61,7 @@ trait MoodleSessionGlobals
         unset($GLOBALS['__middag_test_session_active'], $GLOBALS['__middag_test_session_id']);
     }
 
-    protected static function storage(string $component = 'local_producta'): MoodleSessionStorage
+    protected static function storage(string $component = 'local_plugina'): MoodleSessionStorage
     {
         return new MoodleSessionStorage($component, new MoodleHostSessionState(
             sessionId: static fn (): string => (string) ($GLOBALS['__middag_test_session_id'] ?? ''),

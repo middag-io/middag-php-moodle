@@ -85,7 +85,7 @@ abstract class SecurityTestCase extends TestCase
 
     /**
      * An authenticator over a stack whose main request is `$request`, marked
-     * as the entry of the product's kernel when `$entry` is true.
+     * as the entry of the plugin's kernel when `$entry` is true.
      *
      * @param list<string> $services
      */

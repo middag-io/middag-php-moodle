@@ -22,7 +22,7 @@ use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Runs `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over a product's container.
+ * Runs `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over a plugin's container.
  *
  * A plugin's `cli/failed_messages.php` defines `CLI_SCRIPT` and calls
  * `FailedMessagesCli::run(\local_example\Kernel::class, $argv)`. The library
@@ -42,7 +42,7 @@ final class FailedMessagesCli
     ];
 
     /**
-     * @param class-string<Kernel> $kernelClass the product's kernel class
+     * @param class-string<Kernel> $kernelClass the plugin's kernel class
      * @param list<string>         $argv        the script arguments, the script name first
      * @param null|OutputInterface $output      where the command writes; the console of the script by default
      *

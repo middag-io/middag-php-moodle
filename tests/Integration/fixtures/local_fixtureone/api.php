@@ -13,7 +13,7 @@ declare(strict_types=1);
 use local_fixtureone\app\Kernel;
 
 // Cookieless entry of the fixture: a request is authenticated by a web
-// service token of a service the product accepts, never by a session.
+// service token of a service the plugin accepts, never by a session.
 
 define('NO_MOODLE_COOKIES', true);
 

@@ -128,7 +128,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
     }
 
     #[Test]
-    public function aProductSwapsTheViolationKeyMapById(): void
+    public function aPluginSwapsTheViolationKeyMapById(): void
     {
         $GLOBALS['__middag_test_component_dir'] = __DIR__;
 

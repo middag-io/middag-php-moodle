@@ -83,7 +83,7 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
     }
 
     /**
-     * The product's kernel class.
+     * The plugin's kernel class.
      *
      * @return class-string<Kernel>
      *

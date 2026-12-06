@@ -16,8 +16,8 @@ use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Runtime\ContainerFactory;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBFacade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -36,18 +36,18 @@ final class ContainerFactorySeamTest extends TestCase
 {
     protected function tearDown(): void
     {
-        ProductAFacade::setFacadeContainer(null);
-        ProductBFacade::setFacadeContainer(null);
+        PluginAFacade::setFacadeContainer(null);
+        PluginBFacade::setFacadeContainer(null);
     }
 
     #[Test]
     public function theSeamAcceptsABuilderAndADumpedContainer(): void
     {
-        $compiled = FixtureComposition::compile('local_producta');
+        $compiled = FixtureComposition::compile('local_plugina');
         $dumped = new Container();
 
-        self::assertSame($compiled, (new ContainerFactory(static fn (): ContainerBuilder => $compiled, ProductAFacade::class))->build(new MoodleRouter('local_producta')));
-        self::assertSame($dumped, (new ContainerFactory(static fn (): Container => $dumped, ProductAFacade::class))->build(new MoodleRouter('local_producta')));
+        self::assertSame($compiled, (new ContainerFactory(static fn (): ContainerBuilder => $compiled, PluginAFacade::class))->build(new MoodleRouter('local_plugina')));
+        self::assertSame($dumped, (new ContainerFactory(static fn (): Container => $dumped, PluginAFacade::class))->build(new MoodleRouter('local_plugina')));
     }
 
     #[Test]
@@ -58,11 +58,11 @@ final class ContainerFactorySeamTest extends TestCase
             ++$calls;
 
             return new Container();
-        }, ProductAFacade::class);
+        }, PluginAFacade::class);
 
-        $first = $factory->build(new MoodleRouter('local_producta'));
+        $first = $factory->build(new MoodleRouter('local_plugina'));
 
-        self::assertSame($first, $factory->build(new MoodleRouter('local_producta')));
+        self::assertSame($first, $factory->build(new MoodleRouter('local_plugina')));
         self::assertSame($first, $factory->container());
         self::assertSame(1, $calls);
     }
@@ -70,15 +70,15 @@ final class ContainerFactorySeamTest extends TestCase
     #[Test]
     public function twoKernelsHoldTwoContainers(): void
     {
-        $a = new ContainerFactory(static fn (): ContainerBuilder => FixtureComposition::compile('local_producta'), ProductAFacade::class);
-        $b = new ContainerFactory(static fn (): ContainerBuilder => FixtureComposition::compile('local_productb'), ProductBFacade::class);
+        $a = new ContainerFactory(static fn (): ContainerBuilder => FixtureComposition::compile('local_plugina'), PluginAFacade::class);
+        $b = new ContainerFactory(static fn (): ContainerBuilder => FixtureComposition::compile('local_pluginb'), PluginBFacade::class);
 
-        $containerA = $a->build(new MoodleRouter('local_producta'));
-        $containerB = $b->build(new MoodleRouter('local_productb'));
+        $containerA = $a->build(new MoodleRouter('local_plugina'));
+        $containerB = $b->build(new MoodleRouter('local_pluginb'));
 
         self::assertNotSame($containerA, $containerB);
-        self::assertSame('local_producta', $containerA->get(FixtureGreeter::class)->greet());
-        self::assertSame('local_productb', $containerB->get(FixtureGreeter::class)->greet());
+        self::assertSame('local_plugina', $containerA->get(FixtureGreeter::class)->greet());
+        self::assertSame('local_pluginb', $containerB->get(FixtureGreeter::class)->greet());
     }
 
     #[Test]
@@ -89,14 +89,14 @@ final class ContainerFactorySeamTest extends TestCase
             ++$calls;
 
             return new Container();
-        }, ProductAFacade::class);
+        }, PluginAFacade::class);
 
-        $first = $factory->build(new MoodleRouter('local_producta'));
+        $first = $factory->build(new MoodleRouter('local_plugina'));
         $factory->reset();
 
         self::assertNull($factory->container());
 
-        $second = $factory->build(new MoodleRouter('local_producta'));
+        $second = $factory->build(new MoodleRouter('local_plugina'));
 
         self::assertNotSame($first, $second);
         self::assertSame(2, $calls);

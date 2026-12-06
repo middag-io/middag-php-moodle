@@ -22,12 +22,12 @@ use Psr\Container\ContainerInterface;
  *
  * Each kernel holds its own instance: the builder is the composition root's
  * closure, which returns the compiled builder on a cold boot or the dumped
- * container on a warm one. The container is built once, the product's facade
+ * container on a warm one. The container is built once, the plugin's facade
  * base is bound to it after the build, and {@see reset()} discards it and
  * unbinds the facade slot while the builder stays. There is no static
  * container.
  *
- * @internal the product's kernel owns it
+ * @internal the plugin's kernel owns it
  */
 final class ContainerFactory
 {
@@ -35,7 +35,7 @@ final class ContainerFactory
 
     /**
      * @param Closure(RouterInterface): ContainerInterface $builder
-     * @param class-string<AbstractFacade>                 $facadeBase the product's facade base
+     * @param class-string<AbstractFacade>                 $facadeBase the plugin's facade base
      */
     public function __construct(
         private readonly Closure $builder,

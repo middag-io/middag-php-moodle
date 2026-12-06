@@ -18,7 +18,7 @@ use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\SpyRepository;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -38,15 +38,15 @@ final class PrivacyProviderHostEntryTest extends KernelTestCase
     #[Test]
     public function aTaggedDefinitionIsReadableThroughTheKernel(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta');
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina');
 
-        self::assertInstanceOf(SpyRepository::class, ProductAKernel::get(PrivacyRepositoryInterface::class));
+        self::assertInstanceOf(SpyRepository::class, PluginAKernel::get(PrivacyRepositoryInterface::class));
     }
 
     #[Test]
     public function anAliasIsNotReadable(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', [], static function (ContainerBuilder $builder): void {
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', [], static function (ContainerBuilder $builder): void {
             $builder->removeDefinition(PrivacyRepositoryInterface::class);
             $builder->register('shop.privacy_repository', SpyRepository::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->setAlias(PrivacyRepositoryInterface::class, 'shop.privacy_repository');
@@ -55,6 +55,6 @@ final class PrivacyProviderHostEntryTest extends KernelTestCase
         $this->expectException(ServiceNotFoundException::class);
         $this->expectExceptionMessage('middag.host_entry');
 
-        PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 1);
+        PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 1);
     }
 }

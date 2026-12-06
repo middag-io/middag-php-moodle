@@ -21,7 +21,7 @@ use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,13 +39,13 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['a' => 0, 'b' => 0]);
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['a' => 0, 'b' => 0]);
     }
 
     #[Test]
     public function contextsAreAddedRepositoryFirstThenEachProvider(): void
     {
-        $contextlist = PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 42);
+        $contextlist = PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 42);
 
         self::assertSame(['repository:add:42', 'a:add:42', 'b:add:42'], PrivacyLog::$calls);
         self::assertInstanceOf(contextlist::class, $contextlist);
@@ -56,7 +56,7 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
     {
         $list = new approved_contextlist();
 
-        PrivacyProvider::export_user_data(ProductAKernel::class, $list);
+        PrivacyProvider::export_user_data(PluginAKernel::class, $list);
 
         $id = (string) spl_object_id($list);
         self::assertSame(['repository:export:' . $id, 'a:export:' . $id, 'b:export:' . $id], PrivacyLog::$calls);
@@ -67,7 +67,7 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
     {
         $context = new context();
 
-        PrivacyProvider::delete_data_for_all_users_in_context(ProductAKernel::class, $context);
+        PrivacyProvider::delete_data_for_all_users_in_context(PluginAKernel::class, $context);
 
         $id = (string) spl_object_id($context);
         self::assertSame(['repository:deleteAll:' . $id, 'a:deleteAll:' . $id, 'b:deleteAll:' . $id], PrivacyLog::$calls);
@@ -78,7 +78,7 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
     {
         $list = new approved_contextlist();
 
-        PrivacyProvider::delete_data_for_user(ProductAKernel::class, $list);
+        PrivacyProvider::delete_data_for_user(PluginAKernel::class, $list);
 
         $id = (string) spl_object_id($list);
         self::assertSame(['repository:deleteUser:' . $id, 'a:deleteUser:' . $id, 'b:deleteUser:' . $id], PrivacyLog::$calls);
@@ -89,7 +89,7 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
     {
         $list = new userlist();
 
-        PrivacyProvider::get_users_in_context(ProductAKernel::class, $list);
+        PrivacyProvider::get_users_in_context(PluginAKernel::class, $list);
 
         $id = (string) spl_object_id($list);
         self::assertSame(['repository:addUsers:' . $id, 'a:addUsers:' . $id, 'b:addUsers:' . $id], PrivacyLog::$calls);
@@ -100,7 +100,7 @@ final class PrivacyProviderDelegationOrderTest extends KernelTestCase
     {
         $list = new approved_userlist();
 
-        PrivacyProvider::delete_data_for_users(ProductAKernel::class, $list);
+        PrivacyProvider::delete_data_for_users(PluginAKernel::class, $list);
 
         $id = (string) spl_object_id($list);
         self::assertSame(['repository:deleteUsers:' . $id, 'a:deleteUsers:' . $id, 'b:deleteUsers:' . $id], PrivacyLog::$calls);

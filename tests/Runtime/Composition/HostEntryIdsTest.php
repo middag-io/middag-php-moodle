@@ -26,7 +26,7 @@ use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -34,7 +34,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Every id the library's callbacks, tasks, privacy delegate and kernel read
- * by id is public in a product's container: the bootstrap, its tagging pass
+ * by id is public in a plugin's container: the bootstrap, its tagging pass
  * or the framework tag it `middag.host_entry`.
  *
  * @internal
@@ -43,7 +43,7 @@ use Psr\Log\LoggerInterface;
 #[RunTestsInSeparateProcesses]
 final class HostEntryIdsTest extends KernelTestCase
 {
-    /** The ids `src/` reads through a product's `Kernel::get()`. */
+    /** The ids `src/` reads through a plugin's `Kernel::get()`. */
     private const array IDS = [
         HttpKernelFactory::ACCESS_READER_ID,
         HttpKernelFactory::ACCESS_GATE_ID,
@@ -70,8 +70,8 @@ final class HostEntryIdsTest extends KernelTestCase
         QueueComposition::install();
 
         foreach (self::IDS as $id) {
-            self::assertTrue(ProductAKernel::container()->has($id), sprintf('"%s" is not public.', $id));
-            self::assertIsObject(ProductAKernel::get($id));
+            self::assertTrue(PluginAKernel::container()->has($id), sprintf('"%s" is not public.', $id));
+            self::assertIsObject(PluginAKernel::get($id));
         }
     }
 }

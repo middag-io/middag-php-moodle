@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,9 +35,9 @@ final class KernelRedirectTest extends EntryTestCase
     public function aRedirectIsAResponseWithLocationAndMoodlesRedirectIsNeverCalled(): void
     {
         unset($GLOBALS['__middag_test_redirect_called']);
-        $this->runAsProductA('/redirect');
+        $this->runAsPluginA('/redirect');
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
 
         self::assertInstanceOf(RedirectResponse::class, $response);
         self::assertSame(302, $response->getStatusCode());
@@ -48,10 +48,10 @@ final class KernelRedirectTest extends EntryTestCase
     #[Test]
     public function theEntryEmitsTheRedirectWithItsLocation(): void
     {
-        $this->runAsProductA('/redirect');
+        $this->runAsPluginA('/redirect');
 
         ob_start();
-        ProductAKernel::handle('/local/producta/index.php');
+        PluginAKernel::handle('/local/plugina/index.php');
         ob_end_clean();
 
         self::assertSame(302, $this->headers->status);

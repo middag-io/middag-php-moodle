@@ -18,7 +18,7 @@ use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -43,13 +43,13 @@ final class AbstractMessengerAdhocTaskTest extends QueueTestCase
         self::assertSame(['first'], QueuedCommandHandler::$handled);
         self::assertSame([], $this->logged('error'));
         self::assertSame([], $this->logged('critical'));
-        self::assertInstanceOf(WorkerFactory::class, ProductAKernel::get('middag.worker_factory'));
+        self::assertInstanceOf(WorkerFactory::class, PluginAKernel::get('middag.worker_factory'));
     }
 
     #[Test]
     public function theTaskReadsTheSerializerByItsClassId(): void
     {
-        self::assertInstanceOf(CommandSerializer::class, ProductAKernel::get(CommandSerializer::class));
-        self::assertFalse(ProductAKernel::container()->has('messenger.default_serializer'));
+        self::assertInstanceOf(CommandSerializer::class, PluginAKernel::get(CommandSerializer::class));
+        self::assertFalse(PluginAKernel::container()->has('messenger.default_serializer'));
     }
 }

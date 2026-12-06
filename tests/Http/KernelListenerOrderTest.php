@@ -23,7 +23,7 @@ use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
 use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -61,7 +61,7 @@ final class KernelListenerOrderTest extends EntryTestCase
     {
         parent::setUp();
 
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             EntryComposition::withAccess($builder);
         });
     }
@@ -151,7 +151,7 @@ final class KernelListenerOrderTest extends EntryTestCase
 
     private function dispatcher(): EventDispatcherInterface
     {
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
 
         return $dispatcher;

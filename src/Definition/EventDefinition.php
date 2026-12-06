@@ -33,7 +33,7 @@ final readonly class EventDefinition implements DefinitionInterface
      * @param string        $objecttable Moodle DB table associated with the event
      *                                   (empty when the event is not tied to a table);
      *                                   the consumer supplies its own table — the adapter
-     *                                   holds no product schema default
+     *                                   holds no plugin schema default
      * @param string        $description human-readable description for Moodle log
      * @param null|string   $minMoodle   minimum Moodle version (null = no minimum)
      * @param null|string   $maxMoodle   maximum Moodle version (null = no maximum)

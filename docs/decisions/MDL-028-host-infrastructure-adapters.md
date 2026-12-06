@@ -169,7 +169,7 @@ Moodle host facts, 4.5 and 5.3 (paths under the Moodle root; on 5.3 under `publi
 | A counted statement throws on the oracle family. | Moodle's oci driver has no counting path this adapter implements (item 40). |
 | On mssql a paginated query with no ORDER BY gets `ORDER BY (SELECT NULL)`, and a row lock is refused unless every top-level source is a `{table}` in a single SELECT. | OFFSET needs an ORDER BY, and a table hint must follow each table it locks; the dialect cannot see the query (item 44). |
 | No DBAL connection. | The driver handle is reachable only by reflection and would bypass the DML (FW-013, FW-017). |
-| `MoodleDestinationGuard` is `@internal` and has no public name beyond the composition. | The guard is a binding of `GuardedHttpClient`; a product that needs a different policy writes its own `DestinationGuardInterface` and its own binding. |
+| `MoodleDestinationGuard` is `@internal` and has no public name beyond the composition. | The guard is a binding of `GuardedHttpClient`; a plugin that needs a different policy writes its own `DestinationGuardInterface` and its own binding. |
 
 ## Tests that prove it
 
@@ -221,13 +221,13 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 
 ## Consumer impact
 
-- **middag-io/moodle consumers (products):**
+- **middag-io/moodle consumers (plugins):**
   - define `cache.app` as `MoodleMucAdapter(component, area)` in the composition root (the cache area binding of MDL-026), and declare that area in their own `db/caches.php`;
   - catch `TransportExceptionInterface` and `ClientException` or `ServerException` for HTTP calls and test no `null` result;
   - send mail through `MailerInterface` and an `Email`; Cc, Bcc, several attachments and `cid:` images need another transport;
   - keep their strings in the plugin's component with the dotted `validators` keys that `ViolationKeyMap` produces;
   - read the affected-row count from `execute()`: changed rows on the mysql family, and an exception instead of a count with `logall`, with a `logslow` the statement reaches, or on oracle; with a postgres read replica, list the tables a counted statement writes in `exclude_tables`;
-  - do not rely on an after-commit hook; a product that must act after commit does it after the outer `transaction()` returns;
+  - do not rely on an after-commit hook; a plugin that must act after commit does it after the outer `transaction()` returns;
   - treat a failure inside a nested `TransactionManager` boundary as fatal to the enclosing transaction: there is no savepoint, and the outer commit throws `dml_transaction_exception`; never return a Throwable from an operation;
   - read server errors from the PHP error log once per failure, with a trace that has no argument values.
 - **Moodle boilerplate:**

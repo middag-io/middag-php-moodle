@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,9 +37,9 @@ final class KernelRequestSchemeTest extends EntryTestCase
         global $CFG;
         $CFG->wwwroot = 'http://moodle.example';
         $GLOBALS['__middag_test_is_https'] = true;
-        $this->globalsFor('/local/producta/index.php', '/echo');
+        $this->globalsFor('/local/plugina/index.php', '/echo');
 
-        $request = ProductAKernel::request();
+        $request = PluginAKernel::request();
 
         self::assertTrue($request->isSecure());
         self::assertSame('https', $request->getScheme());
@@ -53,9 +53,9 @@ final class KernelRequestSchemeTest extends EntryTestCase
         $CFG->wwwroot = 'http://moodle.example';
         $CFG->sslproxy = true;
         $GLOBALS['__middag_test_is_https'] = false;
-        $this->globalsFor('/local/producta/index.php', '/echo');
+        $this->globalsFor('/local/plugina/index.php', '/echo');
 
-        self::assertTrue(ProductAKernel::request()->isSecure());
+        self::assertTrue(PluginAKernel::request()->isSecure());
     }
 
     #[Test]
@@ -64,10 +64,10 @@ final class KernelRequestSchemeTest extends EntryTestCase
         global $CFG;
         $CFG->wwwroot = 'http://moodle.example';
         $GLOBALS['__middag_test_is_https'] = false;
-        $this->globalsFor('/local/producta/index.php', '/echo');
+        $this->globalsFor('/local/plugina/index.php', '/echo');
         $_SERVER['HTTPS'] = 'on';
 
-        $request = ProductAKernel::request();
+        $request = PluginAKernel::request();
 
         self::assertFalse($request->isSecure(), 'The scheme comes from Moodle, not from the server variables.');
         self::assertSame('http', $request->getScheme());
@@ -80,13 +80,13 @@ final class KernelRequestSchemeTest extends EntryTestCase
         global $CFG;
         $CFG->wwwroot = 'http://moodle.example';
         $GLOBALS['__middag_test_is_https'] = false;
-        $this->globalsFor('/local/producta/index.php', '/echo');
+        $this->globalsFor('/local/plugina/index.php', '/echo');
         $_SERVER['REMOTE_ADDR'] = '10.0.0.1';
         $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
         $_SERVER['HTTP_X_FORWARDED_HOST'] = 'attacker.example';
         $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.7';
 
-        $request = ProductAKernel::request();
+        $request = PluginAKernel::request();
 
         self::assertSame([], Request::getTrustedProxies());
         self::assertFalse($request->isSecure());

@@ -17,7 +17,7 @@ use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -34,13 +34,13 @@ final class HostVisibilityTest extends TestCase
 {
     protected function tearDown(): void
     {
-        ProductAFacade::setFacadeContainer(null);
+        PluginAFacade::setFacadeContainer(null);
     }
 
     #[Test]
     public function everythingIsPrivateByDefault(): void
     {
-        $container = FixtureComposition::compile('local_producta');
+        $container = FixtureComposition::compile('local_plugina');
 
         self::assertFalse($container->has('fixture.private'));
 
@@ -52,7 +52,7 @@ final class HostVisibilityTest extends TestCase
     #[Test]
     public function accessorsAndHostEntriesArePublic(): void
     {
-        $container = FixtureComposition::compile('local_producta');
+        $container = FixtureComposition::compile('local_plugina');
 
         // FixtureGreeter is both a host entry and the accessor of a facade.
         self::assertTrue($container->has(FixtureGreeter::class));

@@ -25,7 +25,7 @@ use Symfony\Component\Routing\RouteCollection;
  * The adapter's loader reads `#[Route]` as Symfony's attribute loader does:
  * the same routes, in the same order, with the same path, methods,
  * requirements, defaults, host, schemes and priority. A controller
- * of the product itself gets nothing added, and one of another plugin gets
+ * of the plugin itself gets nothing added, and one of another plugin gets
  * the `_plugin_base` default and nothing else.
  *
  * @internal
@@ -77,7 +77,7 @@ final class RouteLoaderParityTest extends TestCase
     }
 
     #[Test]
-    public function theProductsOwnControllerGetsNoPluginBase(): void
+    public function thePluginsOwnControllerGetsNoPluginBase(): void
     {
         foreach ($this->load('local_example', 'local_example\RouteLoaderHomeController')->all() as $route) {
             self::assertFalse($route->hasDefault('_plugin_base'));

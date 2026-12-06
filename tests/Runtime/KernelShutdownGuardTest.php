@@ -14,9 +14,9 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBComposition;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,8 +24,8 @@ use ReflectionProperty;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Only the serving product's entry registers the framework's fatal-error
- * handler and shutdown cleanup, once per process; a product that is not the
+ * Only the serving plugin's entry registers the framework's fatal-error
+ * handler and shutdown cleanup, once per process; a plugin that is not the
  * serving one, a callback and a task register neither.
  *
  * @internal
@@ -38,33 +38,33 @@ final class KernelShutdownGuardTest extends EntryTestCase
     {
         parent::setUp();
 
-        ProductBComposition::install();
+        PluginBComposition::install();
     }
 
     #[Test]
-    public function twoProductsRegisterOneShutdownGuard(): void
+    public function twoPluginsRegisterOneShutdownGuard(): void
     {
-        $this->runAsProductA('/hello');
-        $this->script->plugin('productb');
+        $this->runAsPluginA('/hello');
+        $this->script->plugin('pluginb');
 
-        ProductAKernel::handleReturning('/local/producta/index.php');
-        ProductBKernel::handleReturning('/local/producta/index.php');
-        ProductAKernel::handleRequest(Request::create('/hello'));
-        ProductBKernel::handleRequest(Request::create('/hello'));
+        PluginAKernel::handleReturning('/local/plugina/index.php');
+        PluginBKernel::handleReturning('/local/plugina/index.php');
+        PluginAKernel::handleRequest(Request::create('/hello'));
+        PluginBKernel::handleRequest(Request::create('/hello'));
 
         self::assertSame(['fatal-error-handler', 'shutdown-cleanup'], $GLOBALS['__middag_test_shutdown']);
         self::assertTrue((new ReflectionProperty(Kernel::class, 'shutdownGuardRegistered'))->getValue());
     }
 
     #[Test]
-    public function aGuestProductRegistersNoFatalErrorHandler(): void
+    public function aGuestPluginRegistersNoFatalErrorHandler(): void
     {
-        $this->runAsProductA('/hello');
-        $this->script->plugin('productb');
+        $this->runAsPluginA('/hello');
+        $this->script->plugin('pluginb');
 
-        ProductBKernel::handleReturning('/local/producta/index.php');
-        ProductBKernel::handleRequest(Request::create('/hello'));
-        ProductAKernel::handleRequest(Request::create('/hello'));
+        PluginBKernel::handleReturning('/local/plugina/index.php');
+        PluginBKernel::handleRequest(Request::create('/hello'));
+        PluginAKernel::handleRequest(Request::create('/hello'));
 
         self::assertSame([], $GLOBALS['__middag_test_shutdown']);
         self::assertFalse((new ReflectionProperty(Kernel::class, 'shutdownGuardRegistered'))->getValue());

@@ -16,10 +16,10 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The boot of a product's kernel failed.
+ * The boot of a plugin's kernel failed.
  *
  * The base kernel keeps the exception for the process: a later call of the
- * same product rethrows it without building again. {@see isRepeat()} is false
+ * same plugin rethrows it without building again. {@see isRepeat()} is false
  * on the first throw and true afterwards, so a caller writes its `critical`
  * line once per process.
  *
@@ -30,7 +30,7 @@ final class KernelBootException extends RuntimeException
     private bool $repeat = false;
 
     /**
-     * @param class-string $kernelClass the product's kernel class
+     * @param class-string $kernelClass the plugin's kernel class
      */
     public function __construct(
         private readonly string $kernelClass,

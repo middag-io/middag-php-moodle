@@ -20,7 +20,7 @@ use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionController;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionEntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * The kernel attaches the product's session with `Request::setSession()`
+ * The kernel attaches the plugin's session with `Request::setSession()`
  * before the access gate runs, keeps a session its caller set, and registers
  * no save listener.
  *
@@ -45,7 +45,7 @@ final class MoodleKernelSessionTest extends SessionEntryTestCase
     #[Test]
     public function theSessionIsAttachedBeforeTheGate(): void
     {
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
 
         $attach = null;
@@ -71,7 +71,7 @@ final class MoodleKernelSessionTest extends SessionEntryTestCase
 
         $this->serveMain('/write');
 
-        $session = ProductAKernel::get(HttpKernelFactory::SESSION_ID);
+        $session = PluginAKernel::get(HttpKernelFactory::SESSION_ID);
         self::assertInstanceOf(Session::class, $session);
         self::assertSame('yes', $session->get('written'));
     }
@@ -83,7 +83,7 @@ final class MoodleKernelSessionTest extends SessionEntryTestCase
         $request = Request::create('/plain');
         $request->setSession($own);
 
-        ProductAKernel::handleRequest($request);
+        PluginAKernel::handleRequest($request);
 
         self::assertSame($own, $request->getSession());
         self::assertTrue(SessionController::$seen['hasSession']);
@@ -92,7 +92,7 @@ final class MoodleKernelSessionTest extends SessionEntryTestCase
     #[Test]
     public function noSaveListenerIsRegistered(): void
     {
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
 
         foreach ($dispatcher->getListeners() as $listeners) {

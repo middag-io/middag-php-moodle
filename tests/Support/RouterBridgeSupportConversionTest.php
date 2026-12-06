@@ -81,7 +81,7 @@ final class RouterBridgeSupportConversionTest extends RouterBridgeTestCase
     #[Test]
     public function theConvertedRequestHasTheWwwrootOrigin(): void
     {
-        $request = $this->psr17->createServerRequest('GET', 'https://forged.example:9999/r.php/local_producta/echo', [
+        $request = $this->psr17->createServerRequest('GET', 'https://forged.example:9999/r.php/local_plugina/echo', [
             'SCRIPT_NAME' => '/r.php',
             'SERVER_NAME' => 'forged.example',
             'SERVER_PORT' => 9999,

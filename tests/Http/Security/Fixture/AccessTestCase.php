@@ -20,7 +20,7 @@ use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,7 +29,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use webservice;
 
 /**
- * A product (`local_producta`) whose routes carry each access declaration,
+ * A plugin (`local_plugina`) whose routes carry each access declaration,
  * served through the kernel's plugin entry with the Moodle ports that
  * `MoodleBootstrap` binds. The test stands in for the session composition: it
  * registers the framework's CSRF token share and cookie listeners and the
@@ -39,7 +39,7 @@ use webservice;
  */
 abstract class AccessTestCase extends EntryTestCase
 {
-    protected const string ENTRY = '/local/producta/index.php';
+    protected const string ENTRY = '/local/plugina/index.php';
 
     protected const string SESSKEY = 'sesskey000';
 
@@ -103,7 +103,7 @@ abstract class AccessTestCase extends EntryTestCase
     }
 
     /**
-     * Install the product; `$extra` changes the builder after the bootstrap.
+     * Install the plugin; `$extra` changes the builder after the bootstrap.
      *
      * @param list<string>                         $tokenServices
      * @param null|Closure(ContainerBuilder): void $extra
@@ -117,11 +117,11 @@ abstract class AccessTestCase extends EntryTestCase
         }
 
         EntryComposition::install(
-            ProductAKernel::class,
-            'local_producta',
+            PluginAKernel::class,
+            'local_plugina',
             static function (ContainerBuilder $builder) use ($tokenServices, $extra): void {
                 $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)
-                    ->setArguments([['orders.manage' => 'local/producta:manageorders']]);
+                    ->setArguments([['orders.manage' => 'local/plugina:manageorders']]);
                 $builder->getDefinition(MoodleAuthenticator::class)->setArgument('$acceptedTokenServices', $tokenServices);
 
                 foreach ([AccessPageController::class, AccessApiController::class] as $controller) {
@@ -155,7 +155,7 @@ abstract class AccessTestCase extends EntryTestCase
      */
     protected function serve(string $path, string $method = 'GET', array $headers = [], array $post = [], array $query = []): Response
     {
-        $directory = $this->script->plugin('producta');
+        $directory = $this->script->plugin('plugina');
         $this->script->run($directory . '/index.php');
         $this->globalsFor(self::ENTRY, $path, $method);
 
@@ -175,7 +175,7 @@ abstract class AccessTestCase extends EntryTestCase
             $_SERVER['CONTENT_TYPE'] = $headers['Content-Type'];
         }
 
-        return ProductAKernel::handleReturning(self::ENTRY);
+        return PluginAKernel::handleReturning(self::ENTRY);
     }
 
     /**
@@ -187,7 +187,7 @@ abstract class AccessTestCase extends EntryTestCase
      */
     protected function serveFresh(string $path, string $method = 'GET', array $headers = [], array $post = []): Response
     {
-        ProductAKernel::resetAll();
+        PluginAKernel::resetAll();
         InertiaManager::flush();
         AccessLog::$events = [];
 

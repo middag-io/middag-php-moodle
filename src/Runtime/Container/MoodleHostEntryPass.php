@@ -116,7 +116,7 @@ final class MoodleHostEntryPass implements CompilerPassInterface
         }
 
         throw new MoodleConfigurationException(sprintf(
-            "The product declares the adhoc transports [%s] and has no place to keep failed messages: %s. Create the failure table in the plugin's db/install.xml, pass its name to the MoodleBootstrap constructor, and declare a transport with the DSN moodle-failed://default as the failure transport. The definition to copy, with %s as the table name:\n%s",
+            "The plugin declares the adhoc transports [%s] and has no place to keep failed messages: %s. Create the failure table in the plugin's db/install.xml, pass its name to the MoodleBootstrap constructor, and declare a transport with the DSN moodle-failed://default as the failure transport. The definition to copy, with %s as the table name:\n%s",
             implode(', ', $adhoc),
             $table === '' ? 'no failure table name was passed to MoodleBootstrap' : 'no transport with the DSN moodle-failed://default is declared',
             $table === '' ? 'local_example_failed' : $table,

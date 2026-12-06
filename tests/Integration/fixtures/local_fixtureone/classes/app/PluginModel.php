@@ -10,13 +10,15 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
-namespace Middag\Moodle\Tests\Runtime\Fixture;
+namespace local_fixtureone\app;
 
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 
-/** The Model base of a fixture product: its own slot. */
-abstract class ProductBModel extends Model
+/**
+ * Model base of the fixture: its own Model slot.
+ */
+abstract class PluginModel extends Model
 {
     use OwnsModelSlot;
 }

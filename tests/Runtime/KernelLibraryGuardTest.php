@@ -19,7 +19,7 @@ use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -28,7 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * The first boot runs the framework's library version guard over the
- * product's own `vendor/`; nothing the guard finds stops the product.
+ * plugin's own `vendor/`; nothing the guard finds stops the plugin.
  *
  * @internal
  */
@@ -43,12 +43,12 @@ final class KernelLibraryGuardTest extends KernelTestCase
     }
 
     #[Test]
-    public function theGuardRunsOverTheProductsOwnVendor(): void
+    public function theGuardRunsOverThePluginsOwnVendor(): void
     {
         // The repository root holds a vendor directory Composer registered.
         $GLOBALS['__middag_test_component_dir'] = \dirname(__DIR__, 2);
 
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         self::assertSame([], SeenLibraryVersionNotice::$notified, 'The own vendor directory is the one registered set: nothing to report.');
     }
@@ -58,23 +58,23 @@ final class KernelLibraryGuardTest extends KernelTestCase
     {
         $GLOBALS['__middag_test_component_dir'] = sys_get_temp_dir() . '/mdl-no-vendor-' . getmypid();
 
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         self::assertCount(1, SeenLibraryVersionNotice::$notified);
         self::assertTrue(SeenLibraryVersionNotice::$notified[0]->isUnverifiable());
-        self::assertSame('local_producta', SeenLibraryVersionNotice::$notified[0]->product);
-        self::assertSame('local_producta', ProductAKernel::component()->componentName());
+        self::assertSame('local_plugina', SeenLibraryVersionNotice::$notified[0]->product);
+        self::assertSame('local_plugina', PluginAKernel::component()->componentName());
     }
 
     #[Test]
     public function aNullNoticeIsRefusedOnAHost(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): ContainerBuilder => FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder): void {
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): ContainerBuilder => FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(LibraryVersionNoticeInterface::class, NullLibraryVersionNotice::class);
         });
 
         try {
-            ProductAKernel::init();
+            PluginAKernel::init();
             self::fail('The null notice must fail the compile.');
         } catch (KernelBootException $kernelBootException) {
             $cause = $kernelBootException->getPrevious();

@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * The product's outbound HTTP client, as the composition binds it, refuses
+ * The plugin's outbound HTTP client, as the composition binds it, refuses
  * internal destinations in a real Moodle: the decision is Moodle's own
  * curl_security_helper with the site's blocked hosts, not a stub.
  *
@@ -41,7 +41,7 @@ final class OutboundRequestRefusalTest extends MoodleSiteTestCase
 
     #[Test]
     #[DataProvider('internalDestinations')]
-    public function theProductClientRefusesTheDestination(string $url): void
+    public function thePluginClientRefusesTheDestination(string $url): void
     {
         $client = FixtureOne::get(HttpClientInterface::class);
         self::assertInstanceOf(GuardedHttpClient::class, $client);

@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,7 +35,7 @@ final class KernelGetVisibilityTest extends KernelTestCase
     public function aPrivateServiceThrowsNotFoundAndCitesTheTag(): void
     {
         try {
-            ProductAKernel::get('fixture.private');
+            PluginAKernel::get('fixture.private');
             self::fail('A private service must not be readable.');
         } catch (ServiceNotFoundException $serviceNotFoundException) {
             self::assertInstanceOf(NotFoundExceptionInterface::class, $serviceNotFoundException);
@@ -43,6 +43,6 @@ final class KernelGetVisibilityTest extends KernelTestCase
             self::assertStringContainsString('middag.host_entry', $serviceNotFoundException->getMessage());
         }
 
-        self::assertFalse(ProductAKernel::container()->has('fixture.private'));
+        self::assertFalse(PluginAKernel::container()->has('fixture.private'));
     }
 }

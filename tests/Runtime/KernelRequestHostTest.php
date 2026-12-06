@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,13 +39,13 @@ final class KernelRequestHostTest extends EntryTestCase
         global $CFG;
         $CFG->wwwroot = 'https://moodle.example:8443';
         $CFG->reverseproxy = true;
-        $this->globalsFor('/local/producta/index.php', '/echo');
+        $this->globalsFor('/local/plugina/index.php', '/echo');
         $_SERVER['HTTP_HOST'] = 'internal-node:8080';
         $_SERVER['SERVER_NAME'] = 'internal-node';
         $_SERVER['SERVER_PORT'] = '8080';
         $_SERVER['HTTP_X_FORWARDED_HOST'] = 'edge.example';
 
-        $request = ProductAKernel::request();
+        $request = PluginAKernel::request();
 
         self::assertSame('https://moodle.example:8443', $request->getSchemeAndHttpHost());
         self::assertSame('moodle.example', $request->getHost());
@@ -56,19 +56,19 @@ final class KernelRequestHostTest extends EntryTestCase
     #[Test]
     public function aForgedHostHeaderDoesNotChangeGeneratedUrls(): void
     {
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->setAlias('test.request_context', RequestContext::class)->setPublic(true);
         });
-        $this->runAsProductA('/echo');
+        $this->runAsPluginA('/echo');
         $_SERVER['HTTP_HOST'] = 'evil.example';
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
         $echo = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame('https://moodle.example', $echo['origin']);
         self::assertSame('moodle.example', $echo['host']);
 
-        $context = ProductAKernel::get('test.request_context');
+        $context = PluginAKernel::get('test.request_context');
         self::assertSame('moodle.example', $context->getHost());
         self::assertSame('https', $context->getScheme());
     }

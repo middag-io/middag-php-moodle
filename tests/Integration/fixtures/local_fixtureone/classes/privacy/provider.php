@@ -26,7 +26,7 @@ require_once __DIR__ . '/../../lib.php';
 
 /**
  * The fixture's privacy provider: every request goes to the library's
- * delegate with the product's kernel.
+ * delegate with the plugin's kernel.
  */
 final class provider implements \core_privacy\local\metadata\provider, core_userlist_provider, \core_privacy\local\request\plugin\provider
 {

@@ -21,7 +21,7 @@ use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use RuntimeException;
 
 /**
- * A fixture product's privacy repository: it holds no data, and fails every
+ * A fixture plugin's privacy repository: it holds no data, and fails every
  * request while the test's flag file for the component exists.
  */
 final readonly class FixturePrivacyRepository implements PrivacyRepositoryInterface

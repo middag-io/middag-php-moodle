@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use ReflectionClass;
 
 /**
@@ -64,7 +64,7 @@ final class RecurringFixture
     {
         $command = self::command(...$attributes);
         $name = 'Task' . (new ReflectionClass($command))->getShortName();
-        $kernel = '\\' . ProductAKernel::class;
+        $kernel = '\\' . PluginAKernel::class;
 
         eval(<<<PHP
             namespace Middag\\Moodle\\Tests\\Bus\\Dynamic;

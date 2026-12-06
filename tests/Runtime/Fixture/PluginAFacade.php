@@ -10,14 +10,12 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
-namespace local_fixtureone\app;
+namespace Middag\Moodle\Tests\Runtime\Fixture;
 
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 
-/**
- * Facade base of the fixture: its own slot.
- */
-abstract class ProductFacade extends AbstractFacade
+/** The facade base of a fixture plugin: its own slot. */
+abstract class PluginAFacade extends AbstractFacade
 {
     protected static function facadeSlot(): string
     {

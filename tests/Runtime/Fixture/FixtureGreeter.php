@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime\Fixture;
 
-/** A service of a fixture product. */
+/** A service of a fixture plugin. */
 class FixtureGreeter
 {
     public function __construct(

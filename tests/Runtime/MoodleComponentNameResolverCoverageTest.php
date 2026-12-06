@@ -19,8 +19,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The resolver answers the component its product's container gave it, so two
- * products in one process each answer their own.
+ * The resolver answers the component its plugin's container gave it, so two
+ * plugins in one process each answer their own.
  *
  * @internal
  */

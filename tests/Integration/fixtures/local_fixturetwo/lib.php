@@ -35,7 +35,7 @@ if (!class_exists(Kernel::class) && is_file(__DIR__ . '/vendor/autoload.php')) {
 }
 
 /**
- * Serves the fixture's file area `docs`: the product's gate decides, through
+ * Serves the fixture's file area `docs`: the plugin's gate decides, through
  * the kernel, with the requirements of the page's `#[Auth]`, before anything
  * is read; a refusal serves nothing.
  *
@@ -74,7 +74,7 @@ function local_fixturetwo_pluginfile($course, $cm, $context, $filearea, $args, $
 
 /**
  * An interface callback Moodle runs while it builds the navigation of a page:
- * it boots the product, and a boot failure answers the neutral value and
+ * it boots the plugin, and a boot failure answers the neutral value and
  * logs one critical line instead of breaking the page.
  */
 function local_fixturetwo_extend_navigation(global_navigation $navigation): void
@@ -83,7 +83,7 @@ function local_fixturetwo_extend_navigation(global_navigation $navigation): void
 }
 
 /**
- * The status check of the product's library versions; it boots nothing.
+ * The status check of the plugin's library versions; it boots nothing.
  *
  * @return list<MoodleLibraryVersionCheck>
  */

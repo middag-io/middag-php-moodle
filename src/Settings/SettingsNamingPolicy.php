@@ -18,8 +18,8 @@ namespace Middag\Moodle\Settings;
  * The canonical key shape is `{prefix}{extension}_{name}` (MDL-011). This is
  * an OSS, brand-agnostic library, so the shipped default is a neutral,
  * unbranded prefix — it only marks a key as "produced by an unconfigured
- * consumer of this policy", never any specific product's identity. A real
- * product built on this adapter (e.g. the MIDDAG product, via MIDDAG's
+ * consumer of this policy", never any specific plugin's identity. A real
+ * plugin built on this adapter (e.g. the MIDDAG plugin, via MIDDAG's
  * proprietary core) injects its own real prefix explicitly at its
  * composition root; a third-party plugin sharing the same Moodle host does
  * the same with its own policy (e.g. `new SettingsNamingPolicy('clientx_')`)
@@ -30,7 +30,7 @@ namespace Middag\Moodle\Settings;
  */
 final readonly class SettingsNamingPolicy
 {
-    /** @var string Neutral library default prefix for framework config keys; a product consumer overrides this explicitly (see MDL-021). */
+    /** @var string Neutral library default prefix for framework config keys; a plugin consumer overrides this explicitly (see MDL-021). */
     public const string DEFAULT_PREFIX = 'mdglib_';
 
     public function __construct(

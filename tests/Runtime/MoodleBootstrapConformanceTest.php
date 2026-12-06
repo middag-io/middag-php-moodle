@@ -25,7 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  *
  * The kit compiles the result with the framework passes, so the bootstrap it
  * receives adds the two pieces every Moodle composition root supplies before
- * `configure()`: the synthetic router and the product's capability map.
+ * `configure()`: the synthetic router and the plugin's capability map.
  *
  * @internal
  */

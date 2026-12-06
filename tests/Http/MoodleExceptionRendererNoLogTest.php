@@ -18,7 +18,7 @@ use Middag\Moodle\Http\MoodleExceptionRenderer;
 use Middag\Moodle\Tests\Logging\ErrorLogCapture;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -44,7 +44,7 @@ final class MoodleExceptionRendererNoLogTest extends EntryTestCase
     #[Test]
     public function aServerErrorThroughTheKernelIsLoggedExactlyOnce(): void
     {
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(ExceptionRendererInterface::class, MoodleExceptionRenderer::class)
                 ->setArguments([new Definition(DefaultExceptionRenderer::class)]);
         });
@@ -52,7 +52,7 @@ final class MoodleExceptionRendererNoLogTest extends EntryTestCase
         $request->headers->set('Accept', 'application/json');
 
         $errorLog = ErrorLogCapture::during(static function () use ($request, &$response): void {
-            $response = ProductAKernel::handleRequest($request);
+            $response = PluginAKernel::handleRequest($request);
         });
 
         self::assertSame(500, $response->getStatusCode());

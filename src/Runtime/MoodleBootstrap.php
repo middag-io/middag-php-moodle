@@ -94,7 +94,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * The Moodle bindings of the framework's ports, for one product.
+ * The Moodle bindings of the framework's ports, for one plugin.
  *
  * The consumer's composition root builds it with its component and its
  * messenger failure table and calls {@see configure()} on a fresh builder.
@@ -117,7 +117,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * HTTP client: the framework's `GuardedHttpClient` with the Moodle destination
  * guard, as `HttpClientInterface`, and its PSR-18 view as `ClientInterface`. The cache
  * service `cache.app` is the composition root's: the adapter needs the
- * product's own component and MUC area. A composition that
+ * plugin's own component and MUC area. A composition that
  * exposes an API to web-service tokens sets `$acceptedTokenServices` on the
  * `MoodleAuthenticator` definition after this call.
  *
@@ -126,8 +126,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final readonly class MoodleBootstrap implements BootstrapInterface
 {
     /**
-     * @param string $component    the product's component, such as `local_example`
-     * @param string $failureTable the product's messenger failure table
+     * @param string $component    the plugin's component, such as `local_example`
+     * @param string $failureTable the plugin's messenger failure table
      * @param string $flashBag     `FlashBag::class` (a message lives until it is read) or
      *                             `AutoExpireFlashBag::class` (a message lives exactly one request)
      */
@@ -137,7 +137,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         private string $flashBag = FlashBag::class,
     ) {
         if ($failureTable === '') {
-            throw new LogicException(sprintf('The product %s declares no messenger failure table.', $component));
+            throw new LogicException(sprintf('The plugin %s declares no messenger failure table.', $component));
         }
     }
 
@@ -166,7 +166,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         // generator: the framework's redirectToRoute() generates through it.
         $builder->setAlias(UrlGeneratorInterface::class, RouterInterface::class);
 
-        // The product's Inertia configuration, written by the framework's
+        // The plugin's Inertia configuration, written by the framework's
         // InertiaRequestListener on the main request: the bundle path, the URL
         // generator over the router (Inertia redirects) and the first visit in
         // Moodle's layout. The shared props are provider services (configureSession).
@@ -198,7 +198,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $this->configureMessenger($builder);
         $this->configureLibraryGuard($builder);
 
-        // The product's privacy providers, read by the privacy delegate through the kernel.
+        // The plugin's privacy providers, read by the privacy delegate through the kernel.
         $builder->register(PrivacyProvider::PROVIDERS_ID, PrivacyProviders::class)
             ->setArguments([new TaggedIteratorArgument(PrivacyProvider::PROVIDER_TAG, needsIndexes: true)])
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
@@ -278,8 +278,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
-     * The product's `Session`: a `HostSession` over its {@see MoodleSessionStorage},
-     * with bag keys of the product, the framework's session listeners (no save
+     * The plugin's `Session`: a `HostSession` over its {@see MoodleSessionStorage},
+     * with bag keys of the plugin, the framework's session listeners (no save
      * listener: Moodle writes and closes the session) and the merge of Moodle's
      * notification queue into the `flash` prop.
      */
@@ -319,7 +319,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
      *
      * The framework builds the `ErrorListener` logger itself; the
      * {@see MoodleErrorLoggerPass} keeps `MoodleLogger` out of it. The cache
-     * service `cache.app` is not bound here: the adapter needs the product's own
+     * service `cache.app` is not bound here: the adapter needs the plugin's own
      * component and MUC area, so the composition root defines it.
      */
     private function configurePorts(ContainerBuilder $builder): void
@@ -337,7 +337,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->setAlias(TranslatorInterface::class, MoodleTranslator::class);
         $builder->setAlias(TranslationProbeInterface::class, MoodleTranslator::class);
         // The violation key map is a private service under its class id; a
-        // product swaps it by redefining that id in its composition root.
+        // plugin swaps it by redefining that id in its composition root.
         $builder->register(ViolationKeyMap::class, ViolationKeyMap::class);
 
         $this->configureHttpClient($builder);

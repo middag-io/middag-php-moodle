@@ -39,7 +39,7 @@ File areas raise a second question: who may download a file. That decision canno
    | `EventDefinition` | the `crud`, `edulevel` and `objecttable` of an event class | read by the plugin's event class, not a `db/` file |
    | `FileAreaDefinition` | the context level and preview support of a file area | read by the plugin's file-serving callback, not a `db/` file |
 
-3. **Used by hand.** A plugin writes its own `db/*.php`. The file builds the definitions, drops the ones that are not compatible with the running Moodle with `isCompatible()`, and assigns `toMoodleArray()` for each of the rest. The library writes no plugin file, runs no build step and ships no tool that writes plugin files. Producing these files automatically is outside this library. These files boot no kernel: Moodle includes them during install and upgrade and on admin pages, where a product's kernel does not belong (MDL-026), and the definitions are plain objects that need none (item 6).
+3. **Used by hand.** A plugin writes its own `db/*.php`. The file builds the definitions, drops the ones that are not compatible with the running Moodle with `isCompatible()`, and assigns `toMoodleArray()` for each of the rest. The library writes no plugin file, runs no build step and ships no tool that writes plugin files. Producing these files automatically is outside this library. These files boot no kernel: Moodle includes them during install and upgrade and on admin pages, where a plugin's kernel does not belong (MDL-026), and the definitions are plain objects that need none (item 6).
 4. **Example, `db/access.php`.**
 
    ```php
@@ -89,7 +89,7 @@ File areas raise a second question: who may download a file. That decision canno
 
 5. **Version ranges.** `minMoodle` and `maxMoodle` are optional strings on a definition. `isCompatible()` compares them with `version_compare()`, so a definition that exists only from Moodle 5.1 is dropped by the hand-written file on 4.5 instead of failing there.
 6. **Definitions are plain objects.** They read no global, call no Moodle function and run without a Moodle bootstrap, so a plugin tests the array it will return with an ordinary PHPUnit case.
-7. **File areas are not served from a static file.** A `FileAreaDefinition` declares an area, but serving a file is decided at request time. The plugin's `pluginfile` callback is a "user" callback (MDL-026): it asks `decideForAction()` on its product's own `Kernel` class (which reads the requirements of a named domain action with `AccessRequirementReader` and calls `AccessGate::decide()`), and only then resolves the area's handler and serves the file (MDL-008).
+7. **File areas are not served from a static file.** A `FileAreaDefinition` declares an area, but serving a file is decided at request time. The plugin's `pluginfile` callback is a "user" callback (MDL-026): it asks `decideForAction()` on its plugin's own `Kernel` class (which reads the requirements of a named domain action with `AccessRequirementReader` and calls `AccessGate::decide()`), and only then resolves the area's handler and serves the file (MDL-008).
 8. **Settings are the documented runtime exception.** Admin settings are resolved at run time, not declared in a static file (MDL-011).
 
 ## Symfony reference
@@ -134,9 +134,9 @@ All tests live under `tests/` of `middag-io/moodle`.
 
 ## Consumer impact
 
-- **middag-io/moodle consumers (products):**
+- **middag-io/moodle consumers (plugins):**
   - write each `db/*.php` by hand in the shape of item 4 and keep the definitions next to the code they describe;
-  - the plugin's `pluginfile` callback calls its product's `Kernel::decideForAction()` and asks the gate before the handler; no `db/*.php` file calls the kernel.
+  - the plugin's `pluginfile` callback calls its plugin's `Kernel::decideForAction()` and asks the gate before the handler; no `db/*.php` file calls the kernel.
 - **Moodle boilerplate:**
   - uses the manual pattern in at least one `db/*.php` (its `db/access.php`) and ships a test that compares the array built by the definitions with the expected array;
   - ships its `pluginfile` callback with the gate check.

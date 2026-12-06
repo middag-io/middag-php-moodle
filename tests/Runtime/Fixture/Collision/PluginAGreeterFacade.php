@@ -13,10 +13,10 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime\Fixture\Collision;
 
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
 
-/** A second facade with the short name of Fixture\ProductAGreeterFacade, in another namespace. */
-final class ProductAGreeterFacade extends ProductAFacade
+/** A second facade with the short name of Fixture\PluginAGreeterFacade, in another namespace. */
+final class PluginAGreeterFacade extends PluginAFacade
 {
     public static function getFacadeAccessor(): string
     {

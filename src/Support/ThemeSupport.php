@@ -61,7 +61,7 @@ class ThemeSupport
      *
      * Reads the `inherit_theme_colors` setting from core extension config
      * (canonical key under the library's default policy:
-     * mdglib_core_inherit_theme_colors — a real product overrides this via
+     * mdglib_core_inherit_theme_colors — a real plugin overrides this via
      * its own policy, see MDL-021).
      *
      * @param string                    $component the plugin component, such as `local_example`

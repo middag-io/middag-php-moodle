@@ -15,14 +15,14 @@ namespace Middag\Moodle\Tests\Integration;
 use core\session\manager;
 use local_fixtureone\app\HomeController as PageOne;
 use local_fixtureone\app\Kernel as FixtureOne;
-use local_fixtureone\app\ProductFacade as FacadeOne;
-use local_fixtureone\app\ProductHookFacade as HookFacadeOne;
-use local_fixtureone\app\ProductModel as ModelOne;
+use local_fixtureone\app\PluginFacade as FacadeOne;
+use local_fixtureone\app\PluginHookFacade as HookFacadeOne;
+use local_fixtureone\app\PluginModel as ModelOne;
 use local_fixturetwo\app\HomeController as PageTwo;
 use local_fixturetwo\app\Kernel as FixtureTwo;
-use local_fixturetwo\app\ProductFacade as FacadeTwo;
-use local_fixturetwo\app\ProductHookFacade as HookFacadeTwo;
-use local_fixturetwo\app\ProductModel as ModelTwo;
+use local_fixturetwo\app\PluginFacade as FacadeTwo;
+use local_fixturetwo\app\PluginHookFacade as HookFacadeTwo;
+use local_fixturetwo\app\PluginModel as ModelTwo;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
@@ -41,7 +41,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * Two products, the two fixture plugins, boot in one process of a real Moodle
+ * Two plugins, the two fixture plugins, boot in one process of a real Moodle
  * site: each keeps its own kernel, request, container, gate, authenticator,
  * capability map, verifier, routes and session bags. Over HTTP, on the site
  * the job serves, both share Moodle's sesskey and notification queue.
@@ -49,7 +49,7 @@ use PHPUnit\Framework\Attributes\Test;
  * @internal
  */
 #[CoversNothing]
-final class TwoProductsOneProcessTest extends MoodleSiteTestCase
+final class TwoPluginsOneProcessTest extends MoodleSiteTestCase
 {
     private const string ONE = '/local/fixtureone/index.php';
 
@@ -60,20 +60,20 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     private const string TWO_API = '/local/fixturetwo/api.php/api/hello';
 
     #[Test]
-    public function eachProductHasItsOwnKernelAndRequest(): void
+    public function eachPluginHasItsOwnKernelAndRequest(): void
     {
         self::assertNotSame(FixtureOne::container(), FixtureTwo::container());
         self::assertNotSame(FixtureOne::request(), FixtureTwo::request());
 
-        // A callback of the second product, called after the first booted,
-        // resolves the second product's own kernel.
+        // A callback of the second plugin, called after the first booted,
+        // resolves the second plugin's own kernel.
         self::assertSame('local_fixtureone', FixtureOne::component()->componentName());
         self::assertSame('local_fixturetwo', FixtureTwo::component()->componentName());
         self::assertSame('local_fixturetwo', FixtureTwo::get(HostComponentContextInterface::class)->componentName());
     }
 
     #[Test]
-    public function eachProductResolvesOnlyItsOwnGate(): void
+    public function eachPluginResolvesOnlyItsOwnGate(): void
     {
         self::assertNotSame(FixtureOne::get(HttpKernelFactory::ACCESS_GATE_ID), FixtureTwo::get(HttpKernelFactory::ACCESS_GATE_ID));
         self::assertNotSame(FixtureOne::get(MoodleAuthenticator::class), FixtureTwo::get(MoodleAuthenticator::class));
@@ -81,7 +81,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function capabilitiesAreMappedPerProduct(): void
+    public function capabilitiesAreMappedPerPlugin(): void
     {
         $mapOne = FixtureOne::get(MoodleCapabilityMap::class);
         $mapTwo = FixtureTwo::get(MoodleCapabilityMap::class);
@@ -90,8 +90,8 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         self::assertSame('local/fixtureone:view', $mapOne->capabilityFor(FixtureComposition::VIEW_KEY));
         self::assertSame('local/fixturetwo:view', $mapTwo->capabilityFor(FixtureComposition::VIEW_KEY));
 
-        // The same domain key, granted through the first product's capability
-        // only: the first product's page opens, the second's is refused.
+        // The same domain key, granted through the first plugin's capability
+        // only: the first plugin's page opens, the second's is refused.
         manager::set_user($this->userWith(['local/fixtureone:view']));
 
         self::assertSame(AccessOutcome::Granted, FixtureOne::decideForAction(PageOne::class, 'index'));
@@ -115,7 +115,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function theSesskeyIsSharedAndEachProductVerifiesWithItsOwnAuthenticator(): void
+    public function theSesskeyIsSharedAndEachPluginVerifiesWithItsOwnAuthenticator(): void
     {
         $browser = $this->browserAs([]);
         $one = $browser->get(self::ONE . '/session/read');
@@ -128,7 +128,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         self::assertNotSame('', $sesskey);
         self::assertSame($sesskey, $two->json()['sesskey'] ?? null);
 
-        // Both products accept the one Moodle sesskey on a state-changing
+        // Both plugins accept the one Moodle sesskey on a state-changing
         // POST, and both refuse the POST without it.
         foreach (['local_fixtureone' => self::ONE, 'local_fixturetwo' => self::TWO] as $component => $entry) {
             $refused = $browser->post($entry . '/counter', ['value' => '1']);
@@ -141,19 +141,19 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
             unset_config(FixturePageController::COUNTER_KEY, $component);
         }
 
-        // One sesskey, two verifiers and two authenticators: neither product
+        // One sesskey, two verifiers and two authenticators: neither plugin
         // reads the other's stateless state.
         self::assertNotSame(FixtureOne::get(CsrfTokenVerifierInterface::class), FixtureTwo::get(CsrfTokenVerifierInterface::class));
         self::assertNotSame(FixtureOne::get(MoodleAuthenticator::class), FixtureTwo::get(MoodleAuthenticator::class));
     }
 
     #[Test]
-    public function aFlashOfOneProductIsNeverReadByTheOther(): void
+    public function aFlashOfOnePluginIsNeverReadByTheOther(): void
     {
         $browser = $this->browserAs([]);
         self::assertSame(200, $browser->get(self::ONE . '/session/write')->status);
 
-        // The next request, served by the other product, sees none of it.
+        // The next request, served by the other plugin, sees none of it.
         $two = $browser->get(self::TWO . '/session/read')->json();
         self::assertSame([], $two['flashes'] ?? null);
         self::assertSame([], $two['errors'] ?? null);
@@ -171,7 +171,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         $browser = $this->browserAs([]);
         self::assertSame(200, $browser->get(self::ONE . '/notifications/add')->status);
 
-        // Queued while the first product served, drained while the second serves.
+        // Queued while the first plugin served, drained while the second serves.
         self::assertContains('site-wide from local_fixtureone', $browser->get(self::TWO . '/notifications/fetch')->json());
         self::assertSame(
             $browser->get(self::ONE . '/session/read')->json()['sesskey'] ?? null,
@@ -180,7 +180,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function aBrokenProductDoesNotBreakAnotherProductsPage(): void
+    public function aBrokenPluginDoesNotBreakAnotherPluginsPage(): void
     {
         $flag = FixtureComposition::brokenFlag('local_fixturetwo');
         $log = (string) getenv('PHP_ERROR_LOG');
@@ -190,8 +190,8 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         try {
             $browser = $this->browserAs(['local/fixtureone:view']);
 
-            // A Moodle page runs the broken product's navigation callback:
-            // the page still renders, and the first product's page answers.
+            // A Moodle page runs the broken plugin's navigation callback:
+            // the page still renders, and the first plugin's page answers.
             $profile = $browser->get('/user/profile.php');
             self::assertSame(200, $profile->status, substr($profile->body, 0, 400));
 
@@ -202,7 +202,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
             unlink($flag);
         }
 
-        // The boot failure was logged at critical, naming the broken product.
+        // The boot failure was logged at critical, naming the broken plugin.
         self::assertFileExists($log);
         $written = (string) file_get_contents($log, false, null, $logSize);
         self::assertMatchesRegularExpression('/critical.*local_fixturetwo|local_fixturetwo.*critical/i', $written);
@@ -218,7 +218,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function eachProductResolvesOnlyItsOwnContainer(): void
+    public function eachPluginResolvesOnlyItsOwnContainer(): void
     {
         self::assertNotSame(FixtureOne::container(), FixtureTwo::container());
         self::assertSame(FixtureOne::container(), FixtureOne::container());
@@ -226,7 +226,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function eachProductBindsItsOwnFacadeSlot(): void
+    public function eachPluginBindsItsOwnFacadeSlot(): void
     {
         FixtureOne::container();
         FixtureTwo::container();
@@ -239,7 +239,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function eachProductKeepsItsOwnModelSlot(): void
+    public function eachPluginKeepsItsOwnModelSlot(): void
     {
         FixtureOne::container();
         FixtureTwo::container();
@@ -250,7 +250,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function eachProductUsesItsOwnComponentContext(): void
+    public function eachPluginUsesItsOwnComponentContext(): void
     {
         self::assertSame('local_fixtureone', FixtureOne::get(HostComponentContextInterface::class)->componentName());
         self::assertSame('local_fixturetwo', FixtureTwo::get(HostComponentContextInterface::class)->componentName());
@@ -258,7 +258,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function eachProductRegistersItsOwnRoutes(): void
+    public function eachPluginRegistersItsOwnRoutes(): void
     {
         self::assertNotNull(FixtureOne::routing()->getRoutes()->get(PageOne::ROUTE_INDEX));
         self::assertNull(FixtureOne::routing()->getRoutes()->get(PageTwo::ROUTE_INDEX));
@@ -267,7 +267,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function bothProductsUseTheSharedMoodleSesskey(): void
+    public function bothPluginsUseTheSharedMoodleSesskey(): void
     {
         $browser = $this->browserAs([]);
         $sesskey = $browser->get(self::ONE . '/session/read')->json()['sesskey'] ?? null;
@@ -278,10 +278,10 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function aCallbackOfTheSecondProductWorksOnTheFirstProductsPage(): void
+    public function aCallbackOfTheSecondPluginWorksOnTheFirstPluginsPage(): void
     {
-        // The second product's gate, with its own capability map, decides on
-        // the first product's page.
+        // The second plugin's gate, with its own capability map, decides on
+        // the first plugin's page.
         $granted = $this->browserAs(['local/fixturetwo:view'])->get(self::ONE . '/other/callback');
         self::assertSame(200, $granted->status, $granted->body);
         self::assertSame(['component' => 'local_fixturetwo', 'outcome' => 'Granted'], $granted->json());
@@ -291,13 +291,13 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function noProductReadsAnotherProductsServicesGateOrTokenServices(): void
+    public function noPluginReadsAnotherPluginsServicesGateOrTokenServices(): void
     {
         self::assertNotSame(FixtureOne::get(HttpKernelFactory::ACCESS_GATE_ID), FixtureTwo::get(HttpKernelFactory::ACCESS_GATE_ID));
         self::assertNotSame(FixtureOne::get('cache.app'), FixtureTwo::get('cache.app'));
         self::assertNotSame(FixtureOne::get(MoodleCapabilityMap::class), FixtureTwo::get(MoodleCapabilityMap::class));
 
-        // Each product accepts the tokens of its own service only.
+        // Each plugin accepts the tokens of its own service only.
         $this->enableWebServices();
         $user = $this->userWith([]);
         $two = $this->tokenFor($user, 'local_fixturetwo');
@@ -310,7 +310,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function theInertiaConfigurationIsWrittenByTheServingProduct(): void
+    public function theInertiaConfigurationIsWrittenByTheServingPlugin(): void
     {
         $browser = $this->browserAs([]);
 
@@ -324,11 +324,11 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function aNestedHandleOfAnotherProductIsASubRequest(): void
+    public function aNestedHandleOfAnotherPluginIsASubRequest(): void
     {
-        // The second product handles a request inside the first product's:
+        // The second plugin handles a request inside the first plugin's:
         // its action runs, and its Inertia listener wrote nothing, so the
-        // URL generator is still the serving product's.
+        // URL generator is still the serving plugin's.
         $nested = $this->browserAs([])->get(self::ONE . '/other/nested');
 
         self::assertSame(200, $nested->status, $nested->body);
@@ -339,7 +339,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function aBatchedAjaxCallOfTheSecondProductAnswers(): void
+    public function aBatchedAjaxCallOfTheSecondPluginAnswers(): void
     {
         $browser = $this->browserAs([]);
         $sesskey = (string) ($browser->get(self::ONE . '/session/read')->json()['sesskey'] ?? '');
@@ -359,7 +359,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     #[Test]
     public function twoComponentsLoadTwoDumpedClasses(): void
     {
-        // Both products boot in a new process, which dumps both containers
+        // Both plugins boot in a new process, which dumps both containers
         // (a purge in this process may have removed them).
         $script = 'define("CLI_SCRIPT", true); require getenv("MIDDAG_MOODLE_ROOT") . "/config.php"; '
             . '\\' . FixtureOne::class . '::container(); \\' . FixtureTwo::class . '::container(); echo "booted";';
@@ -382,7 +382,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function theScheduledTaskPageListsBothProducts(): void
+    public function theScheduledTaskPageListsBothPlugins(): void
     {
         $page = $this->browserAs(['moodle/site:config'])->get('/admin/tool/task/scheduledtasks.php');
 
@@ -392,7 +392,7 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function anUpgradeOfBothProductsCompletes(): void
+    public function anUpgradeOfBothPluginsCompletes(): void
     {
         global $CFG;
 

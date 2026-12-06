@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
 /**
- * The capability map is the product's: the library ships no entry.
+ * The capability map is the plugin's: the library ships no entry.
  *
  * @internal
  */

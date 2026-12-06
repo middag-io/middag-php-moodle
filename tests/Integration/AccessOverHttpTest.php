@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * A protected route of a product over HTTP: without a login it does not run
+ * A protected route of a plugin over HTTP: without a login it does not run
  * and sends the browser to Moodle's login page; without the capability it is
  * a 403; with it, the page answers.
  *

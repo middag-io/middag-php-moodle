@@ -18,7 +18,7 @@ use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Tests\Runtime\Fixture\DumpDirectory;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -47,7 +47,7 @@ final class WarmBootParityTest extends TestCase
 
     protected function tearDown(): void
     {
-        ProductAFacade::setFacadeContainer(null);
+        PluginAFacade::setFacadeContainer(null);
         DumpDirectory::remove($this->directory);
     }
 
@@ -55,7 +55,7 @@ final class WarmBootParityTest extends TestCase
     public function aWarmBootInstantiatesTheDumpedClass(): void
     {
         $cache = $this->cache();
-        $cache->dump(FixtureComposition::compile('local_producta'));
+        $cache->dump(FixtureComposition::compile('local_plugina'));
 
         $warm = $cache->load();
 
@@ -66,7 +66,7 @@ final class WarmBootParityTest extends TestCase
     #[Test]
     public function coldAndWarmResolveTheSameServices(): void
     {
-        $cold = FixtureComposition::compile('local_producta');
+        $cold = FixtureComposition::compile('local_plugina');
         $cache = $this->cache();
         $cache->dump($cold);
 
@@ -95,14 +95,14 @@ final class WarmBootParityTest extends TestCase
                 return $warm;
             }
 
-            $builder = FixtureComposition::compile('local_producta');
+            $builder = FixtureComposition::compile('local_plugina');
             $cache->dump($builder);
 
             return $builder;
         };
 
-        $cold = (new ContainerFactory($root, ProductAFacade::class))->build(new MoodleRouter('local_producta'));
-        $warm = (new ContainerFactory($root, ProductAFacade::class))->build(new MoodleRouter('local_producta'));
+        $cold = (new ContainerFactory($root, PluginAFacade::class))->build(new MoodleRouter('local_plugina'));
+        $warm = (new ContainerFactory($root, PluginAFacade::class))->build(new MoodleRouter('local_plugina'));
 
         self::assertInstanceOf(ContainerInterface::class, $cold);
         self::assertInstanceOf(ContainerInterface::class, $warm);
@@ -112,6 +112,6 @@ final class WarmBootParityTest extends TestCase
 
     private function cache(): MoodleContainerCache
     {
-        return new MoodleContainerCache('local_producta', 'test', false, '2026120500', $this->directory);
+        return new MoodleContainerCache('local_plugina', 'test', false, '2026120500', $this->directory);
     }
 }

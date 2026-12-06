@@ -46,7 +46,7 @@ use webservice_access_exception;
  *
  * On an entry without Moodle cookies, a token of the main request is handed
  * to Moodle's `webservice::authenticate_user()` and accepted only for one of
- * the product's declared external services; the request is then stateless.
+ * the plugin's declared external services; the request is then stateless.
  * Under `WS_SERVER` Moodle's server authenticated the caller already, and the
  * request is stateless without a second authentication. A token on a session
  * entry is ignored.
@@ -88,7 +88,7 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     /** @var WeakMap<Request, array{user: int, authenticated: bool, stateless: bool, pending: ?string}> */
     private WeakMap $answers;
 
-    /** @var WeakMap<Request, true> the requests this product's kernel handles as its main request */
+    /** @var WeakMap<Request, true> the requests this plugin's kernel handles as its main request */
     private WeakMap $entries;
 
     /**
@@ -103,7 +103,7 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     }
 
     /**
-     * Remember the request the product's kernel handles as `MAIN_REQUEST`.
+     * Remember the request the plugin's kernel handles as `MAIN_REQUEST`.
      * Only such a request may carry a token: a sub-request and a request that
      * a callback outside the kernel pushed never authenticate one.
      *

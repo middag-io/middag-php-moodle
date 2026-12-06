@@ -32,7 +32,7 @@ use Symfony\Component\Routing\RouteCollection;
  *
  * The context is built at construction from `$CFG->wwwroot` (scheme, host and
  * port), never from the `Host` header or `$_SERVER['HTTPS']`, with the
- * product's entry script as its base URL. `getContext()` never returns null.
+ * plugin's entry script as its base URL. `getContext()` never returns null.
  * The router is the container's `UrlGeneratorInterface`, so the framework's
  * `redirectToRoute()` and Inertia redirects generate through it.
  *
@@ -51,7 +51,7 @@ final class MoodleRouter implements RouterInterface, RequestContextAwareInterfac
     private readonly RouteLoaderInterface $loader;
 
     /**
-     * @param string                    $component the product's component, such as `local_example`
+     * @param string                    $component the plugin's component, such as `local_example`
      * @param null|RouteLoaderInterface $loader    optional loader; defaults to the decorated {@see RouteLoader}
      */
     public function __construct(
@@ -62,7 +62,7 @@ final class MoodleRouter implements RouterInterface, RequestContextAwareInterfac
         $this->routes = new RouteCollection();
 
         // Entry point derived from the running host component (e.g. local_middag
-        // -> /local/middag/index.php), so the generic adapter never pins a product.
+        // -> /local/middag/index.php), so the generic adapter never pins a plugin.
         $this->context = RequestOrigin::requestContext(RequestOrigin::sitePath() . $this->entryPoint());
     }
 

@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Moodle's `admin_setting_*` objects are built only under `src/Settings/`:
- * the typed settings and their resolver are the one way a product declares
+ * the typed settings and their resolver are the one way a plugin declares
  * an admin setting through this library. The rule reads tokens, so an alias
  * (`use admin_setting_configtext as Text;`) or a `::class` reference is seen.
  *

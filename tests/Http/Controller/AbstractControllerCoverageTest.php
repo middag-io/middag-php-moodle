@@ -1135,7 +1135,7 @@ final class AbstractControllerCoverageTest extends TestCase
 
     /**
      * A container that holds a URL generator answering `$generatedUrl`: the
-     * one the router is bound as in a product.
+     * one the router is bound as in a plugin.
      */
     private function routerContainer(string $generatedUrl): ContainerInterface
     {

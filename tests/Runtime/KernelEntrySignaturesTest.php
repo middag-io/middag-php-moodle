@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Architecture\SourceFiles;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -43,11 +43,11 @@ final class KernelEntrySignaturesTest extends EntryTestCase
     #[Test]
     public function handleReturningReturnsAnHttpFoundationResponse(): void
     {
-        $this->runAsProductA('/hello');
+        $this->runAsPluginA('/hello');
 
         self::assertSame(Response::class, $this->returnType('handleReturning'));
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
 
         self::assertInstanceOf(Response::class, $response);
         self::assertSame('hello', $response->getContent());
@@ -61,7 +61,7 @@ final class KernelEntrySignaturesTest extends EntryTestCase
         self::assertCount(1, $parameters);
         self::assertSame(Request::class, $parameters[0]->getType()?->__toString());
 
-        $response = ProductAKernel::handleRequest($this->get('/hello'));
+        $response = PluginAKernel::handleRequest($this->get('/hello'));
 
         self::assertSame('hello', $response->getContent());
     }
@@ -91,7 +91,7 @@ final class KernelEntrySignaturesTest extends EntryTestCase
         $_SERVER['REQUEST_URI'] = '/global-uri';
         $_SERVER['REQUEST_METHOD'] = 'DELETE';
 
-        $response = ProductAKernel::handleRequest(Request::create('/echo?from=request', 'PUT'));
+        $response = PluginAKernel::handleRequest(Request::create('/echo?from=request', 'PUT'));
         $echo = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame('PUT', $echo['method']);

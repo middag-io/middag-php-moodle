@@ -17,10 +17,10 @@ use Middag\Framework\Kernel\Facade\HookFacade;
 /**
  * Hook facade in the fixture's slot.
  */
-final class ProductHookFacade extends HookFacade
+final class PluginHookFacade extends HookFacade
 {
     protected static function facadeSlot(): string
     {
-        return ProductFacade::class;
+        return PluginFacade::class;
     }
 }

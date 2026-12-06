@@ -84,7 +84,7 @@ abstract class MoodleSiteTestCase extends TestCase
     }
 
     /**
-     * A permanent token of the fixture product's own external service
+     * A permanent token of the fixture plugin's own external service
      * (db/services.php), made by Moodle's token API.
      */
     protected function tokenFor(stdClass $user, string $component, int $validuntil = 0, string $iprestriction = ''): string

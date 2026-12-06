@@ -34,7 +34,7 @@ The Moodle host domain is surface of this adapter. Each Moodle subsystem the ada
 
 - (+) Consumers get typed Moodle objects with a stable contract instead of records whose shape is unchecked.
 - (+) The framework port set stays host-neutral; Moodle-only concepts do not leak into it.
-- (−) Code that depends on these types is tied to Moodle. A product that needs the same behaviour on another host must put its own port in front of them.
+- (−) Code that depends on these types is tied to Moodle. A plugin that needs the same behaviour on another host must put its own port in front of them.
 - (−) Public by default means every entity and DTO falls under the package's API stability policy (`API-STABILITY.md`), so a rename needs a deprecation.
 - (−) The package has two axes: top-level folders by technical role, and subsystem folders inside `Domain/`.
 

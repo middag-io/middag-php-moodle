@@ -12,12 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Support;
 
-use local_producta\route\ProxyRoute;
+use local_plugina\route\ProxyRoute;
 use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Tests\Http\Fixture\HeaderRecorder;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\ServingScript;
 use Middag\Moodle\Tests\Support\Fixture\ProxyController;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -29,7 +29,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 /**
  * The setup of the native router bridge tests: a PSR-7 request shaped the way
  * Moodle's router (Slim, `r.php`) hands it over goes through the real
- * `RouterBridgeSupport` and the real kernel of a fixture product, against a
+ * `RouterBridgeSupport` and the real kernel of a fixture plugin, against a
  * small route table served by {@see ProxyController}. Nothing in the request
  * or response path is mocked.
  *
@@ -58,17 +58,17 @@ abstract class RouterBridgeTestCase extends KernelTestCase
         $this->psr17 = new Psr17Factory();
         HeaderRecorder::start();
 
-        // Moodle runs r.php and its router dispatches a route of the product:
-        // the first proxy call is the product's host entry.
+        // Moodle runs r.php and its router dispatches a route of the plugin:
+        // the first proxy call is the plugin's host entry.
         require_once __DIR__ . '/../Runtime/Fixture/NativeRoutes.php';
         $this->script = new ServingScript();
-        $this->script->plugin('producta');
+        $this->script->plugin('plugina');
         $this->script->run($this->script->router());
         $GLOBALS['__middag_test_dispatched_route'] = [ProxyRoute::class, 'proxy'];
 
         EntryComposition::install(
-            ProductAKernel::class,
-            'local_producta',
+            PluginAKernel::class,
+            'local_plugina',
             static function (ContainerBuilder $builder): void {
                 $builder->register(ProxyController::class, ProxyController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
             },
@@ -100,7 +100,7 @@ abstract class RouterBridgeTestCase extends KernelTestCase
 
     protected function proxy(ServerRequestInterface $request, string $path): ResponseInterface
     {
-        return RouterBridgeSupport::proxyRequest(ProductAKernel::class, $request, $this->psr17->createResponse(), $path);
+        return RouterBridgeSupport::proxyRequest(PluginAKernel::class, $request, $this->psr17->createResponse(), $path);
     }
 
     /**
@@ -111,12 +111,12 @@ abstract class RouterBridgeTestCase extends KernelTestCase
     {
         return $this->psr17->createServerRequest(
             $method,
-            'https://moodle.example/r.php/local_producta/' . $pathAndQuery,
+            'https://moodle.example/r.php/local_plugina/' . $pathAndQuery,
             [
                 'SCRIPT_NAME' => '/r.php',
                 'SCRIPT_FILENAME' => '/var/www/html/r.php',
-                'PHP_SELF' => '/r.php/local_producta/' . $pathAndQuery,
-                'REQUEST_URI' => '/r.php/local_producta/' . $pathAndQuery,
+                'PHP_SELF' => '/r.php/local_plugina/' . $pathAndQuery,
+                'REQUEST_URI' => '/r.php/local_plugina/' . $pathAndQuery,
                 'REMOTE_ADDR' => '203.0.113.9',
             ],
         );

@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The actions the native router bridge tests reach through a product's kernel.
+ * The actions the native router bridge tests reach through a plugin's kernel.
  *
  * The bridge tests prove the request shape, not access: the fixture is
  * public and opts out of the CSRF check in its own body.

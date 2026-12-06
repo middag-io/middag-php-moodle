@@ -20,14 +20,14 @@ It binds the framework to a Moodle site. A Moodle plugin provides the
 composition root that wires it in; any `local_*` or `mod_*` plugin can play that
 role.
 
-### One kernel per product
+### One kernel per plugin
 
-Each plugin built on the adapter is a product with its own kernel. The plugin
+Each plugin built on the adapter is a plugin with its own kernel. The plugin
 declares `final class Kernel extends \Middag\Moodle\Runtime\Kernel`, names its
 component, its facade base, its Model base and its composition root, and every
 entry point (`index.php`, `lib.php` callbacks, tasks, the privacy provider)
 calls a static method of that class. The base kernel keeps one instance per
-product class, so two framework-based plugins on one site never share a
+plugin class, so two framework-based plugins on one site never share a
 container, a facade slot, a Model slot or a component identity, and a static
 call on the base class throws.
 
@@ -44,14 +44,14 @@ call on the base class throws.
   value; every other callback lets the exception propagate.
 - `Kernel::resetAll()` is for tests only and throws outside PHPUnit and Behat.
 
-### Two products on one site
+### Two plugins on one site
 
-Two framework-based products work in the same Moodle request on one
+Two framework-based plugins work in the same Moodle request on one
 condition: both ship the same versions of the `middag-io/*` libraries and the
 same minor of every `symfony/*` package. Classes are not prefixed, so a
 class name loads once per process, from the plugin whose autoloader answers
 first. The kernel checks the condition at its first boot: the framework's
-library version guard compares the plugin's `vendor/` with the other products'
+library version guard compares the plugin's `vendor/` with the other plugins'
 (`symfony/*` by minor, `X.Y`, and `middag-io/*` by version), logs a difference, and the
 plugin's status check (`Middag\Moodle\Runtime\MoodleLibraryVersionCheck`, returned
 from `<component>_status_checks()`) reports it to administrators in Moodle's
@@ -60,7 +60,7 @@ part of 2.0.0.
 
 ### What it does not include
 
-- No product features, business rules, or governed domain capabilities.
+- No plugin features, business rules, or governed domain capabilities.
 - No dependency on any non-OSS MIDDAG package — the adapter builds only on the
   OSS framework and the host platform. Importing any non-OSS MIDDAG namespace or
   package is forbidden and enforced by the adapter isolation guard test
@@ -101,9 +101,9 @@ What runs inside a real Moodle site and what is only static: the
 integration suite ([`phpunit.integration.xml`](phpunit.integration.xml),
 [`tests/Integration`](tests/Integration)) installs Moodle 4.5 on PHP 8.3 and
 Moodle 5.3 on PHP 8.4 (PostgreSQL) with two fixture plugins and boots both
-products in one process. It proves on the site: each product keeps its own
+plugins in one process. It proves on the site: each plugin keeps its own
 kernel, request, container, access gate, capability map (a capability granted
-for one product does not open the other's page), CSRF verifier and routes; the outbound
+for one plugin does not open the other's page), CSRF verifier and routes; the outbound
 HTTP client refuses `127.0.0.1` and `169.254.169.254` through Moodle's own
 `curl_security_helper`; `cache.app` stores in the MUC area the plugin
 declares. Everything else is proved by the unit suite against stubs of the
@@ -165,7 +165,7 @@ Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
   the shortnames from its `db/services.php`.
 - **Queue and schedule.** A queued transport is declared in `MessengerOptions` with
   the DSN `moodle-adhoc://<name>` and the option `task`, a subclass of
-  `AbstractMessengerAdhocTask` that returns the product's kernel class from
+  `AbstractMessengerAdhocTask` that returns the plugin's kernel class from
   `kernelClass()`. Cron runs one envelope per task through the framework's
   Worker, so Symfony's retry and failure listeners are the only retry logic.
   Failed messages go to a transport with the DSN `moodle-failed://default`,

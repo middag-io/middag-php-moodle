@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Bus\Fixture;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use stdClass;
 use Symfony\Component\Messenger\Envelope;
@@ -22,7 +22,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\StampInterface;
 
 /**
- * Base of the queue tests that boot a kernel: a product with `async` over an
+ * Base of the queue tests that boot a kernel: a plugin with `async` over an
  * in-memory adhoc table and `failed` over an in-memory failure table, Moodle's
  * clock at a fixed time, and a recording logger.
  *
@@ -60,13 +60,13 @@ abstract class QueueTestCase extends KernelTestCase
     }
 
     /**
-     * Send a command through the product's bus; the transport queues the row.
+     * Send a command through the plugin's bus; the transport queues the row.
      *
      * @param list<StampInterface> $stamps
      */
     protected function dispatch(QueuedCommand $command, array $stamps = []): QueueTask
     {
-        $bus = ProductAKernel::get('messenger.bus.default');
+        $bus = PluginAKernel::get('messenger.bus.default');
         self::assertInstanceOf(MessageBusInterface::class, $bus);
 
         $before = LiveAdhocQueue::ids();

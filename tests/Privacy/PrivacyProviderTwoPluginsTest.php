@@ -19,47 +19,47 @@ use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 
 /**
- * With two products in one process each provider answers from its own
+ * With two plugins in one process each provider answers from its own
  * container; a boot that fails is rethrown.
  *
  * @internal
  */
 #[CoversClass(PrivacyProvider::class)]
 #[RunTestsInSeparateProcesses]
-final class PrivacyProviderTwoProductsTest extends KernelTestCase
+final class PrivacyProviderTwoPluginsTest extends KernelTestCase
 {
     #[Test]
     public function eachProviderReadsItsOwnContainer(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['only_a' => 0]);
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['only_a' => 0]);
         $logAfterA = null;
-        PrivacyComposition::install(ProductBKernel::class, 'local_productb', ['only_b' => 0]);
+        PrivacyComposition::install(PluginBKernel::class, 'local_pluginb', ['only_b' => 0]);
 
-        PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 1);
+        PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 1);
         $logAfterA = PrivacyLog::$calls;
         PrivacyLog::$calls = [];
-        PrivacyProvider::get_contexts_for_userid(ProductBKernel::class, 2);
+        PrivacyProvider::get_contexts_for_userid(PluginBKernel::class, 2);
 
         self::assertSame(['repository:add:1', 'only_a:add:1'], $logAfterA);
         self::assertSame(['repository:add:2', 'only_b:add:2'], PrivacyLog::$calls);
-        self::assertNotSame(ProductAKernel::container(), ProductBKernel::container());
+        self::assertNotSame(PluginAKernel::container(), PluginBKernel::container());
     }
 
     #[Test]
     public function aBootFailureIsRethrown(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): never => throw new RuntimeException('broken');
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): never => throw new RuntimeException('broken');
 
         $this->expectException(KernelBootException::class);
 
-        PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+        PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
     }
 }

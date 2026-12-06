@@ -22,7 +22,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 
 /**
- * The delegate mirrors the six request methods (user data and userlist) with the product's `Kernel`
+ * The delegate mirrors the six request methods (user data and userlist) with the plugin's `Kernel`
  * class first, and holds no query.
  *
  * @internal

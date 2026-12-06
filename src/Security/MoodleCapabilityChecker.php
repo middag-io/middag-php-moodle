@@ -32,7 +32,7 @@ use stdClass;
 /**
  * The capability strategy of the access gate on Moodle.
  *
- * It maps the requirement's domain key through the product's
+ * It maps the requirement's domain key through the plugin's
  * {@see MoodleCapabilityMap}, resolves the scope with the framework's one rule
  * (`CapabilityRequirement::scope()`) and asks Moodle's `has_capability()` for
  * the session user. Whatever it cannot evaluate is denied and never thrown: a

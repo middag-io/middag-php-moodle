@@ -17,12 +17,12 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 
 /**
- * The component identity of one product: its frankenstyle name, its asset
+ * The component identity of one plugin: its frankenstyle name, its asset
  * version and its directory.
  *
- * Each product's kernel builds its own instance with {@see fromComponent()}
+ * Each plugin's kernel builds its own instance with {@see fromComponent()}
  * and hands it to the container; nothing in the library keeps a process-wide
- * component, so two products in one process never read each other's identity.
+ * component, so two plugins in one process never read each other's identity.
  *
  * @api
  */

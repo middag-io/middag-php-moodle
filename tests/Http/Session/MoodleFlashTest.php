@@ -42,7 +42,7 @@ final class MoodleFlashTest extends SessionEntryTestCase
     {
         $this->serveMain('/flash');
 
-        self::assertSame(['success' => ['one', 'two']], $_SESSION['_middag_local_producta_flashes']);
+        self::assertSame(['success' => ['one', 'two']], $_SESSION['_middag_local_plugina_flashes']);
 
         $body = json_decode((string) $this->serveMain('/page')->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
@@ -54,7 +54,7 @@ final class MoodleFlashTest extends SessionEntryTestCase
     {
         $builder = new ContainerBuilder();
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
-        (new MoodleBootstrap('local_producta', 'local_producta_failed', AutoExpireFlashBag::class))->configure($builder);
+        (new MoodleBootstrap('local_plugina', 'local_plugina_failed', AutoExpireFlashBag::class))->configure($builder);
 
         self::assertSame(AutoExpireFlashBag::class, $builder->getDefinition(HttpKernelFactory::SESSION_FLASH_BAG_ID)->getClass());
 
@@ -68,13 +68,13 @@ final class MoodleFlashTest extends SessionEntryTestCase
         self::assertSame([], $this->requestSession()->getFlashBag()->peekAll());
     }
 
-    /** The product's session as a new request builds it over the same `$_SESSION`. */
+    /** The plugin's session as a new request builds it over the same `$_SESSION`. */
     private function requestSession(): HostSession
     {
         $session = new HostSession(
             self::storage(),
             null,
-            new AutoExpireFlashBag(MoodleSessionStorage::bagKey('local_producta', 'flashes')),
+            new AutoExpireFlashBag(MoodleSessionStorage::bagKey('local_plugina', 'flashes')),
         );
         $session->start();
 

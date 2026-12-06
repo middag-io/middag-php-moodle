@@ -22,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 
 /**
- * Loads and dumps one product's compiled container.
+ * Loads and dumps one plugin's compiled container.
  *
  * It is the only code that names the dump path, the dump class and the debug
  * flag. The key is the component, the plugin version on disk, the environment

@@ -26,7 +26,7 @@ use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The Moodle shared props of a product: each is a closure resolved when a page
+ * The Moodle shared props of a plugin: each is a closure resolved when a page
  * is built. The active navigation route is the `_route` attribute of the main
  * request; the library matches no URL of its own.
  *

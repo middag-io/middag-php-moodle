@@ -19,7 +19,7 @@ use Middag\Moodle\Tests\Logging\Fixture\MappedAndLevelledFailure;
 use Middag\Moodle\Tests\Logging\Fixture\MappedFailure;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -45,12 +45,12 @@ final class ErrorListenerLevelTest extends EntryTestCase
         parent::setUp();
 
         EntryComposition::install(
-            ProductAKernel::class,
-            'local_producta',
+            PluginAKernel::class,
+            'local_plugina',
             static function (ContainerBuilder $builder): void {
                 $builder->register(FailingController::class, FailingController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
 
-                // The product's own entries, set the way a composition root sets them.
+                // The plugin's own entries, set the way a composition root sets them.
                 $mapping = $builder->getParameter('middag.exceptions_mapping');
                 $mapping[MappedFailure::class] = ['log_level' => 'alert', 'status_code' => null, 'log_channel' => null];
                 $mapping[MappedAndLevelledFailure::class] = ['log_level' => 'error', 'status_code' => null, 'log_channel' => null];
@@ -92,7 +92,7 @@ final class ErrorListenerLevelTest extends EntryTestCase
     }
 
     #[Test]
-    public function aMappingEntryOfTheProductIsUsed(): void
+    public function aMappingEntryOfThePluginIsUsed(): void
     {
         $this->serve('/mapped');
 
@@ -133,6 +133,6 @@ final class ErrorListenerLevelTest extends EntryTestCase
         $request = Request::create($path);
         $request->headers->set('Accept', 'application/json');
 
-        return ProductAKernel::handleRequest($request);
+        return PluginAKernel::handleRequest($request);
     }
 }

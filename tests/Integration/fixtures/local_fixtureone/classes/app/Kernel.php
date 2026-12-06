@@ -24,7 +24,7 @@ use Psr\Container\ContainerInterface;
 require_once __DIR__ . '/../../lib.php';
 
 /**
- * Product kernel of the fixture.
+ * Plugin kernel of the fixture.
  */
 final class Kernel extends BaseKernel
 {
@@ -37,12 +37,12 @@ final class Kernel extends BaseKernel
 
     protected static function facadeBase(): string
     {
-        return ProductFacade::class;
+        return PluginFacade::class;
     }
 
     protected static function modelBase(): string
     {
-        return ProductModel::class;
+        return PluginModel::class;
     }
 
     protected static function builder(): Closure
@@ -51,9 +51,9 @@ final class Kernel extends BaseKernel
             $router,
             self::COMPONENT,
             dirname(__DIR__, 2),
-            [ProductHookFacade::class],
+            [PluginHookFacade::class],
             [HomeController::class],
-            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php', 'external', 'privacy', 'route', 'task'],
+            ['app/{Kernel,PluginFacade,PluginHookFacade,PluginModel}.php', 'external', 'privacy', 'route', 'task'],
             queue_task::class,
         );
     }

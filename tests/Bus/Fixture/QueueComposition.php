@@ -27,15 +27,15 @@ use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * The composition root of a product with a queue: `async` over the Moodle adhoc
+ * The composition root of a plugin with a queue: `async` over the Moodle adhoc
  * queue and `failed` over the consumer's failure table.
  *
  * It is what a plugin writes: the messenger configuration first, the framework
@@ -45,22 +45,22 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class QueueComposition
 {
-    public const string COMPONENT = 'local_producta';
+    public const string COMPONENT = 'local_plugina';
 
-    public const string TABLE = 'local_producta_failed';
+    public const string TABLE = 'local_plugina_failed';
 
     /**
-     * Install the composition for {@see ProductAKernel}.
+     * Install the composition for {@see PluginAKernel}.
      *
      * @param array<string, mixed>                  $retry           the retry strategy of `async`
      * @param null|callable(ContainerBuilder): void $extra           bindings before the kernel passes
-     * @param bool                                  $recordingLogger whether the product binds a recording logger instead of the Moodle one
+     * @param bool                                  $recordingLogger whether the plugin binds a recording logger instead of the Moodle one
      * @param array<class-string, list<string>>     $routing         message class to transport names
      * @param null|array<string, TransportOptions>  $transports      replaces the default two transports
      */
     public static function install(array $retry = ['max_retries' => 2, 'delay' => 1000, 'multiplier' => 1, 'jitter' => 0.0], ?callable $extra = null, ?array $transports = null, ?string $failureTable = self::TABLE, bool $recordingLogger = true, array $routing = [QueuedCommand::class => ['async']]): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static function (RouterInterface $router) use ($retry, $extra, $transports, $failureTable, $recordingLogger, $routing): ContainerBuilder {
+        FixtureComposition::$builders[PluginAKernel::class] = static function (RouterInterface $router) use ($retry, $extra, $transports, $failureTable, $recordingLogger, $routing): ContainerBuilder {
             $builder = new ContainerBuilder();
             $builder->register(RouterInterface::class)->setSynthetic(true);
 
@@ -96,7 +96,7 @@ final class QueueComposition
                 $extra($builder);
             }
 
-            KernelPasses::register($builder, [...$facades, ProductAGreeterFacade::class]);
+            KernelPasses::register($builder, [...$facades, PluginAGreeterFacade::class]);
             $builder->compile();
             $builder->set(RouterInterface::class, $router);
 

@@ -51,7 +51,7 @@ final class MoodleHookfileLoader extends HookfileLoader
      * @param string $hookPrefix   frankenstyle prefix used to derive the plugin
      *                             extension callback name (`extend_{prefix}_hookfiles`, which
      *                             Moodle looks up as `{plugin}_extend_{prefix}_hookfiles`),
-     *                             usually the product's component
+     *                             usually the plugin's component
      * @param string $hookfileName file name looked up in the dataroot, in `local/` and in the
      *                             active theme; the same default as the WordPress adapter
      */

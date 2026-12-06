@@ -20,9 +20,9 @@ use PHPUnit\Framework\Attributes\Test;
 
 /**
  * The fixture's cookieless entry (`api.php`, NO_MOODLE_COOKIES before
- * config.php) on the served site: a token of the product's own service, made
+ * config.php) on the served site: a token of the plugin's own service, made
  * by Moodle's token API, is the credential, and every check Moodle makes on a
- * token still refuses it. Moodle's REST server runs the product's external
+ * token still refuses it. Moodle's REST server runs the plugin's external
  * function with the same token.
  *
  * @internal
@@ -39,13 +39,13 @@ final class MoodleWebServiceEntryIntegrationTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function aTokenOfTheProductsServiceIsTheCredential(): void
+    public function aTokenOfThePluginsServiceIsTheCredential(): void
     {
         $user = $this->userWith([]);
 
         self::assertAnswers(self::withToken($this->tokenFor($user, 'local_fixtureone')));
 
-        // Another product's service, and no token at all, are no credential.
+        // Another plugin's service, and no token at all, are no credential.
         self::assertRefused(self::withToken($this->tokenFor($user, 'local_fixturetwo')));
         self::assertRefused(SiteBrowser::forSite()->get(self::ENTRY, ['Accept' => 'application/json']));
     }
@@ -83,7 +83,7 @@ final class MoodleWebServiceEntryIntegrationTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function theRestServerRunsTheProductsFunctionWithTheToken(): void
+    public function theRestServerRunsThePluginsFunctionWithTheToken(): void
     {
         $token = $this->tokenFor($this->userWith(['webservice/rest:use']), 'local_fixtureone');
 

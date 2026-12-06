@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 use local_fixtureone\app\Kernel;
 
-// Front controller of the fixture: every page is routed by its product kernel.
+// Front controller of the fixture: every page is routed by its plugin kernel.
 
 require_once __DIR__ . '/../../config.php';
 

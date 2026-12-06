@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Runtime;
 use core\check\result;
 use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\Test;
  * only sets with a `middag-io/*` package, so Moodle's own vendor directory
  * (5.1 and newer ship one) raises nothing; polyfills, contracts and
  * development-only entries are not compared; an unreadable third-party set
- * does not hide a mix between two products.
+ * does not hide a mix between two plugins.
  *
  * @internal
  */
@@ -40,8 +40,8 @@ final class LibraryVersionMixTest extends KernelTestCase
         parent::setUp();
 
         $this->root = sys_get_temp_dir() . '/mdl-version-mix-' . getmypid();
-        @mkdir($this->root . '/producta/vendor', 0o777, true);
-        $GLOBALS['__middag_test_component_dir'] = $this->root . '/producta';
+        @mkdir($this->root . '/plugina/vendor', 0o777, true);
+        $GLOBALS['__middag_test_component_dir'] = $this->root . '/plugina';
         unset($GLOBALS['__middag_test_cache_store']);
         ini_set('error_log', $this->root . '/error.log');
     }
@@ -49,8 +49,8 @@ final class LibraryVersionMixTest extends KernelTestCase
     protected function tearDown(): void
     {
         @unlink($this->root . '/error.log');
-        @rmdir($this->root . '/producta/vendor');
-        @rmdir($this->root . '/producta');
+        @rmdir($this->root . '/plugina/vendor');
+        @rmdir($this->root . '/plugina');
         @rmdir($this->root);
         unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_component_dir']);
 
@@ -58,7 +58,7 @@ final class LibraryVersionMixTest extends KernelTestCase
     }
 
     #[Test]
-    public function aSingleProductOnMoodle51RaisesNoError(): void
+    public function aSinglePluginOnMoodle51RaisesNoError(): void
     {
         // Moodle's own vendor directory: symfony/* at another minor, no middag-io/*.
         $result = $this->check(['/moodle/vendor' => $this->set('moodle/moodle', [
@@ -100,14 +100,14 @@ final class LibraryVersionMixTest extends KernelTestCase
      */
     private function check(array $others): result
     {
-        $own = [$this->root . '/producta/vendor' => $this->set('acme/producta', [
+        $own = [$this->root . '/plugina/vendor' => $this->set('acme/plugina', [
             'middag-io/framework' => 'v2.0.0-rc.11',
             'symfony/http-foundation' => '7.4.0',
             'symfony/polyfill-mbstring' => '1.31.0',
             'symfony/service-contracts' => '3.6.0',
         ])];
 
-        return (new MoodleLibraryVersionCheck(ProductAKernel::class, static fn (): array => $own + $others))->get_result();
+        return (new MoodleLibraryVersionCheck(PluginAKernel::class, static fn (): array => $own + $others))->get_result();
     }
 
     /**

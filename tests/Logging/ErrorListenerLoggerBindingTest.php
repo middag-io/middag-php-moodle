@@ -24,7 +24,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -49,13 +49,13 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
     #[Test]
     public function theErrorListenerNeverGetsMoodleLogger(): void
     {
-        // The product keeps the library's own binding: LoggerInterface is MoodleLogger.
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        // The plugin keeps the library's own binding: LoggerInterface is MoodleLogger.
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(LoggerInterface::class, MoodleLogger::class);
         });
 
         $this->expectOutputString('');
-        $logged = ErrorLogCapture::during(fn (): mixed => ProductAKernel::handleRequest($this->failing()));
+        $logged = ErrorLogCapture::during(fn (): mixed => PluginAKernel::handleRequest($this->failing()));
 
         self::assertStringContainsString('[middag.critical]', $logged, 'the one line of the failure reaches the error log');
         self::assertStringContainsString('secret-detail-9c1d', $logged);
@@ -63,10 +63,10 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
     }
 
     #[Test]
-    public function aLoggerTheProductBoundItselfStaysTheInnerLogger(): void
+    public function aLoggerThePluginBoundItselfStaysTheInnerLogger(): void
     {
         // RecordingLogger is what EntryComposition binds by default.
-        $response = ProductAKernel::handleRequest($this->failing());
+        $response = PluginAKernel::handleRequest($this->failing());
 
         self::assertSame(500, $response->getStatusCode());
         self::assertCount(1, RecordingLogger::$records);
@@ -76,11 +76,11 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
     #[Test]
     public function aFailingLoggerNeverChangesTheResponse(): void
     {
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(LoggerInterface::class, ThrowingLogger::class);
         });
 
-        $response = ProductAKernel::handleRequest($this->failing());
+        $response = PluginAKernel::handleRequest($this->failing());
 
         self::assertSame(500, $response->getStatusCode());
         self::assertSame('server_error', json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR)['error']);
@@ -89,15 +89,15 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
     #[Test]
     public function aFailedBootIsLoggedThroughErrorLogLogger(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): never => throw new RuntimeException('broken product');
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): never => throw new RuntimeException('broken plugin');
 
         $this->expectOutputString('');
         $logged = ErrorLogCapture::during(static function (): void {
-            HostCallback::forInterfaceCallback(static fn () => ProductAKernel::get(FixtureGreeter::class)->greet(), false);
+            HostCallback::forInterfaceCallback(static fn () => PluginAKernel::get(FixtureGreeter::class)->greet(), false);
         });
 
         self::assertStringContainsString('[middag.critical] The kernel of', $logged);
-        self::assertStringContainsString(ProductAKernel::class, $logged);
+        self::assertStringContainsString(PluginAKernel::class, $logged);
         self::assertArrayNotHasKey('__middag_test_debugging', $GLOBALS);
     }
 
@@ -107,18 +107,18 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
         // MoodleBootstrap binds the notice to the kernel's error logger.
         $configured = new ContainerBuilder();
         $configured->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
-        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($configured);
+        (new MoodleBootstrap('local_plugina', 'local_plugina_failed'))->configure($configured);
         self::assertSame(HttpKernelFactory::ERROR_LOGGER_ID, (string) $configured->getDefinition(LibraryVersionNoticeInterface::class)->getArgument(1));
 
-        // The same binding over the fixture product, whose store fails: the line reaches the container logger.
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        // The same binding over the fixture plugin, whose store fails: the line reaches the container logger.
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(LibraryVersionNoticeInterface::class, MoodleLibraryVersionNotice::class)
-                ->setArguments(['local_producta', new Reference(HttpKernelFactory::ERROR_LOGGER_ID)]);
+                ->setArguments(['local_plugina', new Reference(HttpKernelFactory::ERROR_LOGGER_ID)]);
         });
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
         try {
-            ProductAKernel::init();
+            PluginAKernel::init();
         } finally {
             unset($GLOBALS['__middag_test_cache_make_throws']);
         }

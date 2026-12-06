@@ -17,8 +17,8 @@ use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureModule;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,19 +37,19 @@ final class KernelInitOrderTest extends KernelTestCase
     public function theFacadeSlotIsBoundThenEachModuleRegistersAndBoots(): void
     {
         $record = (static fn (string $name): Closure => static function (string $step) use ($name): void {
-            FixtureComposition::$events[] = $name . '.' . $step . ':' . ProductAGreeterFacade::getFacadeRoot()->greet();
+            FixtureComposition::$events[] = $name . '.' . $step . ':' . PluginAGreeterFacade::getFacadeRoot()->greet();
         });
 
-        FixtureComposition::$modules[ProductAKernel::class] = [new FixtureModule($record('one')), new FixtureModule($record('two'))];
+        FixtureComposition::$modules[PluginAKernel::class] = [new FixtureModule($record('one')), new FixtureModule($record('two'))];
 
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         self::assertSame([
             'build',
-            'one.register:local_producta',
-            'two.register:local_producta',
-            'one.boot:local_producta',
-            'two.boot:local_producta',
+            'one.register:local_plugina',
+            'two.register:local_plugina',
+            'one.boot:local_plugina',
+            'two.boot:local_plugina',
         ], FixtureComposition::$events);
     }
 }

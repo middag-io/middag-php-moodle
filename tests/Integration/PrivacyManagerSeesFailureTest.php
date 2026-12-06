@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Throwable;
 
 /**
- * Moodle's own privacy manager runs the fixture product's provider, which
+ * Moodle's own privacy manager runs the fixture plugin's provider, which
  * delegates to the library: a failing repository reaches the manager's
  * observer as a failure of the component, so the request is not complete.
  *
@@ -36,7 +36,7 @@ final class PrivacyManagerSeesFailureTest extends MoodleSiteTestCase
     private const string COMPONENT = 'local_fixtureone';
 
     #[Test]
-    public function theManagerRunsTheProductProviderAndSeesItsFailure(): void
+    public function theManagerRunsThePluginProviderAndSeesItsFailure(): void
     {
         $user = $this->userWith([]);
         $manager = new manager();
@@ -51,7 +51,7 @@ final class PrivacyManagerSeesFailureTest extends MoodleSiteTestCase
         };
         $manager->set_observer($observer);
 
-        // Without the flag the product answers like any component.
+        // Without the flag the plugin answers like any component.
         ob_start();
         $manager->get_contexts_for_userid((int) $user->id);
         ob_end_clean();

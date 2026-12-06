@@ -17,19 +17,19 @@ use Middag\Moodle\Shared\Util\Debug;
 use Throwable;
 
 /**
- * Exports a product's services to Moodle's DI container.
+ * Exports a plugin's services to Moodle's DI container.
  *
- * A product's `di_configuration` callback registers each export under its
- * component with a factory that calls its own product's `Kernel::get($id)`,
+ * A plugin's `di_configuration` callback registers each export under its
+ * component with a factory that calls its own plugin's `Kernel::get($id)`,
  * then calls {@see configure()} for that component. Registering boots
- * nothing: the factory builds the product's kernel when Moodle first
+ * nothing: the factory builds the plugin's kernel when Moodle first
  * resolves the id. Every exported id carries `middag.host_entry` in the
- * product's composition root; an untagged export fails at the first
+ * plugin's composition root; an untagged export fails at the first
  * resolution with the tag in the message.
  *
- * With two products in one process each configure() adds only its own
+ * With two plugins in one process each configure() adds only its own
  * component's exports, and an id exported twice keeps the first
- * registration; the trace names the id and the product that kept it. A
+ * registration; the trace names the id and the plugin that kept it. A
  * rejected export is traced and skipped, so one bad export never hides the
  * others. The adapter ships no export of its own.
  *
@@ -49,9 +49,9 @@ final class DiBridgeSupport
     private function __construct() {}
 
     /**
-     * Register an export of a product. It boots nothing.
+     * Register an export of a plugin. It boots nothing.
      *
-     * @param Closure(): object $factory calls the product's own `Kernel::get($id)`
+     * @param Closure(): object $factory calls the plugin's own `Kernel::get($id)`
      */
     public static function registerExport(string $component, string $id, Closure $factory): void
     {
@@ -59,7 +59,7 @@ final class DiBridgeSupport
     }
 
     /**
-     * Add a product's exports to Moodle's DI builder.
+     * Add a plugin's exports to Moodle's DI builder.
      *
      * @param object $hook the `\core\hook\di_configuration` instance
      */

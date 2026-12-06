@@ -24,8 +24,8 @@ use Middag\Moodle\Tests\Http\Security\Fixture\AccessApiController;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessPageController;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,7 +35,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use webservice;
 
 /**
- * A user callback outside the kernel decides on its product's own gate
+ * A user callback outside the kernel decides on its plugin's own gate
  * through `Kernel::decideForAction()`, and never authenticates a token.
  *
  * @internal
@@ -53,7 +53,7 @@ final class HostCallbackGateTest extends AccessTestCase
         $this->asCallbackOf('/webservice/pluginfile.php', ['wstoken' => 'tok'], ['HTTP_AUTHORIZATION' => 'Bearer tok']);
         $this->tokensAreAccepted();
 
-        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessApiController::class, 'orders'));
+        self::assertSame(AccessOutcome::Granted, PluginAKernel::decideForAction(AccessApiController::class, 'orders'));
         self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS);
         self::assertSame(7, $GLOBALS['USER']->id);
     }
@@ -69,7 +69,7 @@ final class HostCallbackGateTest extends AccessTestCase
         $GLOBALS['__middag_test_require_login_refuses'] = true;
         $GLOBALS['USER'] = (object) ['id' => 0];
 
-        self::assertSame(AccessOutcome::LoginRequired, ProductAKernel::decideForAction(AccessPageController::class, 'secured'));
+        self::assertSame(AccessOutcome::LoginRequired, PluginAKernel::decideForAction(AccessPageController::class, 'secured'));
         self::assertSame(0, $GLOBALS['USER']->id);
         self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS);
     }
@@ -95,12 +95,12 @@ final class HostCallbackGateTest extends AccessTestCase
     {
         $this->asCallbackOf('/course/view.php');
 
-        ProductAKernel::decideForAction(AccessPageController::class, 'secured');
-        ProductAKernel::decideForAction(AccessPageController::class, 'secured');
+        PluginAKernel::decideForAction(AccessPageController::class, 'secured');
+        PluginAKernel::decideForAction(AccessPageController::class, 'secured');
         self::assertSame(1, $GLOBALS['__middag_test_require_login_calls']);
 
         $GLOBALS['USER'] = (object) ['id' => 8];
-        ProductAKernel::decideForAction(AccessPageController::class, 'secured');
+        PluginAKernel::decideForAction(AccessPageController::class, 'secured');
         self::assertSame(2, $GLOBALS['__middag_test_require_login_calls']);
     }
 
@@ -108,17 +108,17 @@ final class HostCallbackGateTest extends AccessTestCase
     public function aUserCallbackRunsOnlyOnGranted(): void
     {
         $this->asCallbackOf('/course/view.php');
-        $navigation = (static fn (): ?string => ProductAKernel::decideForAction(AccessPageController::class, 'manage') === AccessOutcome::Granted ? 'node' : null);
+        $navigation = (static fn (): ?string => PluginAKernel::decideForAction(AccessPageController::class, 'manage') === AccessOutcome::Granted ? 'node' : null);
 
         self::assertSame('node', $navigation());
 
         $GLOBALS['__middag_test_has_capability'] = false;
-        self::assertSame(AccessOutcome::CapabilityDenied, ProductAKernel::decideForAction(AccessPageController::class, 'manage'));
+        self::assertSame(AccessOutcome::CapabilityDenied, PluginAKernel::decideForAction(AccessPageController::class, 'manage'));
         self::assertNull($navigation());
 
         $GLOBALS['USER'] = (object) ['id' => 9];
         $GLOBALS['__middag_test_require_login_refuses'] = true;
-        self::assertSame(AccessOutcome::LoginRequired, ProductAKernel::decideForAction(AccessPageController::class, 'manage'));
+        self::assertSame(AccessOutcome::LoginRequired, PluginAKernel::decideForAction(AccessPageController::class, 'manage'));
         self::assertNull($navigation());
     }
 
@@ -131,7 +131,7 @@ final class HostCallbackGateTest extends AccessTestCase
 
         // The callback shape of the table: decide first, then read and change.
         $callback = static function () use (&$state): bool {
-            if (ProductAKernel::decideForAction(AccessPageController::class, 'manage') !== AccessOutcome::Granted) {
+            if (PluginAKernel::decideForAction(AccessPageController::class, 'manage') !== AccessOutcome::Granted) {
                 return false;
             }
 
@@ -154,7 +154,7 @@ final class HostCallbackGateTest extends AccessTestCase
         $_POST = ['sesskey' => self::SESSKEY];
 
         // The same-origin check passes only for a request on the wwwroot origin.
-        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'secured'));
+        self::assertSame(AccessOutcome::Granted, PluginAKernel::decideForAction(AccessPageController::class, 'secured'));
 
         unset($GLOBALS['CFG']->sslproxy);
     }
@@ -163,17 +163,17 @@ final class HostCallbackGateTest extends AccessTestCase
     public function decideForActionGivesTheAuthenticatorItsRequest(): void
     {
         $this->asCallbackOf('/course/view.php');
-        $stack = ProductAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
+        $stack = PluginAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
         self::assertInstanceOf(RequestStack::class, $stack);
 
         // check() throws with an empty stack: a decision proves it had one.
-        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'secured'));
+        self::assertSame(AccessOutcome::Granted, PluginAKernel::decideForAction(AccessPageController::class, 'secured'));
         self::assertNull($stack->getMainRequest(), 'the request is popped in finally');
 
         $GLOBALS['__middag_test_require_login_throws'] = new dml_exception('dbconnectionfailed');
         $USER = $GLOBALS['USER'];
         $GLOBALS['USER'] = (object) ['id' => 11];
-        self::assertSame(AccessOutcome::LoginRequired, ProductAKernel::decideForAction(AccessPageController::class, 'secured'));
+        self::assertSame(AccessOutcome::LoginRequired, PluginAKernel::decideForAction(AccessPageController::class, 'secured'));
         self::assertNull($stack->getMainRequest(), 'popped after a failure too');
         $GLOBALS['USER'] = $USER;
     }
@@ -184,28 +184,28 @@ final class HostCallbackGateTest extends AccessTestCase
         $this->asCallbackOf('/course/view.php');
 
         foreach (['secured', 'manage', 'undeclared'] as $action) {
-            self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, $action));
+            self::assertSame(AccessOutcome::Granted, PluginAKernel::decideForAction(AccessPageController::class, $action));
         }
 
         self::assertSame(1, $GLOBALS['__middag_test_require_login_calls']);
     }
 
     #[Test]
-    public function aCallbackOfTheSecondProductDecidesOnItsOwnGate(): void
+    public function aCallbackOfTheSecondPluginDecidesOnItsOwnGate(): void
     {
-        // Product B maps no capability: its gate denies what A's grants.
-        EntryComposition::install(ProductBKernel::class, 'local_productb', static function (ContainerBuilder $builder): void {
+        // Plugin B maps no capability: its gate denies what A's grants.
+        EntryComposition::install(PluginBKernel::class, 'local_pluginb', static function (ContainerBuilder $builder): void {
             $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
         }, entryRoutes: false);
-        $this->asCallbackOf('/local/producta/index.php');
+        $this->asCallbackOf('/local/plugina/index.php');
 
-        self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessPageController::class, 'manage'));
-        self::assertSame(AccessOutcome::CapabilityDenied, ProductBKernel::decideForAction(AccessPageController::class, 'manage'));
-        self::assertNotSame(ProductAKernel::container(), ProductBKernel::container());
+        self::assertSame(AccessOutcome::Granted, PluginAKernel::decideForAction(AccessPageController::class, 'manage'));
+        self::assertSame(AccessOutcome::CapabilityDenied, PluginBKernel::decideForAction(AccessPageController::class, 'manage'));
+        self::assertNotSame(PluginAKernel::container(), PluginBKernel::container());
     }
 
     /**
-     * The PHP globals of a Moodle script that fires a callback of the product.
+     * The PHP globals of a Moodle script that fires a callback of the plugin.
      *
      * @param array<string, string> $query
      * @param array<string, string> $server

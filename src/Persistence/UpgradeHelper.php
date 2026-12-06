@@ -51,7 +51,7 @@ final class UpgradeHelper
      * Bulk-rename item types in the given table.
      *
      * Generic executor: the consumer supplies the target table (e.g. its items
-     * table), so the adapter holds no product schema reference.
+     * table), so the adapter holds no plugin schema reference.
      *
      * @param moodle_database       $DB      active database connection
      * @param array<string, string> $typeMap old_type → new_type

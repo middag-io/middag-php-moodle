@@ -20,7 +20,7 @@ use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,12 +39,12 @@ final class PrivacyProviderNotGatedTest extends KernelTestCase
     public function noPrivacyCallbackReachesTheGate(): void
     {
         PreHandleProbe::$events = [];
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['a' => 0], EntryComposition::withAccess(...));
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['a' => 0], EntryComposition::withAccess(...));
 
-        PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 1);
-        PrivacyProvider::export_user_data(ProductAKernel::class, new approved_contextlist());
-        PrivacyProvider::delete_data_for_all_users_in_context(ProductAKernel::class, new context());
-        PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+        PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 1);
+        PrivacyProvider::export_user_data(PluginAKernel::class, new approved_contextlist());
+        PrivacyProvider::delete_data_for_all_users_in_context(PluginAKernel::class, new context());
+        PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
 
         self::assertCount(8, PrivacyLog::$calls);
         self::assertSame([], PreHandleProbe::$events, 'the authenticator was never asked');

@@ -30,10 +30,10 @@ use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * A fixture product whose kernel serves the routes of {@see EntryController}.
+ * A fixture plugin whose kernel serves the routes of {@see EntryController}.
  *
  * It is the composition root a plugin writes: the Moodle bootstrap, the
- * framework's kernel passes last, one compile. The product binds a recording
+ * framework's kernel passes last, one compile. The plugin binds a recording
  * error logger and, unless the test asks for the Moodle session, a
  * mock-storage session, both public through the host entry tag, so a test
  * reads what the entry logged and what a sub-request carried.
@@ -61,14 +61,14 @@ final class EntryComposition
     ];
 
     /**
-     * Install the composition for a product kernel.
+     * Install the composition for a plugin kernel.
      *
      * @param class-string<Kernel>                                                                                               $kernel
      * @param null|Closure(ContainerBuilder): void                                                                               $extra       bindings before the kernel passes
      * @param null|bool                                                                                                          $debug       `kernel.debug` when set; null leaves the value the Moodle bootstrap reads
      * @param array<string, array{0: string, 1: array{0: class-string, 1: string}, 2?: array<string, string>, 3?: list<string>}> $routes      extra routes: name to path, controller, requirements and methods
      * @param bool                                                                                                               $entryRoutes whether the routes of {@see EntryController} are served too
-     * @param bool                                                                                                               $hostSession whether the product keeps the Moodle session the bootstrap defines, instead of a mock-storage session
+     * @param bool                                                                                                               $hostSession whether the plugin keeps the Moodle session the bootstrap defines, instead of a mock-storage session
      */
     public static function install(string $kernel, string $component, ?Closure $extra = null, ?bool $debug = null, array $routes = [], bool $entryRoutes = true, bool $hostSession = false): void
     {
@@ -112,7 +112,7 @@ final class EntryComposition
     }
 
     /**
-     * The access wiring a product with login has: an authenticator, and the
+     * The access wiring a plugin with login has: an authenticator, and the
      * session composition's CSRF services, which add the token share listener
      * the gate's CSRF step needs.
      */

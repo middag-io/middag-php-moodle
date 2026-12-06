@@ -111,7 +111,7 @@ final class ControllerBasesContractTest extends RoutedKernelTestCase
         $response = $this->serve('/bases/go');
 
         self::assertSame(302, $response->getStatusCode());
-        self::assertSame('/local/producta/index.php/bases/target/5', $response->headers->get('Location'));
+        self::assertSame('/local/plugina/index.php/bases/target/5', $response->headers->get('Location'));
         self::assertSame('target 5', $this->serve('/bases/target/5')->getContent());
     }
 

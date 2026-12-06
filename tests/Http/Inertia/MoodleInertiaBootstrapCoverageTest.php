@@ -29,8 +29,8 @@ use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * MoodleInertiaBootstrap builds the product's InertiaConfiguration: the
- * compiled-bundle path (version hash), the URL generator over the product's
+ * MoodleInertiaBootstrap builds the plugin's InertiaConfiguration: the
+ * compiled-bundle path (version hash), the URL generator over the plugin's
  * router and the first-visit HTML bootstrap, the SPA mount shell inside
  * Moodle's page layout with its assets on `$PAGE->requires`. It writes no
  * Inertia state itself. $CFG/$PAGE/$OUTPUT are global test fixtures and
@@ -117,7 +117,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testTheUrlGeneratorGeneratesThroughTheProductRouter(): void
+    public function testTheUrlGeneratorGeneratesThroughThePluginRouter(): void
     {
         $router = $this->makeRouter('/generated/');
         $generator = MoodleInertiaBootstrap::configuration($router, 'local_example')->urlGenerator;
@@ -172,7 +172,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testHtmlBootstrapHonoursTheProductConfiguredAppId(): void
+    public function testHtmlBootstrapHonoursThePluginConfiguredAppId(): void
     {
         InertiaFactory::setAppId('middag-app');
 

@@ -23,7 +23,7 @@ require_once __DIR__ . '/../../../lib.php';
 
 /**
  * The fixture's native route (Moodle's router serves it from 4.5 on): r.php/api/rest/v2/local_fixtureone/...
- * reaches the product's kernel through the bridge.
+ * reaches the plugin's kernel through the bridge.
  */
 #[route(path: '')]
 final class proxy

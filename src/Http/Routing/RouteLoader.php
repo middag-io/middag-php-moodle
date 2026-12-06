@@ -37,7 +37,7 @@ final readonly class RouteLoader implements RouteLoaderInterface
     private RouteLoaderInterface $inner;
 
     /**
-     * @param string                    $component the product's component, such as `local_example`
+     * @param string                    $component the plugin's component, such as `local_example`
      * @param null|RouteLoaderInterface $inner     the loader decorated; defaults to the framework's
      */
     public function __construct(
@@ -76,7 +76,7 @@ final readonly class RouteLoader implements RouteLoaderInterface
     /**
      * Resolve the plugin base URL from a controller's FQCN.
      *
-     * Returns null for the product's own classes (they use the entry point of
+     * Returns null for the plugin's own classes (they use the entry point of
      * the routing context). For a class of another plugin, returns:
      *   - `/local/{plugin}/ajax.php`  for API controller subclasses (JSON endpoints)
      *   - `/local/{plugin}/index.php` for all other controllers (web/Inertia)

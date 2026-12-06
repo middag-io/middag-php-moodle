@@ -20,7 +20,7 @@ use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,10 +31,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
- * A booted product renders Inertia through the framework's listener and the
+ * A booted plugin renders Inertia through the framework's listener and the
  * configuration MoodleBootstrap binds: the controller returns the page
  * unconverted, a first visit gets Moodle's layout, an Inertia redirect
- * resolves the product's own route, and a page of a sub-request is refused.
+ * resolves the plugin's own route, and a page of a sub-request is refused.
  *
  * @internal
  */
@@ -81,8 +81,8 @@ final class InertiaThroughKernelTest extends EntryTestCase
         };
 
         EntryComposition::install(
-            ProductAKernel::class,
-            'local_producta',
+            PluginAKernel::class,
+            'local_plugina',
             static function (ContainerBuilder $builder): void {
                 $builder->register(InertiaPageController::class, InertiaPageController::class)
                     ->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
@@ -98,23 +98,23 @@ final class InertiaThroughKernelTest extends EntryTestCase
     #[Test]
     public function aFirstVisitIsTheMountInsideMoodlesLayout(): void
     {
-        $this->runAsProductA('/inertia');
+        $this->runAsPluginA('/inertia');
 
-        $html = (string) ProductAKernel::handleReturning('/local/producta/index.php')->getContent();
+        $html = (string) PluginAKernel::handleReturning('/local/plugina/index.php')->getContent();
 
         self::assertStringStartsWith('<moodle-header>', $html);
         self::assertStringEndsWith('<moodle-footer>', $html);
         self::assertStringContainsString('&quot;Dashboard&quot;', htmlspecialchars($html));
-        self::assertSame([['local_producta/inertia_app', 'init']], $GLOBALS['PAGE']->requires->amd ?? null);
+        self::assertSame([['local_plugina/inertia_app', 'init']], $GLOBALS['PAGE']->requires->amd ?? null);
     }
 
     #[Test]
     public function anInertiaVisitIsJson(): void
     {
-        $this->runAsProductA('/inertia');
+        $this->runAsPluginA('/inertia');
         $_SERVER['HTTP_X_INERTIA'] = 'true';
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
         $page = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
         self::assertSame('Dashboard', $page['component']);
@@ -126,13 +126,13 @@ final class InertiaThroughKernelTest extends EntryTestCase
     }
 
     #[Test]
-    public function anInertiaRedirectResolvesTheProductsRoute(): void
+    public function anInertiaRedirectResolvesThePluginsRoute(): void
     {
-        $this->runAsProductA('/inertia-go');
-        // The product's router generates the route the page redirects to.
-        ProductAKernel::routing()->register('inertia_page', '/inertia', InertiaPageController::class, 'page');
+        $this->runAsPluginA('/inertia-go');
+        // The plugin's router generates the route the page redirects to.
+        PluginAKernel::routing()->register('inertia_page', '/inertia', InertiaPageController::class, 'page');
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
 
         self::assertSame(303, $response->getStatusCode());
         self::assertStringEndsWith('/inertia', (string) $response->headers->get('Location'));
@@ -141,9 +141,9 @@ final class InertiaThroughKernelTest extends EntryTestCase
     #[Test]
     public function aPageOfASubRequestIsRefused(): void
     {
-        $this->runAsProductA('/inertia-nested');
+        $this->runAsPluginA('/inertia-nested');
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
 
         self::assertSame('refused', $response->getContent());
     }
@@ -173,7 +173,7 @@ final class InertiaPageController extends AbstractController
     public function nested(): Response
     {
         try {
-            ProductAKernel::get(HttpKernelFactory::KERNEL_ID)
+            PluginAKernel::get(HttpKernelFactory::KERNEL_ID)
                 ->handle(Request::create('/inertia'), HttpKernelInterface::SUB_REQUEST, false);
         } catch (LogicException) {
             return new Response('refused');

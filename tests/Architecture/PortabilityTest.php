@@ -33,7 +33,7 @@ use ReflectionClass;
  *   enforces the same rule on composer.json and on every import; this test
  *   keeps it in the unit suite too.
  * - No concrete facade in src/: the library ships the facade base only. A
- *   facade binds a product's container slot, so it belongs to the consumer
+ *   facade binds a plugin's container slot, so it belongs to the consumer
  *   plugin, never to the adapter.
  *
  * @internal

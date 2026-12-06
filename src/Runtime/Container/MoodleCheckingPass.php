@@ -62,7 +62,7 @@ final class MoodleCheckingPass implements CompilerPassInterface
 
         if ($class !== null && is_a($class, NullLibraryVersionNotice::class, true)) {
             throw new MoodleConfigurationException(sprintf(
-                'The container binds %s to %s. A Moodle product reports library version mismatches through %s, which MoodleBootstrap::configure() binds.',
+                'The container binds %s to %s. A Moodle plugin reports library version mismatches through %s, which MoodleBootstrap::configure() binds.',
                 LibraryVersionNoticeInterface::class,
                 NullLibraryVersionNotice::class,
                 MoodleLibraryVersionNotice::class,

@@ -12,15 +12,15 @@ declare(strict_types=1);
 
 namespace local_fixturetwo\app;
 
-use Middag\Framework\Kernel\Facade\HookFacade;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
 
 /**
- * Hook facade in the fixture's slot.
+ * Facade base of the fixture: its own slot.
  */
-final class ProductHookFacade extends HookFacade
+abstract class PluginFacade extends AbstractFacade
 {
     protected static function facadeSlot(): string
     {
-        return ProductFacade::class;
+        return self::class;
     }
 }

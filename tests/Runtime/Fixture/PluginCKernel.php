@@ -18,18 +18,18 @@ use Middag\Framework\Persistence\Model;
 use Middag\Moodle\Runtime\Kernel;
 use Psr\Container\ContainerInterface;
 
-/** A fixture product whose slots a test chooses. */
-final class ProductCKernel extends Kernel
+/** A fixture plugin whose slots a test chooses. */
+final class PluginCKernel extends Kernel
 {
     /** @var class-string<AbstractFacade> */
-    public static string $facade = ProductAFacade::class;
+    public static string $facade = PluginAFacade::class;
 
     /** @var class-string<Model> */
-    public static string $model = ProductAModel::class;
+    public static string $model = PluginAModel::class;
 
     protected static function componentName(): string
     {
-        return 'local_productc';
+        return 'local_pluginc';
     }
 
     protected static function facadeBase(): string

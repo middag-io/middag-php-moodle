@@ -2,7 +2,7 @@
 
 ## Our Standard
 
-This project is committed to a respectful, inclusive, and productive environment for maintainers, contributors, and users.
+This project is committed to a respectful, inclusive, and pluginive environment for maintainers, contributors, and users.
 
 Participants are expected to:
 

@@ -19,7 +19,7 @@ enforced_by:
 
 A Moodle request runs inside a session that Moodle opened before any plugin code runs and that Moodle closes. `\core\session\manager` owns the session id, the save handler, the lock, the regeneration at login and the close. Its own documentation forbids `session_start()`, `session_write_close()` and `session_destroy()` outside it. The library is a guest in that session.
 
-The framework fixes the session as the Symfony `Session` over a storage the host supplies, and defines the host contract (`HostSessionStorage`, `HostSession`, `HostSessionInactiveException`, `HostSessionOwnedException`, FW-021). This ADR says how the Moodle adapter fills that contract and what the Moodle developer sees. Several framework-based products can serve one site and each boots its own kernel (FW-016), so each has its own `Session` over the one Moodle session; this record says which part is per product and which part is the site's.
+The framework fixes the session as the Symfony `Session` over a storage the host supplies, and defines the host contract (`HostSessionStorage`, `HostSession`, `HostSessionInactiveException`, `HostSessionOwnedException`, FW-021). This ADR says how the Moodle adapter fills that contract and what the Moodle developer sees. Several framework-based plugins can serve one site and each boots its own kernel (FW-016), so each has its own `Session` over the one Moodle session; this record says which part is per plugin and which part is the site's.
 
 Five properties of the Symfony code are unsafe on a Moodle request when used as they come:
 
@@ -33,7 +33,7 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 
 ### Storage
 
-- **`MoodleSessionStorage`** (`@api`, `final`, under `src/Http/Session`) extends `Symfony\Component\HttpFoundation\Session\Storage\PhpBridgeSessionStorage` and implements the framework's `HostSessionStorage` (FW-021). `MoodleBootstrap::configure()` binds it, one per product, over the component context the bootstrap was built with; a consumer does not build it.
+- **`MoodleSessionStorage`** (`@api`, `final`, under `src/Http/Session`) extends `Symfony\Component\HttpFoundation\Session\Storage\PhpBridgeSessionStorage` and implements the framework's `HostSessionStorage` (FW-021). `MoodleBootstrap::configure()` binds it, one per plugin, over the component context the bootstrap was built with; a consumer does not build it.
   - It is the only place in `middag-io/moodle` that names `PhpBridgeSessionStorage`. The framework never builds one (FW-021).
   - `supportsRegenerate()` returns `false`. `supportsSave()` returns `false`.
 - **`hostSessionActive()`** answers from Moodle, not from the storage's own state:
@@ -46,14 +46,14 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 - **No lifecycle calls.** The library never calls `session_start()`, `session_write_close()`, `session_regenerate_id()`, `session_destroy()`, `session_id()` with an argument or `session_set_save_handler()`.
   - `save()` does nothing. Moodle writes and closes the session at the end of the request.
   - Constructing the storage never calls `session_set_save_handler()`, whatever the session state is. The storage replaces the base `setSaveHandler()` so the bridge constructor cannot install a handler over Moodle's.
-- **Where the data lives, per product.** The bags are bound to `$_SESSION` under keys of the product, `_middag_<component>_attributes` and `_middag_<component>_flashes` (FW-021), and the metadata bag under `_middag_<component>_meta`, next to Moodle's `SESSION` and `USER`. The storage passes that key to the constructor of each bag. One product's flash messages, flashed validation errors and intended URL are therefore never read or consumed by another product on the site. The library reads and writes no `$_SESSION['SESSION']` and no `$_SESSION['USER']` key through the bags.
-- **What stays the site's.** The sesskey and Moodle's own notification queue (`$SESSION->notifications`) belong to the site and the user, and every product sees the same values by design (FW-016).
+- **Where the data lives, per plugin.** The bags are bound to `$_SESSION` under keys of the plugin, `_middag_<component>_attributes` and `_middag_<component>_flashes` (FW-021), and the metadata bag under `_middag_<component>_meta`, next to Moodle's `SESSION` and `USER`. The storage passes that key to the constructor of each bag. One plugin's flash messages, flashed validation errors and intended URL are therefore never read or consumed by another plugin on the site. The library reads and writes no `$_SESSION['SESSION']` and no `$_SESSION['USER']` key through the bags.
+- **What stays the site's.** The sesskey and Moodle's own notification queue (`$SESSION->notifications`) belong to the site and the user, and every plugin sees the same values by design (FW-016).
 
 ### Session and kernel
 
-- **One `Session` service per product.** `MoodleBootstrap::configure()` defines it in the product's container as a `HostSession` over `MoodleSessionStorage` with the Symfony `FlashBag` (FW-021). The service is built lazily. A task, a CLI command or a web-service request that never reads the session builds no storage.
+- **One `Session` service per plugin.** `MoodleBootstrap::configure()` defines it in the plugin's container as a `HostSession` over `MoodleSessionStorage` with the Symfony `FlashBag` (FW-021). The service is built lazily. A task, a CLI command or a web-service request that never reads the session builds no storage.
 - **The kernel calls `Request::setSession()` when the host session is active.** The Moodle kernel registers `RequestSessionListener` (`kernel.request`, 128), `FlashShareListener` (`kernel.request`, 120) and `SessionCacheControlListener` (`kernel.response`, -1000) from FW-021. A request that already has a session keeps it, so the kernel's `handleRequest(Request)` honours a session its caller set. `$request->getSession()` works in a controller, a listener and a gate.
-- **No save listener.** The Moodle kernel does not register `SaveSessionListener` and needs no save listener of its own: the host owns the write and the close (FW-021). `MoodleSessionStorage` does not persist on `save()`; the bags live in `$_SESSION`, which Moodle writes when it closes the session, so what a sub-request of a product wrote persists like what the main request wrote. `RequestSessionListener` attaches the product's `Session` on every request type, sub-requests included (FW-021).
+- **No save listener.** The Moodle kernel does not register `SaveSessionListener` and needs no save listener of its own: the host owns the write and the close (FW-021). `MoodleSessionStorage` does not persist on `save()`; the bags live in `$_SESSION`, which Moodle writes when it closes the session, so what a sub-request of a plugin wrote persists like what the main request wrote. `RequestSessionListener` attaches the plugin's `Session` on every request type, sub-requests included (FW-021).
 - **Stateless entries touch no session.** A request that carries a web-service token, a CLI run and a scheduled task do not start, read or write the session. On an entry where `hostSessionActive()` is `false` the Moodle kernel does not attach the session: the request-session step skips `Request::setSession()`, so `hasSession()` and `hasPreviousSession()` are `false` whatever cookie the client sends. A client that sends the default PHP session cookie name to a token entry therefore makes `FlashShareListener` read nothing and does not turn the response into a 500. The notification merge below runs only when `hostSessionActive()` is `true`. Which entry is a web-service entry is decided by the access area (MDL-024); this ADR requires only that the session is never opened for it.
 
 ### Flash
@@ -63,7 +63,7 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 - **One queue for the Moodle developer.** The adapter's flash share step (`@internal`) merges the messages of `\core\notification::fetch()` into the `flash` prop when the prop is resolved:
   - Mapping by `get_message_type()`: `success` to `success`, `error` to `error`, `info` to `info`, `warning` to `warning`. Any other value maps to `info`. An empty type is already `error` in Moodle's notification object.
   - Order inside a level: the `FlashBag` messages first, then the Moodle ones, each in queue order.
-  - The queue is the site's, not the product's: every product on the site merges the same queue into its own `flash` prop, and the product whose page resolves the prop first drains it.
+  - The queue is the site's, not the plugin's: every plugin on the site merges the same queue into its own `flash` prop, and the plugin whose page resolves the prop first drains it.
   - The merge runs only when `hostSessionActive()` is `true`. It drains Moodle's queue (`fetch()` clears it) only when the `flash` prop is resolved, so a response that does not resolve the prop (a redirect, a JSON error, a response that excludes `flash`) leaves both queues for the next page.
   - A plugin controller that calls `\core\notification::add()` and a plugin controller that calls `flash()` produce the same entry in the page. The merge is one-way: a `flash()` message does not appear in Moodle's own header.
 - **The message is data, not markup.** Moodle notices can carry HTML for Moodle's renderer. The adapter passes the string unchanged in the JSON prop and marks nothing as safe. The client renders flash text as text (FW-006, UI package).
@@ -80,7 +80,7 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 
 - `RequestSessionListener` (FW-021) does not call `Request::setSession()` when the `HostSessionStorage` it was given answers `hostSessionActive()` false. The `HostSessionStorage` contract carries `hostSessionActive()`, and a listener that attaches the session without asking would make the forged-cookie case above a 500.
 - `FlashShareListener` reads the flash only when `$request->hasPreviousSession()` is true (FW-021), the check that the skipped `setSession()` turns into `false`.
-- The framework composition builds the attribute and flash bags with storage keys of the product on a host (FW-021, FW-016), and the Moodle storage passes the metadata key the same way, so `FlashedErrors` and the intended-URL store write inside the product's attribute bag.
+- The framework composition builds the attribute and flash bags with storage keys of the plugin on a host (FW-021, FW-016), and the Moodle storage passes the metadata key the same way, so `FlashedErrors` and the intended-URL store write inside the plugin's attribute bag.
 
 ## Symfony reference
 
@@ -120,13 +120,13 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 
 ## Deliberate exceptions
 
-- **A session id that Moodle owns (host exception).** Symfony lets the application rotate the id at login. On Moodle the rotation is Moodle's, so `regenerate()`, `migrate()`, `invalidate()`, `setId()` and `setName()` throw. A product that wants a fresh session after a privilege change calls Moodle's own API; the CSRF token (the sesskey) rotates with Moodle's session, not with the library (MDL-022).
+- **A session id that Moodle owns (host exception).** Symfony lets the application rotate the id at login. On Moodle the rotation is Moodle's, so `regenerate()`, `migrate()`, `invalidate()`, `setId()` and `setName()` throw. A plugin that wants a fresh session after a privilege change calls Moodle's own API; the CSRF token (the sesskey) rotates with Moodle's session, not with the library (MDL-022).
 - **No `save()` and no listener that saves (host exception).** Symfony's session listener saves the session on the response. Moodle writes and closes it at the end of the request, so the library does not.
 - **The storage never reaches the save handler (host exception).** The base class would call `session_set_save_handler()` from its constructor. The storage does not, because the handler belongs to Moodle.
 - **The flash does not survive a Moodle session reset.** `init_empty_session()` keeps `$SESSION->notifications` across a reset and drops everything else. The Symfony bags live in `$_SESSION` and are dropped with it. A message that must survive a logout in the same request is added with `\core\notification::add()`; the merge shows it on the next page. After `terminate_current()` closes the session, `FlashBag` writes throw `HostSessionInactiveException`.
 - **A second queue is merged, not removed.** Moodle's notification queue stays Moodle's. The adapter only reads it into the prop, so a Moodle page and a SPA page both work during a mixed request flow.
 - **`max-age` is `0` also when the response asked for more.** The framework takes the stricter value (FW-021). A route that needs a cacheable response with session data sets the opt-out header and owns the consequences.
-- **The bags are per product, the sesskey and the notification queue are not.** Each product builds its own `HostSession` over the one Moodle session, with bag keys built from its component name, so a flash message of one product is never read by another. The sesskey (MDL-022) and `\core\notification` are Moodle's, one per site and user, and both products see the same values: a notice that one product adds with `\core\notification::add()` reaches the next page of whichever product renders first.
+- **The bags are per plugin, the sesskey and the notification queue are not.** Each plugin builds its own `HostSession` over the one Moodle session, with bag keys built from its component name, so a flash message of one plugin is never read by another. The sesskey (MDL-022) and `\core\notification` are Moodle's, one per site and user, and both plugins see the same values: a notice that one plugin adds with `\core\notification::add()` reaches the next page of whichever plugin renders first.
 
 ## Tests that prove it
 
@@ -141,7 +141,7 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 | Constructing the storage with the session open, closed or absent leaves the save handler untouched | `Http/Session/MoodleSessionStorageTest` (`constructionKeepsMoodlesSaveHandler`) | coded |
 | `save()` does nothing and the bags reach Moodle's store through Moodle's own close | `Http/Session/MoodleSessionStorageTest` (`saveIsEmptyAndMoodleWrites`), conformance `Conformance/MoodleHostSessionStorageConformanceTest` | coded |
 | The bags use the keys `_middag_<component>_attributes`, `_middag_<component>_flashes` and `_middag_<component>_meta` and read or write no `SESSION` or `USER` key | `Http/Session/MoodleSessionStorageTest` (`bagsDoNotTouchMoodleKeys`, `bagKeysCarryTheComponentName`) | coded |
-| The product's container defines one `HostSession` over `MoodleSessionStorage` with the `FlashBag`, built lazily; a task and a CLI command build no storage | `Definition/MoodleSessionDefinitionTest` | coded |
+| The plugin's container defines one `HostSession` over `MoodleSessionStorage` with the `FlashBag`, built lazily; a task and a CLI command build no storage | `Definition/MoodleSessionDefinitionTest` | coded |
 | The kernel attaches the session with `setSession()` before the gate; a session the caller set is kept; `SaveSessionListener` is not registered | `Http/Session/MoodleKernelSessionTest` | coded |
 | A web-service-token request, a CLI run and a scheduled task open no session, build no flash and add no session header | `Http/Session/StatelessEntryTouchesNoSessionTest` | coded |
 | A forged session cookie on an entry with no host session does not attach a session, start one or throw | `Http/Session/StatelessEntryTouchesNoSessionTest` (`aForgedSessionCookieDoesNotStartOrThrow`) | coded |
@@ -155,17 +155,17 @@ Five properties of the Symfony code are unsafe on a Moodle request when used as 
 | A response that used the session leaves private, must-revalidate, max-age=0; the opt-out header is honoured and removed | `Http/Session/MoodleSessionCacheControlTest` | coded |
 | After emission there is one `Cache-Control` header with the three directives, and the value Moodle queued from `send_headers()` is replaced; a `no-store` that Moodle queued stays in the value (child web process) | `Http/Session/MoodleSessionCacheControlEmittedTest` | coded |
 | A response that embeds the sesskey token and used no `Session` is private | `Http/Session/MoodleSessionCacheControlTest` (`aSesskeyResponseIsPrivate`) | coded |
-| Two products on one site keep separate bags: a flash, a flashed validation error and an intended URL written by one product are never read or consumed by the other; the sesskey and the `\core\notification` queue are the same for both | `Integration/TwoProductsOneProcessTest` (`aFlashOfOneProductIsNeverReadByTheOther`, `theNotificationQueueAndTheSesskeyAreSiteWide`) | coded |
+| Two plugins on one site keep separate bags: a flash, a flashed validation error and an intended URL written by one plugin are never read or consumed by the other; the sesskey and the `\core\notification` queue are the same for both | `Integration/TwoPluginsOneProcessTest` (`aFlashOfOnePluginIsNeverReadByTheOther`, `theNotificationQueueAndTheSesskeyAreSiteWide`) | coded |
 | Moodle session conformance: the storage runs the host session kit | `Conformance/MoodleHostSessionStorageConformanceTest` (extends `HostSessionStorageConformanceTestCase`) | coded |
 
 ## Consumer impact
 
-- **middag-io/moodle consumers (products):**
+- **middag-io/moodle consumers (plugins):**
   - read the session through `$request->getSession()` or an injected `Session`; flash with `flash()` or the `FlashBag`; `\core\notification::add()` calls reach the same `flash` prop with no change;
   - the Symfony `Session`, `FlashBag` and `AutoExpireFlashBag` types are the session API; the library has no session interface or flash class of its own; `regenerate()`, `migrate()` and `invalidate()` throw, and a rotation after a privilege change goes through Moodle;
   - write to the session before the Moodle session is closed; a write after `\core\session\manager::write_close()` throws `HostSessionInactiveException`;
   - a route that must be cacheable with session data sets the opt-out header, unless it shares the CSRF token (MDL-022);
-  - with two products on one site, each product's flash, flashed errors and intended URL are its own, and the sesskey and Moodle's notification queue are shared.
+  - with two plugins on one site, each plugin's flash, flashed errors and intended URL are its own, and the sesskey and Moodle's notification queue are shared.
 - **The Moodle boilerplate:**
   - uses the adapter's `Session` service and has no session class or flash handling of its own;
   - its pages show Moodle notices and flash messages from the one `flash` prop.

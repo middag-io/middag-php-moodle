@@ -26,7 +26,7 @@ A Moodle session is a cookie, and a cookie rides every request the browser sends
 
 ## Decision
 
-1. **CSRF is verified in the gate.** The adapter binds `MoodleSesskeyVerifier` (`@internal`), which extends `AbstractCsrfTokenVerifier` and keeps its final `isRequestValid()`, as the `CsrfTokenVerifierInterface` of the framework gate (MDL-024). Each product binds its own verifier over its own authenticator, in its own container (MDL-026); the sesskey they compare with is Moodle's one value per session, so two products on one site validate the same token. The controller bases verify nothing: `$requireSesskey`, `setRequireSesskey()` and `verifyCsrf()` do not exist.
+1. **CSRF is verified in the gate.** The adapter binds `MoodleSesskeyVerifier` (`@internal`), which extends `AbstractCsrfTokenVerifier` and keeps its final `isRequestValid()`, as the `CsrfTokenVerifierInterface` of the framework gate (MDL-024). Each plugin binds its own verifier over its own authenticator, in its own container (MDL-026); the sesskey they compare with is Moodle's one value per session, so two plugins on one site validate the same token. The controller bases verify nothing: `$requireSesskey`, `setRequireSesskey()` and `verifyCsrf()` do not exist.
 2. **Safe methods are exempt.** `GET`, `HEAD` and `OPTIONS` pass. A request is safe only when its real method is safe, so a POST that carries a method override to a safe method is checked.
 3. **The token is read from five places.** In this order and without empty values: the `X-CSRF-Token` header, the `X-XSRF-TOKEN` header, `_token` from the payload (form body or JSON body), `sesskey` from the payload and `sesskey` from the query. The request is valid when any candidate validates, so the `X-XSRF-TOKEN` header that an HTTP client echoes on its own does not hide a correct `sesskey` field.
 4. **The comparison is the session's sesskey, in constant time.** The verifier reads the value with `sesskey()` only when the host session is active (`hostSessionActive()`, MDL-025). A visitor who is not logged in has a Moodle session and a sesskey, so a POST to a public route validates with it. An entry without a session (`NO_MOODLE_COOKIES`) has no sesskey: nothing validates there, and a route on such an entry passes the CSRF step only as a stateless request or with an opt-out. An empty candidate or an empty sesskey never validates. `$USER->ignoresesskey` is not honoured. `require_sesskey()` stays available to code that wants Moodle's parameter-only behaviour, and the verifier never calls it.
@@ -130,20 +130,20 @@ All tests are under `tests/` of middag-io/moodle.
 | 11 A `public` or `s-maxage` response that shares the token leaves `private`; a route with `#[Csrf(disabled: true)]` shares no token and writes no cookie | tests/Http/Security/XsrfCookieTest (aPublicResponseThatSharesTheTokenLeavesPrivate) | coded |
 | 11 The opt-out header on a route that shares the token is removed, the response leaves `private` and the cookie stays | tests/Http/Security/XsrfCookieTest (theOptOutHeaderIsRemovedOnATokenRouteAndTheResponseLeavesPrivate) | coded |
 | 11 A response that embeds the token and used no `Session` is `private` | tests/Http/Security/XsrfCookieTest (aResponseWithTheTokenIsPrivate) | coded |
-| 1 Two products on one site: each verifies with its own authenticator and container, and both accept the one Moodle sesskey; neither reads the other's stateless state | tests/Integration/TwoProductsOneProcessTest (theSesskeyIsSharedAndEachProductVerifiesWithItsOwnAuthenticator) | coded |
+| 1 Two plugins on one site: each verifies with its own authenticator and container, and both accept the one Moodle sesskey; neither reads the other's stateless state | tests/Integration/TwoPluginsOneProcessTest (theSesskeyIsSharedAndEachPluginVerifiesWithItsOwnAuthenticator) | coded |
 | The framework verifier kit passes on the Moodle verifier, with `honoursTokenId()` false | tests/Conformance/MoodleCsrfTokenVerifierConformanceTest | coded |
 | 4 A form the library renders through `MformRenderer` on a served page is built by Moodle's formslib and carries the session's sesskey, with the field's value and error | tests/Integration/MformPageTest (theRendererBuildsAMoodleFormOnAServedPage) | coded |
 
 ## Consumer impact
 
-**middag-io/moodle consumers (products)**
+**middag-io/moodle consumers (plugins)**
 
 - Every session-authenticated `POST`, `PUT`, `PATCH` and `DELETE` that reaches a route needs a token. A client that sends none gets 403 with `csrf_token_mismatch` until it sends the sesskey. A client that calls routes from plain `fetch` call sites, or from its own HTTP client instance, needs an interceptor that adds the token from the `XSRF-TOKEN` cookie or the `csrfToken` prop.
 - The shared prop is `csrfToken`.
 - A webhook receiver or a token endpoint declares `#[Auth(login: false)]` and `#[Csrf(disabled: true)]` in the concrete controller. An opt-out on a base class or in a trait does not carry to its descendants.
 - A request authenticated by a web-service token needs no sesskey and still needs the capability.
 - A route that shares the token cannot be made `public` by the opt-out header: the adapter removes the header there. A route that a shared cache serves declares `#[Csrf(disabled: true)]`.
-- With two products on one site, each product verifies with its own verifier and the same Moodle sesskey, so a client holds one token for the site.
+- With two plugins on one site, each plugin verifies with its own verifier and the same Moodle sesskey, so a client holds one token for the site.
 - A visitor who is not logged in has a sesskey, so a public form posts it like any other form. A route that a shared cache serves declares `#[Csrf(disabled: true)]`; it shares no token.
 
 **The Moodle boilerplate**

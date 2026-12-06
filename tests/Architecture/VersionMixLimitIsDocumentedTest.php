@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The README and the upgrade notes promise what two products on one site
+ * The README and the upgrade notes promise what two plugins on one site
  * need: the same `middag-io/*` versions, the same `symfony/*` minor, and the
  * guard that reports a difference in the status report.
  *

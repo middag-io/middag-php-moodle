@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * No library code reads or writes the framework's process-wide HostContext:
- * each product's component context reaches its code through its container.
+ * each plugin's component context reaches its code through its container.
  *
  * @internal
  */
