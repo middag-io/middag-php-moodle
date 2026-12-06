@@ -182,6 +182,12 @@ jobs:
           require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
           PHP
 
+      # Before Moodle installs the fixture plugins: their db/tasks.php loads
+      # the library through the vendor link below.
+      - name: Install this library with its dev dependencies
+        working-directory: lib
+        run: composer install --no-interaction --no-progress --prefer-dist
+
       # The fixture plugins of the integration suite: the port kits read the
       # language file and the MUC area of local_fixtureone.
       - name: Put the fixture plugins into Moodle
@@ -231,10 +237,6 @@ jobs:
       # The framework's port conformance kits (translator, filesystem, cache)
       # against this Moodle on this engine. The mail kit needs the mail sink
       # of the integration job and runs there.
-      - name: Install this library with its dev dependencies
-        working-directory: lib
-        run: composer install --no-interaction --no-progress --prefer-dist
-
       - name: Run the port conformance kits
         working-directory: lib
         env:
