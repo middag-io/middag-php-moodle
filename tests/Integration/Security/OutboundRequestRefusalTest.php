@@ -13,14 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration\Security;
 
 use core\files\curl_security_helper;
-use local_fixtureone\app\Kernel as FixtureOne;
-use Middag\Framework\Http\Client\GuardedHttpClient;
-use Middag\Moodle\Exception\MoodleTransportException;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Test;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * The product's outbound HTTP client, as the composition binds it, refuses
