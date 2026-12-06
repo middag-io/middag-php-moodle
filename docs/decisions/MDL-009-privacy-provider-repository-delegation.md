@@ -76,7 +76,7 @@ All tests live under `tests/` of `middag-io/moodle`.
 | Item 3: providers come from `middag.privacy_providers`, a tagged definition joins and a priority orders it, and no run-time scan of the container happens | tests/Privacy/PrivacyProviderTaggedIteratorTest | coded |
 | Item 3: `middag.privacy_providers` is readable by id through the product's kernel | tests/Privacy/PrivacyProviderTaggedIteratorTest (`theProvidersServiceIsAHostEntry`) | coded |
 | Item 4: a throw from the repository or from a provider is logged without personal data and rethrown unchanged, and the remaining providers do not run | tests/Privacy/PrivacyProviderFailurePropagatesTest | coded |
-| Item 4, against Moodle's own manager: the component shows as failed in the observer and the request is not reported complete | tests/Integration/PrivacyManagerSeesFailureTest | planned |
+| Item 4, against Moodle's own manager: the component shows as failed in the observer and the request is not reported complete | tests/Integration/PrivacyManagerSeesFailureTest | coded |
 | Item 5: a repeated `delete_data_for_user` after a partial run finishes and does not fail | tests/Privacy/PrivacyProviderIdempotentDeleteTest | coded |
 | Item 6: the delegate builds no kernel and takes the product's `Kernel` class as its first argument | tests/Privacy/PrivacyProviderNeedsBootTest (`theDelegateBuildsNoKernel`, `theKernelClassIsTheFirstArgument`) | coded |
 | Item 7: `metadata()` adds the tables it receives, keeps no static registry and runs no repository or provider | tests/Privacy/PrivacyProviderMetadataTest (`metadataAddsTheGivenTables`, `thereIsNoStaticRegistry`) | coded |

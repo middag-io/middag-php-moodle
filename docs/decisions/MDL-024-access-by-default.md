@@ -205,9 +205,9 @@ All tests are under `tests/` of middag-io/moodle.
 | 4 A refused request never reaches middleware, arguments or the action | tests/Http/Security/AccessThroughKernelTest (aRefusedRequestSkipsMiddlewareArgumentsAndAction) | coded |
 | 5 The guest user is refused | tests/Http/Security/MoodleAuthenticatorTest (theGuestUserIsNotAuthenticated) | coded |
 | 5 Forced password change, incomplete profile, site policy and a course-bound "login as" are refused | tests/Integration/Security/MoodleLoginRefusalsTest (passwordChangeProfilePolicyAndLoginAsAreFalse) | planned |
-| 5 A suspended user has no session, and `check()` reads no user row | tests/Integration/Security/MoodleLoginRefusalsTest (aSuspendedUserHasNoSession) | planned |
-| 5a With a second factor enabled and pending, `check()` is false and `loginPath()` is the `tool_mfa` URL, where `require_login()` alone would pass | tests/Integration/Security/MoodleSecondFactorTest (aPendingSecondFactorIsNotAuthenticated, requireLoginAloneWouldPass) | planned |
-| 5a A URL the site excluded from the second factor is not excluded for a framework route | tests/Integration/Security/MoodleSecondFactorTest (anExcludedUrlIsNotExcludedForAFrameworkRoute) | planned |
+| 5 A suspended user has no session, and `check()` reads no user row | tests/Integration/Security/MoodleLoginRefusalsTest (aSuspendedUserHasNoSession) | coded |
+| 5a With a second factor enabled and pending, `check()` is false and `loginPath()` is the `tool_mfa` URL, where `require_login()` alone would pass | tests/Integration/Security/MoodleSecondFactorTest (aPendingSecondFactorIsNotAuthenticated, requireLoginAloneWouldPass) | coded |
+| 5a A URL the site excluded from the second factor is not excluded for a framework route | tests/Integration/Security/MoodleSecondFactorTest (anExcludedUrlIsNotExcludedForAFrameworkRoute) | coded |
 | 5a A token request, an external function under `WS_SERVER` and a cookieless request without a token are not refused for a pending second factor | tests/Integration/Security/MoodleSecondFactorTest (aTokenRequestIsNotRefusedForAPendingFactor, aCookielessRequestWithoutATokenIsNotAskedForAFactor) | planned |
 | 6 `#[Auth(login: false)]` in the concrete body is public; an ancestor, trait or inherited-method opt-out is ignored | tests/Http/Security/PublicRouteOptOutTest (onlyTheConcreteBodyPublishesARoute) | coded |
 | 7 An API controller with a declared public route answers without session or token | tests/Http/Controller/ApiBasePublicRouteTest (aDeclaredPublicRouteAnswersWithoutSessionOrToken) | coded |
