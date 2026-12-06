@@ -46,9 +46,9 @@ final class AdhocTaskRunsAsUserTest extends MoodleSiteTestCase
         self::assertNotFalse($task, 'the message was not queued as an adhoc task of the user');
         self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
 
-        self::runCron();
+        $cron = self::runCron();
 
-        self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker));
+        self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
         self::assertFalse($DB->record_exists('task_adhoc', ['id' => $task->id]));
         unset_config('run_' . $marker, 'local_fixtureone');
     }

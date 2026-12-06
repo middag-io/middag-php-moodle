@@ -36,7 +36,11 @@ final readonly class FixtureCommandHandler
      */
     public static function runs(string $component, string $marker): array
     {
-        $value = get_config($component, 'run_' . $marker);
+        global $DB;
+
+        // Read the table, not get_config(): cron writes in another process,
+        // and this process keeps the plugin config it already cached.
+        $value = $DB->get_field('config_plugins', 'value', ['plugin' => $component, 'name' => 'run_' . $marker]);
         $runs = is_string($value) ? json_decode($value, true) : [];
 
         return is_array($runs) ? array_values(array_map('intval', $runs)) : [];

@@ -95,6 +95,7 @@ abstract class MoodleSiteTestCase extends TestCase
     protected function browserAs(array $capabilities): SiteBrowser
     {
         $user = $this->userWith($capabilities);
+        self::assertTrue(validate_internal_user_password(core_user::get_user((int) $user->id, '*', MUST_EXIST), $this->passwords[(int) $user->id]), 'the stored password does not match');
         $browser = SiteBrowser::forSite();
         $browser->login($user->username, $this->passwords[(int) $user->id]);
 

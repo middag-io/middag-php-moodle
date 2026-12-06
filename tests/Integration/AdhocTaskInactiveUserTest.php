@@ -46,9 +46,9 @@ final class AdhocTaskInactiveUserTest extends MoodleSiteTestCase
 
         $DB->set_field('user', 'suspended', 1, ['id' => $user->id]);
 
-        self::runCron();
+        $cron = self::runCron();
 
-        self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
+        self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
         self::assertFalse($DB->record_exists('task_adhoc', ['id' => $task->id]));
     }
 }
