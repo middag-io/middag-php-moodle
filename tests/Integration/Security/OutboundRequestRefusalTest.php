@@ -50,7 +50,8 @@ final class OutboundRequestRefusalTest extends MoodleSiteTestCase
             $client->request('GET', $url)->getStatusCode();
             self::fail('the request to ' . $url . ' was not refused');
         } catch (MoodleTransportException $moodleTransportException) {
-            self::assertStringContainsString(parse_url($url, PHP_URL_HOST), $moodleTransportException->getMessage());
+            // The refusal before any connection: Moodle's blocked hosts check on the URL.
+            self::assertSame(sprintf('"%s" is blocked by Moodle\'s cURL blocked hosts or allowed ports.', $url), $moodleTransportException->getMessage());
         }
     }
 
