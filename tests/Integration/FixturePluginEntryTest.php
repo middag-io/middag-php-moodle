@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Integration;
 
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Moodle\Runtime\HostCallback;
+use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
 use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PhpToken;
@@ -47,8 +48,11 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
                 foreach ($tokens as $index => $token) {
                     // No object of the library is built in an entry, and no static
                     // call goes to a library class other than the bridge's.
+                    // The one exception: the status check the plugin hands
+                    // Moodle's Check API, which boots nothing (MDL-026).
                     if ($token->is(T_NEW)) {
-                        self::fail(sprintf('%s/%s builds an object', $component, $entry));
+                        $built = $this->nextName($tokens, $index);
+                        self::assertSame(MoodleLibraryVersionCheck::class, $imports[$built] ?? $built, sprintf('%s/%s builds an object', $component, $entry));
                     }
 
                     if (!$token->is(T_DOUBLE_COLON) || ($tokens[$index + 1] ?? null)?->is(T_CLASS)) {
@@ -96,6 +100,20 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
         }
 
         return $imports;
+    }
+
+    /**
+     * @param list<PhpToken> $tokens
+     */
+    private function nextName(array $tokens, int $index): string
+    {
+        for ($i = $index + 1, $count = count($tokens); $i < $count; ++$i) {
+            if ($tokens[$i]->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+                return ltrim($tokens[$i]->text, '\\');
+            }
+        }
+
+        return '';
     }
 
     /**

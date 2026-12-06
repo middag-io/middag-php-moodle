@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Runtime\Fixture;
 use Closure;
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Attribute\Csrf;
+use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Framework\Http\Session\SessionCacheControlListener;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -109,6 +110,13 @@ final class EntryController
         $request->attributes->set(SessionCacheControlListener::CSRF_TOKEN_ATTRIBUTE, true);
 
         return new Response('token');
+    }
+
+    public function inertia(Request $request): InertiaResponse
+    {
+        self::$seen[] = 'inertia';
+
+        return new InertiaResponse('Page', ['from' => 'action'], $request);
     }
 
     public function missing(): Response

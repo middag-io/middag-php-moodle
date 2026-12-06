@@ -122,6 +122,11 @@ final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
             $this->grantInCourse($actor, (int) $course->id, ['moodle/user:loginas', 'moodle/course:view']);
             $browser = $this->browserForUser($actor);
             $this->loginAs($browser, (int) $course->id, (int) $target->id);
+            self::assertSame(
+                (int) context_course::instance((int) $course->id)->id,
+                $this->loginAsContextId((int) $target->id),
+                'Moodle did not bind the "login as" to the course',
+            );
 
             $answer = $browser->get($url);
             $this->report('GET pluginfile', $answer);

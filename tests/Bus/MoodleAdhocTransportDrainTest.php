@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use core\task\adhoc_task;
+use core\task\manager;
 use LogicException;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
@@ -77,6 +79,29 @@ final class MoodleAdhocTransportDrainTest extends TransportTestCase
             self::fail('A tick outside a CLI script must throw.');
         } catch (LogicException) {
             self::assertSame([], LiveAdhocQueue::$claims, 'nothing was claimed');
+        }
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    public function aTickInsideARunningMoodleTaskThrows(): void
+    {
+        \define('CLI_SCRIPT', true);
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('x')));
+
+        manager::$runningtask = new class extends adhoc_task {
+            public function execute(): void {}
+        };
+
+        try {
+            $transport->drain(new WorkerFactory(new EventDispatcher(), new MessageBus()), new WorkerRunOptions(stopWhenIdle: true));
+            self::fail('A tick inside a running Moodle task must throw.');
+        } catch (LogicException $logicException) {
+            self::assertStringContainsString('cannot run inside the Moodle task', $logicException->getMessage());
+            self::assertSame([], LiveAdhocQueue::$claims, 'nothing was claimed');
+        } finally {
+            manager::$runningtask = null;
         }
     }
 }
