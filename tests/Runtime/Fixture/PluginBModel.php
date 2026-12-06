@@ -12,11 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime\Fixture;
 
-/** A facade of a fixture product over its greeter. */
-final class ProductAGreeterFacade extends ProductAFacade
+use Middag\Framework\Persistence\Model;
+use Middag\Framework\Persistence\OwnsModelSlot;
+
+/** The Model base of a fixture plugin: its own slot. */
+abstract class PluginBModel extends Model
 {
-    public static function getFacadeAccessor(): string
-    {
-        return FixtureGreeter::class;
-    }
+    use OwnsModelSlot;
 }

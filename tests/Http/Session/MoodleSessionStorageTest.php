@@ -34,7 +34,7 @@ use Throwable;
 /**
  * The storage is a guest in the session Moodle opened: it fails loud when
  * Moodle closed it, never changes the id, never saves and never reaches the
- * save handler, and keeps the product's bags under keys of the product.
+ * save handler, and keeps the plugin's bags under keys of the plugin.
  *
  * @internal
  */
@@ -72,11 +72,11 @@ final class MoodleSessionStorageTest extends TestCase
     public function startFailsLoudAfterWriteClose(): void
     {
         $storage = self::storage();
-        $session = new HostSession($storage, new AttributeBag(MoodleSessionStorage::bagKey('local_producta', 'attributes')));
+        $session = new HostSession($storage, new AttributeBag(MoodleSessionStorage::bagKey('local_plugina', 'attributes')));
 
         // While Moodle's session is open, a write reaches $_SESSION.
         $session->set('step', 'one');
-        self::assertSame('one', $_SESSION['_middag_local_producta_attributes']['step']);
+        self::assertSame('one', $_SESSION['_middag_local_plugina_attributes']['step']);
 
         manager::write_close();
 
@@ -89,7 +89,7 @@ final class MoodleSessionStorageTest extends TestCase
             }
         }
 
-        self::assertSame('one', $_SESSION['_middag_local_producta_attributes']['step']);
+        self::assertSame('one', $_SESSION['_middag_local_plugina_attributes']['step']);
     }
 
     #[Test]
@@ -166,7 +166,7 @@ final class MoodleSessionStorageTest extends TestCase
     public function saveIsEmptyAndMoodleWrites(): void
     {
         $storage = self::storage();
-        $session = new HostSession($storage, new AttributeBag(MoodleSessionStorage::bagKey('local_producta', 'attributes')));
+        $session = new HostSession($storage, new AttributeBag(MoodleSessionStorage::bagKey('local_plugina', 'attributes')));
         $session->set('name', 'value');
 
         $session->save();
@@ -174,9 +174,9 @@ final class MoodleSessionStorageTest extends TestCase
         // Nothing closed: the session is still started and still writable, and
         // the value already sits in $_SESSION for Moodle's own close to write.
         self::assertTrue($storage->isStarted());
-        self::assertSame('value', $_SESSION['_middag_local_producta_attributes']['name']);
+        self::assertSame('value', $_SESSION['_middag_local_plugina_attributes']['name']);
         $session->set('after', 'save');
-        self::assertSame('save', $_SESSION['_middag_local_producta_attributes']['after']);
+        self::assertSame('save', $_SESSION['_middag_local_plugina_attributes']['after']);
     }
 
     #[Test]
@@ -186,7 +186,7 @@ final class MoodleSessionStorageTest extends TestCase
         $moodleUser = $_SESSION['USER'];
         $before = [serialize($moodleSession), serialize($moodleUser)];
 
-        $session = $this->productSession('local_producta');
+        $session = $this->pluginSession('local_plugina');
         $session->set('name', 'value');
         $session->getFlashBag()->add('success', 'saved');
         $session->get('name');
@@ -200,14 +200,14 @@ final class MoodleSessionStorageTest extends TestCase
     #[Test]
     public function bagKeysCarryTheComponentName(): void
     {
-        $session = $this->productSession('local_producta');
+        $session = $this->pluginSession('local_plugina');
         $session->set('name', 'value');
         $session->getFlashBag()->add('info', 'hello');
 
         $keys = array_keys($_SESSION);
         sort($keys);
 
-        self::assertSame(['SESSION', 'USER', '_middag_local_producta_attributes', '_middag_local_producta_flashes', '_middag_local_producta_meta'], $keys);
+        self::assertSame(['SESSION', 'USER', '_middag_local_plugina_attributes', '_middag_local_plugina_flashes', '_middag_local_plugina_meta'], $keys);
         self::assertSame('_middag_local_shop_flashes', MoodleSessionStorage::bagKey('local_shop', 'flashes'));
     }
 
@@ -218,7 +218,7 @@ final class MoodleSessionStorageTest extends TestCase
         $before = $_SESSION;
 
         try {
-            $this->productSession('local_producta')->set('name', 'value');
+            $this->pluginSession('local_plugina')->set('name', 'value');
             self::fail('A closed session refuses the write.');
         } catch (Throwable $throwable) {
             self::assertInstanceOf(HostSessionInactiveException::class, $throwable);
@@ -227,7 +227,7 @@ final class MoodleSessionStorageTest extends TestCase
         self::assertSame($before, $_SESSION);
     }
 
-    private function productSession(string $component): HostSession
+    private function pluginSession(string $component): HostSession
     {
         return new HostSession(
             self::storage($component),

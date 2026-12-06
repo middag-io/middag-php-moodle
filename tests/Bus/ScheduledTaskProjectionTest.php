@@ -94,7 +94,7 @@ final class ScheduledTaskProjectionTest extends KernelTestCase
     #[Test]
     public function aDefaultReadOutsideUpgradeBuildsNoKernel(): void
     {
-        // Moodle reads the file again for get_default_scheduled_task(), in a request that has no reason to boot a product.
+        // Moodle reads the file again for get_default_scheduled_task(), in a request that has no reason to boot a plugin.
         $rows = [];
 
         foreach ($this->load() as $row) {

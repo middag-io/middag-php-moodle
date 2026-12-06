@@ -22,13 +22,13 @@ use Symfony\Component\HttpFoundation\Session\Storage\PhpBridgeSessionStorage;
 use Symfony\Component\HttpFoundation\Session\Storage\Proxy\AbstractProxy;
 
 /**
- * The session storage of one product over the session Moodle opened.
+ * The session storage of one plugin over the session Moodle opened.
  *
  * Moodle's `\core\session\manager` owns the session id, the save handler, the
  * lock, the regeneration and the close. This storage is a guest in that
  * session:
  *
- * - it binds the product's bags to `$_SESSION` under the keys
+ * - it binds the plugin's bags to `$_SESSION` under the keys
  *   `_middag_<component>_attributes`, `_middag_<component>_flashes` and
  *   `_middag_<component>_meta`, next to Moodle's `SESSION` and `USER`;
  * - `start()` and `getBag()` throw {@see HostSessionInactiveException} when
@@ -40,7 +40,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\Proxy\AbstractProxy;
  * - `save()` does nothing: Moodle writes and closes the session;
  * - it never installs a save handler, whatever the session state is.
  *
- * `MoodleBootstrap::configure()` binds one per product; a consumer does not
+ * `MoodleBootstrap::configure()` binds one per plugin; a consumer does not
  * build it.
  *
  * @api
@@ -50,7 +50,7 @@ final class MoodleSessionStorage extends PhpBridgeSessionStorage implements Host
     private readonly MoodleHostSessionState $host;
 
     /**
-     * @param string                      $component the product's component, such as `local_example`
+     * @param string                      $component the plugin's component, such as `local_example`
      * @param null|MoodleHostSessionState $host      what Moodle says about its session
      */
     public function __construct(string $component, ?MoodleHostSessionState $host = null)
@@ -61,7 +61,7 @@ final class MoodleSessionStorage extends PhpBridgeSessionStorage implements Host
     }
 
     /**
-     * The `$_SESSION` key of one bag of a product: `_middag_<component>_<bag>`.
+     * The `$_SESSION` key of one bag of a plugin: `_middag_<component>_<bag>`.
      *
      * @param string $bag `attributes`, `flashes` or `meta`
      */

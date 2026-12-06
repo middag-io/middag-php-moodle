@@ -53,7 +53,7 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
     {
         $builder = new ContainerBuilder();
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
-        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($builder);
+        (new MoodleBootstrap('local_plugina', 'local_plugina_failed'))->configure($builder);
 
         self::assertSame(MoodleAuthenticator::class, $builder->findDefinition(AuthenticatorInterface::class)->getClass());
         self::assertSame(MoodleCapabilityChecker::class, $builder->findDefinition(CapabilityCheckerInterface::class)->getClass());
@@ -68,22 +68,22 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
             (new ReflectionMethod(MoodleBootstrap::class, '__construct'))->getParameters(),
         ));
 
-        // The checker reads the product's capability map; a build without it fails (MoodleCapabilityMapWiringTest).
+        // The checker reads the plugin's capability map; a build without it fails (MoodleCapabilityMapWiringTest).
         $fresh = new ContainerBuilder();
-        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($fresh);
+        (new MoodleBootstrap('local_plugina', 'local_plugina_failed'))->configure($fresh);
         self::assertSame(MoodleCapabilityMap::class, (string) $fresh->findDefinition(CapabilityCheckerInterface::class)->getArgument(0));
     }
 
     #[Test]
     public function theBootstrapAnswersPlatformAndProjectRoot(): void
     {
-        $GLOBALS['__middag_test_component_dir'] = '/var/www/moodle/local/producta';
+        $GLOBALS['__middag_test_component_dir'] = '/var/www/moodle/local/plugina';
 
         try {
-            $bootstrap = new MoodleBootstrap('local_producta', 'local_producta_failed');
+            $bootstrap = new MoodleBootstrap('local_plugina', 'local_plugina_failed');
 
             self::assertSame('moodle', $bootstrap->platform());
-            self::assertSame('/var/www/moodle/local/producta', $bootstrap->getProjectRoot());
+            self::assertSame('/var/www/moodle/local/plugina', $bootstrap->getProjectRoot());
         } finally {
             unset($GLOBALS['__middag_test_component_dir']);
         }
@@ -133,7 +133,7 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
 
     private function compileWithAuthRoute(?Closure $change = null): ContainerBuilder
     {
-        return FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder) use ($change): void {
+        return FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder) use ($change): void {
             $builder->register(AccessPageController::class, AccessPageController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
 
             if ($change instanceof Closure) {

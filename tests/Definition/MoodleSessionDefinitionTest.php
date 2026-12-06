@@ -30,9 +30,9 @@ use Symfony\Component\HttpFoundation\Session\Flash\FlashBag;
 use Symfony\Component\HttpFoundation\Session\Session;
 
 /**
- * The product's container defines one `HostSession` over the product's
+ * The plugin's container defines one `HostSession` over the plugin's
  * `MoodleSessionStorage`, with the Symfony `FlashBag` and bag keys of the
- * product. Nothing of it is built until the session is asked for, so a task or
+ * plugin. Nothing of it is built until the session is asked for, so a task or
  * a CLI command that never reads the session builds no storage.
  *
  * @internal
@@ -53,9 +53,9 @@ final class MoodleSessionDefinitionTest extends TestCase
     }
 
     #[Test]
-    public function theProductHasOneHostSessionOverItsMoodleStorage(): void
+    public function thePluginHasOneHostSessionOverItsMoodleStorage(): void
     {
-        $container = FixtureComposition::compile('local_producta');
+        $container = FixtureComposition::compile('local_plugina');
 
         self::assertFalse($container->initialized(HttpKernelFactory::SESSION_ID), 'nothing is built before the session is asked for');
 
@@ -71,8 +71,8 @@ final class MoodleSessionDefinitionTest extends TestCase
         $session->set('name', 'value');
         $session->getFlashBag()->add('success', 'saved');
 
-        self::assertSame('value', $_SESSION['_middag_local_producta_attributes']['name']);
-        self::assertSame(['success' => ['saved']], $_SESSION['_middag_local_producta_flashes']);
+        self::assertSame('value', $_SESSION['_middag_local_plugina_attributes']['name']);
+        self::assertSame(['success' => ['saved']], $_SESSION['_middag_local_plugina_flashes']);
     }
 
     #[Test]
@@ -80,12 +80,12 @@ final class MoodleSessionDefinitionTest extends TestCase
     {
         $builder = new ContainerBuilder();
         $builder->register(MoodleCapabilityMap::class)->setArguments([[]]);
-        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($builder);
+        (new MoodleBootstrap('local_plugina', 'local_plugina_failed'))->configure($builder);
 
         self::assertSame(MoodleSessionStorage::class, (string) $builder->getAlias(HostSessionStorage::class));
-        self::assertSame(['local_producta'], $builder->getDefinition(MoodleSessionStorage::class)->getArguments());
-        self::assertSame('_middag_local_producta_attributes', $builder->getParameter(HttpKernelFactory::ATTRIBUTES_KEY_PARAMETER));
-        self::assertSame('_middag_local_producta_flashes', $builder->getParameter(HttpKernelFactory::FLASH_KEY_PARAMETER));
+        self::assertSame(['local_plugina'], $builder->getDefinition(MoodleSessionStorage::class)->getArguments());
+        self::assertSame('_middag_local_plugina_attributes', $builder->getParameter(HttpKernelFactory::ATTRIBUTES_KEY_PARAMETER));
+        self::assertSame('_middag_local_plugina_flashes', $builder->getParameter(HttpKernelFactory::FLASH_KEY_PARAMETER));
         self::assertSame(FlashBag::class, $builder->getDefinition(HttpKernelFactory::SESSION_FLASH_BAG_ID)->getClass());
 
         foreach ($builder->getDefinitions() as $definition) {
@@ -96,7 +96,7 @@ final class MoodleSessionDefinitionTest extends TestCase
     #[Test]
     public function aKernelThatNeverReadsTheSessionBuildsNoStorage(): void
     {
-        $container = FixtureComposition::compile('local_producta');
+        $container = FixtureComposition::compile('local_plugina');
 
         // A task or a CLI command reads its own services, never the session.
         $container->get('event_dispatcher');

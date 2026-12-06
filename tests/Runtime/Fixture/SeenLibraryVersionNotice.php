@@ -17,7 +17,7 @@ use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 
 /**
  * A notice that has seen every result already, so the guard of a fixture
- * product logs nothing: the fixture product has no `vendor/` of its own.
+ * plugin logs nothing: the fixture plugin has no `vendor/` of its own.
  */
 final class SeenLibraryVersionNotice implements LibraryVersionNoticeInterface
 {

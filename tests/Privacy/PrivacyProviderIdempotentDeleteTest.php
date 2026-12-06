@@ -17,7 +17,7 @@ use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,12 +36,12 @@ final class PrivacyProviderIdempotentDeleteTest extends KernelTestCase
     #[Test]
     public function aRepeatAfterAPartialRunFinishes(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['a' => 0, 'b' => 0]);
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['a' => 0, 'b' => 0]);
         PrivacyLog::$store = ['repository' => true, 'a' => true, 'b' => true];
         PrivacyLog::$failOn = 'a';
 
         try {
-            PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+            PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
             self::fail('The first run must fail half way.');
         } catch (RuntimeException) {
         }
@@ -49,12 +49,12 @@ final class PrivacyProviderIdempotentDeleteTest extends KernelTestCase
         self::assertSame(['b' => true], PrivacyLog::$store, 'b was never reached');
 
         PrivacyLog::$failOn = null;
-        PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+        PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
 
         self::assertSame([], PrivacyLog::$store);
 
         // A third run over data that is already gone does not fail either.
-        PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+        PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
         self::assertSame([], PrivacyLog::$store);
     }
 }

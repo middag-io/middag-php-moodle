@@ -21,9 +21,9 @@ use Middag\Framework\Http\Inertia\InertiaRequestListener;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryController;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBComposition;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,10 +37,10 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * The framework's Inertia listener in each product container (MDL-026, FW-016):
- * it writes the whole Inertia state at priority 384 on the serving product's
- * main request, with that product's shared props providers, and a guest
- * product's listener writes nothing.
+ * The framework's Inertia listener in each plugin container (MDL-026, FW-016):
+ * it writes the whole Inertia state at priority 384 on the serving plugin's
+ * main request, with that plugin's shared props providers, and a guest
+ * plugin's listener writes nothing.
  *
  * @internal
  */
@@ -52,15 +52,15 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     {
         parent::setUp();
 
-        ProductBComposition::install();
+        PluginBComposition::install();
         $GLOBALS['USER'] ??= (object) ['id' => 7, 'email' => '', 'auth' => 'manual'];
     }
 
     #[Test]
     public function theListenerRunsAt384OnTheMainRequestOnly(): void
     {
-        $this->runAsProductA('/hello');
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $this->runAsPluginA('/hello');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
 
         $priorities = [];
@@ -73,47 +73,47 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
 
         self::assertSame([384], $priorities);
 
-        ProductAKernel::handleReturning('/local/producta/index.php');
+        PluginAKernel::handleReturning('/local/plugina/index.php');
 
-        $stack = ProductAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
+        $stack = PluginAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
         self::assertInstanceOf(RequestStack::class, $stack);
-        self::assertTrue(InertiaFactory::isBound($stack), "The serving product's listener bound its request stack.");
-        // The product's provider shared its props on that request.
+        self::assertTrue(InertiaFactory::isBound($stack), "The serving plugin's listener bound its request stack.");
+        // The plugin's provider shared its props on that request.
         self::assertArrayHasKey('locale', InertiaManager::getShared());
         self::assertArrayHasKey('auth', InertiaManager::getShared());
     }
 
     #[Test]
-    public function aGuestProductWritesNoInertiaState(): void
+    public function aGuestPluginWritesNoInertiaState(): void
     {
-        $this->runAsProductA('/hello');
-        $this->script->plugin('productb');
+        $this->runAsPluginA('/hello');
+        $this->script->plugin('pluginb');
 
-        ProductAKernel::handleReturning('/local/producta/index.php');
+        PluginAKernel::handleReturning('/local/plugina/index.php');
         $shared = InertiaManager::getShared();
 
-        // Product B enters during product A's request: a sub-request of its own kernel.
-        ProductBKernel::handleReturning('/local/producta/index.php');
+        // Plugin B enters during plugin A's request: a sub-request of its own kernel.
+        PluginBKernel::handleReturning('/local/plugina/index.php');
 
-        $stackA = ProductAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
-        $stackB = ProductBKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
+        $stackA = PluginAKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
+        $stackB = PluginBKernel::get(HttpKernelFactory::REQUEST_STACK_ID);
         self::assertInstanceOf(RequestStack::class, $stackA);
         self::assertInstanceOf(RequestStack::class, $stackB);
-        self::assertTrue(InertiaFactory::isBound($stackA), "The guest product did not rebind the serving product's stack.");
+        self::assertTrue(InertiaFactory::isBound($stackA), "The guest plugin did not rebind the serving plugin's stack.");
         self::assertFalse(InertiaFactory::isBound($stackB));
-        self::assertSame(array_keys($shared), array_keys(InertiaManager::getShared()), 'The guest product shared nothing.');
+        self::assertSame(array_keys($shared), array_keys(InertiaManager::getShared()), 'The guest plugin shared nothing.');
     }
 
     #[Test]
     public function theListenerRecordsItsRequestByIdentity(): void
     {
-        $this->runAsProductA('/hello');
-        $main = $this->captureMainRequest(ProductAKernel::class);
+        $this->runAsPluginA('/hello');
+        $main = $this->captureMainRequest(PluginAKernel::class);
 
-        ProductAKernel::handleReturning('/local/producta/index.php');
+        PluginAKernel::handleReturning('/local/plugina/index.php');
 
         self::assertInstanceOf(Request::class, $main->request);
-        $listener = $this->listener(ProductAKernel::class);
+        $listener = $this->listener(PluginAKernel::class);
         self::assertTrue($listener->isRecorded($main->request));
         self::assertFalse($listener->isRecorded(clone $main->request), 'an equal request is not the recorded one');
         self::assertFalse($listener->isRecorded($main->request->duplicate()));
@@ -122,13 +122,13 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     #[Test]
     public function thePageIsBuiltOnKernelViewAt8(): void
     {
-        $this->runAsProductA('/listener-page');
+        $this->runAsPluginA('/listener-page');
         $_SERVER['HTTP_X_INERTIA'] = 'true';
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
-        self::assertSame(8, $dispatcher->getListenerPriority(KernelEvents::VIEW, [$this->listener(ProductAKernel::class), 'onView']));
+        self::assertSame(8, $dispatcher->getListenerPriority(KernelEvents::VIEW, [$this->listener(PluginAKernel::class), 'onView']));
 
-        $response = ProductAKernel::handleReturning('/local/producta/index.php');
+        $response = PluginAKernel::handleReturning('/local/plugina/index.php');
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
         $page = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
@@ -139,9 +139,9 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     #[Test]
     public function anUnrecordedRequestThrowsAndNamesTheRoute(): void
     {
-        // A guest product's request inside product A's request.
-        $this->script->plugin('productb');
-        $failure = $this->nestedInertia(ProductBKernel::class, static fn (Request $request): Request => Request::create('/listener-page'));
+        // A guest plugin's request inside plugin A's request.
+        $this->script->plugin('pluginb');
+        $failure = $this->nestedInertia(PluginBKernel::class, static fn (Request $request): Request => Request::create('/listener-page'));
 
         self::assertInstanceOf(LogicException::class, $failure->throwable);
         self::assertStringContainsString('"listener_page"', $failure->throwable->getMessage());
@@ -151,8 +151,8 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     #[Test]
     public function aDuplicatedRequestThrows(): void
     {
-        // The serving product handles a duplicate of its own main request.
-        $failure = $this->nestedInertia(ProductAKernel::class, static fn (Request $request): Request => $request->duplicate(attributes: [], server: ['REQUEST_URI' => '/local/producta/index.php/listener-page', 'PHP_SELF' => '/local/producta/index.php/listener-page'] + $request->server->all()));
+        // The serving plugin handles a duplicate of its own main request.
+        $failure = $this->nestedInertia(PluginAKernel::class, static fn (Request $request): Request => $request->duplicate(attributes: [], server: ['REQUEST_URI' => '/local/plugina/index.php/listener-page', 'PHP_SELF' => '/local/plugina/index.php/listener-page'] + $request->server->all()));
 
         self::assertInstanceOf(LogicException::class, $failure->throwable);
         self::assertStringContainsString('"listener_page"', $failure->throwable->getMessage());
@@ -160,7 +160,7 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     }
 
     /**
-     * Product A serves /nested, whose action has `$kernel` handle the request
+     * Plugin A serves /nested, whose action has `$kernel` handle the request
      * `$inner` builds; the inner route answers an Inertia page. Returns the
      * throwable of the inner handling and whether a shared prop was read.
      *
@@ -169,7 +169,7 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
      */
     private function nestedInertia(string $kernel, Closure $inner): stdClass
     {
-        $this->runAsProductA('/nested');
+        $this->runAsPluginA('/nested');
         $failure = (object) ['throwable' => null, 'read' => false];
         $dispatcher = $kernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
@@ -190,7 +190,7 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
             return $kernel::handleRequest($inner);
         };
 
-        ProductAKernel::handleReturning('/local/producta/index.php');
+        PluginAKernel::handleReturning('/local/plugina/index.php');
         self::assertContains('inertia', EntryController::$seen, 'the inner action did not run');
 
         return $failure;
@@ -210,7 +210,7 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
             }
         }
 
-        self::fail('The product has no Inertia listener.');
+        self::fail('The plugin has no Inertia listener.');
     }
 
     /**

@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Support\Fixture;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A controller that names the product whose container built it.
+ * A controller that names the plugin whose container built it.
  *
  * @internal
  */

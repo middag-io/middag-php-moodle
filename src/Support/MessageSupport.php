@@ -92,7 +92,7 @@ final class MessageSupport
     public static function createTempAttachment(stored_file $file): array
     {
         // Component-scoped temp subdir resolved from the composition-root seam,
-        // so the OSS adapter carries no hard-coded product brand or legacy
+        // so the OSS adapter carries no hard-coded plugin brand or legacy
         // subplugin slug. Yields e.g. `local_middag/message_attachments`.
         $dir = make_temp_directory('middag/message_attachments');
         $filename = $file->get_filename();

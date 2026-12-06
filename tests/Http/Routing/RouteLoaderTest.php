@@ -56,7 +56,7 @@ final class RouteLoaderTest extends TestCase
     }
 
     #[Test]
-    public function theProductsOwnControllerKeepsTheEntryPointOfTheContext(): void
+    public function thePluginsOwnControllerKeepsTheEntryPointOfTheContext(): void
     {
         $route = $this->load(self::HOME)->get('rl_home');
 

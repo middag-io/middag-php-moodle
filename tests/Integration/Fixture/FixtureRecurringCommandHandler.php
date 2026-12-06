@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration\Fixture;
 
 /**
- * Counts the runs of the recurring command in the product's plugin config.
+ * Counts the runs of the recurring command in the plugin's config.
  */
 final readonly class FixtureRecurringCommandHandler
 {

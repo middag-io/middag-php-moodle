@@ -21,9 +21,9 @@ use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * `auth.capabilities` comes only from the product: the keys of its capability
+ * `auth.capabilities` comes only from the plugin: the keys of its capability
  * map whose Moodle capability the user holds. The library shares no default
- * capability, so a product that declares none shares an empty list.
+ * capability, so a plugin that declares none shares an empty list.
  *
  * @internal
  */
@@ -56,7 +56,7 @@ final class SharedPropsCapabilitiesTest extends TestCase
     #[Test]
     public function noDefaultCapabilitiesWithoutADeclaration(): void
     {
-        // The user holds every capability; the product declared none.
+        // The user holds every capability; the plugin declared none.
         $GLOBALS['__middag_test_has_capability'] = true;
 
         $auth = $this->auth(new MoodleCapabilityMap());
@@ -69,21 +69,21 @@ final class SharedPropsCapabilitiesTest extends TestCase
     public function onlyTheDeclaredCapabilitiesAreShared(): void
     {
         $GLOBALS['__middag_test_has_capability'] = true;
-        $GLOBALS['__middag_test_undefined_capabilities'] = ['local/producta:gone'];
+        $GLOBALS['__middag_test_undefined_capabilities'] = ['local/plugina:gone'];
 
         $auth = $this->auth(new MoodleCapabilityMap([
-            'orders.manage' => 'local/producta:manageorders',
-            'reports.view' => 'local/producta:viewreports',
-            'legacy.thing' => 'local/producta:gone',
+            'orders.manage' => 'local/plugina:manageorders',
+            'reports.view' => 'local/plugina:viewreports',
+            'legacy.thing' => 'local/plugina:gone',
         ]));
 
         self::assertSame(['orders.manage', 'reports.view'], $auth['capabilities']);
-        self::assertSame(['local/producta:manageorders', 'local/producta:viewreports'], $GLOBALS['__middag_test_capabilities_asked']);
-        self::assertNotContains('local/producta:manage', $auth['capabilities']);
+        self::assertSame(['local/plugina:manageorders', 'local/plugina:viewreports'], $GLOBALS['__middag_test_capabilities_asked']);
+        self::assertNotContains('local/plugina:manage', $auth['capabilities']);
 
         // A declared capability the user does not hold is not shared.
         $GLOBALS['__middag_test_has_capability'] = false;
-        self::assertSame([], $this->auth(new MoodleCapabilityMap(['orders.manage' => 'local/producta:manageorders']))['capabilities']);
+        self::assertSame([], $this->auth(new MoodleCapabilityMap(['orders.manage' => 'local/plugina:manageorders']))['capabilities']);
     }
 
     /**

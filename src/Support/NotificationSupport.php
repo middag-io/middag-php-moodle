@@ -179,7 +179,7 @@ class NotificationSupport
     /**
      * Message provider name used by {@see sendSimple()}.
      *
-     * Value-free default: `system_notification`. A host whose product
+     * Value-free default: `system_notification`. A host whose plugin
      * registers a differently named provider in its `db/messages.php`
      * overrides this seam (late static binding) so simple sends route
      * through the provider that actually exists.

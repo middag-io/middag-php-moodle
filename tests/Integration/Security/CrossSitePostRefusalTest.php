@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * A cross-site POST to a state-changing route of a product, carrying the
+ * A cross-site POST to a state-changing route of a plugin, carrying the
  * logged-in session cookie and an arbitrary bearer header, is refused without
  * a side effect when the sesskey is missing or wrong: the bearer header never
  * stands in for the session's CSRF token. The same POST with the valid

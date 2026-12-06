@@ -23,11 +23,11 @@ use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBModel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductCKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBModel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginCKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use Middag\Moodle\Tests\Runtime\Fixture\SharedSlotModel;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -37,7 +37,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * A product's Model base must own its slot, and an occupied facade slot is
+ * A plugin's Model base must own its slot, and an occupied facade slot is
  * replaced with a warning.
  *
  * @internal
@@ -49,7 +49,7 @@ final class KernelSlotsTest extends KernelTestCase
     #[Test]
     public function aModelBaseOnTheDefaultSlotIsRefused(): void
     {
-        ProductCKernel::$model = SharedSlotModel::class;
+        PluginCKernel::$model = SharedSlotModel::class;
 
         $cause = $this->bootFailure();
 
@@ -59,14 +59,14 @@ final class KernelSlotsTest extends KernelTestCase
     }
 
     #[Test]
-    public function aProductOnTheDefaultFacadeSlotIsRefusedAtBoot(): void
+    public function aPluginOnTheDefaultFacadeSlotIsRefusedAtBoot(): void
     {
-        ProductCKernel::$facade = AbstractFacade::class;
+        PluginCKernel::$facade = AbstractFacade::class;
         $bound = false;
-        FixtureComposition::$builders[ProductCKernel::class] = static function () use (&$bound): ContainerBuilder {
+        FixtureComposition::$builders[PluginCKernel::class] = static function () use (&$bound): ContainerBuilder {
             $bound = true;
 
-            return FixtureComposition::compile('local_productc');
+            return FixtureComposition::compile('local_pluginc');
         };
 
         $cause = $this->bootFailure();
@@ -79,46 +79,46 @@ final class KernelSlotsTest extends KernelTestCase
     #[Test]
     public function aFacadeBaseWhoseSlotIsAnotherClassIsRefusedAtBoot(): void
     {
-        // A facade of product A answers product A's base as its slot, not itself.
-        ProductCKernel::$facade = ProductAGreeterFacade::class;
+        // A facade of plugin A answers plugin A's base as its slot, not itself.
+        PluginCKernel::$facade = PluginAGreeterFacade::class;
         $bound = false;
-        FixtureComposition::$builders[ProductCKernel::class] = static function () use (&$bound): ContainerBuilder {
+        FixtureComposition::$builders[PluginCKernel::class] = static function () use (&$bound): ContainerBuilder {
             $bound = true;
 
-            return FixtureComposition::compile('local_productc');
+            return FixtureComposition::compile('local_pluginc');
         };
 
         $cause = $this->bootFailure();
 
         self::assertInstanceOf(LogicException::class, $cause);
-        self::assertStringContainsString('its slot is ' . ProductAFacade::class, $cause->getMessage());
+        self::assertStringContainsString('its slot is ' . PluginAFacade::class, $cause->getMessage());
         self::assertFalse($bound, 'Nothing was built or bound before the refusal.');
     }
 
     #[Test]
-    public function aHookFacadeWithoutSubclassIsNotHandedToAProductComposition(): void
+    public function aHookFacadeWithoutSubclassIsNotHandedToAPluginComposition(): void
     {
         $builder = new ContainerBuilder();
 
-        // Off the default slot, the framework defaults hand a product no HookFacade.
+        // Off the default slot, the framework defaults hand a plugin no HookFacade.
         self::assertSame([], FrameworkDefaults::register($builder, [], false));
-        self::assertNotContains(HookFacade::class, FrameworkDefaults::register(new ContainerBuilder(), [ProductAGreeterFacade::class], false));
+        self::assertNotContains(HookFacade::class, FrameworkDefaults::register(new ContainerBuilder(), [PluginAGreeterFacade::class], false));
     }
 
     #[Test]
     public function anOccupiedSlotIsReplacedWithAWarning(): void
     {
-        ProductAKernel::init();
+        PluginAKernel::init();
 
-        // Product C shares product A's facade slot only; its Model slot is its own.
-        ProductCKernel::$model = ProductBModel::class;
+        // Plugin C shares plugin A's facade slot only; its Model slot is its own.
+        PluginCKernel::$model = PluginBModel::class;
         RecordingLogger::$records = [];
-        FixtureComposition::$builders[ProductCKernel::class] = (static fn (): ContainerBuilder => FixtureComposition::compile('local_productc', static function (ContainerBuilder $builder): void {
+        FixtureComposition::$builders[PluginCKernel::class] = (static fn (): ContainerBuilder => FixtureComposition::compile('local_pluginc', static function (ContainerBuilder $builder): void {
             $builder->register(LoggerInterface::class, RecordingLogger::class)
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         }));
 
-        ProductCKernel::init();
+        PluginCKernel::init();
 
         $warnings = array_filter(RecordingLogger::$records, static fn (array $record): bool => $record['level'] === 'warning');
         self::assertNotSame([], $warnings);
@@ -128,7 +128,7 @@ final class KernelSlotsTest extends KernelTestCase
     private function bootFailure(): ?\Throwable
     {
         try {
-            ProductCKernel::init();
+            PluginCKernel::init();
         } catch (KernelBootException $kernelBootException) {
             return $kernelBootException->getPrevious();
         }

@@ -15,10 +15,10 @@ namespace Middag\Moodle\Security;
 use InvalidArgumentException;
 
 /**
- * The product's table from a domain capability key to a Moodle capability.
+ * The plugin's table from a domain capability key to a Moodle capability.
  *
  * A domain requirement such as `orders.manage` has no Moodle meaning until the
- * product maps it to one of its own capabilities (`local_shop:manageorders`).
+ * plugin maps it to one of its own capabilities (`local_shop:manageorders`).
  * The consumer's composition registers one map before it calls
  * `MoodleBootstrap::configure()`; the library ships no entries, so a key that
  * nobody mapped is denied by the capability checker.
@@ -40,7 +40,7 @@ final readonly class MoodleCapabilityMap
         }
     }
 
-    /** The Moodle capability of `$key`, or null when the product did not map it. */
+    /** The Moodle capability of `$key`, or null when the plugin did not map it. */
     public function capabilityFor(string $key): ?string
     {
         return $this->capabilities[$key] ?? null;

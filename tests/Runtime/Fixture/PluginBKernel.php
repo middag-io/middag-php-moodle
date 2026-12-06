@@ -16,22 +16,22 @@ use Closure;
 use Middag\Moodle\Runtime\Kernel;
 use Psr\Container\ContainerInterface;
 
-/** A fixture product kernel; the builder and the modules come from FixtureComposition. */
-final class ProductBKernel extends Kernel
+/** A fixture plugin kernel; the builder and the modules come from FixtureComposition. */
+final class PluginBKernel extends Kernel
 {
     protected static function componentName(): string
     {
-        return 'local_productb';
+        return 'local_pluginb';
     }
 
     protected static function facadeBase(): string
     {
-        return ProductBFacade::class;
+        return PluginBFacade::class;
     }
 
     protected static function modelBase(): string
     {
-        return ProductBModel::class;
+        return PluginBModel::class;
     }
 
     protected static function builder(): Closure

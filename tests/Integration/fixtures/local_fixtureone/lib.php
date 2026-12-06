@@ -34,7 +34,7 @@ if (!class_exists(Kernel::class) && is_file(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
 }
 
-// An integration test stands in for another product's vendor directory: the
+// An integration test stands in for another plugin's vendor directory: the
 // dataroot file names an autoload.php that registers a second Composer set.
 $mixedset = @file_get_contents($GLOBALS['CFG']->dataroot . '/local_fixtureone.mix');
 
@@ -43,7 +43,7 @@ if (is_string($mixedset) && is_file($mixedset)) {
 }
 
 /**
- * Serves the fixture's file area `docs`: the product's gate decides, through
+ * Serves the fixture's file area `docs`: the plugin's gate decides, through
  * the kernel, with the requirements of the page's `#[Auth]`, before anything
  * is read; a refusal serves nothing.
  *
@@ -82,7 +82,7 @@ function local_fixtureone_pluginfile($course, $cm, $context, $filearea, $args, $
 
 /**
  * An interface callback Moodle runs while it builds the navigation of a page:
- * it boots the product, and a boot failure answers the neutral value and
+ * it boots the plugin, and a boot failure answers the neutral value and
  * logs one critical line instead of breaking the page.
  */
 function local_fixtureone_extend_navigation(global_navigation $navigation): void
@@ -91,7 +91,7 @@ function local_fixtureone_extend_navigation(global_navigation $navigation): void
 }
 
 /**
- * The status check of the product's library versions; it boots nothing.
+ * The status check of the plugin's library versions; it boots nothing.
  *
  * @return list<MoodleLibraryVersionCheck>
  */

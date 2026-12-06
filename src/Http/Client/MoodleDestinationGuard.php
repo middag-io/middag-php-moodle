@@ -55,7 +55,7 @@ use Throwable;
  * `*` covers every host. A subnet entry is not passed on: such a URL goes
  * through the proxy.
  *
- * @internal bound by `MoodleBootstrap::configure()`; a product that needs another
+ * @internal bound by `MoodleBootstrap::configure()`; a plugin that needs another
  *           policy writes its own guard and its own binding
  */
 final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInterface

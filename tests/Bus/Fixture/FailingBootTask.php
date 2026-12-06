@@ -13,10 +13,10 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 
 /**
- * An adhoc task of a product whose kernel cannot boot.
+ * An adhoc task of a plugin whose kernel cannot boot.
  *
  * @internal
  */
@@ -24,6 +24,6 @@ final class FailingBootTask extends AbstractMessengerAdhocTask
 {
     protected static function kernelClass(): string
     {
-        return ProductBKernel::class;
+        return PluginBKernel::class;
     }
 }

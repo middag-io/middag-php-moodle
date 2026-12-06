@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 
 /**
  * The scheduled task of {@see RecurringPing}.
@@ -34,6 +34,6 @@ final class PingTask extends AbstractRecurringCommandTask
 
     protected static function kernelClass(): string
     {
-        return ProductAKernel::class;
+        return PluginAKernel::class;
     }
 }

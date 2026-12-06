@@ -24,7 +24,7 @@ use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -51,7 +51,7 @@ final class FailureTransportRequiredTest extends QueueTestCase
     #[Test]
     public function theFactoryBuildsTheFailureTransport(): void
     {
-        $factory = new MoodleFailureTransportFactory('local_producta_failed');
+        $factory = new MoodleFailureTransportFactory('local_plugina_failed');
 
         self::assertTrue($factory->supports('moodle-failed://default', []));
         self::assertFalse($factory->supports('moodle-adhoc://async', []));
@@ -75,7 +75,7 @@ final class FailureTransportRequiredTest extends QueueTestCase
 
         self::assertSame(['doomed'], QueuedCommandHandler::$handled);
         self::assertCount(1, $this->db->rows, 'the failure listener resolved the failure transport and wrote to the consumer table');
-        self::assertSame(['local_producta_failed'], array_values(array_unique($this->db->tables)));
+        self::assertSame(['local_plugina_failed'], array_values(array_unique($this->db->tables)));
         self::assertSame([(int) $task->get_id()], LiveAdhocQueue::ids());
     }
 
@@ -123,7 +123,7 @@ final class FailureTransportRequiredTest extends QueueTestCase
     {
         QueueComposition::install(transports: ['sync' => new TransportOptions(dsn: 'sync://')]);
 
-        self::assertInstanceOf(MessageBusInterface::class, ProductAKernel::get('messenger.bus.default'));
+        self::assertInstanceOf(MessageBusInterface::class, PluginAKernel::get('messenger.bus.default'));
 
         $container = new ContainerBuilder();
         $container->setParameter('middag.moodle.failure_table', 'local_x_failed');
@@ -157,7 +157,7 @@ final class FailureTransportRequiredTest extends QueueTestCase
         QueueComposition::install(transports: $transports);
 
         try {
-            ProductAKernel::get('messenger.bus.default');
+            PluginAKernel::get('messenger.bus.default');
         } catch (KernelBootException $kernelBootException) {
             $previous = $kernelBootException->getPrevious();
             self::assertInstanceOf(MoodleConfigurationException::class, $previous);

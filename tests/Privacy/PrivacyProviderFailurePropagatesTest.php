@@ -19,7 +19,7 @@ use Middag\Moodle\Tests\Logging\Fixture\ThrowingLogger;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -41,7 +41,7 @@ final class PrivacyProviderFailurePropagatesTest extends KernelTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['a' => 0, 'b' => 0]);
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['a' => 0, 'b' => 0]);
         RecordingLogger::$records = [];
     }
 
@@ -51,7 +51,7 @@ final class PrivacyProviderFailurePropagatesTest extends KernelTestCase
         PrivacyLog::$failOn = 'a';
 
         try {
-            PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+            PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
             self::fail('The failure must propagate.');
         } catch (RuntimeException $runtimeException) {
             self::assertSame('failure of a', $runtimeException->getMessage());
@@ -70,7 +70,7 @@ final class PrivacyProviderFailurePropagatesTest extends KernelTestCase
         $this->expectExceptionMessage('failure of repository');
 
         try {
-            PrivacyProvider::export_user_data(ProductAKernel::class, new approved_contextlist());
+            PrivacyProvider::export_user_data(PluginAKernel::class, new approved_contextlist());
         } finally {
             self::assertCount(1, PrivacyLog::$calls);
         }
@@ -82,7 +82,7 @@ final class PrivacyProviderFailurePropagatesTest extends KernelTestCase
         PrivacyLog::$failOn = 'b';
 
         try {
-            PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 424242);
+            PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 424242);
         } catch (RuntimeException) {
         }
 
@@ -100,13 +100,13 @@ final class PrivacyProviderFailurePropagatesTest extends KernelTestCase
     #[Test]
     public function aLoggerThatFailsNeverReplacesTheFailure(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta', ['a' => 0], static function (ContainerBuilder $builder): void {
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina', ['a' => 0], static function (ContainerBuilder $builder): void {
             $builder->register(LoggerInterface::class, ThrowingLogger::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         });
         PrivacyLog::$failOn = 'a';
 
         $this->expectExceptionMessage('failure of a');
 
-        PrivacyProvider::delete_data_for_user(ProductAKernel::class, new approved_contextlist());
+        PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
     }
 }

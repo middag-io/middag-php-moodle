@@ -25,7 +25,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 
 /**
  * One queue for the Moodle developer: Moodle's `\core\notification` messages
- * join the `flash` prop, after the product's `FlashBag` messages of the same
+ * join the `flash` prop, after the plugin's `FlashBag` messages of the same
  * level.
  *
  * The framework's {@see FlashShareListener} (`kernel.request`, 120) shares the

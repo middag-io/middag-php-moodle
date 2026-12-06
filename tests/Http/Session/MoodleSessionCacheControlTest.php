@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Http\Session;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionEntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,7 +42,7 @@ final class MoodleSessionCacheControlTest extends SessionEntryTestCase
         $this->assertPrivate($response);
         self::assertFalse($response->headers->hasCacheControlDirective('public'));
         self::assertTrue($response->headers->has('Expires'));
-        self::assertSame('yes', $_SESSION['_middag_local_producta_attributes']['written']);
+        self::assertSame('yes', $_SESSION['_middag_local_plugina_attributes']['written']);
     }
 
     #[Test]
@@ -63,7 +63,7 @@ final class MoodleSessionCacheControlTest extends SessionEntryTestCase
 
         $this->assertPrivate($response);
 
-        $session = ProductAKernel::get(HttpKernelFactory::SESSION_ID);
+        $session = PluginAKernel::get(HttpKernelFactory::SESSION_ID);
         self::assertInstanceOf(Session::class, $session);
         self::assertSame(0, $session->getUsageIndex(), 'no Session was used');
     }

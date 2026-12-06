@@ -20,7 +20,7 @@ use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -126,7 +126,7 @@ final class FailedMessagesCliTest extends QueueTestCase
     public function theCommandIdsAreHostEntries(): void
     {
         foreach ([MessengerConsoleCommands::FAILED_SHOW, MessengerConsoleCommands::FAILED_RETRY, MessengerConsoleCommands::FAILED_REMOVE] as $id) {
-            self::assertInstanceOf(Command::class, ProductAKernel::get($id));
+            self::assertInstanceOf(Command::class, PluginAKernel::get($id));
         }
 
         self::assertSame('console.command.messenger_failed_messages_retry', MessengerConsoleCommands::FAILED_RETRY);
@@ -142,7 +142,7 @@ final class FailedMessagesCliTest extends QueueTestCase
 
         $this->expectException(LogicException::class);
 
-        FailedMessagesCli::run(ProductAKernel::class, ['failed_messages.php', 'messenger:failed:show']);
+        FailedMessagesCli::run(PluginAKernel::class, ['failed_messages.php', 'messenger:failed:show']);
     }
 
     /** A failed message in the consumer's table, as the failure listener keeps it. */
@@ -154,7 +154,7 @@ final class FailedMessagesCliTest extends QueueTestCase
             $stamps[] = $user;
         }
 
-        (new MoodleFailureTransport('local_producta_failed'))->send(new Envelope(new QueuedCommand($value), $stamps));
+        (new MoodleFailureTransport('local_plugina_failed'))->send(new Envelope(new QueuedCommand($value), $stamps));
     }
 
     /**
@@ -165,7 +165,7 @@ final class FailedMessagesCliTest extends QueueTestCase
         $buffer = new BufferedOutput();
 
         try {
-            return FailedMessagesCli::run(ProductAKernel::class, ['failed_messages.php', ...$arguments], $buffer);
+            return FailedMessagesCli::run(PluginAKernel::class, ['failed_messages.php', ...$arguments], $buffer);
         } finally {
             $output = $buffer->fetch();
         }

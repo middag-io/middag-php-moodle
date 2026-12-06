@@ -19,7 +19,7 @@ use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryController;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingEmitter;
 use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -45,10 +45,10 @@ final class KernelHandleTest extends EntryTestCase
     public function handleEmitsThenTerminates(): void
     {
         $this->useRecordingEmitter();
-        $this->runAsProductA('/hello');
+        $this->runAsPluginA('/hello');
         $this->recordTerminate();
 
-        ProductAKernel::handle('/local/producta/index.php');
+        PluginAKernel::handle('/local/plugina/index.php');
 
         self::assertSame(['emit', 'terminate'], EntryController::$seen);
     }
@@ -56,10 +56,10 @@ final class KernelHandleTest extends EntryTestCase
     #[Test]
     public function handleNeverEndsTheProcess(): void
     {
-        $this->runAsProductA('/hello');
+        $this->runAsPluginA('/hello');
 
         ob_start();
-        ProductAKernel::handle('/local/producta/index.php');
+        PluginAKernel::handle('/local/plugina/index.php');
         self::assertSame('hello', ob_get_clean());
 
         // The call returned: handle() ended nothing, and it registered no
@@ -78,7 +78,7 @@ final class KernelHandleTest extends EntryTestCase
 
     private function useRecordingEmitter(): void
     {
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(ResponseEmitterInterface::class, RecordingEmitter::class)
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         });
@@ -87,7 +87,7 @@ final class KernelHandleTest extends EntryTestCase
 
     private function recordTerminate(): void
     {
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
         $dispatcher->addListener(KernelEvents::TERMINATE, static function (): void {
             EntryController::$seen[] = 'terminate';

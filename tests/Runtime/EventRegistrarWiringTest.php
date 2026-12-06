@@ -15,8 +15,8 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAModel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAModel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,8 +24,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * KernelPasses::register() reaches the framework's event registrar: the
- * dispatcher is a public service of the product's container, and the
- * kernel sets the same instance on the product's Model slot.
+ * dispatcher is a public service of the plugin's container, and the
+ * kernel sets the same instance on the plugin's Model slot.
  *
  * @internal
  */
@@ -36,9 +36,9 @@ final class EventRegistrarWiringTest extends KernelTestCase
     #[Test]
     public function kernelPassesReachTheEventRegistrar(): void
     {
-        $dispatcher = ProductAKernel::get(EventDispatcherRegistrar::SERVICE_ID);
+        $dispatcher = PluginAKernel::get(EventDispatcherRegistrar::SERVICE_ID);
 
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
-        self::assertSame($dispatcher, ProductAModel::getEventDispatcher());
+        self::assertSame($dispatcher, PluginAModel::getEventDispatcher());
     }
 }

@@ -23,12 +23,12 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 /**
  * The Moodle host's Inertia configuration.
  *
- * {@see configuration()} builds the product's {@see InertiaConfiguration}: the
+ * {@see configuration()} builds the plugin's {@see InertiaConfiguration}: the
  * compiled bundle path that decides the asset version, the URL generator over
- * the product's router, and the first-visit HTML bootstrap inside Moodle's
+ * the plugin's router, and the first-visit HTML bootstrap inside Moodle's
  * page layout. `MoodleBootstrap` binds it as a service and the framework's
  * `InertiaRequestListener`, its only reader, writes it on the main request.
- * No product calls an Inertia method at boot. The shared props are not part of
+ * No plugin calls an Inertia method at boot. The shared props are not part of
  * the configuration: the host props are the provider service
  * {@see InertiaSharedProps}.
  *
@@ -37,7 +37,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 final class MoodleInertiaBootstrap
 {
     /**
-     * The Inertia configuration of the product `$component`.
+     * The Inertia configuration of the plugin `$component`.
      *
      * The convention is one Inertia bundle per component: each plugin ships
      * `{component}/inertia_app` as its entry point, a thin AMD wrapper exposing
@@ -104,8 +104,8 @@ final class MoodleInertiaBootstrap
         // data-page matches the createInertiaApp id, not from a div[data-page]
         // attribute. The mount div carries the same
         // id so createInertiaApp's getElementById(id) finds it. The id comes from
-        // InertiaFactory (the product composition root sets it via setAppId),
-        // keeping this generic Moodle adapter product-agnostic.
+        // InertiaFactory (the plugin composition root sets it via setAppId),
+        // keeping this generic Moodle adapter plugin-agnostic.
         // $json is JSON_HEX_TAG/APOS/QUOT/AMP-encoded, so '<', '>', '&', quotes are
         // \u-escaped — no </script> breakout is possible inside the JSON block.
         // Moodle's header comes after the requires above, so they reach the page.

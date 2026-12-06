@@ -45,7 +45,7 @@ final class DiscoveredControllersAreServicesTest extends TestCase
         self::assertTrue($definition->isPublic(), 'The argument locator pass makes a controller public, as Symfony does.');
 
         $routes = new RouteCollection();
-        (new RouteLoader('local_producta'))->loadRoutes($routes, $builder, DiscoveredController::class);
+        (new RouteLoader('local_plugina'))->loadRoutes($routes, $builder, DiscoveredController::class);
         self::assertNotNull($routes->get('discovered'));
     }
 
@@ -57,12 +57,12 @@ final class DiscoveredControllersAreServicesTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('is not registered as a service');
 
-        (new RouteLoader('local_producta'))->loadRoutes(new RouteCollection(), $builder, UndiscoveredController::class);
+        (new RouteLoader('local_plugina'))->loadRoutes(new RouteCollection(), $builder, UndiscoveredController::class);
     }
 
     private function compiled(): ContainerBuilder
     {
-        return FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder): void {
+        return FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder): void {
             ServiceDiscovery::register($builder, __DIR__ . '/../Fixture/Discovery', 'Middag\Moodle\Tests\Runtime\Fixture\Discovery\classes', sourceDirectory: 'classes');
         });
     }

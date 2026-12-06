@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http;
 
 use FilesystemIterator;
-use local_producta\route\ProxyRoute;
+use local_plugina\route\ProxyRoute;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Support\RouterBridgeSupport;
@@ -21,7 +21,7 @@ use Middag\Moodle\Tests\Http\Routing\Fixture\PayloadController;
 use Middag\Moodle\Tests\Http\Routing\Fixture\PayloadInput;
 use Middag\Moodle\Tests\Http\Routing\Fixture\RoutedKernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -79,31 +79,31 @@ final class RequestPayloadThroughKernelTest extends RoutedKernelTestCase
         $this->routed();
 
         require_once __DIR__ . '/../Runtime/Fixture/NativeRoutes.php';
-        $this->script->plugin('producta');
+        $this->script->plugin('plugina');
         $this->script->run($this->script->router());
         $GLOBALS['__middag_test_dispatched_route'] = [ProxyRoute::class, 'proxy'];
 
         $psr17 = new Psr17Factory();
-        $post = $psr17->createServerRequest('POST', 'https://moodle.example/r.php/local_producta/payload/store', [
+        $post = $psr17->createServerRequest('POST', 'https://moodle.example/r.php/local_plugina/payload/store', [
             'SCRIPT_NAME' => '/r.php',
             'SCRIPT_FILENAME' => '/var/www/html/r.php',
-            'PHP_SELF' => '/r.php/local_producta/payload/store',
-            'REQUEST_URI' => '/r.php/local_producta/payload/store',
+            'PHP_SELF' => '/r.php/local_plugina/payload/store',
+            'REQUEST_URI' => '/r.php/local_plugina/payload/store',
         ])->withHeader('Content-Type', 'application/x-www-form-urlencoded')->withParsedBody(['name' => 'Bridged', 'quantity' => '7']);
 
-        $response = RouterBridgeSupport::proxyRequest(ProductAKernel::class, $post, $psr17->createResponse(), 'payload/store');
+        $response = RouterBridgeSupport::proxyRequest(PluginAKernel::class, $post, $psr17->createResponse(), 'payload/store');
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame(['name' => 'Bridged', 'quantity' => 7], array_intersect_key(json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR), ['name' => 1, 'quantity' => 1]));
 
-        $get = $psr17->createServerRequest('GET', 'https://moodle.example/r.php/local_producta/payload/search?term=bridge&page=4', [
+        $get = $psr17->createServerRequest('GET', 'https://moodle.example/r.php/local_plugina/payload/search?term=bridge&page=4', [
             'SCRIPT_NAME' => '/r.php',
             'SCRIPT_FILENAME' => '/var/www/html/r.php',
-            'PHP_SELF' => '/r.php/local_producta/payload/search',
-            'REQUEST_URI' => '/r.php/local_producta/payload/search?term=bridge&page=4',
+            'PHP_SELF' => '/r.php/local_plugina/payload/search',
+            'REQUEST_URI' => '/r.php/local_plugina/payload/search?term=bridge&page=4',
         ])->withQueryParams(['term' => 'bridge', 'page' => '4']);
 
-        $response = RouterBridgeSupport::proxyRequest(ProductAKernel::class, $get, $psr17->createResponse(), 'payload/search');
+        $response = RouterBridgeSupport::proxyRequest(PluginAKernel::class, $get, $psr17->createResponse(), 'payload/search');
 
         self::assertSame(['term' => 'bridge', 'page' => 4], json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR));
     }
@@ -131,12 +131,12 @@ final class RequestPayloadThroughKernelTest extends RoutedKernelTestCase
                 $builder->register(PayloadController::class, PayloadController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
             },
         );
-        $inner = FixtureComposition::$builders[ProductAKernel::class];
-        FixtureComposition::$builders[ProductAKernel::class] = static function (RouterInterface $router) use ($inner): ContainerBuilder {
+        $inner = FixtureComposition::$builders[PluginAKernel::class];
+        FixtureComposition::$builders[PluginAKernel::class] = static function (RouterInterface $router) use ($inner): ContainerBuilder {
             $builder = $inner($router);
             $router->register('payload_store', '/payload/store', PayloadController::class, 'store', methods: ['POST']);
             $router->register('payload_search', '/payload/search', PayloadController::class, 'search', methods: ['GET']);
-            // The native router bridge reaches the product under /api.
+            // The native router bridge reaches the plugin under /api.
             $router->register('payload_store_bridge', '/api/payload/store', PayloadController::class, 'store', methods: ['POST']);
             $router->register('payload_search_bridge', '/api/payload/search', PayloadController::class, 'search', methods: ['GET']);
 

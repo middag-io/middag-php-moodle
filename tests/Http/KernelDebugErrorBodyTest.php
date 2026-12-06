@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Http;
 
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,7 +36,7 @@ final class KernelDebugErrorBodyTest extends EntryTestCase
     {
         parent::setUp();
 
-        EntryComposition::install(ProductAKernel::class, 'local_producta');
+        EntryComposition::install(PluginAKernel::class, 'local_plugina');
     }
 
     #[Test]
@@ -45,7 +45,7 @@ final class KernelDebugErrorBodyTest extends EntryTestCase
         global $CFG;
 
         $CFG->debugdisplay = true;
-        $shown = $this->json(ProductAKernel::handleRequest($this->failing()));
+        $shown = $this->json(PluginAKernel::handleRequest($this->failing()));
 
         self::assertArrayHasKey('debug', $shown);
         self::assertStringContainsString('secret-detail-9c1d', json_encode($shown['debug'], JSON_THROW_ON_ERROR));
@@ -54,7 +54,7 @@ final class KernelDebugErrorBodyTest extends EntryTestCase
     #[Test]
     public function withoutDebugDisplayTheBodyIsTheStatusTextOnly(): void
     {
-        $body = $this->json(ProductAKernel::handleRequest($this->failing()));
+        $body = $this->json(PluginAKernel::handleRequest($this->failing()));
 
         self::assertArrayNotHasKey('debug', $body);
         self::assertSame('server_error', $body['error']);
@@ -71,7 +71,7 @@ final class KernelDebugErrorBodyTest extends EntryTestCase
         $GLOBALS['__middag_test_debugusers'] = [99];
 
         try {
-            $body = $this->json(ProductAKernel::handleRequest($this->failing()));
+            $body = $this->json(PluginAKernel::handleRequest($this->failing()));
         } finally {
             unset($GLOBALS['__middag_test_debug_level'], $GLOBALS['__middag_test_debugusers']);
         }
@@ -88,7 +88,7 @@ final class KernelDebugErrorBodyTest extends EntryTestCase
         $request = Request::create('/no-such-route');
         $request->headers->set('Accept', 'application/json');
 
-        $response = ProductAKernel::handleRequest($request);
+        $response = PluginAKernel::handleRequest($request);
 
         self::assertSame(404, $response->getStatusCode());
         self::assertArrayNotHasKey('debug', $this->json($response));

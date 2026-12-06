@@ -11,19 +11,19 @@ declare(strict_types=1);
  */
 
 /*
- * The proxy route classes of two fixture products, in the namespaces Moodle's
+ * The proxy route classes of two fixture plugins, in the namespaces Moodle's
  * router discovers by convention (`<component>\route\...`). Their callables
  * stand for the route Moodle is dispatching.
  */
 
-namespace local_producta\route {
+namespace local_plugina\route {
     final class ProxyRoute
     {
         public function proxy(): void {}
     }
 }
 
-namespace local_productb\route {
+namespace local_pluginb\route {
     final class ProxyRoute
     {
         public function proxy(): void {}

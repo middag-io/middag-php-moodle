@@ -22,7 +22,7 @@ use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 
 /**
- * `configure()` binds the transport and a mailer over it, so a product sends
+ * `configure()` binds the transport and a mailer over it, so a plugin sends
  * through `MailerInterface` and the mail reaches `email_to_user()`.
  *
  * @internal

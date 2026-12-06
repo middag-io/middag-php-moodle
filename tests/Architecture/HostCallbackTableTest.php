@@ -61,7 +61,7 @@ final class HostCallbackTableTest extends TestCase
         self::assertContains('src/Bus/MoodleHostEventBridge.php', $system);
         self::assertSame([], $readers, 'a system callback reads request input');
 
-        // A user callback has one way to decide: the product kernel's gate.
+        // A user callback has one way to decide: the plugin kernel's gate.
         $decide = new ReflectionMethod(Kernel::class, 'decideForAction');
         self::assertTrue($decide->isPublic() && $decide->isStatic());
         self::assertSame(AccessOutcome::class, (string) $decide->getReturnType());

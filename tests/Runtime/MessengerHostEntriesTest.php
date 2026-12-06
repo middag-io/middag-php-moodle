@@ -18,7 +18,7 @@ use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPing;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -32,18 +32,18 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * @internal
  */
-#[CoversClass(ProductAKernel::class)]
+#[CoversClass(PluginAKernel::class)]
 #[RunTestsInSeparateProcesses]
 final class MessengerHostEntriesTest extends QueueTestCase
 {
     #[Test]
     public function aBootYieldsTheHostEntriesTheTaskBasesRead(): void
     {
-        self::assertInstanceOf(CommandSerializer::class, ProductAKernel::get(CommandSerializer::class));
-        self::assertInstanceOf(WorkerFactory::class, ProductAKernel::get('middag.worker_factory'));
-        self::assertInstanceOf(MessageBusInterface::class, ProductAKernel::get('messenger.bus.default'));
+        self::assertInstanceOf(CommandSerializer::class, PluginAKernel::get(CommandSerializer::class));
+        self::assertInstanceOf(WorkerFactory::class, PluginAKernel::get('middag.worker_factory'));
+        self::assertInstanceOf(MessageBusInterface::class, PluginAKernel::get('messenger.bus.default'));
 
-        $catalog = ProductAKernel::get(RecurringCommandCatalog::class);
+        $catalog = PluginAKernel::get(RecurringCommandCatalog::class);
 
         self::assertInstanceOf(RecurringCommandCatalog::class, $catalog);
         self::assertContains(RecurringPing::class, array_map(static fn (RecurringCommandDeclaration $declaration): string => $declaration->commandClass, $catalog->all()));
@@ -54,7 +54,7 @@ final class MessengerHostEntriesTest extends QueueTestCase
     {
         foreach (['messenger.transport.async', 'messenger.transport.failed', 'messenger.default_serializer'] as $id) {
             try {
-                ProductAKernel::get($id);
+                PluginAKernel::get($id);
                 self::fail(sprintf('%s must not be readable from outside the container.', $id));
             } catch (ServiceNotFoundException $exception) {
                 self::assertStringContainsString($id, $exception->getMessage());

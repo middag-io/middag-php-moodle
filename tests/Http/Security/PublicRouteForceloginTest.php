@@ -41,7 +41,7 @@ final class PublicRouteForceloginTest extends AccessTestCase
 
         self::assertSame(303, $response->getStatusCode());
         self::assertSame('https://moodle.test/login/index.php', $response->headers->get('Location'));
-        self::assertSame('https://moodle.example/local/producta/index.php/page/open', $GLOBALS['SESSION']->wantsurl ?? null);
+        self::assertSame('https://moodle.example/local/plugina/index.php/page/open', $GLOBALS['SESSION']->wantsurl ?? null);
         self::assertNotContains('action', AccessLog::$events);
 
         // A logged-in user reaches it.

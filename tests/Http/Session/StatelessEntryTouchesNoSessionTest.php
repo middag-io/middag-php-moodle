@@ -20,7 +20,7 @@ use Middag\Moodle\Http\Session\MoodleSessionStorage;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionController;
 use Middag\Moodle\Tests\Http\Session\Fixture\SessionEntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -65,7 +65,7 @@ final class StatelessEntryTouchesNoSessionTest extends SessionEntryTestCase
     public function aScheduledTaskBuildsNoSession(): void
     {
         $before = $_SESSION;
-        $container = FixtureComposition::compile('local_producta');
+        $container = FixtureComposition::compile('local_plugina');
 
         // A task runs its own services; the session is never asked for.
         $container->get('event_dispatcher');
@@ -95,16 +95,16 @@ final class StatelessEntryTouchesNoSessionTest extends SessionEntryTestCase
         self::assertFalse(SessionController::$seen['hasSession'], 'no session is attached');
         self::assertSame(['SESSION', 'USER'], array_keys($_SESSION), 'no bag reached $_SESSION');
         self::assertNotInstanceOf(Closure::class, InertiaManager::getShared()['flash'] ?? null, 'no flash merge is shared');
-        self::assertArrayNotHasKey('_middag_local_producta_flashes', $_SESSION, 'no flash was built');
+        self::assertArrayNotHasKey('_middag_local_plugina_flashes', $_SESSION, 'no flash was built');
 
         // No header of the session: no session cookie, and the session the
-        // product defines was never used.
+        // plugin defines was never used.
         foreach ($response->headers->getCookies() as $cookie) {
             self::assertNotSame(session_name(), $cookie->getName());
         }
 
-        if (ProductAKernel::container()->initialized(HttpKernelFactory::SESSION_ID)) {
-            $session = ProductAKernel::get(HttpKernelFactory::SESSION_ID);
+        if (PluginAKernel::container()->initialized(HttpKernelFactory::SESSION_ID)) {
+            $session = PluginAKernel::get(HttpKernelFactory::SESSION_ID);
             self::assertInstanceOf(Session::class, $session);
             self::assertSame(0, $session->getUsageIndex());
         }

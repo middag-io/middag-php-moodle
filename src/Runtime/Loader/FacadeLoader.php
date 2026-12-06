@@ -18,7 +18,7 @@ use Middag\Framework\Kernel\Contract\FacadeLoaderInterface;
 use ReflectionClass;
 
 /**
- * Finds the product's facade classes in the directories it declares.
+ * Finds the plugin's facade classes in the directories it declares.
  *
  * Each directory is relative to the plugin directory and lives under
  * `classes/`, so Moodle's autoloader maps it to the component's namespace
@@ -62,7 +62,7 @@ final readonly class FacadeLoader implements FacadeLoaderInterface
      * The same class found twice (a directory declared twice, or two file
      * names that resolve to one class) counts once. Two different facade
      * classes with the same short name, across directories, are refused with
-     * a `LogicException` that names both: the facade a product reaches would
+     * a `LogicException` that names both: the facade a plugin reaches would
      * otherwise depend on the scan order.
      *
      * @return array<string, class-string<FacadeInterface>> short name to class

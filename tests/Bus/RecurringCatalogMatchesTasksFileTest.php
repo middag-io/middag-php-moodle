@@ -18,7 +18,7 @@ use Middag\Moodle\Bus\ScheduledTaskProjection;
 use Middag\Moodle\Tests\Bus\Fixture\NightlyReport;
 use Middag\Moodle\Tests\Bus\Fixture\PingTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -59,7 +59,7 @@ final class RecurringCatalogMatchesTasksFileTest extends QueueTestCase
      */
     private function catalogCommands(): array
     {
-        $catalog = ProductAKernel::get(RecurringCommandCatalog::class);
+        $catalog = PluginAKernel::get(RecurringCommandCatalog::class);
         self::assertInstanceOf(RecurringCommandCatalog::class, $catalog);
 
         $commands = array_map(static fn (RecurringCommandDeclaration $declaration): string => $declaration->commandClass, $catalog->all());

@@ -27,11 +27,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Contracts\Service\ServiceSubscriberInterface;
 
 /**
- * The composition root of the fixture products, in the shape a consumer
+ * The composition root of the fixture plugins, in the shape a consumer
  * writes: synthetic router, framework defaults, the Moodle bootstrap, the
- * product's services with their host entries, KernelPasses last, compile.
+ * plugin's services with their host entries, KernelPasses last, compile.
  *
- * A test may replace the builder of a product or give it modules.
+ * A test may replace the builder of a plugin or give it modules.
  */
 final class FixtureComposition
 {
@@ -86,7 +86,7 @@ final class FixtureComposition
     }
 
     /**
-     * The compiled builder of a fixture product.
+     * The compiled builder of a fixture plugin.
      *
      * @param null|Closure(ContainerBuilder): void $extra registrations before KernelPasses
      */
@@ -97,13 +97,13 @@ final class FixtureComposition
         // As the service discovery does: a controller is a service subscriber.
         $builder->registerForAutoconfiguration(ServiceSubscriberInterface::class)->addTag('container.service_subscriber');
 
-        // A product has its own facade base: the default slot hands it no HookFacade.
-        $facades = FrameworkDefaults::register($builder, [ProductAGreeterFacade::class], false);
-        // The product's capability map comes before the bootstrap; a fixture
-        // product maps nothing, so every capability is denied.
+        // A plugin has its own facade base: the default slot hands it no HookFacade.
+        $facades = FrameworkDefaults::register($builder, [PluginAGreeterFacade::class], false);
+        // The plugin's capability map comes before the bootstrap; a fixture
+        // plugin maps nothing, so every capability is denied.
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
         (new MoodleBootstrap($component, $component . '_failed'))->configure($builder);
-        // A fixture product has no vendor directory of its own: its guard results are not logged.
+        // A fixture plugin has no vendor directory of its own: its guard results are not logged.
         $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
 
         $builder->register(FixtureGreeter::class, FixtureGreeter::class)
@@ -115,7 +115,7 @@ final class FixtureComposition
             $extra($builder);
         }
 
-        KernelPasses::register($builder, [...$facades, ProductAGreeterFacade::class]);
+        KernelPasses::register($builder, [...$facades, PluginAGreeterFacade::class]);
         $builder->compile();
 
         return $builder;

@@ -17,15 +17,15 @@ use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionClass;
 
 /**
- * The delegate builds no kernel and takes the product's `Kernel` class as its
+ * The delegate builds no kernel and takes the plugin's `Kernel` class as its
  * first argument.
  *
  * @internal
@@ -37,9 +37,9 @@ final class PrivacyProviderNeedsBootTest extends KernelTestCase
     #[Test]
     public function theDelegateBuildsNoKernel(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta');
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina');
 
-        PrivacyProvider::metadata(new collection('local_producta'), []);
+        PrivacyProvider::metadata(new collection('local_plugina'), []);
 
         self::assertSame([], FixtureComposition::$builds, 'metadata() boots nothing');
 
@@ -50,11 +50,11 @@ final class PrivacyProviderNeedsBootTest extends KernelTestCase
     #[Test]
     public function theKernelClassIsTheFirstArgument(): void
     {
-        PrivacyComposition::install(ProductAKernel::class, 'local_producta');
+        PrivacyComposition::install(PluginAKernel::class, 'local_plugina');
 
-        PrivacyProvider::get_contexts_for_userid(ProductAKernel::class, 3);
+        PrivacyProvider::get_contexts_for_userid(PluginAKernel::class, 3);
 
-        self::assertSame([ProductAKernel::class => 1], FixtureComposition::$builds, 'only the named product boots');
-        self::assertArrayNotHasKey(ProductBKernel::class, FixtureComposition::$builds);
+        self::assertSame([PluginAKernel::class => 1], FixtureComposition::$builds, 'only the named plugin boots');
+        self::assertArrayNotHasKey(PluginBKernel::class, FixtureComposition::$builds);
     }
 }

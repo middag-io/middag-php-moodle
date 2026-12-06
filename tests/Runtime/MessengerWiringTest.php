@@ -66,12 +66,12 @@ final class MessengerWiringTest extends TestCase
     {
         $builder = new ContainerBuilder();
         $builder->register(MoodleCapabilityMap::class)->setArguments([[]]);
-        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($builder);
+        (new MoodleBootstrap('local_plugina', 'local_plugina_failed'))->configure($builder);
 
         foreach ([MoodleAdhocTransportFactory::class, MoodleFailureTransportFactory::class] as $factory) {
             self::assertTrue($builder->getDefinition($factory)->hasTag('messenger.transport_factory'), $factory);
         }
 
-        self::assertSame('local_producta_failed', $builder->getDefinition(MoodleFailureTransportFactory::class)->getArgument(0));
+        self::assertSame('local_plugina_failed', $builder->getDefinition(MoodleFailureTransportFactory::class)->getArgument(0));
     }
 }

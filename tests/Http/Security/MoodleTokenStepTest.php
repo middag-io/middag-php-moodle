@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Http\Security;
 use core\session\manager;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use webservice;
 
 /**
- * Only the serving product's main request authenticates a token.
+ * Only the serving plugin's main request authenticates a token.
  *
  * @internal
  */
@@ -32,7 +32,7 @@ use webservice;
 final class MoodleTokenStepTest extends AccessTestCase
 {
     #[Test]
-    public function aSubRequestOfAGuestProductNeverAuthenticatesAToken(): void
+    public function aSubRequestOfAGuestPluginNeverAuthenticatesAToken(): void
     {
         \define('NO_MOODLE_COOKIES', true);
         $this->install(['shop_api']);
@@ -43,12 +43,12 @@ final class MoodleTokenStepTest extends AccessTestCase
             return ['service' => (object) ['shortname' => 'shop_api']];
         };
 
-        // The product does not serve this script: its request is a sub-request,
+        // The plugin does not serve this script: its request is a sub-request,
         // even as the first one on its stack.
         $request = Request::create('/api/orders');
         $request->headers->set('Authorization', 'Bearer tok');
 
-        $response = ProductAKernel::handleRequest($request);
+        $response = PluginAKernel::handleRequest($request);
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(7, self::json($response)['user'] ?? null);

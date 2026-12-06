@@ -15,8 +15,8 @@ namespace Middag\Moodle\Tests\Runtime\Fixture;
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 
-/** The Model base of a fixture product: its own slot. */
-abstract class ProductAModel extends Model
+/** The Model base of a fixture plugin: its own slot. */
+abstract class PluginAModel extends Model
 {
     use OwnsModelSlot;
 }

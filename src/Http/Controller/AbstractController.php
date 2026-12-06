@@ -117,7 +117,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
 
     protected string $adminSection = '';
 
-    /** The component of the product that owns the controller, set by autowiring. */
+    /** The component of the plugin that owns the controller, set by autowiring. */
     private ?HostComponentContextInterface $hostComponent = null;
 
     /**
@@ -154,7 +154,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
     }
 
     /**
-     * Receive the component context of the product that owns the controller.
+     * Receive the component context of the plugin that owns the controller.
      */
     #[Required]
     public function setHostComponent(HostComponentContextInterface $hostComponent): void
@@ -629,7 +629,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
      *
      * The framework's `InertiaRequestListener` turns it into the HTTP response
      * on `kernel.view`, only for the main request its kernel recorded: JSON for
-     * an Inertia visit, and for a first visit the HTML of the product's
+     * an Inertia visit, and for a first visit the HTML of the plugin's
      * `htmlBootstrap`, inside Moodle's page layout.
      *
      * @param string               $component the name of the Inertia component to render
@@ -756,12 +756,12 @@ abstract class AbstractController extends FrameworkAbstractController implements
     // =========================================================================
 
     /**
-     * The component context of the product that owns the controller.
+     * The component context of the plugin that owns the controller.
      */
     private function hostComponent(): HostComponentContextInterface
     {
         return $this->hostComponent ?? throw new LogicException(sprintf(
-            "%s has no host component: it is resolved as a service of its product's container, which autowires setHostComponent().",
+            "%s has no host component: it is resolved as a service of its plugin's container, which autowires setHostComponent().",
             static::class,
         ));
     }

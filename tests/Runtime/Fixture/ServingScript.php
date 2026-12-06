@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime\Fixture;
 
 /**
- * A Moodle tree on disk for the serving-product tests: a `local` plugin type
+ * A Moodle tree on disk for the serving-plugin tests: a `local` plugin type
  * with real plugin directories, so the entry script a request runs belongs to
  * the deepest plugin directory that contains it. A test registers plugins and
  * points `$_SERVER['SCRIPT_FILENAME']` at one of their scripts.

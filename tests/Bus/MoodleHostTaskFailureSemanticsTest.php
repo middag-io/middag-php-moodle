@@ -28,8 +28,8 @@ use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocService;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -97,8 +97,8 @@ final class MoodleHostTaskFailureSemanticsTest extends HostTaskFailureSemanticsC
         $USER->id = 0;
 
         FixtureComposition::reset();
-        ProductAKernel::resetAll();
-        ProductBKernel::resetAll();
+        PluginAKernel::resetAll();
+        PluginBKernel::resetAll();
         LiveAdhocQueue::start();
 
         $this->adhoc = new LiveAdhocService();
@@ -115,8 +115,8 @@ final class MoodleHostTaskFailureSemanticsTest extends HostTaskFailureSemanticsC
 
     protected function tearDown(): void
     {
-        ProductAKernel::resetAll();
-        ProductBKernel::resetAll();
+        PluginAKernel::resetAll();
+        PluginBKernel::resetAll();
         FixtureComposition::reset();
         LiveAdhocQueue::reset();
         @unlink($this->errorLog);
@@ -168,7 +168,7 @@ final class MoodleHostTaskFailureSemanticsTest extends HostTaskFailureSemanticsC
         $container->set(LoggerInterface::class, $logger);
         $container->set(LibraryVersionGuard::class, new LibraryVersionGuard($logger, new SeenLibraryVersionNotice()));
 
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): Container => $container;
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): Container => $container;
 
         $task = new QueueTask();
         $task->set_custom_data($serializer->encode($envelope) + ['transport' => self::TRANSPORT]);
@@ -181,7 +181,7 @@ final class MoodleHostTaskFailureSemanticsTest extends HostTaskFailureSemanticsC
 
     protected function runTaskWithFailingBoot(Envelope $envelope): void
     {
-        FixtureComposition::$builders[ProductBKernel::class] = static function (): never {
+        FixtureComposition::$builders[PluginBKernel::class] = static function (): never {
             throw new RuntimeException('the container cannot be built');
         };
 

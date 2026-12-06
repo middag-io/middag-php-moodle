@@ -21,7 +21,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * Installs a fixture product with the spy repository and the named providers.
+ * Installs a fixture plugin with the spy repository and the named providers.
  *
  * @internal
  */

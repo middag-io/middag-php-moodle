@@ -167,7 +167,7 @@ final class AccessThroughKernelTest extends AccessTestCase
     #[Test]
     public function aRefusedPageRequestKeepsTheInvalidsesskeyText(): void
     {
-        // The product's renderer: Moodle's error page over the framework's.
+        // The plugin's renderer: Moodle's error page over the framework's.
         $this->install(extra: static function (ContainerBuilder $builder): void {
             $builder->register(ExceptionRendererInterface::class, MoodleExceptionRenderer::class)
                 ->setArguments([new Definition(DefaultExceptionRenderer::class)]);

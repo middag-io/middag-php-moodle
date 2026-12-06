@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 
 /*
- * Fixture plugin of the integration suite: one of the two products that run
+ * Fixture plugin of the integration suite: one of the two plugins that run
  * in the same process. Installed into a test Moodle only, never shipped.
  */
 

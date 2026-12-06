@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The notice stores each result under its fingerprint in the product's
+ * The notice stores each result under its fingerprint in the plugin's
  * application cache, answers true only for a new fingerprint and never throws.
  *
  * @internal
@@ -76,7 +76,7 @@ final class MoodleLibraryVersionNoticeTest extends TestCase
 
         $records = $this->notice()->stored();
         self::assertCount(1, $records);
-        self::assertSame('acme/first', array_values($records)[0]['lower_product']);
+        self::assertSame('acme/first', array_values($records)[0]['lower_plugin']);
     }
 
     #[Test]

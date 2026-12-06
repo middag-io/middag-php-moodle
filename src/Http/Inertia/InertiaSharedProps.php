@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Throwable;
 
 /**
- * The Moodle shared props of one product, as a provider service of its
+ * The Moodle shared props of one plugin, as a provider service of its
  * container (tag `middag.inertia.shared_props`): `navigation`, `auth` (the
  * user and the capabilities it holds), `theme`, `scope` and `locale`. The
  * framework's `InertiaRequestListener` calls {@see self::provide()} once, on
@@ -40,12 +40,12 @@ use Throwable;
  * merged into `flash`), `csrfToken` from the CSRF token share listener. The
  * provider never returns those reserved keys.
  *
- * - `navigation` is the tree of the product's navigation registry, with the
+ * - `navigation` is the tree of the plugin's navigation registry, with the
  *   active route read from the `_route` attribute the router set on the main
  *   request the listener passes; with no registry bound it is an empty tree.
- * - `auth.capabilities` lists only what the product declared: the keys of its
+ * - `auth.capabilities` lists only what the plugin declared: the keys of its
  *   {@see MoodleCapabilityMap} whose Moodle capability the user holds in the
- *   system context. The library shares no capability of its own, so a product
+ *   system context. The library shares no capability of its own, so a plugin
  *   that declares none shares an empty list.
  *
  * @internal

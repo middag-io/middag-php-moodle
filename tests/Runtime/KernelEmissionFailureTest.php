@@ -19,7 +19,7 @@ use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryController;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingEmitter;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -47,12 +47,12 @@ final class KernelEmissionFailureTest extends EntryTestCase
     {
         parent::setUp();
 
-        EntryComposition::install(ProductAKernel::class, 'local_producta', static function (ContainerBuilder $builder): void {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
             $builder->register(ResponseEmitterInterface::class, RecordingEmitter::class)
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
         });
         RecordingEmitter::$fail = false;
-        $this->runAsProductA('/hello');
+        $this->runAsPluginA('/hello');
     }
 
     #[Test]
@@ -63,7 +63,7 @@ final class KernelEmissionFailureTest extends EntryTestCase
             EntryController::$seen[] = 'terminate';
         });
 
-        ProductAKernel::handle('/local/producta/index.php');
+        PluginAKernel::handle('/local/plugina/index.php');
 
         self::assertSame(['emit', 'terminate'], EntryController::$seen);
         $errors = array_values(array_filter(RecordingLogger::$records, static fn (array $record): bool => $record['level'] === 'error'));
@@ -79,7 +79,7 @@ final class KernelEmissionFailureTest extends EntryTestCase
             throw new RuntimeException('terminate failed');
         });
 
-        ProductAKernel::handle('/local/producta/index.php');
+        PluginAKernel::handle('/local/plugina/index.php');
 
         $errors = array_values(array_filter(RecordingLogger::$records, static fn (array $record): bool => $record['level'] === 'error'));
         self::assertCount(1, $errors);
@@ -88,7 +88,7 @@ final class KernelEmissionFailureTest extends EntryTestCase
 
     private function onTerminate(Closure $listener): void
     {
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
         $dispatcher->addListener(KernelEvents::TERMINATE, $listener);
     }

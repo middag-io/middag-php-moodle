@@ -16,11 +16,11 @@ use IteratorAggregate;
 use Traversable;
 
 /**
- * The product's privacy providers: the value of `tagged_iterator('privacy.provider')`.
+ * The plugin's privacy providers: the value of `tagged_iterator('privacy.provider')`.
  *
  * Registered by `MoodleBootstrap::configure()` as `middag.privacy_providers`
  * and tagged `middag.host_entry`, so the delegate reads it through the
- * product's kernel. The container hands it the lazy iterator, keyed by service
+ * plugin's kernel. The container hands it the lazy iterator, keyed by service
  * id and ordered by tag priority; nothing scans the container at run time.
  *
  * @internal

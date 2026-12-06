@@ -17,7 +17,7 @@ namespace Middag\Moodle\Http\Security;
  *
  * A session entry runs on Moodle's session cookie. An entry that defines
  * `NO_MOODLE_COOKIES` (a web-service server, `lib/ajax/service-nologin.php`,
- * a token entry of a product) has no session cookie, and `WS_SERVER` marks
+ * a token entry of a plugin) has no session cookie, and `WS_SERVER` marks
  * Moodle's own web-service servers, which authenticated the caller already.
  * Moodle reads both constants by truth value (`lib/setup.php`), and so does
  * this class.

@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * dump tests: the site's config.php with `$CFG->localcachedir` (and, when
  * given, `$CFG->localcachedirpurged`) set before lib/setup.php, as a node's
  * own config.php would. It calls make_localcache_directory() as a Moodle
- * request does, boots the first fixture product and prints, as JSON, the
+ * request does, boots the first fixture plugin and prints, as JSON, the
  * dump path, whether a dump was left after that call and whether the boot
  * compiled.
  *

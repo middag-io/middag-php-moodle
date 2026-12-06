@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 
 /**
  * The adhoc task of the fixture queue.
@@ -24,6 +24,6 @@ final class QueueTask extends AbstractMessengerAdhocTask
 {
     protected static function kernelClass(): string
     {
-        return ProductAKernel::class;
+        return PluginAKernel::class;
     }
 }

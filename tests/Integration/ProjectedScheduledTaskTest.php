@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
  * The scheduled task a fixture projects from its command's
  * #[RecurringCommand] through db/tasks.php: Moodle installed it with the
  * attribute's schedule, reads its default again with no kernel built, and
- * lists the tasks of both products on its admin page.
+ * lists the tasks of both plugins on its admin page.
  *
  * @internal
  */
@@ -57,7 +57,7 @@ final class ProjectedScheduledTaskTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function theScheduledTaskPageListsBothProducts(): void
+    public function theScheduledTaskPageListsBothPlugins(): void
     {
         $page = $this->browserAs(['moodle/site:config'])->get('/admin/tool/task/scheduledtasks.php');
 

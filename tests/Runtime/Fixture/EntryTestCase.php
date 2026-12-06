@@ -22,8 +22,8 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * The setup of the entry tests: a fixture product that serves the routes of
- * {@see EntryController}, a Moodle tree on disk whose `local_producta` plugin
+ * The setup of the entry tests: a fixture plugin that serves the routes of
+ * {@see EntryController}, a Moodle tree on disk whose `local_plugina` plugin
  * owns the running script, a header recorder in place of PHP's header
  * functions, and the Moodle shutdown manager and the framework's shutdown
  * registration captured so nothing outlives the test.
@@ -58,7 +58,7 @@ abstract class EntryTestCase extends KernelTestCase
         EntryController::$seen = [];
         EntryController::$inside = null;
 
-        EntryComposition::install(ProductAKernel::class, 'local_producta');
+        EntryComposition::install(PluginAKernel::class, 'local_plugina');
     }
 
     protected function tearDown(): void
@@ -77,14 +77,14 @@ abstract class EntryTestCase extends KernelTestCase
     }
 
     /**
-     * Make `local_producta` own the running script and give the globals the
+     * Make `local_plugina` own the running script and give the globals the
      * shape of a request for `$path` under its entry script.
      */
-    protected function runAsProductA(string $path = '/hello', string $method = 'GET'): void
+    protected function runAsPluginA(string $path = '/hello', string $method = 'GET'): void
     {
-        $directory = $this->script->plugin('producta');
+        $directory = $this->script->plugin('plugina');
         $this->script->run($directory . '/index.php');
-        $this->globalsFor('/local/producta/index.php', $path, $method);
+        $this->globalsFor('/local/plugina/index.php', $path, $method);
     }
 
     protected function globalsFor(string $entry, string $path, string $method = 'GET'): void

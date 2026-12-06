@@ -12,15 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime\Fixture;
 
-/**
- * Installs the entry composition for the second fixture product.
- *
- * @internal
- */
-final class ProductBComposition
+/** A facade of a fixture plugin over its greeter. */
+final class PluginBGreeterFacade extends PluginBFacade
 {
-    public static function install(): void
+    public static function getFacadeAccessor(): string
     {
-        EntryComposition::install(ProductBKernel::class, 'local_productb');
+        return FixtureGreeter::class;
     }
 }

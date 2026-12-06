@@ -19,11 +19,11 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 /**
- * Adapter-wide product-coupling guard.
+ * Adapter-wide plugin-coupling guard.
  *
  * The middag-io/moodle adapter is a generic, reusable Apache-2.0 Moodle package.
  * It must never reference the consumer plugin's namespace ({@code local_middag\...}),
- * any MIDDAG namespace outside the OSS packages it builds on, or hard-code product
+ * any MIDDAG namespace outside the OSS packages it builds on, or hard-code plugin
  * gold tables. This test source-scans every adapter `src/` file so any regression
  * fails loudly. Uses source inspection rather than class loading to avoid pulling
  * in a full Moodle runtime.
@@ -71,7 +71,7 @@ final class AdapterPluginIsolationTest extends TestCase
             self::assertStringNotContainsString(
                 $namespace,
                 $source,
-                sprintf('Adapter file must not reference %s — keep the adapter product-agnostic.', $namespace),
+                sprintf('Adapter file must not reference %s — keep the adapter plugin-agnostic.', $namespace),
             );
         }
 

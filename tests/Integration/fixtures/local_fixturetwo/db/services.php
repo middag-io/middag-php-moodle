@@ -15,7 +15,7 @@ if (!defined('MOODLE_INTERNAL')) {
 }
 
 // One external function, callable over AJAX and through the fixture's
-// service, whose tokens the product accepts on its cookieless entry.
+// service, whose tokens the plugin accepts on its cookieless entry.
 $functions = [
     'local_fixturetwo_component' => [
         'classname' => 'local_fixturetwo\external\component',

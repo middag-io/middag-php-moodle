@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\Test;
 /**
  * The fixture plugins' entry points (index.php, lib.php callbacks, the native
  * route and the task) reach the library only through static methods of the
- * product's own Kernel; the pluginfile callback decides with
+ * plugin's own Kernel; the pluginfile callback decides with
  * decideForAction() and answers false on a refusal, as PluginfileGateTest
  * proves over HTTP.
  *
@@ -36,7 +36,7 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
     private const array ENTRIES = ['index.php', 'api.php', 'lib.php', 'classes/route/api/proxy.php', 'classes/task/queue_task.php'];
 
     #[Test]
-    public function entriesCallOnlyTheProductKernel(): void
+    public function entriesCallOnlyThePluginKernel(): void
     {
         foreach (['local_fixtureone', 'local_fixturetwo'] as $component) {
             foreach (self::ENTRIES as $entry) {
@@ -60,7 +60,7 @@ final class FixturePluginEntryTest extends MoodleSiteTestCase
                     }
 
                     // A call, resolved through the file's imports: only the
-                    // product's own Kernel, never the library's base Kernel.
+                    // plugin's own Kernel, never the library's base Kernel.
                     $name = $this->previousName($tokens, $index);
                     $class = $imports[$name] ?? $name;
                     self::assertContains(

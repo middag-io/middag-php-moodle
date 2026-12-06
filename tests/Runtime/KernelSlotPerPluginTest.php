@@ -21,11 +21,11 @@ use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureModule;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAModel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBModel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAModel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBModel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,19 +36,19 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Each product keeps its own kernel in a slot of the base kernel, keyed by
- * its class; a static entry reaches only its own product's kernel.
+ * Each plugin keeps its own kernel in a slot of the base kernel, keyed by
+ * its class; a static entry reaches only its own plugin's kernel.
  *
  * @internal
  */
 #[CoversClass(Kernel::class)]
 #[RunTestsInSeparateProcesses]
-final class KernelSlotPerProductTest extends KernelTestCase
+final class KernelSlotPerPluginTest extends KernelTestCase
 {
     #[Test]
     public function componentNeverBoots(): void
     {
-        self::assertSame('local_producta', ProductAKernel::component()->componentName());
+        self::assertSame('local_plugina', PluginAKernel::component()->componentName());
         self::assertSame([], FixtureComposition::$builds);
         self::assertSame([], $this->slot('instances'));
     }
@@ -57,15 +57,15 @@ final class KernelSlotPerProductTest extends KernelTestCase
     public function buildReadsTheComponentDuringBoot(): void
     {
         $read = null;
-        FixtureComposition::$builders[ProductAKernel::class] = static function () use (&$read): ContainerBuilder {
-            $read = ProductAKernel::component()->componentName();
+        FixtureComposition::$builders[PluginAKernel::class] = static function () use (&$read): ContainerBuilder {
+            $read = PluginAKernel::component()->componentName();
 
-            return FixtureComposition::compile('local_producta');
+            return FixtureComposition::compile('local_plugina');
         };
 
-        ProductAKernel::init();
+        PluginAKernel::init();
 
-        self::assertSame('local_producta', $read);
+        self::assertSame('local_plugina', $read);
     }
 
     #[Test]
@@ -77,37 +77,37 @@ final class KernelSlotPerProductTest extends KernelTestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('runs only under PHPUnit or Behat');
 
-        ProductAKernel::resetAll();
+        PluginAKernel::resetAll();
     }
 
     #[Test]
-    public function twoProductKernelsKeepTheirOwnInstance(): void
+    public function twoPluginKernelsKeepTheirOwnInstance(): void
     {
-        $a = ProductAKernel::container();
-        $b = ProductBKernel::container();
+        $a = PluginAKernel::container();
+        $b = PluginBKernel::container();
 
         self::assertNotSame($a, $b);
-        self::assertSame('local_producta', ProductAKernel::get(FixtureGreeter::class)->greet());
-        self::assertSame('local_productb', ProductBKernel::get(FixtureGreeter::class)->greet());
-        self::assertSame(1, FixtureComposition::$builds[ProductAKernel::class]);
-        self::assertSame(1, FixtureComposition::$builds[ProductBKernel::class]);
+        self::assertSame('local_plugina', PluginAKernel::get(FixtureGreeter::class)->greet());
+        self::assertSame('local_pluginb', PluginBKernel::get(FixtureGreeter::class)->greet());
+        self::assertSame(1, FixtureComposition::$builds[PluginAKernel::class]);
+        self::assertSame(1, FixtureComposition::$builds[PluginBKernel::class]);
     }
 
     #[Test]
-    public function aStaticEntryNeverReadsAnotherProductsKernel(): void
+    public function aStaticEntryNeverReadsAnotherPluginsKernel(): void
     {
-        ProductAKernel::init();
+        PluginAKernel::init();
 
-        self::assertArrayNotHasKey(ProductBKernel::class, FixtureComposition::$builds);
-        self::assertSame('local_productb', ProductBKernel::get(FixtureGreeter::class)->greet());
-        self::assertNotSame(ProductAKernel::container(), ProductBKernel::container());
-        self::assertSame('local_productb', ProductBKernel::component()->componentName());
+        self::assertArrayNotHasKey(PluginBKernel::class, FixtureComposition::$builds);
+        self::assertSame('local_pluginb', PluginBKernel::get(FixtureGreeter::class)->greet());
+        self::assertNotSame(PluginAKernel::container(), PluginBKernel::container());
+        self::assertSame('local_pluginb', PluginBKernel::component()->componentName());
     }
 
     #[Test]
     public function aStaticEntryOnTheBaseClassThrows(): void
     {
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         foreach ([
             static fn () => Kernel::init(),
@@ -120,7 +120,7 @@ final class KernelSlotPerProductTest extends KernelTestCase
                 $call();
                 self::fail('A static call on the base kernel must throw.');
             } catch (LogicException $exception) {
-                self::assertStringContainsString("product's own Kernel class", $exception->getMessage());
+                self::assertStringContainsString("plugin's own Kernel class", $exception->getMessage());
             }
         }
     }
@@ -128,11 +128,11 @@ final class KernelSlotPerProductTest extends KernelTestCase
     #[Test]
     public function resetAllEmptiesEverySlot(): void
     {
-        ProductAKernel::init();
-        FixtureComposition::$builders[ProductBKernel::class] = static fn (): never => throw new RuntimeException('broken');
+        PluginAKernel::init();
+        FixtureComposition::$builders[PluginBKernel::class] = static fn (): never => throw new RuntimeException('broken');
 
         try {
-            ProductBKernel::init();
+            PluginBKernel::init();
         } catch (KernelBootException) {
         }
 
@@ -146,13 +146,13 @@ final class KernelSlotPerProductTest extends KernelTestCase
     #[Test]
     public function aFailedBuildKeepsNoHalfBuiltKernel(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): never => throw new RuntimeException('broken build');
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): never => throw new RuntimeException('broken build');
 
         try {
-            ProductAKernel::init();
+            PluginAKernel::init();
             self::fail('The boot must fail.');
         } catch (KernelBootException $kernelBootException) {
-            self::assertSame(ProductAKernel::class, $kernelBootException->kernelClass());
+            self::assertSame(PluginAKernel::class, $kernelBootException->kernelClass());
             self::assertInstanceOf(RuntimeException::class, $kernelBootException->getPrevious());
         }
 
@@ -162,7 +162,7 @@ final class KernelSlotPerProductTest extends KernelTestCase
     #[Test]
     public function aFailedBootUnbindsItsSlots(): void
     {
-        FixtureComposition::$modules[ProductAKernel::class] = [
+        FixtureComposition::$modules[PluginAKernel::class] = [
             new FixtureModule(static function (string $step): void {
                 if ($step === 'boot') {
                     throw new RuntimeException('module boot failed');
@@ -171,60 +171,60 @@ final class KernelSlotPerProductTest extends KernelTestCase
         ];
 
         try {
-            ProductAKernel::init();
+            PluginAKernel::init();
             self::fail('The boot must fail.');
         } catch (KernelBootException) {
         }
 
-        self::assertNull($this->facadeContainer(ProductAFacade::class));
-        self::assertNull(ProductAModel::getEventDispatcher());
-        self::assertNull(ProductAModel::getConnectionResolver());
+        self::assertNull($this->facadeContainer(PluginAFacade::class));
+        self::assertNull(PluginAModel::getEventDispatcher());
+        self::assertNull(PluginAModel::getConnectionResolver());
     }
 
     #[Test]
     public function aFailedBootIsTriedOncePerProcess(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): never => throw new RuntimeException('broken build');
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): never => throw new RuntimeException('broken build');
 
         try {
-            ProductAKernel::init();
+            PluginAKernel::init();
         } catch (KernelBootException $kernelBootException) {
             self::assertFalse($kernelBootException->isRepeat());
         }
 
         try {
-            ProductAKernel::get(FixtureGreeter::class);
+            PluginAKernel::get(FixtureGreeter::class);
             self::fail('A later call must rethrow.');
         } catch (KernelBootException $kernelBootException) {
             self::assertSame($kernelBootException, $kernelBootException);
             self::assertTrue($kernelBootException->isRepeat());
         }
 
-        self::assertSame(1, FixtureComposition::$builds[ProductAKernel::class]);
-        self::assertNull(ProductBModel::getEventDispatcher());
+        self::assertSame(1, FixtureComposition::$builds[PluginAKernel::class]);
+        self::assertNull(PluginBModel::getEventDispatcher());
     }
 
     #[Test]
     public function aReentrantCallDuringBootThrows(): void
     {
-        FixtureComposition::$modules[ProductAKernel::class] = [
+        FixtureComposition::$modules[PluginAKernel::class] = [
             new FixtureModule(static function (string $step): void {
                 if ($step === 'boot') {
-                    ProductAKernel::get(FixtureGreeter::class);
+                    PluginAKernel::get(FixtureGreeter::class);
                 }
             }),
         ];
 
         try {
-            ProductAKernel::init();
+            PluginAKernel::init();
             self::fail('The boot must fail.');
         } catch (KernelBootException $kernelBootException) {
             $cause = $kernelBootException->getPrevious();
             self::assertInstanceOf(LogicException::class, $cause);
-            self::assertStringContainsString(ProductAKernel::class . ' is still booting', $cause->getMessage());
+            self::assertStringContainsString(PluginAKernel::class . ' is still booting', $cause->getMessage());
         }
 
-        self::assertSame(1, FixtureComposition::$builds[ProductAKernel::class]);
+        self::assertSame(1, FixtureComposition::$builds[PluginAKernel::class]);
     }
 
     protected function runsWithoutTestFlag(): bool

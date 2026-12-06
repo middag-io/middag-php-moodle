@@ -19,7 +19,7 @@ use Middag\Moodle\Support\LangSupport;
  * Translates framework settings to Moodle admin_setting instances.
  *
  * Key naming is delegated to the injected {@see SettingsNamingPolicy}
- * (default: the library's neutral `mdglib_` prefix — a real product such as
+ * (default: the library's neutral `mdglib_` prefix — a real plugin such as
  * MIDDAG injects its own prefix explicitly, see MDL-021) so a client plugin
  * on the same host can run its own resolver without colliding with another
  * consumer's keys.

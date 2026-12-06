@@ -22,7 +22,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * The Symfony Contracts translator of Moodle, over Moodle's string system.
  *
  * The Symfony `domain` is the Moodle component. A null domain, `messages` and
- * `validators` mean the product's own component; any other domain is used as
+ * `validators` mean the plugin's own component; any other domain is used as
  * the component name.
  *
  * When the host catalogue holds the id, a call with a `$locale` goes to

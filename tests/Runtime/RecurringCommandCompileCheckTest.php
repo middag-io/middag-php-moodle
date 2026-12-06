@@ -37,7 +37,7 @@ final class RecurringCommandCompileCheckTest extends TestCase
         $command = RecurringFixture::command("cron: '@hourly'");
 
         try {
-            FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder) use ($command): void {
+            FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder) use ($command): void {
                 $builder->register($command, $command)->setAutoconfigured(true);
             });
             self::fail('The compile must fail.');
@@ -53,7 +53,7 @@ final class RecurringCommandCompileCheckTest extends TestCase
         $command = RecurringFixture::command("cron: '0 3 * * *', transports: 'async'");
 
         try {
-            FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder) use ($command): void {
+            FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder) use ($command): void {
                 $builder->register($command, $command)->setAutoconfigured(true);
             });
             self::fail('The compile must fail: the catalog does not carry transports, the attribute does.');
@@ -67,7 +67,7 @@ final class RecurringCommandCompileCheckTest extends TestCase
     {
         $command = RecurringFixture::command("cron: '*/10 2-4 * * 1,3'");
 
-        $builder = FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder) use ($command): void {
+        $builder = FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder) use ($command): void {
             $builder->register($command, $command)->setAutoconfigured(true);
         });
 

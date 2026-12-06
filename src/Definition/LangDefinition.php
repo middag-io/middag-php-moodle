@@ -26,7 +26,7 @@ use Middag\Moodle\Definition\Contract\DefinitionInterface;
  *
  * Unlike the db/* definitions this is not collected from extensions — the
  * catalog is passed explicitly to the generator (the keys belong to the
- * framework layer, not to a product extension).
+ * framework layer, not to a plugin extension).
  *
  * @api
  */

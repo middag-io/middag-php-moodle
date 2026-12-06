@@ -56,7 +56,7 @@ final class BuildOrderTest extends TestCase
     #[Test]
     public function kernelPassesLastMakesEveryCollectedFacadeAnAccessor(): void
     {
-        $registry = $this->registry(FixtureComposition::compile('local_producta'));
+        $registry = $this->registry(FixtureComposition::compile('local_plugina'));
 
         $registry->swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
 

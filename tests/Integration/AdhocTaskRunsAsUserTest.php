@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * A message the product queues on its adhoc transport runs under Moodle's
+ * A message the plugin queues on its adhoc transport runs under Moodle's
  * real cron, in another process, as the Moodle user of the task.
  *
  * @internal

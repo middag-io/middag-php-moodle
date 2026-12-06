@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * The plugin's file-serving callback asks the product's gate before it
+ * The plugin's file-serving callback asks the plugin's gate before it
  * serves a file of its file area: a refused request serves nothing, an
  * allowed one serves the stored file, through Moodle's own pluginfile.php.
  *

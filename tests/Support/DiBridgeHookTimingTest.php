@@ -16,7 +16,7 @@ use Middag\Moodle\Support\DiBridgeSupport;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Support\Fixture\MoodleDiHook;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -40,7 +40,7 @@ final class DiBridgeHookTimingTest extends KernelTestCase
         $this->exportToMoodleDi($hook);
 
         self::assertArrayHasKey(FixtureGreeter::class, $hook->definitions);
-        self::assertSame([FixtureGreeter::class], DiBridgeSupport::getExportedServiceIds('local_producta'));
+        self::assertSame([FixtureGreeter::class], DiBridgeSupport::getExportedServiceIds('local_plugina'));
         self::assertSame([], FixtureComposition::$builds);
     }
 
@@ -52,16 +52,16 @@ final class DiBridgeHookTimingTest extends KernelTestCase
 
         $service = $hook->get(FixtureGreeter::class);
 
-        self::assertSame(1, FixtureComposition::$builds[ProductAKernel::class]);
-        self::assertSame(ProductAKernel::get(FixtureGreeter::class), $service);
+        self::assertSame(1, FixtureComposition::$builds[PluginAKernel::class]);
+        self::assertSame(PluginAKernel::get(FixtureGreeter::class), $service);
         self::assertSame($service, $hook->get(FixtureGreeter::class));
-        self::assertSame(1, FixtureComposition::$builds[ProductAKernel::class]);
+        self::assertSame(1, FixtureComposition::$builds[PluginAKernel::class]);
     }
 
-    /** The product's di_configuration callback, in the shape a consumer root writes. */
+    /** The plugin's di_configuration callback, in the shape a consumer root writes. */
     private function exportToMoodleDi(MoodleDiHook $hook): void
     {
-        DiBridgeSupport::registerExport('local_producta', FixtureGreeter::class, static fn (): object => ProductAKernel::get(FixtureGreeter::class));
-        DiBridgeSupport::configure($hook, 'local_producta');
+        DiBridgeSupport::registerExport('local_plugina', FixtureGreeter::class, static fn (): object => PluginAKernel::get(FixtureGreeter::class));
+        DiBridgeSupport::configure($hook, 'local_plugina');
     }
 }

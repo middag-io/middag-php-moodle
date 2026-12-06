@@ -51,7 +51,7 @@ final class MoodleEnvironmentHint
 
     /**
      * Report the hint to the framework's `Environment`. The kernel calls it
-     * when a product's kernel is created, before the build, so discovery,
+     * when a plugin's kernel is created, before the build, so discovery,
      * `#[When]` and the dump key read the same environment.
      */
     public static function report(): void

@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
 
 /**
- * The actions the session tests serve through a product kernel. They are
+ * The actions the session tests serve through a plugin kernel. They are
  * public routes without the CSRF token step: the tests are about the
  * session, not about the login or the token.
  *
@@ -93,7 +93,7 @@ final class SessionController
 
     public function redirect(): RedirectResponse
     {
-        return new RedirectResponse('/local/producta/index.php/page', 303);
+        return new RedirectResponse('/local/plugina/index.php/page', 303);
     }
 
     public function error(): JsonResponse

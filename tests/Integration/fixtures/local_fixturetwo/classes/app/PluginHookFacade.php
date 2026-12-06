@@ -10,15 +10,17 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
-namespace Middag\Moodle\Tests\Runtime\Fixture;
+namespace local_fixturetwo\app;
 
-use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Kernel\Facade\HookFacade;
 
-/** The facade base of a fixture product: its own slot. */
-abstract class ProductBFacade extends AbstractFacade
+/**
+ * Hook facade in the fixture's slot.
+ */
+final class PluginHookFacade extends HookFacade
 {
     protected static function facadeSlot(): string
     {
-        return self::class;
+        return PluginFacade::class;
     }
 }

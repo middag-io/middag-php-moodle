@@ -66,7 +66,7 @@ final class RouteAccessReportMoodleTest extends TestCase
         self::assertStringContainsString('page_neutral', $display, 'the CSRF opt-out is listed');
 
         // Declared everywhere: strict passes.
-        $declared = new MoodleRouter('local_producta');
+        $declared = new MoodleRouter('local_plugina');
         $declared->register('page_secured', '/page/secured', AccessPageController::class, 'secured');
 
         $tester = new CommandTester(new RoutesAccessCommand($declared->getRoutes(), new AccessRequirementReader(), true, true));
@@ -76,7 +76,7 @@ final class RouteAccessReportMoodleTest extends TestCase
 
     private function router(): MoodleRouter
     {
-        $router = new MoodleRouter('local_producta');
+        $router = new MoodleRouter('local_plugina');
         $router->register('page_undeclared', '/page/undeclared', AccessPageController::class, 'undeclared');
         $router->register('page_secured', '/page/secured', AccessPageController::class, 'secured');
         $router->register('page_open', '/page/open', AccessPageController::class, 'open');

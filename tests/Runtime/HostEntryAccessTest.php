@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  * The library's entry-point bases (the task bases, the privacy delegate, the
  * failed-message CLI, the host callback guard and the DI export bridge) hold
  * no access code and reach a container only through static methods of the
- * product's `Kernel`: `get()` of a host entry id, `decideForAction()` or an
+ * plugin's `Kernel`: `get()` of a host entry id, `decideForAction()` or an
  * entry method.
  *
  * @internal
@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversNothing]
 final class HostEntryAccessTest extends TestCase
 {
-    /** The library classes Moodle calls as a product's entry points. */
+    /** The library classes Moodle calls as a plugin's entry points. */
     private const array ENTRY_FILES = [
         'src/Bus/AbstractMessengerAdhocTask.php',
         'src/Bus/AbstractRecurringCommandTask.php',
@@ -49,7 +49,7 @@ final class HostEntryAccessTest extends TestCase
     }
 
     #[Test]
-    public function entryPointsCallOnlyTheProductKernel(): void
+    public function entryPointsCallOnlyThePluginKernel(): void
     {
         foreach (self::ENTRY_FILES as $file) {
             $code = $this->code($file);

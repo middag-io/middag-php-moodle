@@ -41,7 +41,7 @@ final readonly class MessageService implements MessageServiceInterface
 {
     /**
      * Default message provider name, used when no provider name is passed to
-     * the constructor. Value-free default: a host whose product registers a
+     * the constructor. Value-free default: a host whose plugin registers a
      * differently named provider in its `db/messages.php` passes that name as
      * the `providerName` constructor argument (mirrors
      * {@see NotificationSupport::defaultMessageName()}).

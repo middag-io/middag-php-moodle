@@ -20,7 +20,7 @@ use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -43,7 +43,7 @@ final class KernelDispatchTest extends KernelTestCase
     #[Test]
     public function aMissingDispatcherNamesTheRegistrar(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static function (RouterInterface $router): ContainerBuilder {
+        FixtureComposition::$builders[PluginAKernel::class] = static function (RouterInterface $router): ContainerBuilder {
             $builder = new ContainerBuilder();
             $builder->register(RouterInterface::class)->setSynthetic(true)->setPublic(true);
             $builder->register(LibraryVersionGuard::class, LibraryVersionGuard::class)
@@ -56,7 +56,7 @@ final class KernelDispatchTest extends KernelTestCase
         };
 
         try {
-            ProductAKernel::dispatch(new stdClass());
+            PluginAKernel::dispatch(new stdClass());
             self::fail('A container without the dispatcher must refuse.');
         } catch (MiddagLifecycleViolationException $middagLifecycleViolationException) {
             self::assertStringContainsString(EventDispatcherRegistrar::class . '::register() (or KernelPasses::register())', $middagLifecycleViolationException->getMessage());
@@ -67,11 +67,11 @@ final class KernelDispatchTest extends KernelTestCase
     public function theLogicExceptionIsNotWrapped(): void
     {
         $failure = new LogicException('listener failed');
-        ProductAKernel::container()->get(EventDispatcherRegistrar::SERVICE_ID)
+        PluginAKernel::container()->get(EventDispatcherRegistrar::SERVICE_ID)
             ->addListener('fixture.event', static fn (): never => throw $failure);
 
         try {
-            ProductAKernel::dispatch(new stdClass(), 'fixture.event');
+            PluginAKernel::dispatch(new stdClass(), 'fixture.event');
             self::fail('The listener exception must propagate.');
         } catch (LogicException $logicException) {
             self::assertSame($failure, $logicException);
@@ -82,12 +82,12 @@ final class KernelDispatchTest extends KernelTestCase
     public function theEventNameReachesTheListeners(): void
     {
         $event = new stdClass();
-        ProductAKernel::container()->get(EventDispatcherRegistrar::SERVICE_ID)
+        PluginAKernel::container()->get(EventDispatcherRegistrar::SERVICE_ID)
             ->addListener('fixture.named', static function (stdClass $received): void {
                 $received->seen = true;
             });
 
-        self::assertSame($event, ProductAKernel::dispatch($event, 'fixture.named'));
+        self::assertSame($event, PluginAKernel::dispatch($event, 'fixture.named'));
         self::assertTrue($event->seen ?? false);
     }
 }

@@ -39,12 +39,12 @@ final class RouterBridgeSupportRequestShapingTest extends RouterBridgeTestCase
     {
         $request = $this->psr17->createServerRequest(
             'GET',
-            'https://moodle.example' . $scriptName . '/local_producta/echo',
+            'https://moodle.example' . $scriptName . '/local_plugina/echo',
             [
                 'SCRIPT_NAME' => $scriptName,
                 'SCRIPT_FILENAME' => '/var/www/html' . $scriptName,
-                'PHP_SELF' => $scriptName . '/local_producta/echo',
-                'REQUEST_URI' => $scriptName . '/local_producta/echo',
+                'PHP_SELF' => $scriptName . '/local_plugina/echo',
+                'REQUEST_URI' => $scriptName . '/local_plugina/echo',
             ],
         );
 

@@ -39,27 +39,27 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
- * The pages of a fixture product. Each fixture plugin extends it with its
- * route name prefix, so both products serve the same paths from their own
+ * The pages of a fixture plugin. Each fixture plugin extends it with its
+ * route name prefix, so both plugins serve the same paths from their own
  * kernels.
  *
- * - `/` needs the product's view capability (a refusal is a 403, no login a
+ * - `/` needs the plugin's view capability (a refusal is a 403, no login a
  *   redirect to the login page);
  * - `/session/write` leaves a flash, a flashed validation error and an
- *   intended URL in the product's session bags;
- * - `/session/read` reports what the product's bags hold, and the sesskey;
+ *   intended URL in the plugin's session bags;
+ * - `/session/read` reports what the plugin's bags hold, and the sesskey;
  * - `/notifications/add` and `/notifications/fetch` queue and drain Moodle's
  *   notification queue;
  * - POST `/counter` changes state (a counter in the plugin config), so a
  *   refused request is seen to have no side effect;
  * - `/api/hello` is the route the native router bridge reaches on Moodle 5.1+;
- * - `/inertia/urls` generates each product's index route through the Inertia
- *   URL generator the serving product wrote;
+ * - `/inertia/urls` generates each plugin's index route through the Inertia
+ *   URL generator the serving plugin wrote;
  * - `/form` renders a one-field form through the library's mform renderer,
  *   with a value and a field error, on Moodle's own formslib;
- * - `/other/nested` handles the other product's `/inertia/urls` inside this
- *   request, and `/other/callback` asks the other product's gate for its
- *   index page, as a callback of that product would on this page.
+ * - `/other/nested` handles the other plugin's `/inertia/urls` inside this
+ *   request, and `/other/callback` asks the other plugin's gate for its
+ *   index page, as a callback of that plugin would on this page.
  */
 abstract class FixturePageController extends AbstractController
 {
@@ -263,7 +263,7 @@ abstract class FixturePageController extends AbstractController
     abstract protected static function component(): string;
 
     /**
-     * The kernel class of the other fixture product.
+     * The kernel class of the other fixture plugin.
      *
      * @return class-string<Kernel>
      */

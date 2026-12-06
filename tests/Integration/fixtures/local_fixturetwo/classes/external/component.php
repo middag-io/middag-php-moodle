@@ -22,7 +22,7 @@ use local_fixturetwo\app\Kernel;
 
 /**
  * The fixture's external function: the component of the kernel that answers
- * and the gate's outcome for the product's hello route, as Moodle's AJAX
+ * and the gate's outcome for the plugin's hello route, as Moodle's AJAX
  * service or its web-service server runs it.
  */
 final class component extends external_api

@@ -14,8 +14,8 @@ namespace Middag\Moodle\Tests\Runtime\Loader;
 
 use LogicException;
 use Middag\Moodle\Runtime\Loader\FacadeLoader;
-use Middag\Moodle\Tests\Runtime\Fixture\Collision\ProductAGreeterFacade as CollidingGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\Collision\PluginAGreeterFacade as CollidingGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -42,8 +42,8 @@ final class FacadeLoaderDirectoriesTest extends TestCase
         }
 
         // The fixture namespace stands in for the component: classes/ maps to it.
-        file_put_contents($this->root . '/classes/facade/ProductAGreeterFacade.php', '<?php');
-        file_put_contents($this->root . '/classes/other/ProductAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/facade/PluginAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/other/PluginAGreeterFacade.php', '<?php');
         file_put_contents($this->root . '/extensions/x/greeter_facade.php', '<?php');
     }
 
@@ -57,9 +57,9 @@ final class FacadeLoaderDirectoriesTest extends TestCase
     {
         // classes/ maps to the namespace root, so classes/Fixture maps to its Fixture namespace.
         mkdir($this->root . '/classes/Fixture');
-        file_put_contents($this->root . '/classes/Fixture/ProductAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/Fixture/PluginAGreeterFacade.php', '<?php');
 
-        self::assertSame(['ProductAGreeterFacade' => ProductAGreeterFacade::class], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture']))->getDefinitions());
+        self::assertSame(['PluginAGreeterFacade' => PluginAGreeterFacade::class], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture']))->getDefinitions());
         self::assertSame([], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/other']))->getDefinitions());
     }
 
@@ -87,8 +87,8 @@ final class FacadeLoaderDirectoriesTest extends TestCase
     public function refusesTwoClassesWithTheSameShortName(): void
     {
         mkdir($this->root . '/classes/Fixture/Collision', 0o777, true);
-        file_put_contents($this->root . '/classes/Fixture/ProductAGreeterFacade.php', '<?php');
-        file_put_contents($this->root . '/classes/Fixture/Collision/ProductAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/Fixture/PluginAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/Fixture/Collision/PluginAGreeterFacade.php', '<?php');
 
         $loader = new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture', 'classes/Fixture/Collision']);
 
@@ -96,9 +96,9 @@ final class FacadeLoaderDirectoriesTest extends TestCase
             $loader->getDefinitions();
             self::fail('Two facade classes with one short name were accepted.');
         } catch (LogicException $logicException) {
-            self::assertStringContainsString(ProductAGreeterFacade::class, $logicException->getMessage());
+            self::assertStringContainsString(PluginAGreeterFacade::class, $logicException->getMessage());
             self::assertStringContainsString(CollidingGreeterFacade::class, $logicException->getMessage());
-            self::assertStringContainsString('"ProductAGreeterFacade"', $logicException->getMessage());
+            self::assertStringContainsString('"PluginAGreeterFacade"', $logicException->getMessage());
         }
     }
 
@@ -106,11 +106,11 @@ final class FacadeLoaderDirectoriesTest extends TestCase
     public function theSameClassFoundTwiceCountsOnce(): void
     {
         mkdir($this->root . '/classes/Fixture');
-        file_put_contents($this->root . '/classes/Fixture/ProductAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/Fixture/PluginAGreeterFacade.php', '<?php');
 
         $loader = new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture', 'classes/Fixture/']);
 
-        self::assertSame(['ProductAGreeterFacade' => ProductAGreeterFacade::class], $loader->getDefinitions());
+        self::assertSame(['PluginAGreeterFacade' => PluginAGreeterFacade::class], $loader->getDefinitions());
     }
 
     #[Test]
@@ -121,9 +121,9 @@ final class FacadeLoaderDirectoriesTest extends TestCase
         // Load the fixture first: on a case-sensitive filesystem the PSR-4
         // lookup of the lowercase name finds no file, so the class must already
         // be declared for class_exists() to resolve it, whatever the test order.
-        self::assertTrue(class_exists(ProductAGreeterFacade::class));
-        file_put_contents($this->root . '/classes/Fixture/productagreeterfacade.php', '<?php');
+        self::assertTrue(class_exists(PluginAGreeterFacade::class));
+        file_put_contents($this->root . '/classes/Fixture/pluginagreeterfacade.php', '<?php');
 
-        self::assertSame(['ProductAGreeterFacade' => ProductAGreeterFacade::class], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture']))->getDefinitions());
+        self::assertSame(['PluginAGreeterFacade' => PluginAGreeterFacade::class], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture']))->getDefinitions());
     }
 }

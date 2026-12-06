@@ -17,7 +17,7 @@ use Middag\Moodle\Tests\Http\Fixture\PreHandleProbe;
 use Middag\Moodle\Tests\Http\Fixture\RecordingAuthenticator;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -49,8 +49,8 @@ final class MoodlePreHandleListenerTest extends EntryTestCase
         unset($GLOBALS['__middag_test_require_login']);
 
         EntryComposition::install(
-            ProductAKernel::class,
-            'local_producta',
+            PluginAKernel::class,
+            'local_plugina',
             static function (ContainerBuilder $builder): void {
                 EntryComposition::withAccess($builder);
                 $builder->register(PreHandleProbe::class, PreHandleProbe::class)
@@ -97,7 +97,7 @@ final class MoodlePreHandleListenerTest extends EntryTestCase
     public function theEnrolmentCheckRunsBeforeArgumentsAndAction(): void
     {
         PreHandleProbe::$course = 42;
-        $dispatcher = ProductAKernel::container()->get('event_dispatcher');
+        $dispatcher = PluginAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
         $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS, static function (): void {
             PreHandleProbe::$events[] = 'arguments';
@@ -114,6 +114,6 @@ final class MoodlePreHandleListenerTest extends EntryTestCase
         $request = Request::create('/probe');
         $request->headers->set('Accept', 'application/json');
 
-        return ProductAKernel::handleRequest($request);
+        return PluginAKernel::handleRequest($request);
     }
 }

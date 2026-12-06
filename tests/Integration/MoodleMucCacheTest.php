@@ -22,8 +22,8 @@ use PHPUnit\Framework\Attributes\Test;
 use Psr\Cache\CacheItemPoolInterface;
 
 /**
- * The cache.app service of a product writes to the MUC area its plugin
- * declares in db/caches.php, and the other product's area never sees it.
+ * The cache.app service of a plugin writes to the MUC area its plugin
+ * declares in db/caches.php, and the other plugin's area never sees it.
  *
  * @internal
  */
@@ -40,7 +40,7 @@ final class MoodleMucCacheTest extends MoodleSiteTestCase
     }
 
     #[Test]
-    public function anItemLivesInTheDeclaredAreaOfItsProductOnly(): void
+    public function anItemLivesInTheDeclaredAreaOfItsPluginOnly(): void
     {
         $one = FixtureOne::get('cache.app');
         $two = FixtureTwo::get('cache.app');

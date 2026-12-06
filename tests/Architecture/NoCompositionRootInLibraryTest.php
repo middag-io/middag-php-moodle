@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
 /**
- * The library ships no composition root and no product Kernel; only the base
+ * The library ships no composition root and no plugin Kernel; only the base
  * kernel creates an instance, of `static::class`.
  *
  * @internal
@@ -30,17 +30,17 @@ final class NoCompositionRootInLibraryTest extends TestCase
     use SourceFiles;
 
     #[Test]
-    public function theLibraryShipsNoProductKernel(): void
+    public function theLibraryShipsNoPluginKernel(): void
     {
-        $products = [];
+        $plugins = [];
 
         foreach (self::sources() as $path => $code) {
             if (preg_match('/\bextends\s+\\\?(Middag\\\Moodle\\\Runtime\\\)?Kernel\b/', self::codeOnly($code)) === 1) {
-                $products[] = $path;
+                $plugins[] = $path;
             }
         }
 
-        self::assertSame([], $products);
+        self::assertSame([], $plugins);
         self::assertTrue((new ReflectionClass(Kernel::class))->isAbstract());
     }
 

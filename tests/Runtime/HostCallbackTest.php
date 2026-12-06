@@ -19,7 +19,7 @@ use Middag\Moodle\Support\DiBridgeSupport;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -29,7 +29,7 @@ use RuntimeException;
 use stdClass;
 
 /**
- * What a callback does when its product's boot fails: interface callbacks
+ * What a callback does when its plugin's boot fails: interface callbacks
  * and observers log one critical line per process and return; every other
  * kind rethrows; any other failure is not handled.
  *
@@ -45,14 +45,14 @@ final class HostCallbackTest extends KernelTestCase
         parent::setUp();
 
         RecordingLogger::$records = [];
-        FixtureComposition::$builders[ProductAKernel::class] = static fn (): never => throw new RuntimeException('broken product');
+        FixtureComposition::$builders[PluginAKernel::class] = static fn (): never => throw new RuntimeException('broken plugin');
     }
 
     #[Test]
     public function anInterfaceCallbackLogsCriticalAndReturnsNeutral(): void
     {
         $result = HostCallback::forInterfaceCallback(
-            static fn () => ProductAKernel::get(FixtureGreeter::class)->greet(),
+            static fn () => PluginAKernel::get(FixtureGreeter::class)->greet(),
             neutral: false,
             logger: new RecordingLogger(),
         );
@@ -60,14 +60,14 @@ final class HostCallbackTest extends KernelTestCase
         self::assertFalse($result);
         self::assertCount(1, RecordingLogger::$records);
         self::assertSame('critical', RecordingLogger::$records[0]['level']);
-        self::assertSame(ProductAKernel::class, RecordingLogger::$records[0]['context']['kernel']);
+        self::assertSame(PluginAKernel::class, RecordingLogger::$records[0]['context']['kernel']);
     }
 
     #[Test]
     public function anObserverLogsCriticalAndReturns(): void
     {
         HostCallback::forObserver(static function (): void {
-            ProductAKernel::get(FixtureGreeter::class);
+            PluginAKernel::get(FixtureGreeter::class);
         }, new RecordingLogger());
 
         self::assertCount(1, RecordingLogger::$records);
@@ -79,24 +79,24 @@ final class HostCallbackTest extends KernelTestCase
     {
         $logger = new RecordingLogger();
 
-        HostCallback::forInterfaceCallback(static fn () => ProductAKernel::init(), logger: $logger);
-        HostCallback::forObserver(static fn () => ProductAKernel::init(), $logger);
-        HostCallback::forInterfaceCallback(static fn (): ContainerInterface => ProductAKernel::container(), neutral: [], logger: $logger);
+        HostCallback::forInterfaceCallback(static fn () => PluginAKernel::init(), logger: $logger);
+        HostCallback::forObserver(static fn () => PluginAKernel::init(), $logger);
+        HostCallback::forInterfaceCallback(static fn (): ContainerInterface => PluginAKernel::container(), neutral: [], logger: $logger);
 
         self::assertCount(1, RecordingLogger::$records);
-        self::assertSame(1, FixtureComposition::$builds[ProductAKernel::class]);
+        self::assertSame(1, FixtureComposition::$builds[PluginAKernel::class]);
     }
 
     #[Test]
     public function aTaskAndAPrivacyCallbackRethrow(): void
     {
-        // A task and a privacy provider call their product's kernel directly.
-        foreach ([static fn (): object => ProductAKernel::get(FixtureGreeter::class), static fn (): ContainerInterface => ProductAKernel::container()] as $callback) {
+        // A task and a privacy provider call their plugin's kernel directly.
+        foreach ([static fn (): object => PluginAKernel::get(FixtureGreeter::class), static fn (): ContainerInterface => PluginAKernel::container()] as $callback) {
             try {
                 $callback();
                 self::fail('The boot exception must propagate.');
             } catch (KernelBootException $exception) {
-                self::assertSame(ProductAKernel::class, $exception->kernelClass());
+                self::assertSame(PluginAKernel::class, $exception->kernelClass());
             }
         }
 
@@ -116,8 +116,8 @@ final class HostCallbackTest extends KernelTestCase
             }
         };
 
-        DiBridgeSupport::registerExport('local_producta', FixtureGreeter::class, static fn (): object => ProductAKernel::get(FixtureGreeter::class));
-        DiBridgeSupport::configure($hook, 'local_producta');
+        DiBridgeSupport::registerExport('local_plugina', FixtureGreeter::class, static fn (): object => PluginAKernel::get(FixtureGreeter::class));
+        DiBridgeSupport::configure($hook, 'local_plugina');
 
         $this->expectException(KernelBootException::class);
 
@@ -129,7 +129,7 @@ final class HostCallbackTest extends KernelTestCase
     {
         $this->expectException(KernelBootException::class);
 
-        ProductAKernel::dispatch(new stdClass());
+        PluginAKernel::dispatch(new stdClass());
     }
 
     #[Test]

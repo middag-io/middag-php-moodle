@@ -15,10 +15,10 @@ namespace Middag\Moodle\Tests\Runtime\Facade;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,7 +26,7 @@ use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * Each product's facade base has its own slot, bound after the compile.
+ * Each plugin's facade base has its own slot, bound after the compile.
  *
  * @internal
  */
@@ -35,33 +35,33 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 final class MoodleFacadeSlotTest extends KernelTestCase
 {
     #[Test]
-    public function eachProductResolvesItsFacadesFromItsOwnSlot(): void
+    public function eachPluginResolvesItsFacadesFromItsOwnSlot(): void
     {
-        ProductAKernel::init();
-        ProductBKernel::init();
+        PluginAKernel::init();
+        PluginBKernel::init();
 
-        self::assertSame('local_producta', ProductAGreeterFacade::getFacadeRoot()->greet());
-        self::assertSame('local_productb', ProductBGreeterFacade::getFacadeRoot()->greet());
+        self::assertSame('local_plugina', PluginAGreeterFacade::getFacadeRoot()->greet());
+        self::assertSame('local_pluginb', PluginBGreeterFacade::getFacadeRoot()->greet());
     }
 
     #[Test]
     public function theSlotIsBoundOnlyAfterTheCompile(): void
     {
         $bound = null;
-        FixtureComposition::$builders[ProductAKernel::class] = static function () use (&$bound): ContainerBuilder {
+        FixtureComposition::$builders[PluginAKernel::class] = static function () use (&$bound): ContainerBuilder {
             try {
-                ProductAGreeterFacade::getFacadeRoot();
+                PluginAGreeterFacade::getFacadeRoot();
                 $bound = true;
             } catch (RuntimeException) {
                 $bound = false;
             }
 
-            return FixtureComposition::compile('local_producta');
+            return FixtureComposition::compile('local_plugina');
         };
 
-        ProductAKernel::init();
+        PluginAKernel::init();
 
         self::assertFalse($bound);
-        self::assertSame('local_producta', ProductAGreeterFacade::getFacadeRoot()->greet());
+        self::assertSame('local_plugina', PluginAGreeterFacade::getFacadeRoot()->greet());
     }
 }

@@ -13,13 +13,13 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Support;
 
 use InvalidArgumentException;
-use local_productb\route\ProxyRoute;
+use local_pluginb\route\ProxyRoute;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use Middag\Moodle\Tests\Support\Fixture\WhoController;
 use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -37,7 +37,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * Round-trip tests for RouterBridgeSupport::proxyRequest().
  *
  * Each test builds a PSR-7 request the way Moodle's native router (Slim via
- * r.php) hands it over, sends it through the real kernel of a fixture product
+ * r.php) hands it over, sends it through the real kernel of a fixture plugin
  * against a small test route table, and inspects the PSR-7 response the proxy
  * returns. Nothing in the request or response path is mocked.
  *
@@ -51,19 +51,19 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
     private string $previousErrorLog = '';
 
     #[Test]
-    public function aNativeRouteReachesTheKernelOfItsProduct(): void
+    public function aNativeRouteReachesTheKernelOfItsPlugin(): void
     {
         $response = $this->proxy($this->slimRequest('POST', 'only-post'), 'only-post');
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('post-only', (string) $response->getBody());
-        self::assertSame([ProductAKernel::class => 1], FixtureComposition::$builds, 'Only the product of the route booted.');
+        self::assertSame([PluginAKernel::class => 1], FixtureComposition::$builds, 'Only the plugin of the route booted.');
     }
 
     #[Test]
-    public function aSecondProductRouteReachesItsOwnKernel(): void
+    public function aSecondPluginRouteReachesItsOwnKernel(): void
     {
-        foreach ([ProductAKernel::class => ['local_producta', 'a'], ProductBKernel::class => ['local_productb', 'b']] as $kernel => [$component, $name]) {
+        foreach ([PluginAKernel::class => ['local_plugina', 'a'], PluginBKernel::class => ['local_pluginb', 'b']] as $kernel => [$component, $name]) {
             EntryComposition::install(
                 $kernel,
                 $component,
@@ -77,17 +77,17 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
             );
         }
 
-        $this->script->plugin('productb');
+        $this->script->plugin('pluginb');
 
-        $first = RouterBridgeSupport::proxyRequest(ProductAKernel::class, $this->slimRequest('GET', 'who'), $this->psr17->createResponse(), 'who');
+        $first = RouterBridgeSupport::proxyRequest(PluginAKernel::class, $this->slimRequest('GET', 'who'), $this->psr17->createResponse(), 'who');
 
-        // Product A serves the request; while it does, a route of product B is reached.
+        // Plugin A serves the request; while it does, a route of plugin B is reached.
         $GLOBALS['__middag_test_dispatched_route'] = [ProxyRoute::class, 'proxy'];
-        $second = RouterBridgeSupport::proxyRequest(ProductBKernel::class, $this->slimRequest('GET', 'who'), $this->psr17->createResponse(), 'who');
+        $second = RouterBridgeSupport::proxyRequest(PluginBKernel::class, $this->slimRequest('GET', 'who'), $this->psr17->createResponse(), 'who');
 
         self::assertSame('a', (string) $first->getBody());
         self::assertSame('b', (string) $second->getBody());
-        self::assertSame([ProductAKernel::class => 1, ProductBKernel::class => 1], FixtureComposition::$builds);
+        self::assertSame([PluginAKernel::class => 1, PluginBKernel::class => 1], FixtureComposition::$builds);
     }
 
     #[Test]
@@ -260,7 +260,7 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
             ->withHeader('X-Multi', 'stale')
             ->withHeader('X-Host-Only', 'kept');
 
-        $response = RouterBridgeSupport::proxyRequest(ProductAKernel::class, $this->slimRequest('GET', 'multi'), $hostResponse, 'multi');
+        $response = RouterBridgeSupport::proxyRequest(PluginAKernel::class, $this->slimRequest('GET', 'multi'), $hostResponse, 'multi');
 
         self::assertSame(['one', 'two', 'three'], $response->getHeader('X-Multi'));
         self::assertSame(['kept'], $response->getHeader('X-Host-Only'));
@@ -331,7 +331,7 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
     #[Test]
     public function aKernelThatFailsToBootBecomesTheSameEnvelope(): void
     {
-        FixtureComposition::$builders[ProductAKernel::class] = static function (): never {
+        FixtureComposition::$builders[PluginAKernel::class] = static function (): never {
             throw new RuntimeException('leak-marker-7f3a: the composition root failed');
         };
 
@@ -351,7 +351,7 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(ServerRequestInterface::class);
 
-        RouterBridgeSupport::proxyRequest(ProductAKernel::class, new stdClass(), $this->psr17->createResponse(), 'echo');
+        RouterBridgeSupport::proxyRequest(PluginAKernel::class, new stdClass(), $this->psr17->createResponse(), 'echo');
     }
 
     #[Test]
@@ -360,11 +360,11 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(ResponseInterface::class);
 
-        RouterBridgeSupport::proxyRequest(ProductAKernel::class, $this->slimRequest('GET', 'echo'), new stdClass(), 'echo');
+        RouterBridgeSupport::proxyRequest(PluginAKernel::class, $this->slimRequest('GET', 'echo'), new stdClass(), 'echo');
     }
 
     #[Test]
-    public function rejectsAKernelThatIsNotAProductKernel(): void
+    public function rejectsAKernelThatIsNotAPluginKernel(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(Kernel::class);

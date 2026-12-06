@@ -15,7 +15,7 @@ namespace Middag\Moodle\Runtime;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 
 /**
- * Answers the component of the product whose container holds it.
+ * Answers the component of the plugin whose container holds it.
  *
  * @api
  */

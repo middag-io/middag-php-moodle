@@ -20,15 +20,15 @@ use Middag\Framework\Kernel\Version\LibraryVersionMismatch;
 use Middag\Moodle\Logging\ErrorLogLogger;
 
 /**
- * The status check of a product's library versions, for Moodle's status report.
+ * The status check of a plugin's library versions, for Moodle's status report.
  *
  * The plugin returns `new MoodleLibraryVersionCheck(Kernel::class)` from its
  * `<component>_status_checks()` callback. It boots no kernel: it reads the
  * component through `Kernel::component()`, runs the framework's guard over
- * the product's own `vendor/` when the report renders, after Moodle included
+ * the plugin's own `vendor/` when the report renders, after Moodle included
  * the `lib.php` of every plugin that declares the callback, and shows what
  * that check returns. A stored result the check no longer returns is removed:
- * the mismatch is solved or the other product is no longer installed.
+ * the mismatch is solved or the other plugin is no longer installed.
  *
  * A mismatch is `ERROR`, an `unverifiable` result is `WARNING`. The text
  * escapes every name and version and shows no file path; the name carries the
@@ -39,7 +39,7 @@ use Middag\Moodle\Logging\ErrorLogLogger;
 final class MoodleLibraryVersionCheck extends check
 {
     /**
-     * @param class-string<Kernel>          $kernelClass the product's `Kernel`
+     * @param class-string<Kernel>          $kernelClass the plugin's `Kernel`
      * @param null|Closure(): ?array<mixed> $sets        the registered vendor sets; null reads Composer's loaders
      */
     public function __construct(
@@ -67,15 +67,15 @@ final class MoodleLibraryVersionCheck extends check
             $current[$mismatch->fingerprint()] = MoodleLibraryVersionNotice::record($mismatch);
         }
 
-        // Every framework product declares this check, so Moodle included the
+        // Every framework plugin declares this check, so Moodle included the
         // lib.php, and registered the vendor directory, of each one before the
         // report renders: a stored result the check no longer returns is solved,
-        // or its other product is gone.
+        // or its other plugin is gone.
         $notice->forget(array_values(array_diff(array_keys($notice->stored()), array_keys($current))));
         $shown = $current;
 
         if ($shown === []) {
-            return new result(result::OK, s($this->component) . ': every product on the site ships the same library versions.');
+            return new result(result::OK, s($this->component) . ': every plugin on the site ships the same library versions.');
         }
 
         $mismatch = false;
@@ -83,28 +83,28 @@ final class MoodleLibraryVersionCheck extends check
 
         foreach ($shown as $record) {
             if ($record['kind'] === LibraryVersionMismatch::KIND_UNVERIFIABLE) {
-                $lines[] = sprintf('%s: the library versions could not be compared (%s).', s($record['product']), s((string) $record['reason']));
+                $lines[] = sprintf('%s: the library versions could not be compared (%s).', s($record['plugin']), s((string) $record['reason']));
 
                 continue;
             }
 
             $mismatch = true;
             $lines[] = sprintf(
-                '%s ships %s %s, but another product on the site ships %s; %s. The fixes of the higher version may not be active.',
-                s($record['product']),
+                '%s ships %s %s, but another plugin on the site ships %s; %s. The fixes of the higher version may not be active.',
+                s($record['plugin']),
                 s((string) $record['package']),
                 s((string) $record['expected']),
                 s((string) $record['found']),
-                $record['lower_product'] === null
+                $record['lower_plugin'] === null
                     ? 'a development version has no order'
-                    : 'the lower version comes from ' . s($record['lower_product']),
+                    : 'the lower version comes from ' . s($record['lower_plugin']),
             );
         }
 
         return new result(
             $mismatch ? result::ERROR : result::WARNING,
             $mismatch
-                ? s($this->component) . ': products on the site ship different library versions.'
+                ? s($this->component) . ': plugins on the site ship different library versions.'
                 : s($this->component) . ': the library versions could not be compared.',
             '<ul><li>' . implode('</li><li>', $lines) . '</li></ul>',
         );

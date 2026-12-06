@@ -59,14 +59,14 @@ use Symfony\Component\HttpKernel\TerminableInterface;
 use Throwable;
 
 /**
- * The base kernel of every product.
+ * The base kernel of every plugin.
  *
- * A product declares `final class Kernel extends \Middag\Moodle\Runtime\Kernel`
+ * A plugin declares `final class Kernel extends \Middag\Moodle\Runtime\Kernel`
  * and names its component, its facade base, its Model base and its builder.
  * Every public method is static and reaches the instance of `static::class`:
- * two products are two classes, so they hold two instances, two containers,
+ * two plugins are two classes, so they hold two instances, two containers,
  * two facade slots and two Model slots, and a callback reaches only its own
- * product's kernel. A static call on this base class throws.
+ * plugin's kernel. A static call on this base class throws.
  *
  * Services are private by default. {@see get()} reads only the ids the
  * framework's {@see HostVisibilityPass} made public: facade accessors and the
@@ -77,13 +77,13 @@ use Throwable;
  *
  * - a boot failure: {@see init()} throws {@see KernelBootException}, which
  *   wraps the cause, and the kernel keeps it for the process, so every later
- *   call of the same product ({@see init()}, {@see container()}, {@see get()},
+ *   call of the same plugin ({@see init()}, {@see container()}, {@see get()},
  *   an entry) rethrows the same exception without building again, with
  *   {@see KernelBootException::isRepeat()} true. A call that reaches the
- *   product's kernel from inside its own boot throws `LogicException`;
+ *   plugin's kernel from inside its own boot throws `LogicException`;
  * - {@see container()} before {@see init()} boots the kernel lazily, so a
  *   consumer need not call {@see init()} first;
- * - {@see handle()} runs only from the serving product's host entry, once per
+ * - {@see handle()} runs only from the serving plugin's host entry, once per
  *   request, and throws `LogicException` anywhere else. It boots the kernel
  *   before it checks the entry. {@see handleReturning()} and
  *   {@see handleRequest()} are the calls for any other place.
@@ -92,27 +92,27 @@ use Throwable;
  */
 abstract class Kernel implements HostKernelInterface
 {
-    /** @var array<class-string<self>, self> the booted kernel of each product */
+    /** @var array<class-string<self>, self> the booted kernel of each plugin */
     private static array $instances = [];
 
-    /** @var array<class-string<self>, MoodleHostContext> the component context of each product, built without a boot */
+    /** @var array<class-string<self>, MoodleHostContext> the component context of each plugin, built without a boot */
     private static array $components = [];
 
-    /** @var array<class-string<self>, true> the products whose kernel is booting */
+    /** @var array<class-string<self>, true> the plugins whose kernel is booting */
     private static array $booting = [];
 
-    /** @var array<class-string<self>, KernelBootException> the boot failure of each product, kept for the process */
+    /** @var array<class-string<self>, KernelBootException> the boot failure of each plugin, kept for the process */
     private static array $failedBoots = [];
 
-    /** @var null|class-string<self> the product that serves the request, decided from the received request and written once */
-    private static ?string $servingProduct = null;
+    /** @var null|class-string<self> the plugin that serves the request, decided from the received request and written once */
+    private static ?string $servingPlugin = null;
 
-    /** Whether the fatal-error and shutdown guard is registered; the serving product's entry writes it once */
+    /** Whether the fatal-error and shutdown guard is registered; the serving plugin's entry writes it once */
     private static bool $shutdownGuardRegistered = false;
 
     private ?ContainerInterface $container = null;
 
-    /** Whether this product's host entry already ran: every later handling is a sub-request */
+    /** Whether this plugin's host entry already ran: every later handling is a sub-request */
     private bool $entryTaken = false;
 
     private ?RouterInterface $router = null;
@@ -125,7 +125,7 @@ abstract class Kernel implements HostKernelInterface
     ) {}
 
     /**
-     * Boot this product's kernel. Nothing happens once it is booted.
+     * Boot this plugin's kernel. Nothing happens once it is booted.
      *
      * @throws KernelBootException when the boot failed, now or earlier in the process
      */
@@ -135,7 +135,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The product's container. The first call boots the kernel when
+     * The plugin's container. The first call boots the kernel when
      * {@see init()} did not.
      *
      * @throws KernelBootException when the boot failed, now or earlier in the process
@@ -148,15 +148,15 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The product's component context. It never boots the kernel.
+     * The plugin's component context. It never boots the kernel.
      */
     public static function component(): HostComponentContextInterface
     {
-        return self::context(self::productClass());
+        return self::context(self::pluginClass());
     }
 
     /**
-     * Read a public service of this product's container.
+     * Read a public service of this plugin's container.
      *
      * @template T of object
      *
@@ -164,7 +164,7 @@ abstract class Kernel implements HostKernelInterface
      *
      * @return ($id is class-string<T> ? T : object)
      *
-     * @throws KernelBootException      when the boot of the product's kernel failed
+     * @throws KernelBootException      when the boot of the plugin's kernel failed
      * @throws ServiceNotFoundException for an id that is not public; the message names the host entry tag
      */
     public static function get(string $id): object
@@ -193,7 +193,7 @@ abstract class Kernel implements HostKernelInterface
      * Decide the access of an action for a callback that runs outside the kernel.
      *
      * The requirements come from the framework's reader and the decision from
-     * the product's own gate. While the kernel handles a request, the main
+     * the plugin's own gate. While the kernel handles a request, the main
      * request decides; otherwise one request built by {@see request()} is
      * pushed onto the request stack and popped in `finally`, and it is kept
      * with the user it was built for, so the login check runs once per user.
@@ -259,7 +259,7 @@ abstract class Kernel implements HostKernelInterface
      */
     public static function request(?string $baseUrl = null): Request
     {
-        self::productClass();
+        self::pluginClass();
 
         $request = Request::createFromGlobals();
         $server = array_replace($request->server->all(), RequestOrigin::serverParameters());
@@ -275,7 +275,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * Dispatch an event through this product's dispatcher, with the Symfony
+     * Dispatch an event through this plugin's dispatcher, with the Symfony
      * signature. An exception of a listener is not wrapped.
      *
      * @throws MiddagLifecycleViolationException when the container has no event dispatcher
@@ -292,11 +292,11 @@ abstract class Kernel implements HostKernelInterface
      */
     public static function swap(string $id, object $instance): void
     {
-        $product = self::productClass();
-        $kernel = self::$instances[$product] ?? throw new LogicException(sprintf(
+        $plugin = self::pluginClass();
+        $kernel = self::$instances[$plugin] ?? throw new LogicException(sprintf(
             'Cannot swap "%s" before the kernel of %s is booted.',
             $id,
-            $product,
+            $plugin,
         ));
 
         $registry = $kernel->container?->has(FacadeSwapPass::REGISTRY_ID) === true
@@ -304,7 +304,7 @@ abstract class Kernel implements HostKernelInterface
             : null;
 
         if (!$registry instanceof FacadeSwapRegistry) {
-            throw new LogicException(sprintf('The container of %s was compiled without %s::register().', $product, FacadeSwapPass::class));
+            throw new LogicException(sprintf('The container of %s was compiled without %s::register().', $plugin, FacadeSwapPass::class));
         }
 
         // Clear the facade's cached instance and any earlier facade swap first:
@@ -316,7 +316,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * Forget every product's kernel. Only a test may call it.
+     * Forget every plugin's kernel. Only a test may call it.
      *
      * @throws LogicException outside PHPUnit and Behat
      */
@@ -335,7 +335,7 @@ abstract class Kernel implements HostKernelInterface
         self::$components = [];
         self::$booting = [];
         self::$failedBoots = [];
-        self::$servingProduct = null;
+        self::$servingPlugin = null;
         self::$shutdownGuardRegistered = false;
     }
 
@@ -344,7 +344,7 @@ abstract class Kernel implements HostKernelInterface
      * host emitter and terminate. It never calls `exit` or `die`: the plugin
      * entry returns and Moodle's shutdown manager runs.
      *
-     * Only the serving product's host entry may call it, once. A failure of
+     * Only the serving plugin's host entry may call it, once. A failure of
      * the emitter or of `terminate()` is logged and not rethrown, because the
      * response is already out.
      *
@@ -356,7 +356,7 @@ abstract class Kernel implements HostKernelInterface
 
         if (!$instance->takesEntry(true)) {
             throw new LogicException(sprintf(
-                '%s::handle() emits the response, so only the host entry of the serving product may call it, once. Anywhere else call handleReturning() or handleRequest().',
+                '%s::handle() emits the response, so only the host entry of the serving plugin may call it, once. Anywhere else call handleReturning() or handleRequest().',
                 static::class,
             ));
         }
@@ -405,7 +405,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * Let the product that owns the route Moodle's native router is
+     * Let the plugin that owns the route Moodle's native router is
      * dispatching serve the request. Only the bridge calls it, on `r.php`,
      * before it forwards the converted request to {@see handleRequest()}.
      *
@@ -413,19 +413,19 @@ abstract class Kernel implements HostKernelInterface
      */
     public static function claimNativeRoute(string $routeComponent): void
     {
-        $product = self::productClass();
+        $plugin = self::pluginClass();
 
-        if (self::$servingProduct !== null || !self::runsNativeRouter()) {
+        if (self::$servingPlugin !== null || !self::runsNativeRouter()) {
             return;
         }
 
-        if ($routeComponent === self::context($product)->componentName() || \in_array($routeComponent, static::modulePlugins(), true)) {
-            self::$servingProduct = $product;
+        if ($routeComponent === self::context($plugin)->componentName() || \in_array($routeComponent, static::modulePlugins(), true)) {
+            self::$servingPlugin = $plugin;
         }
     }
 
     /**
-     * The router this product's kernel built at boot.
+     * The router this plugin's kernel built at boot.
      */
     public static function routing(): RouterInterface
     {
@@ -435,12 +435,12 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The error logger of this product. It never boots: before a boot, or
+     * The error logger of this plugin. It never boots: before a boot, or
      * when the container binds `MoodleLogger`, it is the `error_log()` logger.
      */
     public static function errorLogger(): LoggerInterface
     {
-        $kernel = self::$instances[self::productClass()] ?? null;
+        $kernel = self::$instances[self::pluginClass()] ?? null;
         $container = $kernel?->container;
 
         if ($container instanceof ContainerInterface && $container->has(LoggerInterface::class)) {
@@ -454,18 +454,18 @@ abstract class Kernel implements HostKernelInterface
         return new ErrorLogLogger();
     }
 
-    /** The product's frankenstyle component, such as `local_example`. */
+    /** The plugin's frankenstyle component, such as `local_example`. */
     abstract protected static function componentName(): string;
 
     /**
-     * The product's facade base. It declares its own `facadeSlot()`.
+     * The plugin's facade base. It declares its own `facadeSlot()`.
      *
      * @return class-string<AbstractFacade>
      */
     abstract protected static function facadeBase(): string;
 
     /**
-     * The product's Model base. It uses `OwnsModelSlot` itself.
+     * The plugin's Model base. It uses `OwnsModelSlot` itself.
      *
      * @return class-string<Model>
      */
@@ -477,7 +477,7 @@ abstract class Kernel implements HostKernelInterface
     abstract protected static function builder(): Closure;
 
     /**
-     * The product's module plugins, read without a boot.
+     * The plugin's module plugins, read without a boot.
      *
      * @return list<string>
      */
@@ -487,7 +487,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The product's modules, read from its compiled container. Each runs
+     * The plugin's modules, read from its compiled container. Each runs
      * `register()` and then `boot()` after the slots are bound.
      *
      * @return list<ModuleInterface>
@@ -521,51 +521,51 @@ abstract class Kernel implements HostKernelInterface
      */
     private static function instance(): self
     {
-        $product = self::productClass();
+        $plugin = self::pluginClass();
 
-        if (isset(self::$instances[$product])) {
-            return self::$instances[$product];
+        if (isset(self::$instances[$plugin])) {
+            return self::$instances[$plugin];
         }
 
-        if (isset(self::$failedBoots[$product])) {
-            $failure = self::$failedBoots[$product];
+        if (isset(self::$failedBoots[$plugin])) {
+            $failure = self::$failedBoots[$plugin];
             $failure->markRepeated();
 
             throw $failure;
         }
 
-        if (isset(self::$booting[$product])) {
+        if (isset(self::$booting[$plugin])) {
             throw new LogicException(sprintf(
                 'The kernel of %s is still booting: a call reached it from its own boot (a module boot(), an observer or a DI export factory).',
-                $product,
+                $plugin,
             ));
         }
 
-        self::$booting[$product] = true;
+        self::$booting[$plugin] = true;
 
         try {
             $kernel = new static(new ContainerFactory(static::builder(), static::facadeBase()));
             $kernel->boot();
         } catch (Throwable $throwable) {
-            $failure = $throwable instanceof KernelBootException ? $throwable : new KernelBootException($product, $throwable);
-            self::$failedBoots[$product] = $failure;
+            $failure = $throwable instanceof KernelBootException ? $throwable : new KernelBootException($plugin, $throwable);
+            self::$failedBoots[$plugin] = $failure;
 
             throw $failure;
         } finally {
-            unset(self::$booting[$product]);
+            unset(self::$booting[$plugin]);
         }
 
-        return self::$instances[$product] = $kernel;
+        return self::$instances[$plugin] = $kernel;
     }
 
     /**
      * @return class-string<self>
      */
-    private static function productClass(): string
+    private static function pluginClass(): string
     {
         if (static::class === self::class) {
             throw new LogicException(sprintf(
-                "Call the product's own Kernel class, not %s: each product keeps its own kernel.",
+                "Call the plugin's own Kernel class, not %s: each plugin keeps its own kernel.",
                 self::class,
             ));
         }
@@ -574,15 +574,15 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * @param class-string<self> $product
+     * @param class-string<self> $plugin
      */
-    private static function context(string $product): MoodleHostContext
+    private static function context(string $plugin): MoodleHostContext
     {
-        return self::$components[$product] ??= MoodleHostContext::fromComponent($product::componentName());
+        return self::$components[$plugin] ??= MoodleHostContext::fromComponent($plugin::componentName());
     }
 
     /**
-     * Handle a request as the serving product's host entry (main request)
+     * Handle a request as the serving plugin's host entry (main request)
      * or as a sub-request, and register the termination with Moodle.
      */
     private static function serve(Request $request, bool $entryPoint): Response
@@ -592,7 +592,7 @@ abstract class Kernel implements HostKernelInterface
         $logger = static::errorLogger();
         $isEntry = $instance->takesEntry($entryPoint);
 
-        // The framework's RequestSessionListener attaches this product's own
+        // The framework's RequestSessionListener attaches this plugin's own
         // session to the main request and to a sub-request alike, and only
         // while Moodle's session is open.
         if ($isEntry) {
@@ -601,8 +601,8 @@ abstract class Kernel implements HostKernelInterface
 
         $response = $httpKernel->handle($request, $isEntry ? HttpKernelInterface::MAIN_REQUEST : HttpKernelInterface::SUB_REQUEST);
 
-        if (!$isEntry && self::$servingProduct === null) {
-            // A request of no product has no main request, and the main-request
+        if (!$isEntry && self::$servingPlugin === null) {
+            // A request of no plugin has no main request, and the main-request
             // listener that marks a session response private never ran.
             (new SessionCacheControlListener())(new ResponseEvent($httpKernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
         }
@@ -649,7 +649,7 @@ abstract class Kernel implements HostKernelInterface
 
     /**
      * Whether this call is the host entry: the first one of the serving
-     * product, through `handle()` or `handleReturning()` on its own entry
+     * plugin, through `handle()` or `handleReturning()` on its own entry
      * script, or through `handleRequest()` on `r.php` after the bridge's claim.
      */
     private function takesEntry(bool $entryPoint): bool
@@ -662,16 +662,16 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * Whether this product serves the request Moodle received. It reads no
+     * Whether this plugin serves the request Moodle received. It reads no
      * kernel. Only a positive answer is recorded, once; a negative one is
      * asked again, because the answer depends on the script alone.
      */
     private function servesThisRequest(): bool
     {
-        $product = self::productClass();
+        $plugin = self::pluginClass();
 
-        if (self::$servingProduct !== null) {
-            return self::$servingProduct === $product;
+        if (self::$servingPlugin !== null) {
+            return self::$servingPlugin === $plugin;
         }
 
         $owner = $this->scriptComponent();
@@ -680,11 +680,11 @@ abstract class Kernel implements HostKernelInterface
             return false;
         }
 
-        if ($owner !== self::context($product)->componentName() && !\in_array($owner, static::modulePlugins(), true)) {
+        if ($owner !== self::context($plugin)->componentName() && !\in_array($owner, static::modulePlugins(), true)) {
             return false;
         }
 
-        self::$servingProduct = $product;
+        self::$servingPlugin = $plugin;
 
         return true;
     }
@@ -724,7 +724,7 @@ abstract class Kernel implements HostKernelInterface
 
     /**
      * Whether the running script is Moodle's `r.php` (5.1 and newer), where
-     * the serving product is only known once the bridge reaches a route.
+     * the serving plugin is only known once the bridge reaches a route.
      */
     private static function runsNativeRouter(): bool
     {
@@ -755,7 +755,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The serving product's entry registers the framework's fatal-error
+     * The serving plugin's entry registers the framework's fatal-error
      * handler and shutdown cleanup, once per process.
      */
     private static function registerShutdownGuard(): void
@@ -797,9 +797,9 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * Run the framework's library version guard over the product's own
+     * Run the framework's library version guard over the plugin's own
      * `vendor/`. A mismatch is reported, never repaired, and nothing the guard
-     * does stops the product.
+     * does stops the plugin.
      */
     private function checkLibraryVersions(ContainerInterface $container): void
     {
@@ -888,7 +888,7 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The product's facade base declares its own slot: `slotOf()` answers the
+     * The plugin's facade base declares its own slot: `slotOf()` answers the
      * base itself, never the default slot of the standalone runtime.
      *
      * @param class-string $facadeBase
@@ -909,8 +909,8 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * The product's Model base extends the framework's Model and uses the
-     * slot trait itself, so the product keeps its models in its own slot.
+     * The plugin's Model base extends the framework's Model and uses the
+     * slot trait itself, so the plugin keeps its models in its own slot.
      *
      * @param class-string<Model> $modelBase
      */
@@ -918,7 +918,7 @@ abstract class Kernel implements HostKernelInterface
     {
         if (!is_subclass_of($modelBase, Model::class) || !\in_array(OwnsModelSlot::class, class_uses($modelBase), true)) {
             throw new LogicException(sprintf(
-                'The Model base %s of %s does not use %s itself: a product keeps its models in its own slot.',
+                'The Model base %s of %s does not use %s itself: a plugin keeps its models in its own slot.',
                 $modelBase,
                 static::class,
                 OwnsModelSlot::class,

@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The library ships no concrete facade: each product declares its own.
+ * The library ships no concrete facade: each plugin declares its own.
  *
  * @internal
  */

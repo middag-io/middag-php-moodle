@@ -18,7 +18,7 @@ use Middag\Moodle\Tests\Bus\Fixture\FailingBootTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -43,21 +43,21 @@ final class AbstractMessengerAdhocTaskBootFailureTest extends KernelTestCase
     {
         parent::setUp();
 
-        ProductBKernel::resetAll();
+        PluginBKernel::resetAll();
         QueuedCommandHandler::reset();
         RecordingLogger::$records = [];
 
         $this->errorLog = tempnam(sys_get_temp_dir(), 'mdl-errlog-') ?: '';
         ini_set('error_log', $this->errorLog);
 
-        FixtureComposition::$builders[ProductBKernel::class] = static function (): ContainerBuilder {
+        FixtureComposition::$builders[PluginBKernel::class] = static function (): ContainerBuilder {
             throw new RuntimeException('the container cannot be built');
         };
     }
 
     protected function tearDown(): void
     {
-        ProductBKernel::resetAll();
+        PluginBKernel::resetAll();
         @unlink($this->errorLog);
 
         parent::tearDown();
@@ -73,7 +73,7 @@ final class AbstractMessengerAdhocTaskBootFailureTest extends KernelTestCase
 
         try {
             $task->execute();
-            self::fail('A task whose product cannot boot must rethrow.');
+            self::fail('A task whose plugin cannot boot must rethrow.');
         } catch (KernelBootException $kernelBootException) {
             self::assertFalse($kernelBootException->isRepeat());
         }
@@ -118,7 +118,7 @@ final class AbstractMessengerAdhocTaskBootFailureTest extends KernelTestCase
             }
         }
 
-        self::assertSame(1, FixtureComposition::$builds[ProductBKernel::class] ?? 0, 'the builder ran once');
+        self::assertSame(1, FixtureComposition::$builds[PluginBKernel::class] ?? 0, 'the builder ran once');
         self::assertSame(1, substr_count($this->lines(), '[middag.critical]'), 'the line is written once per process');
     }
 

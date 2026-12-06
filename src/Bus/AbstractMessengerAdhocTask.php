@@ -30,7 +30,7 @@ use Throwable;
  * Runs one queued envelope of a {@see MoodleAdhocTransport} under Moodle's cron.
  *
  * A plugin extends it once per queued transport and implements
- * {@see kernelClass()}. `execute()` reads the product's `WorkerFactory` and
+ * {@see kernelClass()}. `execute()` reads the plugin's `WorkerFactory` and
  * `CommandSerializer` through the kernel, decodes the row, and drives the
  * Symfony Worker over a receiver that yields that one envelope under the
  * transport's name, so the official retry and failure listeners are the only
@@ -125,7 +125,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
     }
 
     /**
-     * The product's kernel class: a task is a "system" callback, is not gated
+     * The plugin's kernel class: a task is a "system" callback, is not gated
      * and reaches services only through ids tagged `middag.host_entry`.
      *
      * @return class-string<Kernel>

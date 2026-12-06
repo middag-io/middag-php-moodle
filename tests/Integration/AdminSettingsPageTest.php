@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
 /**
  * The fixture's settings.php declares its page with the typed settings
  * classes (MDL-011): Moodle's admin tree holds the resolved page with the keys
- * under the product's prefix, the page renders on the served site and a save
+ * under the plugin's prefix, the page renders on the served site and a save
  * through Moodle's own form writes the prefixed key of the plugin.
  *
  * @internal

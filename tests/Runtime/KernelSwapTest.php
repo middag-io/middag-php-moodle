@@ -16,15 +16,15 @@ use LogicException;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
- * `Kernel::swap()` delegates to the swap registry of its own product's
+ * `Kernel::swap()` delegates to the swap registry of its own plugin's
  * container and clears the resolved facade instance of its own slot.
  *
  * @internal
@@ -39,41 +39,41 @@ final class KernelSwapTest extends KernelTestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('before the kernel of');
 
-        ProductAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
+        PluginAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
     }
 
     #[Test]
     public function aSwapClearsTheResolvedFacadeInstance(): void
     {
-        ProductAKernel::init();
-        self::assertSame('local_producta', ProductAGreeterFacade::greet());
+        PluginAKernel::init();
+        self::assertSame('local_plugina', PluginAGreeterFacade::greet());
 
-        ProductAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
+        PluginAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
 
-        self::assertSame('swapped', ProductAGreeterFacade::greet());
+        self::assertSame('swapped', PluginAGreeterFacade::greet());
     }
 
     #[Test]
     public function aKernelSwapAfterAFacadeSwapKeepsTheNewOverride(): void
     {
-        ProductAKernel::init();
-        ProductAGreeterFacade::swap(new FixtureGreeter('first'));
+        PluginAKernel::init();
+        PluginAGreeterFacade::swap(new FixtureGreeter('first'));
 
-        ProductAKernel::swap(FixtureGreeter::class, new FixtureGreeter('second'));
+        PluginAKernel::swap(FixtureGreeter::class, new FixtureGreeter('second'));
 
-        self::assertSame('second', ProductAKernel::get(FixtureGreeter::class)->greet());
-        self::assertSame('second', ProductAGreeterFacade::greet());
+        self::assertSame('second', PluginAKernel::get(FixtureGreeter::class)->greet());
+        self::assertSame('second', PluginAGreeterFacade::greet());
     }
 
     #[Test]
-    public function aSwapStaysInItsProduct(): void
+    public function aSwapStaysInItsPlugin(): void
     {
-        ProductAKernel::init();
-        ProductBKernel::init();
+        PluginAKernel::init();
+        PluginBKernel::init();
 
-        ProductAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
+        PluginAKernel::swap(FixtureGreeter::class, new FixtureGreeter('swapped'));
 
-        self::assertSame('swapped', ProductAKernel::get(FixtureGreeter::class)->greet());
-        self::assertSame('local_productb', ProductBKernel::get(FixtureGreeter::class)->greet());
+        self::assertSame('swapped', PluginAKernel::get(FixtureGreeter::class)->greet());
+        self::assertSame('local_pluginb', PluginBKernel::get(FixtureGreeter::class)->greet());
     }
 }

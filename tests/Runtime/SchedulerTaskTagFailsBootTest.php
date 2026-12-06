@@ -34,7 +34,7 @@ final class SchedulerTaskTagFailsBootTest extends TestCase
     public function aSchedulerTaskTagFailsTheCompile(): void
     {
         try {
-            FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder): void {
+            FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder): void {
                 $builder->register('fixture.cron_task', stdClass::class)
                     ->addTag('scheduler.task', ['trigger' => '*/5 * * * *', 'schedule' => 'default']);
             });

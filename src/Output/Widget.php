@@ -21,7 +21,7 @@ use core\output\templatable;
  * Generic MIDDAG widget renderable.
  *
  * Mounts a front-end widget into a Moodle page via the
- * {@code {component}/launcher} AMD module. Product-agnostic port of the former
+ * {@code {component}/launcher} AMD module. Plugin-agnostic port of the former
  * plugin {@code output\widget}: the caller names the owning frankenstyle
  * component, so the adapter carries no plugin reference.
  *

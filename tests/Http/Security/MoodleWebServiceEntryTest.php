@@ -254,7 +254,7 @@ final class MoodleWebServiceEntryTest extends SecurityTestCase
         self::moodleAcceptsTokensOf('shop_api');
 
         // No protocol enabled and no webservice/<protocol>:use capability: the
-        // product's service list is the control.
+        // plugin's service list is the control.
         self::assertTrue($this->authenticator($this->bearer('tok'), ['shop_api'])->check());
         self::assertArrayNotHasKey('__middag_test_capabilities_asked', $GLOBALS);
     }

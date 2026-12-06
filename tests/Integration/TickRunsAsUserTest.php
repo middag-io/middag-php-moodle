@@ -145,7 +145,7 @@ final class TickRunsAsUserTest extends MoodleSiteTestCase
     {
         $user = $this->userWith([]);
 
-        // A row of the other product stays queued, so Moodle's per-process
+        // A row of the other plugin stays queued, so Moodle's per-process
         // candidate queue is not empty after the first drain, and the number
         // of queued classes does not change when the next row arrives.
         $other = FixtureTwo::get(MessageBusInterface::class);

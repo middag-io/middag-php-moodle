@@ -42,7 +42,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * The framework's access kit on the Moodle ports (MDL-024 rule 27): the
  * Moodle authenticator, capability checker and sesskey verifier inside the
  * framework's gate, driven through a kernel that carries the Moodle login
- * policy on the framework's route listener, as the product's kernel does.
+ * policy on the framework's route listener, as the plugin's kernel does.
  *
  * @internal
  */

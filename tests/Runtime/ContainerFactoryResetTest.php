@@ -16,8 +16,8 @@ use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Runtime\ContainerFactory;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
-use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -34,28 +34,28 @@ final class ContainerFactoryResetTest extends TestCase
 {
     protected function tearDown(): void
     {
-        ProductAFacade::setFacadeContainer(null);
+        PluginAFacade::setFacadeContainer(null);
     }
 
     #[Test]
     public function resetClearsAndUnbindsTheFacadeSlotAndKeepsTheBuilder(): void
     {
-        $factory = new ContainerFactory(static fn (): ContainerBuilder => FixtureComposition::compile('local_producta'), ProductAFacade::class);
-        $factory->build(new MoodleRouter('local_producta'));
+        $factory = new ContainerFactory(static fn (): ContainerBuilder => FixtureComposition::compile('local_plugina'), PluginAFacade::class);
+        $factory->build(new MoodleRouter('local_plugina'));
 
-        ProductAGreeterFacade::swap(new FixtureGreeter('swapped'));
-        self::assertSame('swapped', ProductAGreeterFacade::getFacadeRoot()->greet());
+        PluginAGreeterFacade::swap(new FixtureGreeter('swapped'));
+        self::assertSame('swapped', PluginAGreeterFacade::getFacadeRoot()->greet());
 
         $factory->reset();
 
         try {
-            ProductAGreeterFacade::getFacadeRoot();
+            PluginAGreeterFacade::getFacadeRoot();
             self::fail('The facade slot must be unbound.');
         } catch (RuntimeException $runtimeException) {
             self::assertStringContainsString('Facade container not set', $runtimeException->getMessage());
         }
 
-        $factory->build(new MoodleRouter('local_producta'));
-        self::assertSame('local_producta', ProductAGreeterFacade::getFacadeRoot()->greet());
+        $factory->build(new MoodleRouter('local_plugina'));
+        self::assertSame('local_plugina', PluginAGreeterFacade::getFacadeRoot()->greet());
     }
 }

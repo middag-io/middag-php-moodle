@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Throwable;
 
 /**
- * The capability strategy: the product's map, the framework's scope rule and
+ * The capability strategy: the plugin's map, the framework's scope rule and
  * Moodle's `has_capability()`; whatever it cannot evaluate is denied.
  *
  * @internal

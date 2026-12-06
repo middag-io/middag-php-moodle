@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Integration\Fixture;
 use Middag\Framework\Bus\Contract\CommandInterface;
 
 /**
- * The command a fixture product queues on its adhoc transport.
+ * The command a fixture plugin queues on its adhoc transport.
  */
 final readonly class FixtureCommand implements CommandInterface
 {
