@@ -32,6 +32,16 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 #[CoversNothing]
 final class OutboundRequestRefusalTest extends MoodleSiteTestCase
 {
+    protected function setUp(): void
+    {
+        global $CFG;
+
+        parent::setUp();
+
+        // Moodle's curl class and its security helper.
+        require_once $CFG->libdir . '/filelib.php';
+    }
+
     #[Test]
     #[DataProvider('internalDestinations')]
     public function theSiteHelperBlocksTheDestination(string $url): void
