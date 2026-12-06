@@ -63,6 +63,28 @@ part of `composer test`) enforces that the adapter never imports any non-OSS
 MIDDAG namespace or package. Keep `src/` free of those imports — the adapter
 must remain consumable on its own.
 
+### Integration suite (real Moodle)
+
+`composer test` never needs Moodle. The integration suite does: it runs in
+the "Integration" jobs of [`ci.yml`](.github/workflows/ci.yml), which are part
+of the required "CI required" check. To run it locally:
+
+1. Install a Moodle site (4.5 to 5.3) with the two fixture plugins copied in:
+   `tests/Integration/fixtures/local_fixtureone` to `local/fixtureone` and
+   `tests/Integration/fixtures/local_fixturetwo` to `local/fixturetwo` (under
+   `public/` on Moodle 5.1+), then finish the install or upgrade.
+2. From this checkout, after `composer install`:
+
+```bash
+MIDDAG_MOODLE_ROOT=/path/to/moodle composer test:integration
+```
+
+`MIDDAG_MOODLE_ROOT` is the Moodle dirroot that holds `config.php`. The
+bootstrap fails, never skips, when the site or a fixture plugin is missing.
+The tests work on the site itself and remove the users, roles and cache
+items they write; use a throwaway site. On PHP 8.4, run with
+`-d opcache.jit=disable`, as CI does.
+
 ### PHPStan baseline (accepted debt)
 
 `phpstan-baseline.neon` holds 89 entries. They are accepted debt: the number
