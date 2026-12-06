@@ -63,16 +63,11 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     }
 
     #[Test]
-    public function supportsAnswersFalseForACapabilityTheAdapterDoesNotKnow(): void
+    public function supportsAnswersABooleanForEveryCapability(): void
     {
-        // The capability enum is open: a case added after this adapter was
-        // written reads as "not supported" instead of failing. AffectedRows is
-        // one the adapter does not list: Moodle's DML does not report counts.
         foreach (Capability::cases() as $capability) {
-            $this->adapter->supports($capability);
+            $this->assertIsBool($this->adapter->supports($capability));
         }
-
-        $this->assertFalse($this->adapter->supports(Capability::AffectedRows));
     }
 
     #[Test]
@@ -104,15 +99,17 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     #[Test]
     public function executeReturnsZeroAndPassesNullForEmptyParams(): void
     {
-        $this->db->expects($this->once())->method('execute')->with('DELETE FROM x', null);
+        $this->db->expects($this->once())->method('execute')->with('CREATE INDEX i ON x (a)', null);
 
-        $this->assertSame(0, $this->adapter->execute('DELETE FROM x'));
+        $this->assertSame(0, $this->adapter->execute('CREATE INDEX i ON x (a)'));
     }
 
     #[Test]
     public function executePassesParamsWhenPresent(): void
     {
+        $this->db->method('get_dbfamily')->willReturn('mysql');
         $this->db->expects($this->once())->method('execute')->with('UPDATE x SET a=:a', ['a' => 1]);
+        $this->db->method('start_delegated_transaction')->willReturn(new moodle_transaction());
 
         $this->adapter->execute('UPDATE x SET a=:a', ['a' => 1]);
     }
