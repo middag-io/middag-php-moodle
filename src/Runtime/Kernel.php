@@ -761,6 +761,7 @@ abstract class Kernel implements HostKernelInterface
             static::errorLogger()->warning('The library version guard of {kernel} failed: {message}', [
                 'kernel' => static::class,
                 'message' => $throwable->getMessage(),
+                'exception' => $throwable,
             ]);
         }
     }
