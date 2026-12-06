@@ -71,9 +71,9 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     }
 
     #[Test]
-    public function upsertIsSupportedOnPostgresAndMysqlFamiliesOnly(): void
+    public function upsertIsSupportedOnPostgresMysqlAndMssqlOnly(): void
     {
-        foreach (['postgres' => true, 'mysql' => true, 'mssql' => false] as $family => $expected) {
+        foreach (['postgres' => true, 'mysql' => true, 'mssql' => true, 'oracle' => false] as $family => $expected) {
             $db = $this->createMock(moodle_database::class);
             $db->method('get_dbfamily')->willReturn($family);
 

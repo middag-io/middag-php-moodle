@@ -1,0 +1,234 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Database;
+
+use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Moodle\Database\MoodleConnectionAdapter;
+use moodle_database;
+use moodle_recordset;
+use moodle_transaction;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * On mssql the adapter finishes what the dialect appends: the ORDER BY that
+ * OFFSET needs, the lock hint after the locked table, and the upsert as a
+ * MERGE. Other families run the statement as written.
+ *
+ * @internal
+ */
+#[CoversClass(MoodleConnectionAdapter::class)]
+final class MoodleConnectionAdapterMssqlTest extends TestCase
+{
+    #[Test]
+    #[DataProvider('reads')]
+    public function fetchAllRunsTheFinishedStatement(string $sql, string $expected): void
+    {
+        $db = $this->db('mssql');
+        $db->expects($this->once())->method('get_recordset_sql')->with($expected, ['x' => 1])->willReturn(new moodle_recordset([]));
+
+        $this->assertSame([], (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql, ['x' => 1]));
+    }
+
+    #[Test]
+    #[DataProvider('reads')]
+    public function fetchAndCursorRunTheFinishedStatementToo(string $sql, string $expected): void
+    {
+        $db = $this->db('mssql');
+        $db->expects($this->once())->method('get_record_sql')->with($expected, null)->willReturn(false);
+        $db->expects($this->once())->method('get_recordset_sql')->with($expected, null)->willReturn(new moodle_recordset([]));
+        $adapter = new MoodleConnectionAdapter($db, null, []);
+
+        $this->assertNull($adapter->fetch($sql));
+        $this->assertSame([], iterator_to_array($adapter->cursor($sql)));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function reads(): iterable
+    {
+        yield 'pagination without ORDER BY' => [
+            'SELECT * FROM {t} WHERE a = 1 OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+            'SELECT * FROM {t} WHERE a = 1 ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'offset only without ORDER BY' => [
+            'SELECT * FROM {t} OFFSET 5 ROWS',
+            'SELECT * FROM {t} ORDER BY (SELECT NULL) OFFSET 5 ROWS',
+        ];
+
+        yield 'pagination with ORDER BY' => [
+            'SELECT * FROM {t} ORDER BY id OFFSET 2 ROWS FETCH NEXT 2 ROWS ONLY',
+            'SELECT * FROM {t} ORDER BY id OFFSET 2 ROWS FETCH NEXT 2 ROWS ONLY',
+        ];
+
+        yield 'ORDER BY only in a subquery' => [
+            'SELECT * FROM {t} WHERE id IN (SELECT TOP 5 id FROM {u} ORDER BY id) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+            'SELECT * FROM {t} WHERE id IN (SELECT TOP 5 id FROM {u} ORDER BY id) ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'ORDER BY only in a literal' => [
+            "SELECT * FROM {t} WHERE a = 'ORDER BY' OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY",
+            "SELECT * FROM {t} WHERE a = 'ORDER BY' ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY",
+        ];
+
+        yield 'update lock' => [
+            'SELECT name FROM {t} WHERE id = 1 WITH (UPDLOCK, ROWLOCK)',
+            'SELECT name FROM {t} WITH (UPDLOCK, ROWLOCK) WHERE id = 1',
+        ];
+
+        yield 'share lock after an alias' => [
+            'SELECT a.name FROM {t} a WHERE a.id = 1 WITH (HOLDLOCK, ROWLOCK)',
+            'SELECT a.name FROM {t} a WITH (HOLDLOCK, ROWLOCK) WHERE a.id = 1',
+        ];
+
+        yield 'lock after an AS alias, before a join' => [
+            'SELECT a.name FROM {t} AS a JOIN {u} b ON b.id = a.id WITH (UPDLOCK, ROWLOCK)',
+            'SELECT a.name FROM {t} AS a WITH (UPDLOCK, ROWLOCK) JOIN {u} b ON b.id = a.id',
+        ];
+
+        yield 'lock and pagination' => [
+            'SELECT * FROM {t} WHERE a = 1 OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {t} WITH (UPDLOCK, ROWLOCK) WHERE a = 1 ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'lock with a FROM in a subquery first' => [
+            'SELECT (SELECT COUNT(*) FROM {u}) AS c, name FROM {t} WHERE id = 1 WITH (UPDLOCK, ROWLOCK)',
+            'SELECT (SELECT COUNT(*) FROM {u}) AS c, name FROM {t} WITH (UPDLOCK, ROWLOCK) WHERE id = 1',
+        ];
+
+        yield 'nothing to finish' => ['SELECT 1', 'SELECT 1'];
+    }
+
+    #[Test]
+    public function fetchNextZeroRowsReadsNothing(): void
+    {
+        $sql = 'SELECT * FROM {t} ORDER BY id OFFSET 0 ROWS FETCH NEXT 0 ROWS ONLY';
+        $db = $this->db('mssql');
+        $db->expects($this->never())->method('get_record_sql');
+        $db->expects($this->never())->method('get_recordset_sql');
+        $adapter = new MoodleConnectionAdapter($db, null, []);
+
+        $this->assertNull($adapter->fetch($sql));
+        $this->assertSame([], $adapter->fetchAll($sql));
+        $this->assertSame([], iterator_to_array($adapter->cursor($sql)));
+    }
+
+    #[Test]
+    public function aLockWithNoTopLevelTableIsRefused(): void
+    {
+        $db = $this->db('mssql');
+        $db->expects($this->never())->method('get_recordset_sql');
+
+        $this->expectException(MiddagPersistenceException::class);
+        (new MoodleConnectionAdapter($db, null, []))->fetchAll('SELECT * FROM (SELECT id FROM {t}) s WITH (UPDLOCK, ROWLOCK)');
+    }
+
+    #[Test]
+    public function otherFamiliesRunTheStatementAsWritten(): void
+    {
+        $sql = 'SELECT * FROM {t} OFFSET 0 ROWS FETCH NEXT 0 ROWS ONLY WITH (UPDLOCK, ROWLOCK)';
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('get_recordset_sql')->with($sql, null)->willReturn(new moodle_recordset([]));
+
+        (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql);
+    }
+
+    #[Test]
+    #[DataProvider('upserts')]
+    public function anUpsertRunsAsAMergeThatSelectsItsCount(string $sql, string $merge): void
+    {
+        $batch = 'DECLARE @middag_nocount INT = @@OPTIONS & 512; SET NOCOUNT ON; ' . $merge
+            . ' DECLARE @middag_count INT = @@ROWCOUNT; IF @middag_nocount = 0 SET NOCOUNT OFF; SELECT @middag_count AS n';
+        $transaction = new moodle_transaction();
+        $db = $this->db('mssql', $transaction);
+        $db->expects($this->never())->method('execute');
+        $db->expects($this->once())->method('get_field_sql')->with($batch, [1, 'a'])->willReturn('1');
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql, [1, 'a']));
+        $this->assertTrue($transaction->committed);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function upserts(): iterable
+    {
+        yield 'update' => [
+            'INSERT INTO {t} (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name',
+            'MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (VALUES (?, ?)) AS middag_source (id, name)'
+            . ' ON middag_target.id = middag_source.id'
+            . ' WHEN MATCHED THEN UPDATE SET name = middag_source.name'
+            . ' WHEN NOT MATCHED THEN INSERT (id, name) VALUES (middag_source.id, middag_source.name);',
+        ];
+
+        yield 'nothing to update, two rows, two keys' => [
+            "INSERT INTO {t} (a, b, c) VALUES (1, 'x, y', 3), (?, ?, ?) ON CONFLICT (a, b) DO NOTHING",
+            "MERGE INTO {t} WITH (HOLDLOCK) AS middag_target USING (VALUES (1, 'x, y', 3), (?, ?, ?)) AS middag_source (a, b, c)"
+            . ' ON middag_target.a = middag_source.a AND middag_target.b = middag_source.b'
+            . ' WHEN NOT MATCHED THEN INSERT (a, b, c) VALUES (middag_source.a, middag_source.b, middag_source.c);',
+        ];
+    }
+
+    #[Test]
+    public function anUpsertOnPostgresStaysAnInsert(): void
+    {
+        $sql = 'INSERT INTO {t} (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name';
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('get_field_sql')
+            ->with("WITH middag_affected AS ({$sql}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected", [1, 'a'])
+            ->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql, [1, 'a']));
+    }
+
+    #[Test]
+    #[DataProvider('escapeStrings')]
+    public function postgresSeesARETURNINGAfterAnEscapeString(string $sql): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->never())->method('get_field_sql');
+
+        $this->expectException(MiddagPersistenceException::class);
+        (new MoodleConnectionAdapter($db, null, []))->execute($sql);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function escapeStrings(): iterable
+    {
+        yield 'escaped quote' => ["UPDATE {t} SET a = E'\\'' RETURNING id, b = 'x'"];
+
+        yield 'escaped backslash then quote' => ["UPDATE {t} SET a = e'\\\\' RETURNING id"];
+    }
+
+    #[Test]
+    public function postgresAllowsRETURNINGInsideAnEscapeString(): void
+    {
+        $db = $this->db('postgres');
+        $db->expects($this->once())->method('get_field_sql')->willReturn(1);
+
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute("UPDATE {t} SET a = E'it\\'s RETURNING id'"));
+    }
+
+    /**
+     * @return MockObject&moodle_database
+     */
+    private function db(string $family, ?moodle_transaction $transaction = null): MockObject
+    {
+        $db = $this->createMock(moodle_database::class);
+        $db->method('get_dbfamily')->willReturn($family);
+        $db->method('start_delegated_transaction')->willReturn($transaction ?? new moodle_transaction());
+
+        return $db;
+    }
+}

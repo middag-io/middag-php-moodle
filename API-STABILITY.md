@@ -948,6 +948,19 @@ framework's `ConnectionInterface::execute()` requires, with these host limits
 - On oracle (Moodle 4.5) a counted statement throws "unsupported database
   family".
 
+On mssql (sqlsrv) the dialect writes T-SQL and the adapter finishes it before
+it runs (MDL-028, item 44):
+
+- Pagination is `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`. A query with no
+  top-level ORDER BY gets `ORDER BY (SELECT NULL)`, so its order is
+  unspecified: order the query when the page must be stable.
+- A row lock is the table hint `WITH (UPDLOCK, ROWLOCK)` (or `HOLDLOCK` to
+  share) on the first `{table}` of the top-level FROM; with a join, only that
+  table is locked. A lock on a query whose FROM does not start with a
+  `{table}` is refused.
+- An upsert runs as a `MERGE ... WITH (HOLDLOCK)`, and its count is the rows
+  inserted or updated.
+
 The domain service contracts are declared here, in `Domain\*\Contract`, and
 their concretes are composition roots: nothing in the adapter builds them, so a
 consumer registers them by name. Each concrete is `@api` and `final`; type-hint

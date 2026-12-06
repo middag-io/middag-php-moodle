@@ -32,8 +32,7 @@ concurrency:
 # expected result. Engines: PostgreSQL (pgsql), MySQL (mysqli) and MariaDB
 # (mariadb). Every engine also runs the Database suite: the framework's
 # connection kit and the affected-row counts of MoodleConnectionAdapter.
-# SQL Server (sqlsrv, Moodle 4.5 and 5.3) runs the Database suite only,
-# without the dialect cases it cannot run yet; one
+# SQL Server (sqlsrv, Moodle 4.5 and 5.3) runs the Database suite only; one
 # extra MySQL job runs it with a low dboptions logslow, where a counted
 # statement must be refused. Oracle is not tested.
 #
@@ -302,19 +301,14 @@ jobs:
       # The framework's connection kit and the affected-row counts. The kit's
       # updateOrInsert case hands QueryBuilder::on() the dialect's {table}
       # form, which the builder refuses; MoodleConnectionAffectedRowsTest runs
-      # that case with the logical name instead. On sqlsrv the dialect does not
-      # yet write T-SQL for LIMIT/OFFSET, row locks or upserts, so the cases
-      # that build them (updateOrInsert included, through exists()) are left
-      # out there; every counting case runs on every engine.
+      # that case with the logical name instead. Every other case runs on
+      # every engine, sqlsrv included.
       - name: Run the connection kit and the affected-row counts
         if: matrix.logslow == ''
         working-directory: lib
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
-          KIT_EXCLUDE: >-
-            ${{ matrix.db == 'sqlsrv'
-            && 'updateOrInsertOfAnIdenticalRow|theDialectBuildsRowLocks|theDialectBuildsLimitAndOffset|theDialectBuildsAnUpsert'
-            || 'MoodleConnectionConformanceTest::updateOrInsertOfAnIdenticalRow' }}
+          KIT_EXCLUDE: MoodleConnectionConformanceTest::updateOrInsertOfAnIdenticalRow
         run: >-
           vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Database --testdox
           --exclude-filter "$KIT_EXCLUDE"
