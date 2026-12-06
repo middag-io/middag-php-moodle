@@ -122,7 +122,7 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     #[Test]
     public function thePageIsBuiltOnKernelViewAt8(): void
     {
-        $this->runAsProductA('/inertia');
+        $this->runAsProductA('/listener-page');
         $_SERVER['HTTP_X_INERTIA'] = 'true';
         $dispatcher = ProductAKernel::container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
@@ -141,10 +141,10 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     {
         // A guest product's request inside product A's request.
         $this->script->plugin('productb');
-        $failure = $this->nestedInertia(ProductBKernel::class, static fn (Request $request): Request => Request::create('/inertia'));
+        $failure = $this->nestedInertia(ProductBKernel::class, static fn (Request $request): Request => Request::create('/listener-page'));
 
         self::assertInstanceOf(LogicException::class, $failure->throwable);
-        self::assertStringContainsString('"inertia"', $failure->throwable->getMessage());
+        self::assertStringContainsString('"listener_page"', $failure->throwable->getMessage());
         self::assertFalse($failure->read, 'the shared props were read before the refusal');
     }
 
@@ -152,10 +152,10 @@ final class InertiaListenerRegistrationTest extends EntryTestCase
     public function aDuplicatedRequestThrows(): void
     {
         // The serving product handles a duplicate of its own main request.
-        $failure = $this->nestedInertia(ProductAKernel::class, static fn (Request $request): Request => $request->duplicate(attributes: [], server: ['REQUEST_URI' => '/local/producta/index.php/inertia', 'PHP_SELF' => '/local/producta/index.php/inertia'] + $request->server->all()));
+        $failure = $this->nestedInertia(ProductAKernel::class, static fn (Request $request): Request => $request->duplicate(attributes: [], server: ['REQUEST_URI' => '/local/producta/index.php/listener-page', 'PHP_SELF' => '/local/producta/index.php/listener-page'] + $request->server->all()));
 
         self::assertInstanceOf(LogicException::class, $failure->throwable);
-        self::assertStringContainsString('"inertia"', $failure->throwable->getMessage());
+        self::assertStringContainsString('"listener_page"', $failure->throwable->getMessage());
         self::assertFalse($failure->read);
     }
 

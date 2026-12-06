@@ -57,7 +57,7 @@ final class EntryComposition
         'session' => ['/session', 'usesSession'],
         'token' => ['/token', 'takesToken'],
         'missing' => ['/missing', 'missing'],
-        'inertia' => ['/inertia', 'inertia'],
+        'listener_page' => ['/listener-page', 'inertia'],
     ];
 
     /**
