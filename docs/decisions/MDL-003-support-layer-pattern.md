@@ -23,8 +23,8 @@ Most of Moodle's API is procedural: global functions, globals such as `$DB` and 
 
 1. Call Moodle functions and globals directly wherever they are needed.
 2. Only injectable instance services, with no static wrappers.
-3. Static wrappers plus product facades shipped inside the adapter.
-4. One static wrapper class per Moodle subsystem: no state, typed returns, no business logic, reachable through a single static aggregator. The facades a product writes for its own services live in the consumer plugin. ← chosen
+3. Static wrappers plus plugin facades shipped inside the adapter.
+4. One static wrapper class per Moodle subsystem: no state, typed returns, no business logic, reachable through a single static aggregator. The facades a plugin writes for its own services live in the consumer plugin. ← chosen
 
 ## Decision
 

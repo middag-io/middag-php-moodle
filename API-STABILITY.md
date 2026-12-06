@@ -54,7 +54,7 @@ cleared field leaves the stored files in place); and the `WebService\AbstractExt
 external classes subclass.
 
 **Composition-root concretes are public too.** This adapter deliberately ships
-no composition root: each product declares its own `Kernel` over the base
+no composition root: each plugin declares its own `Kernel` over the base
 `Runtime\Kernel` and its own root, which builds the container with
 `Runtime\MoodleBootstrap` and loads or dumps it with `Runtime\MoodleContainerCache`.
 A consumer therefore *has* to name the host-bridge concretes it registers or
@@ -121,7 +121,7 @@ it is not runtime API of this adapter.
   `Abstract*` types) and three host wrappers extended in production:
   `Support\SettingsSupport`, `Support\NotificationSupport` and
   `Support\ThemeSupport`. Their overridable signatures change only in a
-  MAJOR. `Runtime\Kernel` is extended too, by each product's
+  MAJOR. `Runtime\Kernel` is extended too, by each plugin's
   `final class Kernel`, and is `@api`: its overridable signatures change
   only in a MAJOR, as the other extension points'.
 - **`Output\AbstractBlock`.** A subclass must implement `setTitle(): void`
@@ -164,10 +164,10 @@ list, because Moodle reaches a plugin through files and callbacks that receive
 no container (`index.php`, `lib.php` callbacks, hook and event callbacks,
 tasks, the privacy provider, `db/tasks.php`, CLI scripts):
 
-- the product's `Kernel`, over `Runtime\Kernel`: its static methods are the
+- the plugin's `Kernel`, over `Runtime\Kernel`: its static methods are the
   host API, and each reaches only the instance of the class it is called on;
-- the product's facade base and its facades, over the framework's
-  `AbstractFacade`, each product with its own slot (see
+- the plugin's facade base and its facades, over the framework's
+  `AbstractFacade`, each plugin with its own slot (see
   [Facade slot](#behaviour));
 - `Support\Moodle`, the static aggregator of the Moodle API wrappers, and the
   static methods of the `Support\*` wrappers ([MDL-003](docs/decisions/MDL-003-support-layer-pattern.md));
@@ -177,7 +177,7 @@ tasks, the privacy provider, `db/tasks.php`, CLI scripts):
   `Runtime\HostCallback` wrappers, the `Privacy\PrivacyProvider` delegate and
   the static constructors of value objects.
 
-The state behind them is per product, inside the kernel instance, or one of the
+The state behind them is per plugin, inside the kernel instance, or one of the
 categories the framework allows: a registration seam the composition root
 writes and a cache of immutable host data
 (`tests/Architecture/SupportHoldsNoStateTest.php` holds the `Support/` list).
@@ -260,7 +260,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Kernel entries, host emitter and native router bridge | Yes; the bridge does not stream | This adapter |
 | Session and flash | Yes | This adapter, over the framework's host session contract |
 | Transactions | No after-commit hook | Moodle's delegated transaction |
-| Privacy | Delegated | This adapter's delegate, with the product's providers |
+| Privacy | Delegated | This adapter's delegate, with the plugin's providers |
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
@@ -364,14 +364,14 @@ route of an `AbstractApiController` stays open, as Moodle's external functions
 declared `loginrequired => false` do. Access is decided by surface: a session
 entry runs `require_login(null, false, null, false, true)` and refuses the
 guest, the closed list of Moodle refusal codes and a pending `tool_mfa` factor;
-a token counts only on an entry without Moodle cookies, only for the product's
+a token counts only on an entry without Moodle cookies, only for the plugin's
 own main request, and only for an external service the consumer lists; a web
 service entry is stateless and authenticates once. The starting `$USER` and
 `$SESSION` are restored after each check. The answer is kept per main request
 and user id.
 
 The access gate is the framework's and reads `#[Auth]` on every controller the
-product's kernel dispatches, so a consumer's own implementation of
+plugin's kernel dispatches, so a consumer's own implementation of
 `MoodleControllerInterface` gets the same decision.
 
 **Controller lifecycle.** For each request the kernel calls `setContainer()`,
@@ -423,22 +423,22 @@ value beyond that shape. `csrfToken` is the Moodle sesskey, to send back as
 `X-CSRF-Token`. `navigation` comes from the `NavigationRegistryInterface`
 (`middag-io/ui`) the consumer binds in its container; no library ships one, and
 without it the prop is an empty tree. `auth` carries the Moodle user and the
-capabilities of the product's map the user holds; Moodle's notification queue is
+capabilities of the plugin's map the user holds; Moodle's notification queue is
 merged into `flash`. The host props come from one private provider service per
-product (`InertiaSharedProps`, a `SharedPropsProviderInterface` tagged
+plugin (`InertiaSharedProps`, a `SharedPropsProviderInterface` tagged
 `middag.inertia.shared_props`), which the framework's `InertiaRequestListener`
 calls on the main request; it never returns the framework's reserved keys
 `flash`, `errors` and `csrfToken`, and its costly values (`auth`, `navigation`)
 are closures resolved after the gate.
 
 **Validation keys.** The framework's `ViolationKeyMap` is a private service under
-its class id in every product container; a product swaps it by redefining that
+its class id in every plugin container; a plugin swaps it by redefining that
 id in its composition root. The adapter keeps the framework's default table.
 
-**Facade slot.** A product's facade base must declare its own slot:
+**Facade slot.** A plugin's facade base must declare its own slot:
 `AbstractFacade::slotOf()` of the base answers the base itself, never the
 default slot, or the first boot fails with a `LogicException` before anything is
-built or bound. The product's composition calls
+built or bound. The plugin's composition calls
 `FrameworkDefaults::register($builder, $facades, false)`, so the framework hands
 it no `HookFacade` on the default slot.
 
@@ -465,7 +465,7 @@ Moodle session is not.
 **Outbound HTTP client.** The contract is Symfony's
 `Symfony\Contracts\HttpClient\HttpClientInterface`. `MoodleBootstrap::configure()`
 binds it to the framework's `GuardedHttpClient` over Symfony's client, with
-the library's destination guard (`@internal`; a product that needs another
+the library's destination guard (`@internal`; a plugin that needs another
 policy writes its own `DestinationGuardInterface` and its own binding), and
 binds PSR-18's `Psr\Http\Client\ClientInterface` to
 `HttpClientFactory::createPsr18()` over it (Symfony's `Psr18Client`). Type-hint
@@ -533,16 +533,16 @@ fails when a test named here is renamed or removed.
 
 | Guarantee | Where it holds | Test |
 |---|---|---|
-| A route without `#[Auth]` requires a logged-in user; the guest is not logged in; a route is public only through `#[Auth(login: false)]` in the concrete controller | Page and API controllers dispatched by the product's kernel | `tests/Http/Security/AccessThroughKernelTest.php::anUndeclaredRouteRequiresLoginOnPageAndApi`, `tests/Conformance/MoodleAccessConformanceTest.php::aGuestUserIsNotAuthenticated`, `tests/Http/Security/PublicRouteOptOutTest.php::onlyTheConcreteBodyPublishesARoute` |
-| `#[Auth]` is never ignored: a composition without the authenticator fails the boot | The product's container | `tests/Runtime/MoodleBootstrapAccessWiringTest.php::aCompositionWithoutTheAuthenticatorFailsTheBoot` |
-| A request with an unsafe method on a logged-in Moodle session needs the sesskey; a token request is exempt | Every route of the product's kernel | `tests/Http/Security/AccessThroughKernelTest.php::aRefusedSesskeyIs403CsrfTokenMismatch`, `tests/Http/Security/AccessThroughKernelTest.php::aStatelessPostWithTheCapabilityNeedsNoSesskey` |
-| No action, route middleware or argument resolver runs before login, capability and CSRF are decided | The product's kernel | `tests/Http/KernelListenerOrderTest.php::noStepRunsBeforeTheGate`, `tests/Http/Security/AccessThroughKernelTest.php::aRefusedRequestSkipsMiddlewareArgumentsAndAction` |
+| A route without `#[Auth]` requires a logged-in user; the guest is not logged in; a route is public only through `#[Auth(login: false)]` in the concrete controller | Page and API controllers dispatched by the plugin's kernel | `tests/Http/Security/AccessThroughKernelTest.php::anUndeclaredRouteRequiresLoginOnPageAndApi`, `tests/Conformance/MoodleAccessConformanceTest.php::aGuestUserIsNotAuthenticated`, `tests/Http/Security/PublicRouteOptOutTest.php::onlyTheConcreteBodyPublishesARoute` |
+| `#[Auth]` is never ignored: a composition without the authenticator fails the boot | The plugin's container | `tests/Runtime/MoodleBootstrapAccessWiringTest.php::aCompositionWithoutTheAuthenticatorFailsTheBoot` |
+| A request with an unsafe method on a logged-in Moodle session needs the sesskey; a token request is exempt | Every route of the plugin's kernel | `tests/Http/Security/AccessThroughKernelTest.php::aRefusedSesskeyIs403CsrfTokenMismatch`, `tests/Http/Security/AccessThroughKernelTest.php::aStatelessPostWithTheCapabilityNeedsNoSesskey` |
+| No action, route middleware or argument resolver runs before login, capability and CSRF are decided | The plugin's kernel | `tests/Http/KernelListenerOrderTest.php::noStepRunsBeforeTheGate`, `tests/Http/Security/AccessThroughKernelTest.php::aRefusedRequestSkipsMiddlewareArgumentsAndAction` |
 | A capability the host does not know, a checker that throws and a requirement with mixed scope sources deny | The capability checker and the access gate | `tests/Http/Security/UnknownCapabilityDeniesTest.php::aCapabilityTheHostDoesNotKnowIsDenied`, `tests/Http/Security/UnknownCapabilityDeniesTest.php::aCheckerThatThrowsDenies`, `tests/Http/Security/UnknownCapabilityDeniesTest.php::aRequirementWithMixedScopeSourcesIsDenied` |
-| An error response carries no internal detail unless Moodle shows developer debugging | Error responses of the product's kernel | `tests/Http/KernelDebugErrorBodyTest.php::withoutDebugDisplayTheBodyIsTheStatusTextOnly`, `tests/Http/KernelDebugErrorBodyTest.php::aFourHundredNeverCarriesTheDebugMember` |
+| An error response carries no internal detail unless Moodle shows developer debugging | Error responses of the plugin's kernel | `tests/Http/KernelDebugErrorBodyTest.php::withoutDebugDisplayTheBodyIsTheStatusTextOnly`, `tests/Http/KernelDebugErrorBodyTest.php::aFourHundredNeverCarriesTheDebugMember` |
 | The Inertia mount markup escapes the app id; the page object is the framework's, hex-escaped | The HTML bootstrap inside Moodle's layout | `tests/Http/Inertia/MoodleInertiaBootstrapAppIdTest.php::aHostileIdIsEscapedInBothAttributes` |
-| The `XSRF-TOKEN` cookie is `Secure` when `$CFG->wwwroot` is HTTPS or `$CFG->sslproxy` is on; a response that carries it is `private` | Responses of the product's kernel | `tests/Http/Security/XsrfCookieTest.php::secureFollowsWwwrootAndSslproxy`, `tests/Http/Security/XsrfCookieTest.php::aPublicResponseThatSharesTheTokenLeavesPrivate` |
+| The `XSRF-TOKEN` cookie is `Secure` when `$CFG->wwwroot` is HTTPS or `$CFG->sslproxy` is on; a response that carries it is `private` | Responses of the plugin's kernel | `tests/Http/Security/XsrfCookieTest.php::secureFollowsWwwrootAndSslproxy`, `tests/Http/Security/XsrfCookieTest.php::aPublicResponseThatSharesTheTokenLeavesPrivate` |
 | The queue never builds a class a row names unless it is a command, never unserializes, and keeps only the stamps of a closed list | `MoodleAdhocTransport` and `AbstractMessengerAdhocTask` | `tests/Bus/AbstractMessengerAdhocTaskDecodeFailureTest.php::anUndecodableRowIsLoggedWithoutPayloadAndTheTaskDoesNotRethrow`, `tests/Bus/MoodleAdhocTransportPayloadTest.php::onlyTheStampsOfTheClosedListSurvive` |
-| The outbound HTTP client refuses what Moodle's cURL security refuses, on the first request and on every redirect hop; another policy is an explicit binding of the product | The container's `HttpClientInterface` and its PSR-18 view | `tests/Http/Client/MoodleHttpClientBindingTest.php::theContainerBindsGuardedHttpClientAndItsPsr18View`, `tests/Http/Client/MoodleDestinationGuardTest.php::aUrlBlockedByMoodleIsRefusedOnEveryRedirectHop` |
+| The outbound HTTP client refuses what Moodle's cURL security refuses, on the first request and on every redirect hop; another policy is an explicit binding of the plugin | The container's `HttpClientInterface` and its PSR-18 view | `tests/Http/Client/MoodleHttpClientBindingTest.php::theContainerBindsGuardedHttpClientAndItsPsr18View`, `tests/Http/Client/MoodleDestinationGuardTest.php::aUrlBlockedByMoodleIsRefusedOnEveryRedirectHop` |
 | A logged failure carries no argument values and no context value outside the message | The error log line of a failed request | `tests/Logging/ErrorLogLoggerTraceTest.php::theTraceHasNoArgumentValuesAndNothingIsEchoedToThePage` |
 | The filesystem refuses a path that leaves its root, a `..` segment and a NUL byte | `MoodledataFilesystem` | `tests/Filesystem/MoodledataFilesystemTest.php::escapingTheJailIsRejected`, `tests/Filesystem/MoodledataFilesystemTest.php::rejectsParentDirectoryTraversalInTheSubdirectory`, `tests/Filesystem/MoodledataFilesystemTest.php::rejectsANullByteInTheSubdirectory` |
 
@@ -550,7 +550,7 @@ The context of a log record reaches the logger the container binds only through
 the framework's `RedactingLogger`, which redacts secrets by key; that guarantee
 and its test are the framework's.
 
-**Not included.** The adapter does not provide these; Moodle or the product
+**Not included.** The adapter does not provide these; Moodle or the plugin
 does:
 
 - checks on SQL the caller writes: the values of `DbSupport` and of the
@@ -576,11 +576,11 @@ reason:
 |---|---|---|
 | Response emission | `MoodleResponseEmitter` sends the first value of each header with replace and the rest appended, always appends `Set-Cookie`, keeps the `no-store` and protective headers Moodle queued, and never calls `send()`, `fastcgi_finish_request()` or `flush()` | Moodle has already queued headers and owns the end of the request |
 | Native router bridge | A route served through Moodle's own router (Moodle 5.1 and later) does not stream: a `StreamedResponse` is buffered and a `BinaryFileResponse` is read from the file | Moodle's router needs a PSR-7 response; the plugin entry streams |
-| Session | `MoodleSessionStorage` never saves, never changes the session id and never sets a save handler; `regenerate()`, `setId()` and `setName()` throw. Each product's bags live under its own keys | Moodle owns the session id, its table and its lock |
-| Cache | `cache.app` is a `MoodleMucAdapter` over a MUC area the product declares in its own `db/caches.php`; there is no filesystem default and no fallback to memory | Moodle's cache stores are configured by the site through MUC |
+| Session | `MoodleSessionStorage` never saves, never changes the session id and never sets a save handler; `regenerate()`, `setId()` and `setName()` throw. Each plugin's bags live under its own keys | Moodle owns the session id, its table and its lock |
+| Cache | `cache.app` is a `MoodleMucAdapter` over a MUC area the plugin declares in its own `db/caches.php`; there is no filesystem default and no fallback to memory | Moodle's cache stores are configured by the site through MUC |
 | Mail | `MoodleMailTransport` sends one `email_to_user()` per To recipient and refuses, before sending, Cc, Bcc, an envelope-only recipient, more than one attachment, an attachment outside the dataroot and temp directories, a `cid:` part, and more than one From or Reply-To | `email_to_user()` takes one recipient, one attachment from a Moodle directory and one sender |
 | Route entry point | A route of a controller that belongs to another plugin carries `_plugin_base` (`ajax.php` for an API controller, `index.php` otherwise), and its URLs are generated under it | Each Moodle plugin is reached through its own entry files |
-| Facade slot | A product's facade base answers its own slot from `facadeSlot()`, and the first boot fails when it answers the default slot | Several products share one PHP process on a Moodle site |
+| Facade slot | A plugin's facade base answers its own slot from `facadeSlot()`, and the first boot fails when it answers the default slot | Several plugins share one PHP process on a Moodle site |
 | Recurring commands | A `#[RecurringCommand]` is projected to a `db/tasks.php` row; `every:`, a time zone, a jitter, `transports`, a seconds field and macros are refused when the container compiles and when the row is built | Moodle's cron has five clock fields, one time zone and one schedule per task class |
 | Request origin | The request's host and port come from `$CFG->wwwroot`, never from the `Host` header, and no trusted proxy or host is configured | Moodle builds every URL from `wwwroot` |
 
@@ -681,7 +681,7 @@ or for an area that is not defined, it throws `MoodleConfigurationException`
 and never falls back to memory. The TTL is per item, stored with the value.
 `clear()` purges the area, or bumps the version when the adapter has a
 versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view. `configure()`
-binds no cache adapter, because the adapter needs the product's own component and
+binds no cache adapter, because the adapter needs the plugin's own component and
 MUC area: the composition root defines `cache.app` as `MoodleMucAdapter(component, area)`
 after the bootstrap configuration and declares the area in its own `db/caches.php`.
 
@@ -864,7 +864,7 @@ a `cid:` part, and more than one From or Reply-To address. A `false` result of
 - `Middag\Moodle\Runtime\MoodleLibraryVersionCheck`
 - `Middag\Moodle\Runtime\MoodleHostContext`
 
-The base `Kernel` is abstract and keeps one instance per product class; its
+The base `Kernel` is abstract and keeps one instance per plugin class; its
 static methods are the whole host API (`init()`, `container()`, `component()`,
 `get()`, `decideForAction()`, `request()`, `dispatch()`, `swap()`, `handle()`,
 `handleReturning()`, `handleRequest()`, `errorLogger()`, `resetAll()`), and a
@@ -880,7 +880,7 @@ classes with the same short name make `getDefinitions()` throw
 `LogicException` naming both.
 
 **Entries.** `Kernel::handle(?string $baseUrl = null)` builds the request with
-`Kernel::request($baseUrl)`, runs the product's `http_kernel` as the main
+`Kernel::request($baseUrl)`, runs the plugin's `http_kernel` as the main
 request, emits through `MoodleResponseEmitter` and terminates inline. A failure
 of `emit()` or of `terminate()` is logged and not rethrown, because the status
 and part of the body are already sent. `$baseUrl` is the plugin entry script
@@ -904,12 +904,12 @@ were already sent (one warning with file and line), streams through
 `flush()`.
 
 **Session and flash.** `Http\Session\MoodleSessionStorage` is the storage the
-bootstrap binds for each product. It does not save, does not regenerate and
+bootstrap binds for each plugin. It does not save, does not regenerate and
 never calls `session_set_save_handler()`: the id and the write belong to Moodle.
 `start()` and `getBag()` throw `HostSessionInactiveException` once Moodle closed
 the session, and `regenerate()`, `setId()` and `setName()` throw
 `HostSessionOwnedException`. Bag keys are `_middag_<component>_attributes`,
-`_flashes` and `_meta`, so products on one site never read each other's flash.
+`_flashes` and `_meta`, so plugins on one site never read each other's flash.
 The flash is Symfony's `FlashBag`; the messages of `\core\notification` are
 merged into the `flash` prop. A response that used the session is `private`.
 The flash does not survive a Moodle session reset.
@@ -920,10 +920,10 @@ inside `transaction()` runs even when the outer transaction rolls back. Act afte
 the outer `transaction()` returns.
 
 **Privacy.** `Privacy\PrivacyProvider` is a `final`, stateless delegate. The
-product's `classes/privacy/provider.php` passes its own `Kernel` class first to
+plugin's `classes/privacy/provider.php` passes its own `Kernel` class first to
 `metadata()` and to the request methods, those of `core_user_data_provider`
 and of `core_userlist_provider` (`get_users_in_context()`,
-`delete_data_for_users()`); the delegate reads the product's
+`delete_data_for_users()`); the delegate reads the plugin's
 `PrivacyRepositoryInterface` and then each tagged `PrivacyProviderInterface` in
 order. A throwable is logged without personal data and rethrown, so Moodle
 reports the component as failed and an admin can repeat the request.
@@ -1025,7 +1025,7 @@ reports the component as failed and an admin can repeat the request.
 `MoodleTranslator` is a `final readonly` Symfony Contracts translator and the
 framework's `TranslationProbeInterface`, bound by `MoodleBootstrap::configure()`.
 The Symfony domain is the Moodle component (a null domain, `messages` and
-`validators` mean the product's own). A known id is resolved by Moodle: with a
+`validators` mean the plugin's own). A known id is resolved by Moodle: with a
 locale through the string manager, without one through `get_string()`. An id the
 host catalogue does not hold is formatted by Symfony's `TranslatorTrait`
 (pipe plurals by `%count%`, literal placeholders), so a Validator message

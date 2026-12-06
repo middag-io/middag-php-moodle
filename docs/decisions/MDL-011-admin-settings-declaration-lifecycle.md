@@ -23,19 +23,19 @@ Moodle admin settings are built from `admin_setting_*` classes, each with its ow
 
 1. Each consumer builds `admin_setting_*` objects directly.
 2. Generate the settings file at build time, like the other plugin static files.
-3. A typed DSL with a fixed, product-branded key prefix.
+3. A typed DSL with a fixed, plugin-branded key prefix.
 4. A typed DSL that is the only way to declare settings, turned into Moodle settings at runtime by one resolver, with key prefixes coming from an injectable naming policy whose default is neutral. ← chosen
 
 ## Decision
 
 Consumers declare admin settings with the adapter's typed settings classes and pages, never by building `admin_setting_*` objects. One resolver turns those declarations into Moodle settings pages when Moodle loads its admin tree; settings are not generated at build time. Runtime reads and writes go through the settings support with typed keys.
 
-Config key names come from a naming policy that the consumer injects. The policy's default prefix belongs to no product: it marks keys of a consumer that configured nothing. A real product injects its own prefix at its composition root, so a third party never inherits another company's brand in its keys.
+Config key names come from a naming policy that the consumer injects. The policy's default prefix belongs to no plugin: it marks keys of a consumer that configured nothing. A real plugin injects its own prefix at its composition root, so a third party never inherits another company's brand in its keys.
 
 ## Consequences
 
 - (+) Every setting reaches Moodle through one typed path, and `admin_setting_*` wiring lives in one place.
-- (+) No product brand leaks into the keys of a consumer that configures nothing.
+- (+) No plugin brand leaks into the keys of a consumer that configures nothing.
 - (−) A consumer that forgets to inject its prefix silently reads and writes keys under the neutral default.
 - (+) The resolver has no static key helper: a key comes from `SettingsResolver::configKey()`, under the policy injected into that resolver.
 - (−) `AbstractSetting`, `SettingsSupport` and `ThemeSupport` take the policy as an optional argument and use the default policy when it is omitted. A consumer with its own prefix passes its policy to each call.

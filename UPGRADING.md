@@ -9,10 +9,10 @@ changed in each release. They are history, not an upgrade guide.
 
 ## Before any upgrade
 
-Every framework-based product on a site ships the same versions of the
+Every framework-based plugin on a site ships the same versions of the
 `middag-io/*` libraries and the same minor of every `symfony/*` package
 (compared by minor, `X.Y`): upgrade them together. The library version guard
-checks this at each product's first boot and the plugin's
+checks this at each plugin's first boot and the plugin's
 `MoodleLibraryVersionCheck` shows a difference in Moodle's status report.
 
 ## From 2.0.0

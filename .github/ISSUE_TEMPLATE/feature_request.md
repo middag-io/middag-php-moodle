@@ -27,12 +27,12 @@ code in your own plugin, doing nothing). -->
 `middag-io/moodle` is the Moodle host adapter: it binds the contracts of
 `middag-io/framework` to Moodle APIs (support classes, settings, forms, cache,
 routing, privacy). Generic contracts live in `middag-io/framework`; screen
-contracts live in `middag-io/ui`; product behaviour lives in your own plugin.
+contracts live in `middag-io/ui`; the behaviour of your application lives in your own plugin.
 Please confirm where you believe this feature belongs:
 
 - [ ] This is a Moodle binding of an existing framework contract (this repo).
 - [ ] This is a generic contract (`middag-io/framework` or `middag-io/ui`).
-- [ ] This is product behaviour for my own plugin.
+- [ ] This is behaviour specific to my own plugin.
 - [ ] Not sure — please help me decide.
 
 ## Additional context

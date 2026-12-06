@@ -24,7 +24,7 @@ definitions (`Definition/`) and admin settings types (`Settings/`).
 - **Consumed by** a Moodle plugin (any `local_*`/`mod_*`) that declares its own
   `final class Kernel extends \Middag\Moodle\Runtime\Kernel` and its own
   composition root. No plugin is bundled here.
-- **Never imports non-OSS MIDDAG namespaces or product code**, enforced by
+- **Never imports non-OSS MIDDAG namespaces or plugin code**, enforced by
   `tests/AdapterPluginIsolationTest.php` (part of `composer test`).
 
 ## Structure (`src/`)
@@ -32,7 +32,7 @@ definitions (`Definition/`) and admin settings types (`Settings/`).
 | Directory | Contents |
 |-----------|----------|
 | `Bus/` | `MoodleAdhocTransport` (Symfony `TransportInterface` over adhoc tasks), `AbstractMessengerAdhocTask` (one envelope per task), `MoodleFailureTransport` and `FailedMessagesCli`, `ScheduledTaskProjection` and `AbstractRecurringCommandTask` (`#[RecurringCommand]` to `db/tasks.php`), `MoodleHostEventBridge` (in memory only), `MoodleUserContext` |
-| `Cache/` | `MoodleMucAdapter` (Symfony cache adapter over a MUC area the product declares) |
+| `Cache/` | `MoodleMucAdapter` (Symfony cache adapter over a MUC area the plugin declares) |
 | `Config/` | `MoodleConfigResolver` (framework `ConfigResolverInterface`) |
 | `Database/` | `MoodleConnectionAdapter`, `MoodleSqlDialect`, `TransactionManager`, `Schema/XmldbSchemaAdapter` |
 | `Definition/` | Declarative plugin definitions, all suffixed `*Definition`, plus `Contract/DefinitionInterface` |
@@ -46,7 +46,7 @@ definitions (`Definition/`) and admin settings types (`Settings/`).
 | `Output/` | `MoodleView`, `MoodleRenderer`, `AbstractBlock`, `NavbarService`, `Widget`, `Table/` |
 | `Persistence/` | `UpgradeHelper`, `VersionTracker`, `Query/SqlGenerator` |
 | `Privacy/` | `PrivacyProvider` (stateless delegate) and `Contract/` |
-| `Runtime/` | `Kernel` (abstract, one instance per product class), `MoodleBootstrap`, `MoodleContainerCache`, `ContainerFactory`, `HostCallback`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `MoodleLibraryVersionCheck`, `Container/` (compiler passes), `Loader/{FacadeLoader,MoodleHookfileLoader}` |
+| `Runtime/` | `Kernel` (abstract, one instance per plugin class), `MoodleBootstrap`, `MoodleContainerCache`, `ContainerFactory`, `HostCallback`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `MoodleLibraryVersionCheck`, `Container/` (compiler passes), `Loader/{FacadeLoader,MoodleHookfileLoader}` |
 | `Security/` | `MoodleCapabilityChecker`, `MoodleCapabilityMap`, `Enum/`, `ValueObject/` |
 | `Settings/` | Settings as code: `AbstractSetting`, `Page`, `SettingsNamingPolicy`, `SettingsResolver`, `Enum/`, and `Type/` with the DSL classes that mirror Moodle's `admin_setting_*` types |
 | `Shared/` | Closed vocabulary: `Enum/`, `Util/` only |
@@ -90,7 +90,7 @@ it current when a class starts or stops implementing a port.
   classes). A class that cannot load standalone goes on the exclusion list
   with the reason, or the test fails.
 - `tests/AdapterPluginIsolationTest.php`: scans `src/` for non-OSS MIDDAG
-  namespaces and product table literals; the adapter never references either.
+  namespaces and plugin table literals; the adapter never references either.
 - `tests/Architecture/`: static rules of the decision records (no composition
   root in the library, no facade base, no session lifecycle calls, the
   `Support/` state list, domain contracts that are not framework ports, …).
@@ -105,11 +105,11 @@ The integration suite (`phpunit.integration.xml`) needs a real Moodle site.
 
 ## Gotchas
 
-1. **One kernel per product.** Every public method of `Runtime\Kernel` is
+1. **One kernel per plugin.** Every public method of `Runtime\Kernel` is
    static and reaches the instance of `static::class`; a static call on the base
-   class throws. Two products on one site hold two kernels, two containers and
+   class throws. Two plugins on one site hold two kernels, two containers and
    two facade slots. Never add process-wide state outside the kernel instance.
-2. **Host paths:** resolve the product plugin's directory through Moodle's
+2. **Host paths:** resolve the plugin's directory through Moodle's
    component registry (`core_component::get_component_directory()`), as
    `MoodleHostContext` does. As a Composer dependency this package lives inside `vendor/`,
    never inside the plugin.
@@ -117,14 +117,14 @@ The integration suite (`phpunit.integration.xml`) needs a real Moodle site.
    tagged `middag.host_entry` and the facade accessors, which the framework's
    `HostVisibilityPass` makes public. Do not mark a service public to reach it
    from a host file.
-4. **Facades belong to products.** This package ships no facade base and no
-   facade (`tests/Architecture/NoFacadeBaseInTheLibraryTest.php`). A product
+4. **Facades belong to plugins.** This package ships no facade base and no
+   facade (`tests/Architecture/NoFacadeBaseInTheLibraryTest.php`). A plugin
    writes its facade base over the framework's `AbstractFacade`, with its own
    slot from `facadeSlot()`. `Support\Moodle` is a static aggregator that
    returns fresh `*Support` instances, not a facade.
 5. **`SettingsSupport` derives the config slug from a `{slug}_config` enum's
    short name.** Keys use the library's neutral default policy (MDL-021); a
-   product injects its own prefix explicitly. PascalCase is normalised to
+   plugin injects its own prefix explicitly. PascalCase is normalised to
    snake_case first, and an enum whose name cannot be mapped onto
    `{slug}_config` is rejected with `InvalidArgumentException`, never resolved
    to a dead key. The adapter ships no config enum of its own.
@@ -135,7 +135,7 @@ The integration suite (`phpunit.integration.xml`) needs a real Moodle site.
 8. **Translation:** `MoodleTranslator` is Symfony's `TranslatorInterface`
    (`trans()`) plus the framework's `TranslationProbeInterface` (`has()`).
    The domain is the Moodle component (`messages`, `validators` and a null
-   domain mean the product's own); parameters become properties of `$a` with
+   domain mean the plugin's own); parameters become properties of `$a` with
    the delimiters removed. Host errors propagate.
 9. **`Form/MformRenderer` is the only form file allowed to reference
    `moodleform`** (it `require_once`s formslib at file scope, hence a
