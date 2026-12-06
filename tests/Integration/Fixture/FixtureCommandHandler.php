@@ -35,6 +35,12 @@ final readonly class FixtureCommandHandler
         if (str_starts_with($command->marker, 'failonce') && count($previous) === 1) {
             throw new RuntimeException('the first run of ' . $command->marker . ' fails');
         }
+
+        // A marker that starts with "failalways" fails every run, so it ends
+        // in the failure transport once Symfony's retries are spent.
+        if (str_starts_with($command->marker, 'failalways')) {
+            throw new RuntimeException('every run of ' . $command->marker . ' fails');
+        }
     }
 
     /**

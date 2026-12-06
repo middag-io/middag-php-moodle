@@ -21,19 +21,25 @@ use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\MessageBusInterface;
+use xmldb_table;
 
 /**
  * End to end on Moodle's real cron: a handler failure that Symfony retries
  * is delivered again through one new row, and each delivery runs the handler
  * once: two deliveries, two runs, no third, and nothing left in the failure
  * table or the queue. A boot failure leaves the row untouched for Moodle's
- * own retry, which its attempts bound.
+ * own retry, which its attempts bound, and so does a failure of the plumbing:
+ * a failure transport that cannot store the message.
  *
  * @internal
  */
 #[CoversNothing]
 final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
 {
+    private const string FAILED = 'local_fixtureone_failed';
+
+    private const string FAILED_AWAY = 'local_fixtureone_failed_away';
+
     #[Test]
     public function aRetriedFailureRunsOnce(): void
     {
@@ -93,5 +99,56 @@ final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
         $DB->set_field('task_adhoc', 'nextruntime', time() - 1, $conditions);
         $cron = self::runCron();
         self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
+    }
+
+    #[Test]
+    public function aPlumbingFailureIsBoundedByTheAttempts(): void
+    {
+        global $DB;
+
+        $user = $this->userWith([]);
+        $marker = 'failalways' . bin2hex(random_bytes(4));
+        $bus = FixtureOne::get(MessageBusInterface::class);
+        self::assertInstanceOf(MessageBusInterface::class, $bus);
+        $bus->dispatch(new FixtureCommand($marker), [new UserContextStamp((int) $user->id)]);
+
+        // The failure table is away, so the send to the failure transport,
+        // after Symfony's one retry, fails: the plumbing, not the handler.
+        $dbman = $DB->get_manager();
+        $dbman->rename_table(new xmldb_table(self::FAILED), self::FAILED_AWAY);
+        $conditions = ['classname' => '\local_fixtureone\task\queue_task', 'userid' => $user->id];
+
+        try {
+            // The first delivery fails and is retried through a new row; the
+            // retry fails and cannot reach the failure table.
+            $cron = self::runCron();
+
+            if (count(FixtureCommandHandler::runs('local_fixtureone', $marker)) === 1) {
+                $cron .= self::runCron();
+            }
+
+            self::assertSame([(int) $user->id, (int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
+
+            // Moodle kept the retry row and spent one of its attempts.
+            $row = $DB->get_record('task_adhoc', $conditions);
+            self::assertNotFalse($row, $cron);
+            self::assertSame(11, (int) $row->attemptsavailable, $cron);
+
+            // The last attempt, due now: spent the same way.
+            $DB->set_field('task_adhoc', 'attemptsavailable', 1, $conditions);
+            $DB->set_field('task_adhoc', 'nextruntime', time() - 1, $conditions);
+            $cron = self::runCron();
+            self::assertCount(3, FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
+            self::assertSame(0, (int) $DB->get_field('task_adhoc', 'attemptsavailable', $conditions), $cron);
+        } finally {
+            $dbman->rename_table(new xmldb_table(self::FAILED_AWAY), self::FAILED);
+        }
+
+        // With the table back and the row due, Moodle no longer runs it.
+        $DB->set_field('task_adhoc', 'nextruntime', time() - 1, $conditions);
+        $cron = self::runCron();
+        self::assertCount(3, FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
+        self::assertSame(0, $DB->count_records(self::FAILED), $cron);
+        unset_config('run_' . $marker, 'local_fixtureone');
     }
 }
