@@ -37,11 +37,15 @@ use Symfony\Component\Routing\Attribute\Route;
  * - `/session/read` reports what the product's bags hold, and the sesskey;
  * - `/notifications/add` and `/notifications/fetch` queue and drain Moodle's
  *   notification queue;
+ * - POST `/counter` changes state (a counter in the plugin config), so a
+ *   refused request is seen to have no side effect;
  * - `/api/hello` is the route the native router bridge reaches on Moodle 5.1+.
  */
 abstract class FixturePageController extends AbstractController
 {
     public const string INTENDED_KEY = 'fixture.intended';
+
+    public const string COUNTER_KEY = 'counter';
 
     #[Auth(login: true, capabilities: [FixtureComposition::VIEW_KEY])]
     #[Route('/', name: 'index', methods: ['GET'])]
@@ -112,6 +116,26 @@ abstract class FixturePageController extends AbstractController
             static fn (\core\output\notification $notification): string => (string) $notification->get_message(),
             notification::fetch(),
         ));
+    }
+
+    #[Auth(login: true)]
+    #[Route('/counter', name: 'counter_increment', methods: ['POST'])]
+    public function incrementCounter(): Response
+    {
+        set_config(self::COUNTER_KEY, self::counter(static::component()) + 1, static::component());
+
+        return new Response('incremented');
+    }
+
+    /**
+     * The value of the state-changing route's counter, read from the table so
+     * another process sees what a request wrote.
+     */
+    public static function counter(string $component): int
+    {
+        global $DB;
+
+        return (int) $DB->get_field('config_plugins', 'value', ['plugin' => $component, 'name' => self::COUNTER_KEY]);
     }
 
     /**
