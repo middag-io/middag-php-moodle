@@ -1,5 +1,76 @@
 # Changelog
 
+## [2.0.0-rc.13](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.12...v2.0.0-rc.13) (2026-12-06)
+
+
+### Features
+
+* MoodleMucAdapter replaces CacheSupportPsr16 ([7e15333](https://github.com/middag-io/middag-php-moodle/commit/7e15333adfec71d265fe1d2f02152c7c67b85ac6))
+* refuse a facade base on the default slot at the first boot ([8688ffc](https://github.com/middag-io/middag-php-moodle/commit/8688ffc3f67a1956f1fb4c25e002be9ff91e8a77))
+* report Moodle's raw environment hint to the framework when a kernel is created ([3cd2dc6](https://github.com/middag-io/middag-php-moodle/commit/3cd2dc603923e7c285f0fbee0f579bcfee07d29c))
+* run the framework's library version guard at boot with a Moodle notice and status check ([9a5b9d5](https://github.com/middag-io/middag-php-moodle/commit/9a5b9d50a06bdbd09a8a9f66392a3a53dc4ced40))
+* share the host props through a provider service and bind the violation key map ([118f2f3](https://github.com/middag-io/middag-php-moodle/commit/118f2f356874aa599a42b47ea515688d7c2ab02c))
+
+
+### Bug Fixes
+
+* apply forcelogin to a callback from the decided action, not the main request ([afccef9](https://github.com/middag-io/middag-php-moodle/commit/afccef99d3be7cc00d6dc2e1c2cfbb0450effbcd))
+* apply forcelogin to a granted page decided for a callback ([bdc85ae](https://github.com/middag-io/middag-php-moodle/commit/bdc85ae869542a12bf3f70db73ca285cb0dc107f))
+* bind the connection on the product's Model base as a lazy host entry ([9eaa0ec](https://github.com/middag-io/middag-php-moodle/commit/9eaa0ec716ea95b8602ef738a0f0f14618d7082e))
+* build a refused token's answer after restoring the starting user ([8a8c2b4](https://github.com/middag-io/middag-php-moodle/commit/8a8c2b469583a141d69b1bacf7bbfae279503952))
+* CapabilityDefinition renders archetypes without the Moodle runtime ([f3f2210](https://github.com/middag-io/middag-php-moodle/commit/f3f2210dda5b1ff6c8f5e9bcd719155cc280b977))
+* delegate the privacy userlist requests to the repository and the providers ([321e8f8](https://github.com/middag-io/middag-php-moodle/commit/321e8f8ccfc2fcb6dc277d2af0f33e2f1a5be44a))
+* **deps:** cap middag-io/framework below 2.0.0-rc.10 ([4619393](https://github.com/middag-io/middag-php-moodle/commit/46193933f69344cdacbc2d387a0a2422bf5aa780))
+* escape the Inertia app id in the bootstrap markup ([4a192ef](https://github.com/middag-io/middag-php-moodle/commit/4a192efa46d187ee17e063868a2352747c9406b4))
+* exempt a callback from CSRF when its decided action opts out of the sesskey ([fb4b31c](https://github.com/middag-io/middag-php-moodle/commit/fb4b31c78a1173eca553ea3f359cb91ac79d551a))
+* **inertia:** drop blank flash messages, as the ui normalizes them ([ad0dc66](https://github.com/middag-io/middag-php-moodle/commit/ad0dc6666b5b6b8fc4eef6fc155bc2f902a07ecd))
+* **inertia:** share the flash as a list of strings per level, as the ui rc.7 contract requires ([6ca131d](https://github.com/middag-io/middag-php-moodle/commit/6ca131d3242ea041ac7c6d133ced233e9faf22c6))
+* **inertia:** share the sesskey as csrfToken, the camelCase key the ui rc.7 shared props require ([a0357e6](https://github.com/middag-io/middag-php-moodle/commit/a0357e6100871a83f551983093f137c7453275dd))
+* interpolate the PSR-3 placeholders in the error log logger ([a4b9265](https://github.com/middag-io/middag-php-moodle/commit/a4b926533489119a0624841df7fcdf0107ed221a))
+* keep argument values out of the ErrorLogLogger trace ([ba9f2ae](https://github.com/middag-io/middag-php-moodle/commit/ba9f2ae4dab9a9277bdc80f349c7acc161357ec3))
+* keep each adhoc transport to its own task class and rows ([1acf824](https://github.com/middag-io/middag-php-moodle/commit/1acf82492983cea77c3c9fac486a6dc7bfcecab4))
+* keep the cause when the library version guard fails ([ef70e67](https://github.com/middag-io/middag-php-moodle/commit/ef70e677b813e34d0e0dbb3479c5d61f8740770b))
+* MoodleMucAdapter builds its area only through the MUC ([41ddf24](https://github.com/middag-io/middag-php-moodle/commit/41ddf24d670be28946e3901c4a5ca7ebf2166768))
+* refuse a missing attachment and keep the mail pseudo-user deliverable ([70e1fa7](https://github.com/middag-io/middag-php-moodle/commit/70e1fa77ef344be99c5959b1005841f41d8f1228))
+* refuse a suspended or nologin user before running a queued message ([ffc9d9a](https://github.com/middag-io/middag-php-moodle/commit/ffc9d9a4164dd634f298a0282b196f3fbc824e32))
+* render Inertia through the framework listener with the product's configuration ([34ddb5f](https://github.com/middag-io/middag-php-moodle/commit/34ddb5f68aac1ddae9854f2ea51eb73f43dd5d78))
+* resolve the native route's component without the Moodle 5.3 helper ([4e015a4](https://github.com/middag-io/middag-php-moodle/commit/4e015a44107b531abf1a3b2a1849e5cc686c70ec))
+* restore the empty user after a queued message without logging in the admin ([29c5d6b](https://github.com/middag-io/middag-php-moodle/commit/29c5d6b6fce75ce42a7d056380d6d67ab281e0b7))
+* show AutoExpireFlashBag messages once instead of requeueing them ([33aa679](https://github.com/middag-io/middag-php-moodle/commit/33aa67919080c4477135576d675e62244ee8b17c))
+* take the CSRF opt-out from the decided action and extend the framework verifier ([6bfe014](https://github.com/middag-io/middag-php-moodle/commit/6bfe01431ce83dbf2080081d3f9b71f9fe98a648))
+
+
+### Refactoring
+
+* access and CSRF through the framework gate with the Moodle strategies ([f6d3942](https://github.com/middag-io/middag-php-moodle/commit/f6d39421daa506c39cb01ba21bbebf4566baf2de))
+* apply the project's rector rules to the guard notice and its tests ([70d6495](https://github.com/middag-io/middag-php-moodle/commit/70d64956df5280ff06b0384be3f5270b82457463))
+* apply the rector and style rules to the review fixes ([68425c6](https://github.com/middag-io/middag-php-moodle/commit/68425c62c0fb2158a38f989f56fb25bac225c9c7))
+* build message and page URLs without UrlSupport::get ([2b6834d](https://github.com/middag-io/middag-php-moodle/commit/2b6834d7191e4b48666c1be9020babf20a539380))
+* clear the facade cache before a kernel swap so the new override stays, and cover both swaps ([fb991f3](https://github.com/middag-io/middag-php-moodle/commit/fb991f363473cced1a04c88fd3492869e3faecca))
+* dispatch through the framework's registrar without a PSR-14 branch ([8cdc174](https://github.com/middag-io/middag-php-moodle/commit/8cdc1741722cb2fd7ebc708d9d904e407af41946))
+* drop MiddagProxy and the unused DiBridgeSupport probes ([2098a27](https://github.com/middag-io/middag-php-moodle/commit/2098a272a6ea62b0803a2712a71c1889940def43))
+* drop the always-true login policy type check in decideForAction ([60c1d94](https://github.com/middag-io/middag-php-moodle/commit/60c1d943a2b53cc441cadf2c9088a35b39855580))
+* drop the reflection-based facade slot check until the framework ships slotOf() ([dca6bc4](https://github.com/middag-io/middag-php-moodle/commit/dca6bc41ba8e2078d82c804b5dacb743627b9d3d))
+* HttpFoundation entry, host emitter and native router bridge ([0c12d68](https://github.com/middag-io/middag-php-moodle/commit/0c12d68a81e8d42bdacb8ca36079e5496df36f4f))
+* let the compile name a missing capability map and cover the bootstrap kit and its compiler passes ([acd336b](https://github.com/middag-io/middag-php-moodle/commit/acd336b4bfbee9dfdf3a51cbc8787e19b8aec105))
+* Messenger adhoc transport, one-envelope task, failure transport and scheduled projection ([03a640e](https://github.com/middag-io/middag-php-moodle/commit/03a640e2494bd15477d08557165c3789d390f5c8))
+* Moodle session storage, notification merge into flash and declared shared capabilities ([376f1a8](https://github.com/middag-io/middag-php-moodle/commit/376f1a8e59e09def41bc641dc1efd8837cbb10e3))
+* one kernel per product with private services and a dumped container ([1d69635](https://github.com/middag-io/middag-php-moodle/commit/1d696352a10c007d7460ecdaf1a8440d44bf8f2d))
+* persistence over the mutable query builder and the Moodle dialect contract ([62eb43d](https://github.com/middag-io/middag-php-moodle/commit/62eb43d73aa177f457b8f0264f23b7cd4031d1bc))
+* privacy delegate that takes the product's kernel and lets failures propagate ([ba4e560](https://github.com/middag-io/middag-php-moodle/commit/ba4e5603b3ade87a0465b828e599647f5604cf8c))
+* router over the framework route loader, controller bases on the framework bases ([aa528db](https://github.com/middag-io/middag-php-moodle/commit/aa528dbcc8894a0b454b111044f96ad168d47842))
+* Symfony mail transport, Contracts translator and error log through the error listener ([d62095d](https://github.com/middag-io/middag-php-moodle/commit/d62095d1882500edaff2b2c29df41925d00a9810))
+
+
+### Documentation
+
+* name the shared csrfToken prop and say the shared props arrive with rc.11 ([1251eb9](https://github.com/middag-io/middag-php-moodle/commit/1251eb9dfd48edbd5f4081c437b021ba8033ba84))
+* published contacts in the README; generic site name in a DTO test ([69bdd70](https://github.com/middag-io/middag-php-moodle/commit/69bdd705fd972ecf91b73aaffa50f11d6e21a6d0))
+* record the rc.11 adoption in the ADRs and API-STABILITY ([159641b](https://github.com/middag-io/middag-php-moodle/commit/159641b5f59bc43e57020b2d98c1e2f0bda1f2a8))
+* state the framework floor ^2.0.0-rc.10 in the requirements ([adece5e](https://github.com/middag-io/middag-php-moodle/commit/adece5eeba5a4b773f782986b4b37edbaffe5d59))
+* state the supported behaviour of the new kernel, access, session and privacy surface ([b7d1662](https://github.com/middag-io/middag-php-moodle/commit/b7d1662954c77d0caaef41fb04c1b6a98730e8e7))
+* support starts at 2.0.0; MoodleMucAdapter in the stability list ([5e929b4](https://github.com/middag-io/middag-php-moodle/commit/5e929b49e607728b17c108d7e026b2bc92afff95))
+
 ## [2.0.0-rc.12](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.11...v2.0.0-rc.12) (2026-12-03)
 
 
