@@ -185,7 +185,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 28: the Validator uses the bound translator and `ViolationKeyMap` keys resolve as string ids of the plugin | tests/Translation/MoodleViolationKeyBindingTest | coded |
 | Item 29: the translator does not implement `TranslatorBagInterface` | tests/Translation/MoodleTranslatorHasNoBagTest | coded |
 | Item 30: translator conformance | tests/Conformance/MoodleTranslatorTest (extends `TranslatorConformanceTestCase`) | coded |
-| Item 31: providers come from the tagged iterator and a failure is logged and rethrown | tests/Privacy/PrivacyProviderTaggedIteratorTest (rules in MDL-009) | planned |
+| Item 31: providers come from the tagged iterator and a failure is logged and rethrown | tests/Privacy/PrivacyProviderTaggedIteratorTest (rules in MDL-009) | coded |
 | Items 32 and 36: `ErrorListener` receives `FailSafeLogger(RedactingLogger(inner))` where `inner` is never `MoodleLogger`; a failing logger does not change the response | tests/Logging/ErrorListenerLoggerBindingTest (`theErrorListenerNeverGetsMoodleLogger`, `aFailingLoggerNeverChangesTheResponse`, `aFailedBootIsLoggedThroughErrorLogLogger`, `theVersionNoticeUsesTheContainerLogger`) | planned |
 | Item 33: a 5xx through the kernel is logged exactly once and `MoodleExceptionRenderer` writes no log line | tests/Http/MoodleExceptionRendererNoLogTest | coded |
 | Item 34: level from mapping, then `#[WithLogLevel]`, then default; the Moodle exceptions log at `notice` | tests/Logging/ErrorListenerLevelTest | coded |

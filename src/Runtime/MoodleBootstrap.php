@@ -52,6 +52,8 @@ use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
+use Middag\Moodle\Privacy\PrivacyProvider;
+use Middag\Moodle\Privacy\PrivacyProviders;
 use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
 use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
@@ -64,6 +66,7 @@ use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Log\LoggerInterface;
 use ReflectionMethod;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
@@ -158,6 +161,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
 
         $this->configureMessenger($builder);
+
+        // The product's privacy providers, read by the privacy delegate through the kernel.
+        $builder->register(PrivacyProvider::PROVIDERS_ID, PrivacyProviders::class)
+            ->setArguments([new TaggedIteratorArgument(PrivacyProvider::PROVIDER_TAG, needsIndexes: true)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
