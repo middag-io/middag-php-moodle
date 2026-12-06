@@ -449,11 +449,6 @@ jobs:
           $CFG->debugdisplay = 0;
           @ini_set('log_errors', '1');
           @ini_set('error_log', getenv('PHP_ERROR_LOG'));
-          // The test browser logs in through the real login form. On Moodle
-          // 4.5 the form's login token was refused for it (reason 3 with the
-          // stored password verified), so the token check is off on this
-          // throwaway site; the password check is not.
-          $CFG->disablelogintoken = true;
           // Moodle's router hides the detail of a router error unless
           // debugdisplay is on: on r.php the detail lands in the test failure.
           if (str_ends_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '/r.php')) {

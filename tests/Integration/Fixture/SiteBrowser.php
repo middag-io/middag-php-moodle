@@ -98,7 +98,7 @@ final readonly class SiteBrowser
      */
     public function post(string $path, array $fields, array $headers = []): HttpAnswer
     {
-        return $this->send('POST', $path, http_build_query($fields), $headers + ['Content-Type' => 'application/x-www-form-urlencoded']);
+        return $this->send('POST', $path, http_build_query($fields, '', '&'), $headers + ['Content-Type' => 'application/x-www-form-urlencoded']);
     }
 
     /**
