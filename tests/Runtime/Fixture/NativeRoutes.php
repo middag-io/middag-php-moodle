@@ -28,4 +28,9 @@ namespace local_productb\route {
     {
         public function proxy(): void {}
     }
+
+    final class InvokableRoute
+    {
+        public function __invoke(): void {}
+    }
 }

@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Support;
 
-use core\router\util as router_util;
+use Closure;
 use InvalidArgumentException;
 use Middag\Framework\Exception\ErrorCode;
 use Middag\Moodle\Http\RequestOrigin;
@@ -418,26 +418,51 @@ final class RouterBridgeSupport
      * dispatching, such as `local_example`; an empty string when there is none.
      * It reads the callable of the dispatched route, never a path segment or an
      * attribute the caller set.
+     *
+     * Moodle's route loader registers a route as `[class, method]` from 5.1 on;
+     * an invokable object and a `Class::method` or Slim `Class:method` string
+     * resolve too. Any other callable, such as a closure, has no component.
      */
     private static function dispatchedComponent(ServerRequestInterface $request): string
     {
-        if (!class_exists(RouteContext::class) || !class_exists(router_util::class)) {
+        if (!class_exists(RouteContext::class)) {
             return '';
         }
 
         $route = RouteContext::fromRequest($request)->getRoute();
-
-        if ($route === null) {
-            return '';
-        }
-
-        $method = router_util::get_reflected_method_from_callable($route->getCallable());
+        $method = $route === null ? null : self::routeMethod($route->getCallable());
 
         if (!$method instanceof ReflectionMethod) {
             return '';
         }
 
         return explode('\\', ltrim($method->getDeclaringClass()->getName(), '\\'))[0];
+    }
+
+    /**
+     * The method a route callable runs, or null when it is not a class method.
+     */
+    private static function routeMethod(mixed $callable): ?ReflectionMethod
+    {
+        if (\is_string($callable)) {
+            $callable = preg_split('/::?/', $callable, 2);
+        }
+
+        if (\is_object($callable) && !$callable instanceof Closure) {
+            $callable = [$callable, '__invoke'];
+        }
+
+        if (!\is_array($callable) || \count($callable) !== 2) {
+            return null;
+        }
+
+        [$target, $name] = array_values($callable);
+
+        if ((!\is_object($target) && !(\is_string($target) && class_exists($target))) || !\is_string($name) || !method_exists($target, $name)) {
+            return null;
+        }
+
+        return new ReflectionMethod($target, $name);
     }
 
     /**

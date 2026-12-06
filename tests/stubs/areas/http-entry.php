@@ -171,15 +171,3 @@ namespace Slim\Routing {
         }
     }
 }
-
-namespace core\router {
-    if (!\class_exists(util::class, false)) {
-        class util
-        {
-            public static function get_reflected_method_from_callable(array|callable|string $callable): ?\ReflectionMethod
-            {
-                return \is_array($callable) ? new \ReflectionMethod($callable[0], $callable[1]) : null;
-            }
-        }
-    }
-}

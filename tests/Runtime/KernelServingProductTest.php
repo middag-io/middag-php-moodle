@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use local_producta\route\ProxyRoute;
+use local_productb\route\InvokableRoute;
 use LogicException;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Support\RouterBridgeSupport;
@@ -23,6 +24,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\ProductBComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductBKernel;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
@@ -197,6 +199,48 @@ final class KernelServingProductTest extends EntryTestCase
         $this->proxy(ProductBKernel::class, 'hello');
 
         self::assertFalse($typesB[1]['main']);
+    }
+
+    /**
+     * Every callable shape Moodle's router accepts names its declaring
+     * product, with no Moodle 5.3 helper; a closure names none.
+     */
+    #[Test]
+    #[DataProvider('routeCallableProvider')]
+    public function theDispatchedCallableNamesTheServingProduct(string $shape, bool $serves): void
+    {
+        $this->script->plugin('producta');
+        $this->script->plugin('productb');
+        $this->script->run($this->script->router());
+        $this->globalsFor('/r.php', '/local_productb/hello');
+        $route = \local_productb\route\ProxyRoute::class;
+        $GLOBALS['__middag_test_dispatched_route'] = match ($shape) {
+            'class and method' => [$route, 'proxy'],
+            'object and method' => [new $route(), 'proxy'],
+            'Class::method' => $route . '::proxy',
+            'Slim Class:method' => $route . ':proxy',
+            'invokable object' => new InvokableRoute(),
+            'closure' => static function (): void {},
+            'unknown method' => [$route, 'missing'],
+        };
+
+        $this->proxy(ProductBKernel::class, 'hello');
+
+        self::assertSame($serves ? ProductBKernel::class : null, $this->servingProduct());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function routeCallableProvider(): iterable
+    {
+        foreach (['class and method', 'object and method', 'Class::method', 'Slim Class:method', 'invokable object'] as $shape) {
+            yield $shape => [$shape, true];
+        }
+
+        yield 'closure' => ['closure', false];
+
+        yield 'unknown method' => ['unknown method', false];
     }
 
     #[Test]
