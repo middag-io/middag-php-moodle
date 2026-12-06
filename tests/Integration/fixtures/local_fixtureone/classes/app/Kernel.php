@@ -10,6 +10,17 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+// library's autoloader first.
+require_once __DIR__ . '/../../lib.php';
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
 namespace local_fixtureone\app;
 
 use Closure;

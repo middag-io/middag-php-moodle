@@ -124,6 +124,9 @@ abstract class MoodleSiteTestCase extends TestCase
             'mnethostid' => $CFG->mnet_localhost_id,
         ], true, false);
         $this->createdUsers[] = $id;
+        // Set the password through the auth API: Moodle 4.5 does not hash
+        // the password user_create_user() receives the way login checks it.
+        update_internal_user_password(core_user::get_user($id, '*', MUST_EXIST), 'It-' . $suffix . '-1');
         $this->passwords[$id] = 'It-' . $suffix . '-1';
 
         if ($capabilities !== []) {
