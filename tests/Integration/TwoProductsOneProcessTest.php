@@ -198,9 +198,16 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
     #[Test]
     public function twoComponentsLoadTwoDumpedClasses(): void
     {
-        // Both products booted once, so both dumps are on disk.
-        FixtureOne::container();
-        FixtureTwo::container();
+        // Both products boot in a new process, which dumps both containers
+        // (a purge in this process may have removed them).
+        $script = 'define("CLI_SCRIPT", true); require getenv("MIDDAG_MOODLE_ROOT") . "/config.php"; '
+            . '\local_fixtureone\app\Kernel::container(); \local_fixturetwo\app\Kernel::container(); echo "booted";';
+        $pipes = [];
+        $process = proc_open(['timeout', '120', PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        self::assertSame(0, proc_close($process), (string) $output);
+        self::assertStringEndsWith('booted', trim((string) $output));
 
         $one = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());
         $two = new MoodleContainerCache('local_fixturetwo', Environment::getEnvironment(), MoodleContainerCache::debug());
