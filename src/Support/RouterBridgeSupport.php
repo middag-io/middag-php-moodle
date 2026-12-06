@@ -30,7 +30,11 @@ use Symfony\Component\HttpFoundation\FileBag;
 use Throwable;
 
 /**
- * Conditionally registers MIDDAG API routes in Moodle 5.1+ native router.
+ * The bridge between Moodle's native router and the product kernels.
+ *
+ * Moodle's router discovers a plugin's `route\api` classes from 4.5 on, so a
+ * native route that calls {@see self::proxyRequest()} is live on the whole
+ * range; only {@see self::register()} and the OpenAPI listing are gated at 5.1.
  *
  * This bridge enables:
  * - MIDDAG endpoints accessible via r.php (friendly URLs)
@@ -55,9 +59,13 @@ use Throwable;
  *   `BinaryFileResponse` with `Content-Range`, into memory. A route that must
  *   stream, send a ranged download or hold a connection open is served by the
  *   plugin entry (`Kernel::handle()` on the product's own class).
- * - Moodle core intercepts `Authorization: Bearer` on r.php, so the header
- *   never reaches MIDDAG. Token clients must call the plugin's own endpoint
- *   (`<plugin>/index.php/api/...`) instead.
+ * - Where core ships `moodle_api_authentication_middleware` (seen on 5.3,
+ *   not on 4.5), Moodle intercepts `Authorization: Bearer` on r.php. On 4.5
+ *   the header reaches MIDDAG: with a session it is ignored and the sesskey
+ *   is still required; without one (a `cookies: false` route) only tokens of
+ *   the declared `acceptedTokenServices` are accepted, statelessly, as on the
+ *   plugin endpoint. Token clients call the plugin's own endpoint
+ *   (`<plugin>/index.php/api/...`).
  * - Moodle adds `Access-Control-Allow-Origin: *` itself, and the native route
  *   declares no OPTIONS method, so a CORS preflight never reaches MIDDAG and
  *   MIDDAG's CORS rules do not apply. Cross-origin clients that need them must
