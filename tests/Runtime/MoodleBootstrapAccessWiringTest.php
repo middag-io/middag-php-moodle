@@ -31,6 +31,7 @@ use Middag\Moodle\Tests\Http\Security\Fixture\AccessPageController;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -44,6 +45,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * @internal
  */
 #[CoversClass(MoodleBootstrap::class)]
+#[RunTestsInSeparateProcesses]
 final class MoodleBootstrapAccessWiringTest extends KernelTestCase
 {
     #[Test]
