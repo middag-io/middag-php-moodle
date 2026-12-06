@@ -431,16 +431,29 @@ peer and host verification.
   the transport. The address the transport reports it connected to
   (`primary_ip`) must be the one checked for that host.
 - **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
-  (user and password URL-encoded), `proxytype` `SOCKS5` for a SOCKS5 proxy and
-  any other value for an HTTP proxy. `$CFG->proxybypass` becomes the client's
-  `no_proxy`: a host, a domain suffix (`.example.com` or `*.example.com`) or
-  `*`; a subnet entry is not passed on, so such a URL goes through the proxy.
-  For a proxied URL the guard checks the URL on every hop but pins nothing
-  (the proxy resolves the name), and accepts on connect only the proxy's own
-  address; the proxy must block private destinations itself for what a URL
+  (user and password URL-encoded). `proxytype` `SOCKS5` selects a `socks5h://`
+  proxy and any other value an HTTP proxy, so the proxy always resolves the
+  destination name. With credentials, curl offers Basic and NTLM proxy
+  authentication (`CURLOPT_PROXYAUTH`), as Moodle's own `curl` class does; a
+  transport other than curl sends Basic only. For a proxied URL the guard checks
+  the URL on every hop but pins nothing, and accepts on connect only the proxy's
+  own address; the proxy must block private destinations itself for what a URL
   check cannot see. The guard and the client read the same settings, and where
   they would disagree about a URL the request is refused. The proxy variables
   of the environment are not used.
+- **Proxy bypass.** `$CFG->proxybypass` becomes the client's `no_proxy`, matched
+  the way the transport matches it, not the way Moodle's `is_proxybypass()`
+  does: an entry matches the host and every subdomain (`corp.example` also
+  bypasses `evil.corp.example`), `*.corp.example` also covers `corp.example`,
+  and `*` matches every host. A subnet entry (`10.0.0.0/8`) is dropped, so such
+  a URL goes through the proxy. A bypassed URL gets the full rules: pin and
+  connected-address check.
+- **Redirects.** Symfony's rules, applied by `GuardedHttpClient` up to
+  `max_redirects` (20 by default): a 303, or a 301 or 302 answering a `POST`,
+  becomes a body-less `GET`; a 307 or 308 keeps the method and the body, also
+  to another origin; `Authorization` and `Cookie` (and the `auth_*` options)
+  do not leave the original scheme, host and port, other headers do. A hop from
+  `https` to `http` is followed. Every hop passes the destination check.
 - **Time.** `max_duration` bounds the whole call: the redirect hops of one call
   share one budget.
 - **Failures.** A refused destination throws
