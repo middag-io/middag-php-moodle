@@ -150,6 +150,26 @@ final class KernelDecideForActionTest extends AccessTestCase
     }
 
     #[Test]
+    public function aPageDecisionFromAnApiMainRequestStillGetsForcelogin(): void
+    {
+        $GLOBALS['CFG']->forcelogin = 1;
+        $GLOBALS['__middag_test_require_login_refuses'] = true;
+        $stack = $this->stack();
+        // The kernel serves an API route; a callback decides a public page action.
+        $main = Request::create('https://moodle.example/local/producta/index.php/api/hook');
+        $main->attributes->set('_controller', [AccessApiController::class, 'hook']);
+        $stack->push($main);
+
+        try {
+            self::assertSame(AccessOutcome::LoginRequired, ProductAKernel::decideForAction(AccessPageController::class, 'open'));
+            // The API action itself stays open, as on its route.
+            self::assertSame(AccessOutcome::Granted, ProductAKernel::decideForAction(AccessApiController::class, 'hook'));
+        } finally {
+            $stack->pop();
+        }
+    }
+
+    #[Test]
     public function withoutForceloginAPublicPageIsGrantedToAVisitor(): void
     {
         $GLOBALS['__middag_test_require_login_refuses'] = true;

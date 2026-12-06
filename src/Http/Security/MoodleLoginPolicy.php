@@ -44,11 +44,20 @@ final readonly class MoodleLoginPolicy implements HostLoginPolicyInterface
 
     public function loginRequired(Request $request): bool
     {
-        if (empty($GLOBALS['CFG']->forcelogin) || $this->isApi($request->attributes->get('_controller'))) {
-            return false;
-        }
+        $class = $this->classOf($request->attributes->get('_controller'));
 
-        return !$this->authenticator->check();
+        return $this->forcelogin($class !== null && is_a($class, AbstractApiController::class, true));
+    }
+
+    /**
+     * The same rule for an action a callback decides: the decided class says
+     * whether it is an API, never the route of the request being served.
+     *
+     * @param class-string $class
+     */
+    public function loginRequiredForAction(string $class): bool
+    {
+        return $this->forcelogin(is_a($class, AbstractApiController::class, true));
     }
 
     public function rememberTarget(Request $request, string $localTarget): void
@@ -62,7 +71,16 @@ final readonly class MoodleLoginPolicy implements HostLoginPolicyInterface
         $session->wantsurl = RequestOrigin::origin() . $localTarget;
     }
 
-    private function isApi(mixed $controller): bool
+    private function forcelogin(bool $api): bool
+    {
+        if (empty($GLOBALS['CFG']->forcelogin) || $api) {
+            return false;
+        }
+
+        return !$this->authenticator->check();
+    }
+
+    private function classOf(mixed $controller): ?string
     {
         $class = match (true) {
             \is_array($controller) && isset($controller[0]) => \is_object($controller[0]) ? $controller[0]::class : $controller[0],
@@ -71,6 +89,6 @@ final readonly class MoodleLoginPolicy implements HostLoginPolicyInterface
             default => null,
         };
 
-        return \is_string($class) && is_a($class, AbstractApiController::class, true);
+        return \is_string($class) ? $class : null;
     }
 }

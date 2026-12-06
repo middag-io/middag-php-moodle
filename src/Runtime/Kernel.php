@@ -41,7 +41,7 @@ use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Http\Contract\RouterInterface;
-use Middag\Moodle\Http\Controller\AbstractApiController;
+use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Logging\ErrorLogLogger;
@@ -193,22 +193,25 @@ abstract class Kernel implements HostKernelInterface
 
         $loginPolicy = static::get(HostLoginPolicyInterface::class);
 
+        if (!$loginPolicy instanceof MoodleLoginPolicy) {
+            throw new LogicException(sprintf('The login policy of %s is not the Moodle one.', static::class));
+        }
+
         // The requirements of the decided action, its CSRF opt-out included;
         // the verifier never reads the route of the request.
         $requirements = $reader->forAction($class, $method);
 
-        $page = !is_subclass_of($class, AbstractApiController::class);
         $main = $stack->getMainRequest();
 
         if ($main instanceof Request) {
-            return self::decide($gate, $loginPolicy, $requirements, $main, $page);
+            return self::decide($gate, $loginPolicy, $requirements, $main, $class);
         }
 
         $request = $instance->callbackRequest();
         $stack->push($request);
 
         try {
-            return self::decide($gate, $loginPolicy, $requirements, $request, $page);
+            return self::decide($gate, $loginPolicy, $requirements, $request, $class);
         } finally {
             $stack->pop();
         }
@@ -475,11 +478,14 @@ abstract class Kernel implements HostKernelInterface
      * framework's route access listener applies it: `forcelogin` refuses a
      * granted page to a visitor.
      */
-    private static function decide(AccessGate $gate, HostLoginPolicyInterface $loginPolicy, AccessRequirements $requirements, Request $request, bool $page): AccessOutcome
+    /**
+     * @param class-string $class the decided action's class: forcelogin follows it, never the request's route
+     */
+    private static function decide(AccessGate $gate, MoodleLoginPolicy $loginPolicy, AccessRequirements $requirements, Request $request, string $class): AccessOutcome
     {
         $outcome = $gate->decide($requirements, $request);
 
-        if ($outcome === AccessOutcome::Granted && $page && $loginPolicy->loginRequired($request)) {
+        if ($outcome === AccessOutcome::Granted && $loginPolicy->loginRequiredForAction($class)) {
             return AccessOutcome::LoginRequired;
         }
 
