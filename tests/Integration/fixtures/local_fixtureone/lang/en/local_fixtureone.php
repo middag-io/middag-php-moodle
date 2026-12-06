@@ -17,3 +17,4 @@ if (!defined('MOODLE_INTERNAL')) {
 $string['pluginname'] = 'Integration fixture one';
 $string['fixtureone:view'] = 'View the fixture page';
 $string['cachedef_app'] = 'Fixture application cache';
+$string['conformance.known'] = 'Known text';

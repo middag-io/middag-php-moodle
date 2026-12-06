@@ -13,14 +13,6 @@ declare(strict_types=1);
 use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Moodle\Runtime\Kernel;
 
-/**
- * middag-io/moodle — MIDDAG Moodle adapter.
- *
- * @author      MIDDAG <opensource@middag.io>
- * @copyright   2026 MIDDAG (https://middag.io)
- * @license     Apache-2.0
- */
-
 /*
  * Bootstrap of the integration suite (phpunit.integration.xml): boots the
  * Moodle site at MIDDAG_MOODLE_ROOT as a CLI script, with this checkout's

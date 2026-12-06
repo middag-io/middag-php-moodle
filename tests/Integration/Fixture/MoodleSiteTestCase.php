@@ -16,6 +16,7 @@ use context_system;
 use core\session\manager;
 use core_user;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -28,6 +29,9 @@ abstract class MoodleSiteTestCase extends TestCase
 
     /** @var list<int> */
     private array $createdRoles = [];
+
+    /** @var array<int, string> */
+    private array $passwords = [];
 
     protected function setUp(): void
     {
@@ -58,6 +62,58 @@ abstract class MoodleSiteTestCase extends TestCase
     }
 
     /**
+     * Run Moodle's own adhoc task runner in a new process, as cron does, and
+     * return its output.
+     */
+    protected static function runCron(): string
+    {
+        global $CFG;
+
+        // Moodle 5.1+ keeps admin/cli/ outside public/, next to config.php.
+        $script = $CFG->dirroot . '/admin/cli/adhoc_task.php';
+
+        if (!is_file($script)) {
+            $script = dirname($CFG->dirroot) . '/admin/cli/adhoc_task.php';
+        }
+
+        $command = [PHP_BINARY, $script, '--execute'];
+        $pipes = [];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        $status = proc_close($process);
+        self::assertSame(0, $status, (string) $output);
+
+        return (string) $output;
+    }
+
+    /**
+     * A browser logged in to the served site as a new user granted only the
+     * given capabilities.
+     *
+     * @param list<string> $capabilities
+     */
+    protected function browserAs(array $capabilities): SiteBrowser
+    {
+        $user = $this->userWith($capabilities);
+        self::assertTrue(validate_internal_user_password(core_user::get_user((int) $user->id, '*', MUST_EXIST), $this->passwords[(int) $user->id]), 'the stored password does not match');
+        $browser = SiteBrowser::forSite();
+
+        try {
+            $browser->login($user->username, $this->passwords[(int) $user->id]);
+        } catch (RuntimeException $runtimeException) {
+            global $DB;
+
+            // Moodle's own reason, from its failed-login event.
+            $failure = $DB->get_records('logstore_standard_log', ['eventname' => '\core\event\user_login_failed'], 'id DESC', 'id, other', 0, 1);
+
+            throw new RuntimeException($runtimeException->getMessage() . ' Moodle logged: ' . json_encode(array_values(array_map(static fn ($row) => $row->other, $failure))), 0, $runtimeException);
+        }
+
+        return $browser;
+    }
+
+    /**
      * A new user granted only the given capabilities at system level.
      *
      * @param list<string> $capabilities
@@ -71,6 +127,7 @@ abstract class MoodleSiteTestCase extends TestCase
         $suffix = bin2hex(random_bytes(4));
         $id = user_create_user((object) [
             'username' => 'it' . $suffix,
+            'auth' => 'manual',
             'password' => 'It-' . $suffix . '-1',
             'firstname' => 'Integration',
             'lastname' => $suffix,
@@ -79,6 +136,10 @@ abstract class MoodleSiteTestCase extends TestCase
             'mnethostid' => $CFG->mnet_localhost_id,
         ], true, false);
         $this->createdUsers[] = $id;
+        // Set the password through the auth API: Moodle 4.5 does not hash
+        // the password user_create_user() receives the way login checks it.
+        update_internal_user_password(core_user::get_user($id, '*', MUST_EXIST), 'It-' . $suffix . '-1');
+        $this->passwords[$id] = 'It-' . $suffix . '-1';
 
         if ($capabilities !== []) {
             $role = create_role('Integration ' . $suffix, 'it' . $suffix, '');

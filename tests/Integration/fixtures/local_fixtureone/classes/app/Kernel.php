@@ -13,10 +13,15 @@ declare(strict_types=1);
 namespace local_fixtureone\app;
 
 use Closure;
+use local_fixtureone\task\queue_task;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\Kernel as BaseKernel;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
 use Psr\Container\ContainerInterface;
+
+// Cron and callbacks may load this class before lib.php: register the
+// library's autoloader first.
+require_once __DIR__ . '/../../lib.php';
 
 /**
  * Product kernel of the fixture.
@@ -48,7 +53,8 @@ final class Kernel extends BaseKernel
             dirname(__DIR__, 2),
             [ProductHookFacade::class],
             [HomeController::class],
-            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php'],
+            ['app/{Kernel,ProductFacade,ProductHookFacade,ProductModel}.php', 'route', 'task'],
+            queue_task::class,
         );
     }
 }

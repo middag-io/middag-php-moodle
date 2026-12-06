@@ -182,6 +182,16 @@ jobs:
           require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
           PHP
 
+      # The fixture plugins of the integration suite: the port kits read the
+      # language file and the MUC area of local_fixtureone.
+      - name: Put the fixture plugins into Moodle
+        run: |
+          if [ -d moodle/public ]; then docroot=moodle/public; else docroot=moodle; fi
+          for fixture in fixtureone fixturetwo; do
+            cp -a "lib/tests/Integration/fixtures/local_${fixture}" "${docroot}/local/${fixture}"
+            ln -s "$GITHUB_WORKSPACE/lib/vendor" "${docroot}/local/${fixture}/vendor"
+          done
+
       - name: Install Moodle
         working-directory: moodle
         run: |
@@ -217,3 +227,15 @@ jobs:
           php lib/tests/Integration/Engine/run-db-support-probe.php
           --config="$MOODLE_DIR/config.php"
           --autoload="$CONSUMER_DIR/vendor/autoload.php"
+
+      # The framework's port conformance kits (translator, filesystem, cache)
+      # against this Moodle on this engine.
+      - name: Install this library with its dev dependencies
+        working-directory: lib
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run the port conformance kits
+        working-directory: lib
+        env:
+          MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
+        run: vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Ports --testdox

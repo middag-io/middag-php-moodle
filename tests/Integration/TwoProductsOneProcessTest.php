@@ -31,13 +31,18 @@ use PHPUnit\Framework\Attributes\Test;
 /**
  * Two products, the two fixture plugins, boot in one process of a real Moodle
  * site: each keeps its own kernel, request, container, gate, authenticator,
- * capability map, verifier, routes and session service.
+ * capability map, verifier, routes and session bags. Over HTTP, on the site
+ * the job serves, both share Moodle's sesskey and notification queue.
  *
  * @internal
  */
 #[CoversNothing]
 final class TwoProductsOneProcessTest extends MoodleSiteTestCase
 {
+    private const string ONE = '/local/fixtureone/index.php';
+
+    private const string TWO = '/local/fixturetwo/index.php';
+
     #[Test]
     public function eachProductHasItsOwnKernelAndRequest(): void
     {
@@ -91,5 +96,57 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
         self::assertNotSame(FixtureOne::get('cache.app'), FixtureTwo::get('cache.app'));
         self::assertNotSame(FixtureOne::get(HttpKernelFactory::SESSION_ID), FixtureTwo::get(HttpKernelFactory::SESSION_ID));
         self::assertNotSame(FixtureOne::get(CsrfTokenVerifierInterface::class), FixtureTwo::get(CsrfTokenVerifierInterface::class));
+    }
+
+    #[Test]
+    public function theSesskeyIsSharedAndEachProductVerifiesWithItsOwnAuthenticator(): void
+    {
+        $browser = $this->browserAs([]);
+        $one = $browser->get(self::ONE . '/session/read');
+        $two = $browser->get(self::TWO . '/session/read');
+        self::assertSame(200, $one->status, $one->body);
+        self::assertSame(200, $two->status, $two->body);
+
+        $sesskey = $one->json()['sesskey'] ?? null;
+        self::assertIsString($sesskey);
+        self::assertNotSame('', $sesskey);
+        self::assertSame($sesskey, $two->json()['sesskey'] ?? null);
+
+        // One sesskey, two verifiers and two authenticators: neither product
+        // reads the other's stateless state.
+        self::assertNotSame(FixtureOne::get(CsrfTokenVerifierInterface::class), FixtureTwo::get(CsrfTokenVerifierInterface::class));
+        self::assertNotSame(FixtureOne::get(MoodleAuthenticator::class), FixtureTwo::get(MoodleAuthenticator::class));
+    }
+
+    #[Test]
+    public function aFlashOfOneProductIsNeverReadByTheOther(): void
+    {
+        $browser = $this->browserAs([]);
+        self::assertSame(200, $browser->get(self::ONE . '/session/write')->status);
+
+        // The next request, served by the other product, sees none of it.
+        $two = $browser->get(self::TWO . '/session/read')->json();
+        self::assertSame([], $two['flashes'] ?? null);
+        self::assertSame([], $two['errors'] ?? null);
+        self::assertNull($two['intended'] ?? null);
+
+        $one = $browser->get(self::ONE . '/session/read')->json();
+        self::assertSame(['from local_fixtureone'], $one['flashes']['success'] ?? null);
+        self::assertSame(['title' => 'Title is required.'], $one['errors'] ?? null);
+        self::assertSame('/local/fixtureone/index.php', $one['intended'] ?? null);
+    }
+
+    #[Test]
+    public function theNotificationQueueAndTheSesskeyAreSiteWide(): void
+    {
+        $browser = $this->browserAs([]);
+        self::assertSame(200, $browser->get(self::ONE . '/notifications/add')->status);
+
+        // Queued while the first product served, drained while the second serves.
+        self::assertContains('site-wide from local_fixtureone', $browser->get(self::TWO . '/notifications/fetch')->json());
+        self::assertSame(
+            $browser->get(self::ONE . '/session/read')->json()['sesskey'] ?? null,
+            $browser->get(self::TWO . '/session/read')->json()['sesskey'] ?? null,
+        );
     }
 }

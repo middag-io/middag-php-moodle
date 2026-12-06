@@ -12,24 +12,19 @@ declare(strict_types=1);
 
 namespace local_fixtureone\app;
 
-use Middag\Framework\Http\Attribute\Auth;
-use Middag\Moodle\Http\Controller\AbstractController;
-use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
-use Symfony\Component\HttpFoundation\Response;
+use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The fixture's page: a plain response that names the product.
+ * The fixture's pages, under its own route name prefix.
  */
-#[Auth(login: true, capabilities: [FixtureComposition::VIEW_KEY])]
 #[Route(name: 'fixtureone_')]
-final class HomeController extends AbstractController
+final class HomeController extends FixturePageController
 {
     public const string ROUTE_INDEX = 'fixtureone_index';
 
-    #[Route('/', name: 'index', methods: ['GET'])]
-    public function index(): Response
+    protected static function component(): string
     {
-        return new Response(Kernel::COMPONENT);
+        return Kernel::COMPONENT;
     }
 }
