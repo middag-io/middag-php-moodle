@@ -23,6 +23,7 @@ use LogicException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
+use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Ui\Form\Contract\FormInterface;
@@ -426,8 +427,7 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $response = $controller->callRenderForm($this->makeFormInterface(), RenderTarget::Props);
 
-        self::assertInstanceOf(JsonResponse::class, $response);
-        self::assertStringContainsString('FormPage', (string) $response->getContent());
+        self::assertInstanceOf(InertiaResponse::class, $response);
     }
 
     // =========================================================================
@@ -803,29 +803,11 @@ final class AbstractControllerCoverageTest extends TestCase
     // =========================================================================
 
     #[Test]
-    public function testInertiaReturnsJsonResponseForInertiaRequest(): void
+    public function testInertiaReturnsThePageUnconvertedForTheFrameworkListener(): void
     {
         $controller = $this->readyRenderController(new Request(server: ['HTTP_X_INERTIA' => 'true']));
 
-        $response = $controller->callInertia('Dashboard', ['p' => 1]);
-
-        self::assertInstanceOf(JsonResponse::class, $response);
-        self::assertStringContainsString('Dashboard', (string) $response->getContent());
-    }
-
-    #[Test]
-    public function testInertiaWrapsHtmlBootstrapForInitialVisit(): void
-    {
-        // No X-Inertia in globals → InertiaResponse yields the default HTML shell,
-        // which render() then wraps in the Moodle page layout.
-        $controller = $this->readyRenderController();
-
-        $response = $controller->callInertia('Landing', []);
-
-        self::assertNotInstanceOf(JsonResponse::class, $response);
-        $content = (string) $response->getContent();
-        self::assertStringContainsString('[header]', $content);
-        self::assertStringContainsString('Landing', $content);
+        self::assertInstanceOf(InertiaResponse::class, $controller->callInertia('Dashboard', ['p' => 1]));
     }
 
     #[Test]
@@ -1320,7 +1302,7 @@ class CoverageController extends AbstractController
         return $this->renderFormHtml();
     }
 
-    public function callRenderForm(FormInterface $form, ?RenderTarget $target = null): Response
+    public function callRenderForm(FormInterface $form, ?RenderTarget $target = null): InertiaResponse|Response
     {
         return $this->renderForm($form, $target);
     }
@@ -1385,7 +1367,7 @@ class CoverageController extends AbstractController
         return $this->renderFromTemplate($templatename, $context);
     }
 
-    public function callInertia(string $component, array $props = []): Response
+    public function callInertia(string $component, array $props = []): InertiaResponse
     {
         return $this->inertia($component, $props);
     }

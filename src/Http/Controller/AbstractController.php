@@ -22,6 +22,7 @@ use LogicException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Controller\AbstractController as FrameworkAbstractController;
 use Middag\Framework\Http\Inertia\InertiaFactory;
+use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
 use Middag\Moodle\Output\Widget;
@@ -32,7 +33,6 @@ use Middag\Moodle\Support\PageSupport;
 use Middag\Moodle\Support\UrlSupport;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Shared\Enum\RenderTarget;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -460,11 +460,11 @@ abstract class AbstractController extends FrameworkAbstractController implements
      * @param FormInterface     $form   the hydrated (and optionally validated) form
      * @param null|RenderTarget $target override the default render target
      *
-     * @return Response
+     * @return InertiaResponse|Response
      *
      * @throws moodle_exception
      */
-    protected function renderForm(FormInterface $form, ?RenderTarget $target = null): Response
+    protected function renderForm(FormInterface $form, ?RenderTarget $target = null): InertiaResponse|Response
     {
         $target ??= $this->defaultRenderTarget();
 
@@ -627,30 +627,24 @@ abstract class AbstractController extends FrameworkAbstractController implements
     }
 
     /**
-     * Generates an Inertia response for the specified component and props.
+     * The Inertia page of `$component` with `$props`, returned unconverted.
      *
-     * @param string $component the name of the Inertia component to render
-     * @param array  $props     an associative array of properties to pass to the component
+     * The framework's `InertiaRequestListener` turns it into the HTTP response
+     * on `kernel.view`, only for the main request its kernel recorded: JSON for
+     * an Inertia visit, and for a first visit the HTML of the product's
+     * `htmlBootstrap`, inside Moodle's page layout.
      *
-     * @return Response the generated response, either JSON for SPA requests or wrapped in Moodle layout for initial visits
+     * @param string               $component the name of the Inertia component to render
+     * @param array<string, mixed> $props     the props passed to the component
      *
      * @throws moodle_exception
      */
-    protected function inertia(string $component, array $props = []): Response
+    protected function inertia(string $component, array $props = []): InertiaResponse
     {
         // Guarantees auth and page setup on all paths (initial visit and SPA).
         $this->handle();
 
-        // Generate Inertia response (HTML or JSON)
-        $response = InertiaFactory::render($component, $props, $this->request)->toResponse();
-
-        // If Inertia SPA request: return JSON directly
-        if ($response instanceof JsonResponse) {
-            return $response;
-        }
-
-        // Otherwise, first visit → wrap in Moodle layout
-        return $this->render($response);
+        return InertiaFactory::render($component, $props, $this->request);
     }
 
     /**

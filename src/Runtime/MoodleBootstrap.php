@@ -20,6 +20,7 @@ use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
 use Middag\Framework\Http\Session\HostSessionStorage;
@@ -42,6 +43,7 @@ use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
+use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleApiFormatListener;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
@@ -148,9 +150,16 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         // The router the composition root binds is the container's URL
-        // generator: the framework's redirectToRoute() and Inertia redirects
-        // generate through it.
+        // generator: the framework's redirectToRoute() generates through it.
         $builder->setAlias(UrlGeneratorInterface::class, RouterInterface::class);
+
+        // The product's Inertia configuration, written by the framework's
+        // InertiaRequestListener on the main request: the bundle path, the URL
+        // generator over the router (Inertia redirects) and the first visit in
+        // Moodle's layout. No shared props: the host props are rc.11 providers.
+        $builder->register(InertiaConfiguration::class, InertiaConfiguration::class)
+            ->setFactory([MoodleInertiaBootstrap::class, 'configuration'])
+            ->setArguments([new Reference(RouterInterface::class), $this->component]);
 
         $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
         $builder->register(ViewAdapterInterface::class, MoodleView::class);

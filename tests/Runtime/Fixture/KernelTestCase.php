@@ -35,6 +35,8 @@ abstract class KernelTestCase extends TestCase
         global $CFG;
         $CFG ??= new stdClass();
         $CFG->wwwroot = 'https://moodle.example';
+        // The Inertia configuration of a product reads the code root.
+        $CFG->dirroot ??= '/var/www/moodle';
 
         FixtureComposition::reset();
         ProductAKernel::resetAll();
