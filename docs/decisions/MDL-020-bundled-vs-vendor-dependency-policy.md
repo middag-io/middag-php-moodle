@@ -30,6 +30,8 @@ Moodle core bundles some third-party libraries and registers their namespaces gl
 
 The adapter declares its Composer dependencies with their normal namespaces, with no build-time scoping and no reliance on Moodle's bundled copies. Packages whose namespaces Moodle also registers are a known risk, managed by process: before such a package's major version is bumped, or the supported Moodle range is raised, its major is checked against what those Moodle versions bundle. The footprint stays small, with a contracts package wherever interfaces are enough, and an overlapping package the adapter does not use is removed rather than kept. Which copy wins at runtime is a property of the consumer's bootstrap order, which this package cannot fix.
 
+The OSS purity check of the CI allows only the runtime closure of `composer.json` and the Moodle host API. Two host namespaces that are not `core` or `core_*` are allowed there as a deliberate exception: `tool_mfa`, the core MFA admin tool that Moodle ships in every supported version and whose second-factor state `MoodleAuthenticator` reads (MDL-024), and `Slim`, the router Moodle bundles for its own routes and that the native router bridge reaches through `core\router` (MDL-001). Both are part of Moodle, not Composer packages of this adapter, so they are neither declared nor bundled. The closure itself includes the packages that `middag-io/framework` and `symfony/mailer` require (`doctrine/*`, `dragonmantank/cron-expression`, `egulias/email-validator`, `phpdocumentor/*`, `phpstan/phpdoc-parser`, `webmozart/assert`).
+
 ## Consequences
 
 - (+) `composer.json` states what the adapter really runs against, and its versions move independently of Moodle's.
@@ -45,3 +47,4 @@ The adapter declares its Composer dependencies with their normal namespaces, wit
 | Overlapping namespaces and the known version gaps | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/shared-namespace-dependencies.md` | coded |
 | Major check of overlapping packages before a bump | CI diff against Moodle's bundled namespace map | planned |
 | No unused overlapping dependency | dependency-usage check | planned |
+| Only the runtime closure and the Moodle host API (with the `tool_mfa` and `Slim` exception) are referenced from `src/` | CI OSS purity job (`PURITY_ALLOWED_PACKAGES`, `PURITY_ALLOWED_NAMESPACES` in `.github/workflows/ci.yml`) | coded |
