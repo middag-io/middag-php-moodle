@@ -552,18 +552,13 @@ jobs:
         timeout-minutes: 15
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
-          # The framework kit's updateOrInsert case hands QueryBuilder::on()
-          # the dialect's {table} form, which the builder refuses; the case
-          # runs in MoodleConnectionAffectedRowsTest with the logical name. Remove
-          # the exclusion when framework 2.0.0-rc.14 fixes the kit.
-          KIT_EXCLUDE: MoodleConnectionConformanceTest::updateOrInsertOfAnIdenticalRow
         run: |
-          vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox --exclude-filter "$KIT_EXCLUDE" --log-events-text="${RUNNER_TEMP}/phpunit-events.log"
+          vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox --log-events-text="${RUNNER_TEMP}/phpunit-events.log"
           # A distinct seed per pass, printed so a failing order can be replayed.
           for run in 1 2; do
             seed=$(( (RANDOM << 15 | RANDOM) + run ))
             echo "--- random order, run ${run}, seed ${seed}"
-            vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random --random-order-seed="${seed}" --exclude-filter "$KIT_EXCLUDE"
+            vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random --random-order-seed="${seed}"
           done
 
       - name: No PHP worker crashed

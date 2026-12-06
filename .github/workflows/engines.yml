@@ -301,20 +301,15 @@ jobs:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
         run: vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Ports --exclude-group=mail-sink --testdox
 
-      # The framework's connection kit and the affected-row counts. The kit's
-      # updateOrInsert case hands QueryBuilder::on() the dialect's {table}
-      # form, which the builder refuses; MoodleConnectionAffectedRowsTest runs
-      # that case with the logical name instead. Every other case runs on
-      # every engine, sqlsrv included.
+      # The framework's connection kit and the affected-row counts. Every
+      # case runs on every engine, sqlsrv included.
       - name: Run the connection kit and the affected-row counts
         if: matrix.logslow == ''
         working-directory: lib
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
-          KIT_EXCLUDE: MoodleConnectionConformanceTest::updateOrInsertOfAnIdenticalRow
         run: >-
           vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Database --testdox
-          --exclude-filter "$KIT_EXCLUDE"
 
       - name: Run the query-log guard with a low logslow
         if: matrix.logslow != ''
