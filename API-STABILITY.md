@@ -874,7 +874,10 @@ the framework's `HostVisibilityPass` publishes; `get()` of a private id throws
 `ServiceNotFoundException` naming the tag. `swap()` rebinds a facade accessor
 for the resolutions after it; an object built before keeps the original.
 `FacadeLoader` reads only the directories it is given under `classes/`
-(default `classes/facade`).
+(default `classes/facade`). It keys each facade by the short name the class
+declares; the same class found twice counts once, and two different facade
+classes with the same short name make `getDefinitions()` throw
+`LogicException` naming both.
 
 **Entries.** `Kernel::handle(?string $baseUrl = null)` builds the request with
 `Kernel::request($baseUrl)`, runs the product's `http_kernel` as the main

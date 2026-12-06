@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Runtime\Loader;
 
 use LogicException;
 use Middag\Moodle\Runtime\Loader\FacadeLoader;
+use Middag\Moodle\Tests\Runtime\Fixture\Collision\ProductAGreeterFacade as CollidingGreeterFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -22,7 +23,8 @@ use ReflectionClass;
 
 /**
  * FacadeLoader reads only the declared directories under `classes/`,
- * defaults to `classes/facade`, and has no fixed scan and no cache.
+ * defaults to `classes/facade`, has no fixed scan and no cache, and refuses
+ * two facade classes with the same short name.
  *
  * @internal
  */
@@ -79,5 +81,45 @@ final class FacadeLoaderDirectoriesTest extends TestCase
         self::assertStringNotContainsString('extensions/', $code);
         self::assertStringNotContainsString('CacheSupport', $code);
         self::assertSame([], (new FacadeLoader($this->root, 'local_example'))->getDefinitions());
+    }
+
+    #[Test]
+    public function refusesTwoClassesWithTheSameShortName(): void
+    {
+        mkdir($this->root . '/classes/Fixture/Collision', 0o777, true);
+        file_put_contents($this->root . '/classes/Fixture/ProductAGreeterFacade.php', '<?php');
+        file_put_contents($this->root . '/classes/Fixture/Collision/ProductAGreeterFacade.php', '<?php');
+
+        $loader = new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture', 'classes/Fixture/Collision']);
+
+        try {
+            $loader->getDefinitions();
+            self::fail('Two facade classes with one short name were accepted.');
+        } catch (LogicException $exception) {
+            self::assertStringContainsString(ProductAGreeterFacade::class, $exception->getMessage());
+            self::assertStringContainsString(CollidingGreeterFacade::class, $exception->getMessage());
+            self::assertStringContainsString('"ProductAGreeterFacade"', $exception->getMessage());
+        }
+    }
+
+    #[Test]
+    public function theSameClassFoundTwiceCountsOnce(): void
+    {
+        mkdir($this->root . '/classes/Fixture');
+        file_put_contents($this->root . '/classes/Fixture/ProductAGreeterFacade.php', '<?php');
+
+        $loader = new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture', 'classes/Fixture/']);
+
+        self::assertSame(['ProductAGreeterFacade' => ProductAGreeterFacade::class], $loader->getDefinitions());
+    }
+
+    #[Test]
+    public function keysByTheDeclaredShortNameNotTheFileName(): void
+    {
+        mkdir($this->root . '/classes/Fixture');
+        // PHP resolves class names case-insensitively: the file name differs, the key is the declared name.
+        file_put_contents($this->root . '/classes/Fixture/productagreeterfacade.php', '<?php');
+
+        self::assertSame(['ProductAGreeterFacade' => ProductAGreeterFacade::class], (new FacadeLoader($this->root, 'Middag\Moodle\Tests\Runtime', ['classes/Fixture']))->getDefinitions());
     }
 }
