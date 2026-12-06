@@ -456,7 +456,10 @@ if (!function_exists('has_capability')) {
             throw new moodle_exception('nopermissions');
         }
 
-        return $GLOBALS['__middag_test_has_capability'] ?? true;
+        $granted = $GLOBALS['__middag_test_has_capability'] ?? true;
+
+        // A list grants exactly the capabilities it names.
+        return is_array($granted) ? in_array($capability, $granted, true) : (bool) $granted;
     }
 }
 
