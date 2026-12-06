@@ -10,27 +10,6 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
-/*
- * The proxy route classes of two fixture products, in the namespaces Moodle's
- * router discovers by convention (`<component>\route\...`). Their callables
- * stand for the route Moodle is dispatching.
- */
-
-namespace local_producta\route {
-    final class ProxyRoute
-    {
-        public function proxy(): void {}
-    }
-}
-
-namespace local_productb\route {
-    final class ProxyRoute
-    {
-        public function proxy(): void {}
-    }
-
-    final class InvokableRoute
-    {
-        public function __invoke(): void {}
-    }
-}
+// The route classes live outside the PSR-4 tree: their namespaces are Moodle
+// component namespaces, which `composer dump-autoload --strict-psr` refuses.
+require_once __DIR__ . '/../../fixtures/native-routes/ProxyRoutes.php';
