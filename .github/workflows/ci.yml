@@ -20,207 +20,102 @@ concurrency:
 # the OSS middag-io/* packages (framework, ui) and the michaelmeneses/moodle-stubs
 # dev dependency, all resolved from public Composer registries (Packagist).
 
-# The runtime allowlist of the OSS purity check, shared by the purity
-# job and by the red-fixture job, so both read one list. The packages are the
-# runtime closure of composer.json; the namespaces are the Moodle host API,
-# which is not a Composer package. The closure includes the packages that
-# middag-io/framework (rc.10) and symfony/mailer require: doctrine/*,
-# dragonmantank/cron-expression, egulias/email-validator, phpdocumentor/*,
-# phpstan/phpdoc-parser and webmozart/assert. Those transitive names stay
-# listed because the gate checks every runtime package of the lock with the
-# same list; composer.json declares every package that src/ imports, so no
-# import relies on a transitive package. The host API includes the core
-# MFA tool (tool_mfa) and the Slim router Moodle ships for its own routes.
-env:
-  PURITY_ALLOWED_PACKAGES: |
-    doctrine/deprecations
-    doctrine/lexer
-    dragonmantank/cron-expression
-    egulias/email-validator
-    middag-io/framework
-    middag-io/ui
-    monolog/monolog
-    nyholm/psr7
-    phpdocumentor/reflection-common
-    phpdocumentor/reflection-docblock
-    phpdocumentor/type-resolver
-    phpstan/phpdoc-parser
-    psr/*
-    symfony/*
-    webmozart/assert
-  PURITY_ALLOWED_NAMESPACES: |
-    core
-    core_*
-    message_*
-    Slim
-    tool_mfa
-
 jobs:
   # The reusable CI of the library family (php-library-ci of
-  # middag-io/actions), pinned by commit SHA. It runs the checks job on PHP
-  # 8.3 to 8.6 with the platform pin (8.3.0) kept: the static checks
-  # (composer validate, strict PSR-4, PHPStan on the canonical stubs,
+  # middag-io/actions), pinned by commit SHA.
+  #
+  # checks: PHP 8.3 to 8.6 with the platform pin (8.3.0) kept. The static
+  # checks (composer validate, strict PSR-4, PHPStan on the canonical stubs,
   # PHP-CS-Fixer, Rector, then the composer-scripts: the check:lint parse lint
   # and the PHPStan ceiling pass, .phpstan-ceiling.neon at phpVersion 80600)
-  # run on 8.3, the floor; the audit and the tests (unit + no-host) run on
-  # every version. On a pull request it also runs the release-tag guard.
+  # run on 8.3, the floor; the audit (blocking on critical and high) and the
+  # tests (unit + no-host) run on every version. On a pull request it also
+  # runs the release-tag guard.
   #
-  # The lowest dependency versions run here too, as its "lowest dependencies"
-  # job on PHP 8.3 (lowest: true). That job takes no expect-majors, so the
-  # assertion that Symfony resolved to 7.x at the floor is no longer made.
+  # lowest: the lowest dependency versions on PHP 8.3.
   #
-  # Kept as jobs of this workflow, each with its reason beside it: the
-  # highest job on Symfony 8.2 (the reusable expect-majors also applies to the
-  # checks job, which keeps the 8.3.0 platform pin and resolves Symfony 7.x),
-  # the highest job on Symfony 8.1 (the family rule), the purity job (the
-  # reusable purity has no allowlist of host namespaces) and its red fixture.
+  # highest: on every run (highest-full-matrix-only: false), with the platform
+  # pin removed, on 8.4 to 8.6 (Symfony 8.x needs PHP 8.4). It asserts that
+  # every Symfony component this adapter requires resolved to 8.2
+  # (expect-majors-highest, which the checks job never reads: it resolves
+  # Symfony 7.x under the pin).
+  #
+  # purity: composer.json, the runtime packages of the composer.lock that
+  # Composer resolves with the platform pin (purity-install; no lock is
+  # committed) and every import under src/ must be the library's own, PHP
+  # core, an allowed package or the Moodle host API (allowed-namespaces). The
+  # packages are the runtime closure of composer.json: the closure includes
+  # the packages that middag-io/framework and symfony/mailer require
+  # (doctrine/*, dragonmantank/cron-expression, egulias/email-validator,
+  # phpdocumentor/*, phpstan/phpdoc-parser, webmozart/assert), listed because
+  # the gate checks every runtime package of the lock; composer.json declares
+  # every package that src/ imports. The host API includes the core MFA tool
+  # (tool_mfa) and the Slim router Moodle ships for its own routes.
+  #
+  # purity-red-fixture: proves that the gate fails. The same check, with the
+  # same lists, runs on tests/fixtures/purity-outside-allowlist, a package
+  # that requires and imports an unlisted vendor and imports the allowed
+  # core\context: exactly the two unlisted hits are reported, and the host
+  # import is not.
   ci:
     name: ci
     permissions:
       contents: read
-    uses: middag-io/actions/.github/workflows/php-library-ci.yml@0e29fec97046d8df82922b99a9d0e45a2d7f0f28 # php-library-check-v1.7.0
+    uses: middag-io/actions/.github/workflows/php-library-ci.yml@45b6a643f39b5e96e656d463efed7b4435acd9e2 # php-library-check-v1.9.0
     with:
       php-versions: '["8.3","8.4","8.5","8.6"]'
+      php-versions-highest: '["8.4","8.5","8.6"]'
       static-checks-php: "8.3"
       composer-scripts: |
         check:lint
         check:stan:ceiling
       tool-cache-paths: .cache
       lowest: true
-      purity: false
+      highest-full-matrix-only: false
+      expect-majors-highest: |
+        symfony/dependency-injection:8.2
+        symfony/http-client:8.2
+        symfony/http-foundation:8.2
+        symfony/messenger:8.2
+        symfony/psr-http-message-bridge:8.2
+        symfony/routing:8.2
+      purity: true
+      purity-install: true
+      source-directories: src
+      allowed-packages: |
+        doctrine/deprecations
+        doctrine/lexer
+        dragonmantank/cron-expression
+        egulias/email-validator
+        middag-io/framework
+        middag-io/ui
+        monolog/monolog
+        nyholm/psr7
+        phpdocumentor/reflection-common
+        phpdocumentor/reflection-docblock
+        phpdocumentor/type-resolver
+        phpstan/phpdoc-parser
+        psr/*
+        symfony/*
+        webmozart/assert
+      allowed-namespaces: |
+        core
+        core_*
+        message_*
+        Slim
+        tool_mfa
+      purity-red-fixture: tests/fixtures/purity-outside-allowlist
+      purity-red-fixture-violations: 2
       audit-blocking-severities: critical,high
-
-  # OSS purity by allowlist: composer.json, the runtime packages of the
-  # resolved composer.lock and every import under src/ must be the library's
-  # own, PHP core, an allowed package or the Moodle host API. The lock is the
-  # one Composer resolves with the platform pin (no lock is committed), so a
-  # transitive runtime package outside the list fails too. The same
-  # resolution is audited, blocking on critical and high advisories. Kept
-  # local: the reusable purity job allows packages, not the global namespaces
-  # of the Moodle host API this adapter imports.
-  purity:
-    name: OSS purity and audit (allowlist)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: middag-io/actions/php-composer-setup@8fa98ef7b02ea3beb507e56049853a71295cc74d # php-composer-setup-v1.5.0
-        with:
-          php-version: '8.3'
-
-      - uses: middag-io/actions/php-oss-purity-check@78f8c08a49a9afeb014fe1e3f9e2596f3c5fda1f # php-oss-purity-check-v1.0.0
-        with:
-          allowed-packages: ${{ env.PURITY_ALLOWED_PACKAGES }}
-          allowed-namespaces: ${{ env.PURITY_ALLOWED_NAMESPACES }}
-          source-directories: src
-
-      - uses: middag-io/actions/php-composer-scan@52c3ae85902a90a95aa30b4454b4d315b7d3e09c # php-composer-scan-v1.1.0
-        with:
-          blocking-severities: critical, high
-
-  # Proves that the purity gate fails: the scanner of the php-oss-purity-check
-  # action, at the same commit as the purity job, runs with the same allowlist
-  # on tests/fixtures/purity-outside-allowlist, a package that requires and
-  # imports an unlisted vendor. The job passes only when the gate exits 1 and
-  # reports both hits. Kept local with the purity job it proves.
-  purity-red-fixture:
-    name: OSS purity gate fails outside the allowlist
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Check out the purity gate
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: middag-io/actions
-          ref: 78f8c08a49a9afeb014fe1e3f9e2596f3c5fda1f # php-oss-purity-check-v1.0.0
-          path: .purity-gate
-          persist-credentials: false
-
-      - name: Run the gate on the fixture and expect it to fail
-        run: |
-          set +e
-          python3 -I .purity-gate/php-oss-purity-check/scripts/check.py run \
-            --workspace="$GITHUB_WORKSPACE" \
-            --path=tests/fixtures/purity-outside-allowlist \
-            --allowed-packages="$PURITY_ALLOWED_PACKAGES" \
-            --allowed-namespaces="$PURITY_ALLOWED_NAMESPACES" \
-            --source-directories=src \
-            --github-output=/dev/null \
-            --summary-file=/dev/null > gate.log 2>&1
-          status=$?
-          set -e
-          cat gate.log
-          if [ "$status" -ne 1 ]; then
-            echo "::error::the purity gate exited ${status} on the fixture; it must fail (1)"
-            exit 1
-          fi
-          grep -F 'composer.json:' gate.log | grep -F 'example-vendor/unlisted' > /dev/null \
-            || { echo "::error::the gate did not report the unlisted require"; exit 1; }
-          grep -F 'src/Leak.php:' gate.log | grep -F 'ExampleVendor\Unlisted\Client' > /dev/null \
-            || { echo "::error::the gate did not report the unlisted import"; exit 1; }
-          if grep -F 'core\context' gate.log > /dev/null; then
-            echo "::error::the gate reported the allowed Moodle host import"
-            exit 1
-          fi
-          echo "The purity gate failed on the fixture, as expected."
-
-  # The php-library-check component of middag-io/actions, called as a
-  # composite action by its major tag. Removes the platform pin and resolves
-  # the highest dependency versions on the PHP of each job, then runs the
-  # tests. Symfony 8.x needs PHP 8.4, so the job runs on 8.4, 8.5 and 8.6 and
-  # asserts that every Symfony component this adapter requires resolved to
-  # 8.2. The static checks already run in the checks job of "ci". Kept local:
-  # the reusable highest job reads the same expect-majors as the checks job,
-  # and the checks job resolves Symfony 7.x under the 8.3.0 platform pin, so
-  # an 8.2 expectation there would fail every checks run.
-  php-library-check-highest:
-    name: PHP library check, highest (PHP ${{ matrix.php }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.4', '8.5', '8.6']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: middag-io/actions/php-library-check@php-library-check-v1
-        with:
-          php-version: ${{ matrix.php }}
-          static-checks: "false"
-          dependency-versions: highest
-          unset-platform-php: "true"
-          expect-majors: |
-            symfony/dependency-injection:8.2
-            symfony/http-client:8.2
-            symfony/http-foundation:8.2
-            symfony/messenger:8.2
-            symfony/psr-http-message-bridge:8.2
-            symfony/routing:8.2
-          audit-blocking-severities: critical, high
 
   # The highest dependencies with every Symfony component held at
   # 8.1, the older 8.x minor still supported upstream. update-with passes the
   # ~8.1.0 constraints to composer update without editing composer.json
   # (the components the framework pulls in are held too, so the set stays
-  # coherent); expect-majors proves the 8.1 resolution. Kept local, as the
-  # reusable workflow has no update-with input, until 2027-01 under the family
-  # rule for the older supported Symfony minor; remove it then.
+  # coherent); expect-majors proves the 8.1 resolution. Kept local because the
+  # reusable workflow has one highest job, which runs Symfony 8.2 above; this
+  # second resolution is temporary, until 2027-01 under the family rule for
+  # the older supported Symfony minor. Remove it then.
   php-library-check-highest-81:
     name: PHP library check, highest, Symfony 8.1 (PHP 8.4)
     runs-on: ubuntu-24.04
@@ -591,7 +486,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [ci, purity, purity-red-fixture, php-library-check-highest, php-library-check-highest-81, stan-matrix, integration]
+    needs: [ci, php-library-check-highest-81, stan-matrix, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
