@@ -17,6 +17,7 @@ use core\component as core_component;
 use core_shutdown_manager;
 use LogicException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Exception\MiddagLifecycleViolationException;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\FatalErrorHandler;
 use Middag\Framework\Http\HttpKernelFactory;
@@ -240,31 +241,12 @@ abstract class Kernel implements HostKernelInterface
     /**
      * Dispatch an event through this product's dispatcher, with the Symfony
      * signature. An exception of a listener is not wrapped.
+     *
+     * @throws MiddagLifecycleViolationException when the container has no event dispatcher
      */
     public static function dispatch(object $event, ?string $eventName = null): object
     {
-        $container = static::container();
-
-        if (!$container->has(EventDispatcherRegistrar::SERVICE_ID)) {
-            throw new LogicException(sprintf(
-                'The container of %s has no "%s" service: the composition root must call KernelPasses::register(), which runs %s, before the compile.',
-                static::class,
-                EventDispatcherRegistrar::SERVICE_ID,
-                EventDispatcherRegistrar::class,
-            ));
-        }
-
-        $dispatcher = $container->get(EventDispatcherRegistrar::SERVICE_ID);
-
-        if ($dispatcher instanceof \Symfony\Contracts\EventDispatcher\EventDispatcherInterface) {
-            return $dispatcher->dispatch($event, $eventName);
-        }
-
-        if ($dispatcher instanceof EventDispatcherInterface) {
-            return $dispatcher->dispatch($event);
-        }
-
-        throw new LogicException(sprintf('The "%s" service of %s is not an event dispatcher.', EventDispatcherRegistrar::SERVICE_ID, static::class));
+        return EventDispatcherRegistrar::resolve(static::container())->dispatch($event, $eventName);
     }
 
     /**

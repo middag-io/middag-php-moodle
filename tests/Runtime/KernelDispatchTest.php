@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use LogicException;
+use Middag\Framework\Exception\MiddagLifecycleViolationException;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
@@ -57,9 +58,8 @@ final class KernelDispatchTest extends KernelTestCase
         try {
             ProductAKernel::dispatch(new stdClass());
             self::fail('A container without the dispatcher must refuse.');
-        } catch (LogicException $logicException) {
-            self::assertStringContainsString(EventDispatcherRegistrar::class, $logicException->getMessage());
-            self::assertStringContainsString('KernelPasses::register()', $logicException->getMessage());
+        } catch (MiddagLifecycleViolationException $violation) {
+            self::assertStringContainsString(EventDispatcherRegistrar::class . '::register() (or KernelPasses::register())', $violation->getMessage());
         }
     }
 
