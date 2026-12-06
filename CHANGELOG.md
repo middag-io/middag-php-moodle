@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.0.0-rc.14](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.13...v2.0.0-rc.14) (2026-12-06)
+
+
+### Features
+
+* bind GuardedHttpClient with a Moodle destination guard ([5a2fa81](https://github.com/middag-io/middag-php-moodle/commit/5a2fa81c28cb23221e5af498b0b5c3db8e3b1a12))
+
+
+### Bug Fixes
+
+* declare psr/cache and psr/event-dispatcher, which src imports directly ([90c01a3](https://github.com/middag-io/middag-php-moodle/commit/90c01a316801460405d008d4e48345ae6a7896a5))
+* harden the destination guard proxy and pin handling ([5c22680](https://github.com/middag-io/middag-php-moodle/commit/5c226804f58adde1d4f01cb47d30aec0a5f92f28))
+* keep every checked address of a host so concurrent requests are not refused ([f565047](https://github.com/middag-io/middag-php-moodle/commit/f5650473a8eb012c476e02e4ec4908e61215bae0))
+
+
+### Refactoring
+
+* remove HttpClientAdapter ([3c9ba4a](https://github.com/middag-io/middag-php-moodle/commit/3c9ba4ad399af789e2f3f570433d3dee967b08c8))
+
+
+### Documentation
+
+* describe the proxy, bypass and redirect rules of the outbound client ([55bd237](https://github.com/middag-io/middag-php-moodle/commit/55bd237968bbf58b123af9fcddc82a2b2e2d5c9c))
+* document the guarded outbound HTTP client and mark its tests coded ([d5eb27f](https://github.com/middag-io/middag-php-moodle/commit/d5eb27f6999455be6f6c51318cff7446f5c50bdc))
+* put the decide and model slot docblocks on their methods ([f595d41](https://github.com/middag-io/middag-php-moodle/commit/f595d4181dc56529a514d42f74aba3d8813cd252))
+
 ## [2.0.0-rc.13](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.12...v2.0.0-rc.13) (2026-12-06)
 
 
