@@ -92,7 +92,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *
  * The access ports are bound always, with no option to skip them: the
  * authenticator ({@see MoodleAuthenticator}), the capability checker over the
- * {@see MoodleCapabilityMap} that the composition registered before the call,
+ * {@see MoodleCapabilityMap} that the composition registers (a build without
+ * it fails the compile and names the checker and the map),
  * the sesskey verifier and the login policy. With the authenticator always
  * bound, the framework derives `AccessDefault::RequireLogin`, and a
  * composition that drops the authenticator fails its boot naming the route.
@@ -188,8 +189,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
     public function getProjectRoot(): string
     {
-        return MoodleHostContext::fromComponent($this->component)->basePath()
-            ?? throw new LogicException(sprintf('Moodle knows no directory for the component %s.', $this->component));
+        return MoodleHostContext::fromComponent($this->component)->basePath() ?? '';
     }
 
     /**
@@ -347,14 +347,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
      */
     private function configureAccess(ContainerBuilder $builder): void
     {
-        if (!$builder->has(MoodleCapabilityMap::class)) {
-            throw new LogicException(sprintf(
-                'The product %s registers no %s: register the map of its capabilities before MoodleBootstrap::configure().',
-                $this->component,
-                MoodleCapabilityMap::class,
-            ));
-        }
-
+        // The map is the consumer's: without it the compile fails with the
+        // reference error that names the checker and the map.
         $builder->register(MoodleAuthenticator::class, MoodleAuthenticator::class)
             ->setArguments([
                 '$requests' => new Reference(HttpKernelFactory::REQUEST_STACK_ID),

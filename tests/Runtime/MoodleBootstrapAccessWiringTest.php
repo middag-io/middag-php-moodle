@@ -66,10 +66,10 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
             (new ReflectionMethod(MoodleBootstrap::class, '__construct'))->getParameters(),
         ));
 
-        // Without the product's capability map the bootstrap refuses to bind the checker.
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage(MoodleCapabilityMap::class);
-        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure(new ContainerBuilder());
+        // The checker reads the product's capability map; a build without it fails (MoodleCapabilityMapWiringTest).
+        $fresh = new ContainerBuilder();
+        (new MoodleBootstrap('local_producta', 'local_producta_failed'))->configure($fresh);
+        self::assertSame(MoodleCapabilityMap::class, (string) $fresh->findDefinition(CapabilityCheckerInterface::class)->getArgument(0));
     }
 
     #[Test]
