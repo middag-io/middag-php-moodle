@@ -88,6 +88,21 @@ final class MoodleCapabilityCheckerTest extends SecurityTestCase
         }
     }
 
+    #[Test]
+    public function aFailureOfHasCapabilityIsDenied(): void
+    {
+        $checker = $this->checker();
+        $GLOBALS['__middag_test_capabilities_asked'] = [];
+        $GLOBALS['__middag_test_throw_has_capability'] = true;
+
+        try {
+            self::assertFalse($checker->isGranted(CapabilityRequirement::from('orders.manage')));
+            self::assertSame(['local/shop:manageorders'], $GLOBALS['__middag_test_capabilities_asked']);
+        } finally {
+            unset($GLOBALS['__middag_test_throw_has_capability'], $GLOBALS['__middag_test_capabilities_asked']);
+        }
+    }
+
     private function checker(): MoodleCapabilityChecker
     {
         return new MoodleCapabilityChecker(new MoodleCapabilityMap([
