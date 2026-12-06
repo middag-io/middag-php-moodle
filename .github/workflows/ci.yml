@@ -530,6 +530,13 @@ jobs:
               }
           }
           EOF
+          # The registry rate-limits pulls now and then; the pull is retried,
+          # the suite never is.
+          for attempt in 1 2 3 4 5; do
+            docker pull -q "$NGINX_IMAGE" > /dev/null && break
+            [ "$attempt" = 5 ] && { echo "::error::could not pull $NGINX_IMAGE"; exit 1; }
+            sleep $((attempt * 15))
+          done
           name="nginx-${GITHUB_RUN_ID}-${GITHUB_JOB}-${{ strategy.job-index }}"
           docker run -d --name "$name" --network host \
             -v "$MOODLE_DIR:$MOODLE_DIR:ro" \
