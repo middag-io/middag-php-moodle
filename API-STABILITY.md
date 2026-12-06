@@ -431,11 +431,11 @@ peer and host verification.
   the transport. The address the transport reports it connected to
   (`primary_ip`) must be the one checked for that host.
 - **Proxy.** `$CFG->proxyhost`, `proxyport`, `proxyuser` and `proxypassword`
-  (user and password URL-encoded). `proxytype` `SOCKS5` selects a `socks5h://`
+  (user and password URL-encoded). `proxytype` exactly `SOCKS5`, as Moodle compares it, selects a `socks5h://`
   proxy and any other value an HTTP proxy, so the proxy always resolves the
   destination name. With credentials, curl offers Basic and NTLM proxy
   authentication (`CURLOPT_PROXYAUTH`), as Moodle's own `curl` class does; a
-  transport other than curl sends Basic only. For a proxied URL the guard checks
+  transport other than curl sends Basic only. An `extra.curl` option passed on a request replaces the default one, so that request loses NTLM. For a proxied URL the guard checks
   the URL on every hop but pins nothing, and accepts on connect only the proxy's
   own address; the proxy must block private destinations itself for what a URL
   check cannot see. The guard and the client read the same settings, and where

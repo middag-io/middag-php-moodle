@@ -62,6 +62,9 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
 {
     private const array ALLOWED_SCHEMES = ['http', 'https'];
 
+    /** Most addresses kept per host; the oldest goes first. */
+    private const int MAX_PINS_PER_HOST = 8;
+
     private readonly ?string $proxy;
 
     private readonly ?string $proxyHost;
@@ -71,9 +74,11 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
     private readonly bool $proxyAuth;
 
     /**
-     * The binary address the last pin() returned, by host key.
+     * The binary addresses pin() returned, by host key, at most
+     * MAX_PINS_PER_HOST each. Every one passed Moodle's check, so two
+     * requests in flight to one host may connect to different answers.
      *
-     * @var array<string, string>
+     * @var array<string, array<string, true>>
      */
     private array $pinned = [];
 
@@ -219,7 +224,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             throw new MoodleTransportException(sprintf('The connected address "%s" is not the proxy\'s, refused for "%s".', $ip, $url));
         }
 
-        if (($this->pinned[$host] ?? null) !== $packed) {
+        if (!isset($this->pinned[$host][$packed])) {
             throw new MoodleTransportException(sprintf('The connected address "%s" is not the address checked for "%s".', $ip, $url));
         }
     }
@@ -308,7 +313,14 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
 
     private function remember(string $host, string $ip): void
     {
-        $this->pinned[$host] = (string) inet_pton($ip);
+        $packed = (string) inet_pton($ip);
+        $pins = $this->pinned[$host] ?? [];
+        unset($pins[$packed]);
+        $pins[$packed] = true;
+
+        $this->pinned[$host] = \count($pins) > self::MAX_PINS_PER_HOST
+            ? \array_slice($pins, -self::MAX_PINS_PER_HOST, null, true)
+            : $pins;
     }
 
     /**
@@ -399,7 +411,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             return null;
         }
 
-        $scheme = strtoupper((string) ($cfg->proxytype ?? 'HTTP')) === 'SOCKS5' ? 'socks5h' : 'http';
+        $scheme = ($cfg->proxytype ?? 'HTTP') === 'SOCKS5' ? 'socks5h' : 'http';
         $host = (string) $cfg->proxyhost;
         $proxy = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? '[' . $host . ']' : $host;
 
