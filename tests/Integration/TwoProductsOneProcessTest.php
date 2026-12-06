@@ -163,4 +163,33 @@ final class TwoProductsOneProcessTest extends MoodleSiteTestCase
             $browser->get(self::TWO . '/session/read')->json()['sesskey'] ?? null,
         );
     }
+
+    #[Test]
+    public function aBrokenProductDoesNotBreakAnotherProductsPage(): void
+    {
+        $flag = FixtureComposition::brokenFlag('local_fixturetwo');
+        $log = (string) getenv('PHP_ERROR_LOG');
+        $logSize = is_file($log) ? (int) filesize($log) : 0;
+        touch($flag);
+
+        try {
+            $browser = $this->browserAs(['local/fixtureone:view']);
+
+            // A Moodle page runs the broken product's navigation callback:
+            // the page still renders, and the first product's page answers.
+            $profile = $browser->get('/user/profile.php');
+            self::assertSame(200, $profile->status, substr($profile->body, 0, 400));
+
+            $page = $browser->get(self::ONE);
+            self::assertSame(200, $page->status, $page->body);
+            self::assertSame('local_fixtureone', $page->body);
+        } finally {
+            unlink($flag);
+        }
+
+        // The boot failure was logged at critical, naming the broken product.
+        self::assertFileExists($log);
+        $written = (string) file_get_contents($log, false, null, $logSize);
+        self::assertMatchesRegularExpression('/critical.*local_fixturetwo|local_fixturetwo.*critical/i', $written);
+    }
 }

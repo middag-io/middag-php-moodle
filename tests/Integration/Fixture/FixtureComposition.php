@@ -35,6 +35,7 @@ use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
+use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -93,6 +94,10 @@ final class FixtureComposition
         array $exclude,
         string $taskClass,
     ): ContainerInterface {
+        if (is_file(self::brokenFlag($component))) {
+            throw new RuntimeException('The boot of ' . $component . ' is broken on purpose by an integration test.');
+        }
+
         $cache = new MoodleContainerCache($component, Environment::getEnvironment(), MoodleContainerCache::debug());
         $container = $cache->load();
 
@@ -183,5 +188,15 @@ final class FixtureComposition
     public static function capability(string $component): string
     {
         return preg_replace('/_/', '/', $component, 1) . ':view';
+    }
+
+    /**
+     * The file whose presence makes a fixture's boot fail, in the site's dataroot.
+     */
+    public static function brokenFlag(string $component): string
+    {
+        global $CFG;
+
+        return $CFG->dataroot . '/' . $component . '.broken';
     }
 }
