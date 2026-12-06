@@ -12,21 +12,24 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime;
 
+use Middag\Framework\Shared\Util\Environment;
+
 /**
- * Moodle's own environment signals, unmapped.
+ * Moodle's own environment signals, reported raw to the framework.
  *
  * It reads only Moodle's test and debug signals, never a plugin
- * configuration key: a Behat site run gives `behat`, developer debugging
- * gives `debugdeveloper`, and no signal gives null. The framework maps the
- * raw hint to `dev`, `test` or `prod`; the adapter never does.
+ * configuration key: a Behat site run gives `test`, developer debugging
+ * gives `dev`, and no signal gives null. The framework's `Environment`
+ * maps the hint after `PHPUNIT_TEST`, `MIDDAG_ENV` and `APP_ENV`; the
+ * adapter never maps.
  *
  * @api
  */
 final class MoodleEnvironmentHint
 {
-    public const string BEHAT = 'behat';
+    public const string TEST = 'test';
 
-    public const string DEBUG_DEVELOPER = 'debugdeveloper';
+    public const string DEV = 'dev';
 
     private function __construct() {}
 
@@ -35,14 +38,24 @@ final class MoodleEnvironmentHint
     {
         global $CFG;
 
-        if (\defined('BEHAT_SITE_RUNNING') && \constant('BEHAT_SITE_RUNNING') === true) {
-            return self::BEHAT;
+        if (\defined('BEHAT_SITE_RUNNING')) {
+            return self::TEST;
         }
 
         if (isset($CFG->debugdeveloper) && (bool) $CFG->debugdeveloper) {
-            return self::DEBUG_DEVELOPER;
+            return self::DEV;
         }
 
         return null;
+    }
+
+    /**
+     * Report the hint to the framework's `Environment`. The kernel calls it
+     * when a product's kernel is created, before the build, so discovery,
+     * `#[When]` and the dump key read the same environment.
+     */
+    public static function report(): void
+    {
+        Environment::reportHostHint(self::hint());
     }
 }

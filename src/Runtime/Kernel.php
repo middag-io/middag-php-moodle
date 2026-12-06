@@ -737,6 +737,7 @@ abstract class Kernel implements HostKernelInterface
         $modelBase = static::modelBase();
 
         try {
+            MoodleEnvironmentHint::report();
             $this->assertOwnModelSlot($modelBase);
 
             $this->router = new MoodleRouter(static::component()->componentName());
