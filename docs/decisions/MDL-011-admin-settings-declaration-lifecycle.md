@@ -48,4 +48,4 @@ Config key names come from a naming policy that the consumer injects. The policy
 | Neutral default prefix, and an injected policy overrides it | test `tests/Settings/SettingsNamingPolicyTest.php` | coded |
 | The resolver turns typed pages into Moodle settings pages and keys under its policy | test `tests/Settings/SettingsResolverCoverageTest.php` | coded |
 | Settings types, key shape and the injection points | doc `docs-middag-dev:docs/framework/reference/adapters/moodle/settings-and-config-keys.md` | coded |
-| No `admin_setting_*` object built outside `Settings/` | static-analysis rule | planned |
+| No `admin_setting_*` object built outside `Settings/` | test `tests/Architecture/AdminSettingsOnlyInSettingsTest.php` | coded |
