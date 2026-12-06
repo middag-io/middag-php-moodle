@@ -13,146 +13,93 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Routing;
 
 use Middag\Framework\Http\Contract\RouteLoaderInterface;
-use Middag\Framework\Kernel\Contract\LoaderFailurePolicyInterface;
+use Middag\Framework\Http\Routing\RouteLoader as FrameworkRouteLoader;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Psr\Container\ContainerInterface;
-use ReflectionClass;
-use ReflectionMethod;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\Routing\Attribute\Route as RouteAttribute;
-use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
- * Route Loader.
+ * Route loader of the adapter.
  *
- * Responsible for inspecting classes via Reflection and extracting
- * PHP 8 #[Route] attributes to build the RouteCollection.
+ * It decorates the framework's loader, which reads `#[Route]` through
+ * Symfony's own attribute loader and refuses a controller that is not a
+ * service. The decoration adds one thing: a route of a controller that
+ * belongs to another plugin gets the `_plugin_base` default, so
+ * {@see PluginAwareUrlGenerator} generates its URLs under that plugin's entry
+ * point. A route that declares no `methods` answers any method, as in Symfony.
  *
  * @internal
  *
  * @see RouteLoaderInterface
  */
-class RouteLoader implements RouteLoaderInterface
+final readonly class RouteLoader implements RouteLoaderInterface
 {
-    public function __construct(
-        private readonly string $component,
-    ) {}
+    private RouteLoaderInterface $inner;
 
     /**
-     * Scan a specific class for Route attributes and add them to the collection.
-     *
-     * @param RouteCollection    $collection route collection to populate
-     * @param ContainerInterface $container  DI container used to autowire controllers
-     * @param null|string        $class_name optional FQCN to scan
+     * @param string                    $component the product's component, such as `local_example`
+     * @param null|RouteLoaderInterface $inner     the loader decorated; defaults to the framework's
      */
-    public function loadRoutes(RouteCollection $collection, ContainerInterface $container, ?string $class_name): void
-    {
-        if (in_array($class_name, [null, '', '0'], true)) {
-            return;
-        }
-
-        if ($container->has(LoaderFailurePolicyInterface::class)) {
-            /** @var LoaderFailurePolicyInterface $policy */
-            $policy = $container->get(LoaderFailurePolicyInterface::class);
-            if ($policy->shouldSkipClass($class_name)) {
-                return;
-            }
-        }
-
-        if (!class_exists($class_name)) {
-            return;
-        }
-
-        $reflection = new ReflectionClass($class_name);
-
-        // Auto-register controller in container if not present and container is not yet compiled.
-        // After compilation (during extension boot), controllers are already registered by ServiceLoader.
-        if (!$container->has($class_name) && $container instanceof ContainerBuilder && !$container->isCompiled()) {
-            $container->autowire($class_name, $class_name)
-                ->setPublic(true)
-                ->setAutoconfigured(true);
-        }
-
-        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            $attributes = $method->getAttributes(RouteAttribute::class);
-            foreach ($attributes as $attr) {
-                /** @var RouteAttribute $route_attr */
-                $route_attr = $attr->newInstance();
-
-                $this->addRoute(
-                    $collection,
-                    $route_attr,
-                    $class_name,
-                    $method->getName()
-                );
-            }
-        }
+    public function __construct(
+        private string $component,
+        ?RouteLoaderInterface $inner = null,
+    ) {
+        $this->inner = $inner ?? new FrameworkRouteLoader();
     }
 
     /**
-     * Converts the Attribute into a Symfony Route object and adds to collection.
-     *
-     * Injects `_plugin_base` for routes from external plugins so the
-     * plugin_aware_url_generator produces correct URLs.
+     * @param RouteCollection    $collection route collection to populate
+     * @param ContainerInterface $container  the container whose services the routed controllers are
+     * @param null|string        $className  FQCN to read; null reads nothing
      */
-    private function addRoute(RouteCollection $collection, RouteAttribute $attr, string $class, string $method): void
+    public function loadRoutes(RouteCollection $collection, ContainerInterface $container, ?string $className): void
     {
-        if (!$attr->path || !$attr->name) {
+        if ($className === null) {
             return;
         }
 
-        $defaults = ['_controller' => [$class, $method]];
+        $loaded = new RouteCollection();
+        $this->inner->loadRoutes($loaded, $container, $className);
 
-        // Detect external plugin routes by namespace and inject _plugin_base.
-        $plugin_base = $this->resolvePluginBase($class);
-        if ($plugin_base !== null) {
-            $defaults['_plugin_base'] = $plugin_base;
+        $pluginBase = $this->resolvePluginBase($className);
+
+        if ($pluginBase !== null) {
+            foreach ($loaded->all() as $route) {
+                $route->setDefault('_plugin_base', $pluginBase);
+            }
         }
 
-        $route = new Route(
-            $attr->path,
-            $defaults,
-            $attr->requirements,
-            $attr->options,
-            $attr->host,
-            $attr->schemes,
-            // A route that declares no methods answers GET only (HEAD rides
-            // along with GET in the matcher). A route that takes a POST, or any
-            // other method, must declare it.
-            $attr->methods ?: ['GET']
-        );
-
-        $collection->add($attr->name, $route);
+        // Keeps the priority each route was loaded with.
+        $collection->addCollection($loaded);
     }
 
     /**
      * Resolve the plugin base URL from a controller's FQCN.
      *
-     * Returns null for the product's own classes (uses the default entry point).
-     * For external plugin classes, returns:
-     *   - `/local/{plugin}/ajax.php`  for api_controller subclasses (JSON endpoints)
+     * Returns null for the product's own classes (they use the entry point of
+     * the routing context). For a class of another plugin, returns:
+     *   - `/local/{plugin}/ajax.php`  for API controller subclasses (JSON endpoints)
      *   - `/local/{plugin}/index.php` for all other controllers (web/Inertia)
      */
     private function resolvePluginBase(string $class): ?string
     {
-        // The product's own classes use the default entry point — no override needed.
         if (str_starts_with($class, $this->component . '\\')) {
             return null;
         }
 
-        // Extract plugin component: local_yourplugin\... → 'local_yourplugin'
-        // Use preg_replace to replace only the first underscore, preserving plugin
-        // names that contain underscores (e.g. local_my_plugin → local/my_plugin).
+        // local_yourplugin\... gives 'local_yourplugin'. Only the first
+        // underscore is replaced, so a name such as local_my_plugin becomes
+        // local/my_plugin.
         $parts = explode('\\', $class);
-        if (count($parts) >= 2 && str_starts_with($parts[0], 'local_')) {
-            $plugin_dir = preg_replace('/^local_/', 'local/', $parts[0]);
 
-            $entry_file = is_subclass_of($class, AbstractApiController::class)
+        if (\count($parts) >= 2 && str_starts_with($parts[0], 'local_')) {
+            $pluginDirectory = preg_replace('/^local_/', 'local/', $parts[0]);
+
+            $entryFile = is_subclass_of($class, AbstractApiController::class)
                 ? 'ajax.php'
                 : 'index.php';
 
-            return '/' . $plugin_dir . '/' . $entry_file;
+            return '/' . $pluginDirectory . '/' . $entryFile;
         }
 
         return null;

@@ -19,13 +19,12 @@ use core\exception\coding_exception;
 use core\output\renderable;
 use core\output\renderer_base;
 use core\url as moodle_url;
+use LogicException;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
-use Middag\Moodle\Exception\MoodleConfigurationException;
-use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Controller\AbstractController;
-use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Form\Contract\FormRendererInterface;
 use Middag\Ui\Form\FormState;
@@ -36,7 +35,6 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
-use ReflectionClass;
 use ReflectionProperty;
 use RuntimeException;
 use stdClass;
@@ -44,8 +42,9 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
-use Symfony\Component\Routing\RouteCollection;
 use TypeError;
 
 /**
@@ -105,8 +104,6 @@ final class AbstractControllerCoverageTest extends TestCase
 
         unset($GLOBALS['__middag_test_admin_externalpage'], $GLOBALS['__middag_test_admin_root']);
 
-        Kernel::shutdown();
-
         // The Inertia URL generator is a boot-time seam; wire a deterministic one
         // so inertiaLocation()/inertiaRedirect() resolve without a real router.
         InertiaAdapter::setUrlGenerator(static fn (string $route, array $params = []): string => '/resolved/' . $route);
@@ -121,7 +118,6 @@ final class AbstractControllerCoverageTest extends TestCase
 
         unset($GLOBALS['__middag_test_admin_externalpage'], $GLOBALS['__middag_test_admin_root']);
 
-        Kernel::shutdown();
         InertiaManager::flush();
 
         // Reset the static Inertia URL generator so nothing leaks into siblings.
@@ -219,6 +215,7 @@ final class AbstractControllerCoverageTest extends TestCase
         // the form is stored without any further lifecycle side effect: handle()
         // is not triggered and the handled flag stays false.
         $controller = new CoverageController();
+        $controller->setRequest(new Request());
 
         $controller->setForm(new ControllerFormDouble());
 
@@ -243,6 +240,7 @@ final class AbstractControllerCoverageTest extends TestCase
     public function testSetFormInstantiatesFromClassString(): void
     {
         $controller = new CoverageController();
+        $controller->setRequest(new Request());
 
         $controller->setForm(DummyFormForController::class, ['param' => 1]);
 
@@ -253,6 +251,8 @@ final class AbstractControllerCoverageTest extends TestCase
     public function testSetFormStoresObjectVerbatim(): void
     {
         $controller = new CoverageController();
+        $controller->setRequest(new Request());
+
         $form = new ControllerFormDouble();
 
         $controller->setForm($form);
@@ -266,6 +266,7 @@ final class AbstractControllerCoverageTest extends TestCase
         // setForm() unconditionally runs the preHandle() lifecycle hook before
         // building the form. A subclass overriding preHandle() observes the call.
         $controller = new PreHandleCoverageController();
+        $controller->setRequest(new Request());
         self::assertFalse($controller->preHandleRan);
 
         $controller->setForm(new ControllerFormDouble());
@@ -419,10 +420,8 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testRenderFormPropsTargetProducesInertiaResponse(): void
     {
-        $_SERVER['HTTP_X_INERTIA'] = 'true';
-
         $registry = new RendererRegistry([$this->makePropsRenderer(['field' => 'v'])]);
-        $controller = $this->makeController(new Request(), $this->makeContainer([RendererRegistry::class => $registry]), new context(1));
+        $controller = $this->makeController(new Request(server: ['HTTP_X_INERTIA' => 'true']), $this->makeContainer([RendererRegistry::class => $registry]), new context(1));
         $controller->setPageUrl(new moodle_url('/form'));
 
         $response = $controller->callRenderForm($this->makeFormInterface(), RenderTarget::Props);
@@ -575,8 +574,8 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testGetPageUrlFallsBackToHomeWhenUnsetAndRouteResolutionFails(): void
     {
-        // pageUrl null → setUrlFromRoute('index') → urlGenerator() → Kernel::routing()
-        // throws (no container builder registered) → suppressed → home() fallback.
+        // pageUrl null → setUrlFromRoute('index') → generateUrl()
+        // throws (the controller has no container) → suppressed → home() fallback.
         $controller = new CoverageController();
 
         $url = $controller->callGetPageUrl();
@@ -592,8 +591,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testSetUrlFromRouteSetsPageUrlOnSuccess(): void
     {
-        $this->bootKernelWithRouter('https://moodle.test/generated');
-        $controller = new CoverageController();
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/generated'));
 
         $controller->setUrlFromRoute('some_route', ['id' => 1]);
 
@@ -617,8 +615,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testUrlGeneratorWrapsRouterOutputInMoodleUrl(): void
     {
-        $this->bootKernelWithRouter('https://moodle.test/gen');
-        $controller = new CoverageController();
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/gen'));
 
         $url = $controller->callUrlGenerator('route', ['a' => 1]);
 
@@ -808,8 +805,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testInertiaReturnsJsonResponseForInertiaRequest(): void
     {
-        $_SERVER['HTTP_X_INERTIA'] = 'true';
-        $controller = $this->readyRenderController();
+        $controller = $this->readyRenderController(new Request(server: ['HTTP_X_INERTIA' => 'true']));
 
         $response = $controller->callInertia('Dashboard', ['p' => 1]);
 
@@ -958,8 +954,7 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testRedirectToRouteResolvesFirstCandidate(): void
     {
-        $this->bootKernelWithRouter('https://moodle.test/route');
-        $controller = new CoverageController();
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/route'));
 
         $response = $controller->callRedirectToRoute('dashboard', ['id' => 5]);
 
@@ -968,48 +963,30 @@ final class AbstractControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testRedirectToRouteFallsBackWhenAllRoutesFail(): void
+    public function testRedirectToRouteOfAnUnknownRouteThrows(): void
     {
-        // No booted kernel → every urlGenerator() throws → ultimate fallback,
-        // derived from the running host component via ComponentContext.
+        // No fallback route and no fallback URL: the router's exception reaches the caller.
+        $controller = $this->makeController(new Request(), $this->routerContainer('https://moodle.test/route'));
+
+        $this->expectException(RouteNotFoundException::class);
+
+        $controller->callRedirectToRoute('unknown');
+    }
+
+    #[Test]
+    public function testRedirectToRouteWithoutAContainerSaysWhatToDo(): void
+    {
         $controller = new CoverageController();
 
-        $response = $controller->callRedirectToRoute('nope');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('has no container set');
 
-        self::assertSame('/local/example/index.php', $response->getTargetUrl());
+        $controller->callRedirectToRoute('dashboard');
     }
 
     // =========================================================================
-    // getService()
+    // container()
     // =========================================================================
-
-    #[Test]
-    public function testGetServiceReturnsRegisteredService(): void
-    {
-        $service = new stdClass();
-        $controller = $this->makeController(new Request(), $this->makeContainer(['svc' => $service]));
-
-        self::assertSame($service, $controller->callGetService('svc'));
-    }
-
-    #[Test]
-    public function testGetServiceReturnsNullWhenMissing(): void
-    {
-        $controller = $this->makeController(new Request(), $this->makeContainer([]));
-
-        self::assertNull($controller->callGetService('absent'));
-    }
-
-    #[Test]
-    public function testGetServiceReturnsNullAndTracesWhenContainerThrows(): void
-    {
-        // has() true but get() throws a ContainerExceptionInterface → caught,
-        // traced, and null returned.
-        $controller = new CoverageController();
-        $controller->setContainer($this->makeThrowingContainer('boom'));
-
-        self::assertNull($controller->callGetService('boom'));
-    }
 
     #[Test]
     public function testContainerReturnsTheInjectedContainer(): void
@@ -1024,28 +1001,18 @@ final class AbstractControllerCoverageTest extends TestCase
     #[Test]
     public function testContainerSaysWhatToDoWhenItWasNeverSet(): void
     {
-        // Reading the typed property directly raises "must not be accessed before
-        // initialization", which names a property and leaves the reader guessing.
-        // The accessor names the cause (built outside the router) and the fix.
         $controller = new CoverageController();
 
-        $this->expectException(MoodleConfigurationException::class);
-        $this->expectExceptionMessage('was constructed outside the router');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('has no container set');
 
         $controller->callContainer();
     }
 
     #[Test]
-    public function testGetServiceRefusesToHideAMissingContainer(): void
+    public function testTheControllerHasNoGetService(): void
     {
-        // getService() answers null for "no such service". A controller with no
-        // container at all is a different failure, and answering null for it would
-        // turn a wiring mistake into a silently absent service.
-        $controller = new CoverageController();
-
-        $this->expectException(MoodleConfigurationException::class);
-
-        $controller->callGetService('svc');
+        self::assertFalse(method_exists(AbstractController::class, 'getService'));
     }
 
     // =========================================================================
@@ -1069,10 +1036,11 @@ final class AbstractControllerCoverageTest extends TestCase
      * an explicit context (so resolveContext skips ContextSupport::system()) and a
      * pre-set page URL (so getPageUrl skips the router).
      */
-    private function readyRenderController(): CoverageController
+    private function readyRenderController(?Request $request = null): CoverageController
     {
-        $controller = $this->makeController(new Request(), $this->makeContainer([]), new context(1));
+        $controller = $this->makeController($request ?? new Request(), $this->makeContainer([]), new context(1));
         $controller->setPageUrl(new moodle_url('/page'));
+        $controller->setHostComponent(MoodleHostContext::fromComponent('local_example'));
 
         return $controller;
     }
@@ -1098,23 +1066,6 @@ final class AbstractControllerCoverageTest extends TestCase
             public function has(string $id): bool
             {
                 return array_key_exists($id, $this->services);
-            }
-        };
-    }
-
-    private function makeThrowingContainer(string $id): ContainerInterface
-    {
-        return new readonly class($id) implements ContainerInterface {
-            public function __construct(private string $id) {}
-
-            public function get(string $id): mixed
-            {
-                throw new class('boom') extends RuntimeException implements NotFoundExceptionInterface {};
-            }
-
-            public function has(string $id): bool
-            {
-                return $id === $this->id;
             }
         };
     }
@@ -1200,40 +1151,41 @@ final class AbstractControllerCoverageTest extends TestCase
         };
     }
 
-    private function bootKernelWithRouter(string $generatedUrl): void
+    /**
+     * A container that holds a URL generator answering `$generatedUrl`: the
+     * one the router is bound as in a product.
+     */
+    private function routerContainer(string $generatedUrl): ContainerInterface
     {
-        $router = new readonly class($generatedUrl) implements RouterInterface {
-            public function __construct(private string $generatedUrl) {}
+        $generator = new class($generatedUrl) implements UrlGeneratorInterface {
+            private RequestContext $context;
 
-            public function initializeContext(): void {}
-
-            public function getRoutes(): RouteCollection
+            public function __construct(private readonly string $generatedUrl)
             {
-                return new RouteCollection();
+                $this->context = new RequestContext();
+            }
+
+            public function setContext(RequestContext $context): void
+            {
+                $this->context = $context;
             }
 
             public function getContext(): RequestContext
             {
-                return new RequestContext();
+                return $this->context;
             }
 
-            public function registerDefaultRoutes(): void {}
-
-            public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
-
-            public function register(string $name, string $path, string $controller, string $method, array $requirements = [], array $methods = []): void {}
-
-            public function generateUrl(string $route, array $parameters = [], int $referenceType = 1): string
+            public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
             {
+                if ($name === 'unknown') {
+                    throw new RouteNotFoundException('No route "unknown".');
+                }
+
                 return $this->generatedUrl;
             }
         };
 
-        $reflection = new ReflectionClass(Kernel::class);
-        $kernel = $reflection->newInstanceWithoutConstructor();
-        $reflection->getProperty('booted')->setValue($kernel, true);
-        $reflection->getProperty('router')->setValue($kernel, $router);
-        $reflection->getProperty('instance')->setValue(null, $kernel);
+        return $this->makeContainer([UrlGeneratorInterface::class => $generator]);
     }
 
     private function makePage(): object
@@ -1471,11 +1423,6 @@ class CoverageController extends AbstractController
     public function callContainer(): ContainerInterface
     {
         return $this->container();
-    }
-
-    public function callGetService(string $serviceName): mixed
-    {
-        return $this->getService($serviceName);
     }
 
     public function forceForm(mixed $form): void

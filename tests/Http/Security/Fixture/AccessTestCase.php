@@ -126,7 +126,7 @@ abstract class AccessTestCase extends EntryTestCase
                 $builder->getDefinition(MoodleAuthenticator::class)->setArgument('$acceptedTokenServices', $tokenServices);
 
                 foreach ([AccessPageController::class, AccessApiController::class] as $controller) {
-                    $builder->register($controller, $controller)->addTag('controller.service_arguments');
+                    $builder->register($controller, $controller)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
                 }
 
                 // The session composition's share, cookie and cache-control listeners.

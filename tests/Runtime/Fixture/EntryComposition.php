@@ -90,7 +90,7 @@ final class EntryComposition
                 }
 
                 $builder->register(RouteCollection::class, RouteCollection::class)->setSynthetic(true)->setPublic(true);
-                $builder->register(EntryController::class, EntryController::class)->addTag('controller.service_arguments');
+                $builder->register(EntryController::class, EntryController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
                 $builder->register(LoggerInterface::class, RecordingLogger::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
                 if (!$hostSession) {
                     $builder->register(HttpKernelFactory::SESSION_ID, Session::class)

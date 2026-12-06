@@ -38,7 +38,7 @@ final class ApiBasePublicRouteTest extends AccessTestCase
 
         $response = $this->serve('/api/hook');
 
-        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
         self::assertSame('hook', self::json($response)['action'] ?? null);
         self::assertArrayNotHasKey('__middag_test_require_login_calls', $GLOBALS);
 
@@ -63,7 +63,7 @@ final class ApiBasePublicRouteTest extends AccessTestCase
 
         self::assertSame([], array_map(
             static fn (ReflectionMethod $method): string => $method->getName(),
-            array_filter($base->getMethods(), static fn (ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() === AbstractApiController::class && str_contains(strtolower($method->getName()), 'auth')),
+            array_filter($base->getMethods(), static fn (ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() === AbstractApiController::class && str_contains(strtolower($method->getName()), 'auth') && $method->getName() !== 'unauthorized'),
         ));
     }
 

@@ -12,14 +12,18 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Controller;
 
+use Middag\Framework\Http\Controller\ApiResponses;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Base API Controller.
  *
- * Forces JSON responses for all endpoints.
- * Standardizes the response envelope: { success: bool, data: mixed, message: string }.
+ * Forces JSON responses for all endpoints. Success answers carry
+ * `{ success: true, data: mixed }`; an error is the framework's envelope,
+ * `{ success: false, error: <code>, message: <text> }`, written by the
+ * {@see ApiResponses} trait the framework's own API base uses, and a debug
+ * member only when the request is marked as debug and the status is 5xx.
  *
  * The base carries no access step: no token step, no
  * `disableAuthentication()` and no `requiresAuthentication()`. A route
@@ -34,6 +38,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 abstract class AbstractApiController extends AbstractController
 {
+    use ApiResponses;
+
     /**
      * After the enrolment check: handle() resolves the context and sets up the page.
      *
@@ -45,8 +51,7 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Check if the request expects a JSON response.
-     * Always true for API controllers to force JSON logic.
+     * An API endpoint always answers JSON.
      */
     protected function isJson(): bool
     {
@@ -54,68 +59,27 @@ abstract class AbstractApiController extends AbstractController
     }
 
     /**
-     * Return a JSON response with 'success' wrapper.
+     * Return a JSON response with the `success` member.
      *
-     * @param mixed $data   Data to return
+     * @param mixed $data   data to return; a non-array value goes under `data`
      * @param int   $status HTTP status code (default is 200)
-     *
-     * @return JsonResponse
      */
     protected function jsonResponse(mixed $data, int $status = Response::HTTP_OK): JsonResponse
     {
         $this->ensurePreHandled();
-        // Normalize data structure
-        $payload = is_array($data) ? $data : ['data' => $data];
 
+        $payload = is_array($data) ? $data : ['data' => $data];
         $payload['success'] ??= $status >= Response::HTTP_OK && $status < Response::HTTP_MULTIPLE_CHOICES;
 
         return parent::jsonResponse($payload, $status);
     }
 
     /**
-     * Override error page to return JSON.
-     *
-     * @param string $message
-     * @param int    $status
-     *
-     * @return Response
+     * An error page of an API endpoint is the JSON error envelope.
      */
     protected function errorPage(string $message, int $status = Response::HTTP_BAD_REQUEST): Response
     {
         return $this->errorResponse($message, $status);
-    }
-
-    /**
-     * Send a standardized JSON error response.
-     *
-     * @param string $message User-friendly error message
-     * @param int    $status  HTTP Status Code
-     * @param mixed  $debug   Optional debug data (only shown in developer mode)
-     *
-     * @return JsonResponse
-     */
-    protected function errorResponse(string $message, int $status = Response::HTTP_BAD_REQUEST, mixed $debug = null): JsonResponse
-    {
-        $data = [
-            'success' => false,
-            'message' => $message,
-            'error_code' => $status,
-        ];
-
-        // Include debug info only if Moodle debugging is enabled
-        if ($debug !== null && debugging('', DEBUG_DEVELOPER)) {
-            $data['debug'] = $debug;
-        }
-
-        return new JsonResponse($data, $status);
-    }
-
-    /**
-     * Helper for 201 Created.
-     */
-    protected function created(mixed $data = []): JsonResponse
-    {
-        return $this->jsonResponse($data, Response::HTTP_CREATED);
     }
 
     /**
@@ -126,22 +90,6 @@ abstract class AbstractApiController extends AbstractController
         $this->ensurePreHandled();
 
         return new Response(null, Response::HTTP_NO_CONTENT);
-    }
-
-    /**
-     * Helper for 404 Not Found.
-     */
-    protected function notFound(string $message = 'Resource not found'): JsonResponse
-    {
-        return $this->errorResponse($message, Response::HTTP_NOT_FOUND);
-    }
-
-    /**
-     * Helper for 403 Forbidden.
-     */
-    protected function forbidden(string $message = 'Access denied'): JsonResponse
-    {
-        return $this->errorResponse($message, Response::HTTP_FORBIDDEN);
     }
 
     /**

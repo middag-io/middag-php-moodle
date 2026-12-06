@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 
 /*
- * Fixture controllers for RouteLoaderCoverageTest.
+ * Fixture controllers for RouteLoaderTest and RouteLoaderParityTest.
  *
  * RouteLoader scans a class via Reflection, reads PHP 8 #[Route] attributes off
  * its public methods, and — for external plugin controllers — derives a plugin
@@ -57,7 +57,7 @@ if (!class_exists('local_example\RouteLoaderHomeController', false)) {
 }
 
 // External plugin, plain (web/Inertia) controller — resolvePluginBase() → index.php.
-// No methods on the attribute, so RouteLoader falls back to the ["GET"] default.
+// No methods on the attribute: the route answers any method, as in Symfony.
 if (!class_exists('local_yourplugin\RouteLoaderWebController', false)) {
     eval('namespace local_yourplugin; class RouteLoaderWebController {
         #[\Symfony\Component\Routing\Attribute\Route(path: "/dashboard", name: "lyp_dashboard")]

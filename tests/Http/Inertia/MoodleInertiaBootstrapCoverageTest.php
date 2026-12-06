@@ -104,7 +104,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $GLOBALS['CFG']->dirroot = $this->tmpRoot;
         $GLOBALS['__middag_test_component_dir'] = $this->tmpRoot . '/local/example';
 
-        MoodleInertiaBootstrap::registerHooks($this->makeRouter());
+        MoodleInertiaBootstrap::registerHooks($this->makeRouter(), 'local_example');
 
         $configuredPath = (new ReflectionProperty(InertiaVersionManager::class, 'bundlePath'))->getValue();
         self::assertSame($bundleFile, $configuredPath);
@@ -116,7 +116,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     {
         $router = $this->makeRouter('/generated/');
 
-        MoodleInertiaBootstrap::registerHooks($router);
+        MoodleInertiaBootstrap::registerHooks($router, 'local_example');
 
         // The registered URL-generator closure is exercised through the framework
         // adapter's redirect(), which resolves the route via that closure.
@@ -136,7 +136,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     #[Test]
     public function testRegisterHooksWiresHtmlBootstrapClosure(): void
     {
-        MoodleInertiaBootstrap::registerHooks($this->makeRouter());
+        MoodleInertiaBootstrap::registerHooks($this->makeRouter(), 'local_example');
 
         $bootstrap = InertiaFactory::getHtmlBootstrap();
         self::assertInstanceOf(Closure::class, $bootstrap);
@@ -315,9 +315,12 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
             /** @var list<array{0: string, 1: array<string, mixed>, 2: int}> */
             public array $calls = [];
 
-            public function __construct(private readonly string $prefix) {}
+            private RequestContext $context;
 
-            public function initializeContext(): void {}
+            public function __construct(private readonly string $prefix)
+            {
+                $this->context = new RequestContext();
+            }
 
             public function getRoutes(): RouteCollection
             {
@@ -326,10 +329,18 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
             public function getContext(): RequestContext
             {
-                return new RequestContext();
+                return $this->context;
             }
 
-            public function registerDefaultRoutes(): void {}
+            public function setContext(RequestContext $context): void
+            {
+                $this->context = $context;
+            }
+
+            public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
+            {
+                return $this->generateUrl($name, $parameters, $referenceType);
+            }
 
             public function scanAnnotations(ContainerInterface $container, ?string $specificClass = null): void {}
 

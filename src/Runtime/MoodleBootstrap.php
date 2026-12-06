@@ -39,6 +39,7 @@ use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
+use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleApiFormatListener;
@@ -76,6 +77,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -138,6 +140,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->setFactory([self::class, 'database']);
         $builder->register(ConnectionAdapterInterface::class, MoodleConnectionAdapter::class)
             ->setArguments([new Reference(moodle_database::class)]);
+
+        // The router the composition root binds is the container's URL
+        // generator: the framework's redirectToRoute() and Inertia redirects
+        // generate through it.
+        $builder->setAlias(UrlGeneratorInterface::class, RouterInterface::class);
 
         $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
         $builder->register(ViewAdapterInterface::class, MoodleView::class);

@@ -70,7 +70,7 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
                 static function (ContainerBuilder $builder) use ($name): void {
                     $builder->register(WhoController::class, WhoController::class)
                         ->setArguments([$name])
-                        ->addTag('controller.service_arguments');
+                        ->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
                 },
                 routes: ['who' => ['/api/who', [WhoController::class, 'who']]],
                 entryRoutes: false,

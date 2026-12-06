@@ -54,7 +54,7 @@ final class MoodlePreHandleListenerTest extends EntryTestCase
             static function (ContainerBuilder $builder): void {
                 EntryComposition::withAccess($builder);
                 $builder->register(PreHandleProbe::class, PreHandleProbe::class)
-                    ->addTag('controller.service_arguments');
+                    ->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
             },
             routes: ['probe' => ['/probe', [PreHandleProbe::class, 'show']]],
         );

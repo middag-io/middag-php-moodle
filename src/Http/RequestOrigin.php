@@ -14,6 +14,7 @@ namespace Middag\Moodle\Http;
 
 use Middag\Moodle\Runtime\Kernel;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\RequestContext;
 
 /**
  * The scheme, host and port of every request the adapter builds.
@@ -70,6 +71,38 @@ final class RequestOrigin
     }
 
     /**
+     * The path of `$CFG->wwwroot` with no trailing slash: empty for a site at
+     * the root of its host, `/moodle` for a site in a subdirectory.
+     */
+    public static function sitePath(): string
+    {
+        $wwwroot = self::wwwroot();
+
+        return rtrim((string) ($wwwroot['path'] ?? ''), '/');
+    }
+
+    /**
+     * The routing context of the site: the scheme, host and port of
+     * `$CFG->wwwroot` and the given base URL. Never the `Host` header and
+     * never `$_SERVER['HTTPS']`.
+     */
+    public static function requestContext(string $baseUrl = ''): RequestContext
+    {
+        $server = self::serverParameters();
+        $secure = ($server['HTTPS'] ?? 'off') === 'on';
+        $port = (int) ($server['SERVER_PORT'] ?? ($secure ? 443 : 80));
+
+        return new RequestContext(
+            $baseUrl,
+            'GET',
+            (string) ($server['SERVER_NAME'] ?? 'localhost'),
+            $secure ? 'https' : 'http',
+            $secure ? 80 : $port,
+            $secure ? $port : 443,
+        );
+    }
+
+    /**
      * Give a request built from a PSR-7 request the origin of the site: the
      * server parameters and the `Host` header that `Request::getHost()` reads.
      */
@@ -92,7 +125,7 @@ final class RequestOrigin
     }
 
     /**
-     * @return null|array{host: string, port?: int, scheme?: string}
+     * @return null|array{host: string, port?: int, scheme?: string, path?: string}
      */
     private static function wwwroot(): ?array
     {

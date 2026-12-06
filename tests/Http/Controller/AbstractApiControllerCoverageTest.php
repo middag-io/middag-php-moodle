@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Controller;
 
+use Middag\Framework\Exception\ErrorCode;
+use Middag\Framework\Http\Response\ErrorEnvelope;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -154,7 +156,8 @@ final class AbstractApiControllerCoverageTest extends TestCase
         self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         self::assertFalse($body['success']);
         self::assertSame('boom', $body['message']);
-        self::assertSame(Response::HTTP_BAD_REQUEST, $body['error_code']);
+        self::assertSame(ErrorCode::resolve(Response::HTTP_BAD_REQUEST), $body['error']);
+        self::assertArrayNotHasKey('error_code', $body);
     }
 
     #[Test]
@@ -168,14 +171,29 @@ final class AbstractApiControllerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testErrorResponseIncludesDebugWhenProvidedAndDeveloperMode(): void
+    public function testErrorResponseIncludesDebugOnAServerErrorOfADebugRequest(): void
     {
-        $controller = $this->makeController($this->request(), $this->makeContainer([]));
+        $request = $this->request();
+        ErrorEnvelope::markDebug($request, true);
+        $controller = $this->makeController($request, $this->makeContainer([]));
 
-        // The debugging() bootstrap stub returns true (developer mode on).
-        $body = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_BAD_REQUEST, ['trace' => 'x']));
+        $body = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_INTERNAL_SERVER_ERROR, ['trace' => 'x']));
 
         self::assertSame(['trace' => 'x'], $body['debug']);
+    }
+
+    #[Test]
+    public function testErrorResponseOmitsDebugOnAClientErrorOrWithoutTheDebugMark(): void
+    {
+        $request = $this->request();
+        $controller = $this->makeController($request, $this->makeContainer([]));
+
+        $unmarked = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_INTERNAL_SERVER_ERROR, ['trace' => 'x']));
+        self::assertArrayNotHasKey('debug', $unmarked);
+
+        ErrorEnvelope::markDebug($request, true);
+        $clientError = $this->decode($controller->exposeErrorResponse('bad', Response::HTTP_BAD_REQUEST, ['trace' => 'x']));
+        self::assertArrayNotHasKey('debug', $clientError);
     }
 
     // =========================================================================

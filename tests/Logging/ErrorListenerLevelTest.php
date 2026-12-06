@@ -48,7 +48,7 @@ final class ErrorListenerLevelTest extends EntryTestCase
             ProductAKernel::class,
             'local_producta',
             static function (ContainerBuilder $builder): void {
-                $builder->register(FailingController::class, FailingController::class)->addTag('controller.service_arguments');
+                $builder->register(FailingController::class, FailingController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
 
                 // The product's own entries, set the way a composition root sets them.
                 $mapping = $builder->getParameter('middag.exceptions_mapping');

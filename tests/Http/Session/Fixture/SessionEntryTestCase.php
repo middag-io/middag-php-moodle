@@ -79,7 +79,7 @@ abstract class SessionEntryTestCase extends EntryTestCase
             $kernel,
             $component,
             static function (ContainerBuilder $builder) use ($extra): void {
-                $builder->register(SessionController::class, SessionController::class)->addTag('controller.service_arguments');
+                $builder->register(SessionController::class, SessionController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
 
                 if ($extra instanceof Closure) {
                     $extra($builder);

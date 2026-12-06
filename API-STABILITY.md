@@ -87,7 +87,7 @@ container autowires the concrete off the type-hint itself.)
 
 Registering this package's `src/` by scanning the directory is not supported:
 register by name the services you use. Classes such as
-`Http\Routing\PluginAwareUrlGenerator`, which the router builds itself, are
+`Http\Routing\PluginAwareUrlGenerator` and `Http\Routing\RouteLoader`, which the router builds itself, are
 `@internal` and are not meant to be autowired.
 
 What stays `@internal` is the wiring a consumer never names: the remaining
@@ -211,7 +211,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Web service tokens | Yes, deny by default | This adapter, with Moodle's own token checks |
 | Outbound multipart encoding | Yes | This adapter |
 | Outbound destination policy | Yes | This adapter, with Moodle's own proxy and cURL security settings |
-| Route methods | Yes | This adapter |
+| Routing | Yes | This adapter, over the framework's route loader |
 | Queue transport and one-envelope task | Yes | This adapter, over Moodle's adhoc queue |
 | Recurring command projection | Yes | This adapter, over Moodle's cron fields |
 | Failure table | The consumer's | The consumer, in its own `db/install.xml` |
@@ -236,12 +236,34 @@ when the container compiles and when the row is built. `MoodleHostEventBridge`
 lives in memory inside one process and does not reach Moodle's Hooks API or
 Events API; native code uses those directly.
 
-**Route methods.** A `#[Route]` that declares no `methods`, and a route
+**Routing.** `RouteLoader` decorates the framework's loader, which reads `#[Route]`
+through Symfony's own attribute loader, so every argument of the attribute
+works as in Symfony. A `#[Route]` that declares no `methods`, and a route
 registered with `RouterInterface::register()` without its `methods` argument,
-answer `GET` (and `HEAD`, which the matcher allows with `GET`) in this adapter;
-any other method is refused with `405`. This is stricter than the framework's
-route loader, which leaves such a route open to every method. Declare
-`methods` on a route that takes a `POST` or another method.
+answer any method, as in Symfony; declare `methods` on a route that takes only
+a `POST` or another method, and it answers `405` with `Allow` to the rest. The
+loader registers no service: a controller that is not a service fails with the
+framework's error. A route of a controller that belongs to another plugin
+carries `_plugin_base`, the plugin's own entry point (`ajax.php` for an API
+controller, `index.php` otherwise), and its URLs are generated under it.
+`RouterInterface` extends Symfony's `UrlGeneratorInterface`: the router owns
+one `RequestContext`, built from `$CFG->wwwroot` and never from the `Host`
+header, and `generateUrl()` throws Symfony's routing exception for an unknown
+route and never returns an empty string. The router is the container's
+`UrlGeneratorInterface`, so `redirectToRoute()` of the controller base is the
+framework's. The adapter adds no default route, no `/404` route and no global
+requirement, and no argument value resolver: `#[MapRequestPayload]` and
+`#[MapQueryString]` work through the framework's kernel on the plugin entry and
+on the native router bridge.
+
+**Controller bases.** `AbstractController` extends the framework's controller base
+and adds the Moodle page, the forms and the enrolment check of `preHandle()`;
+`redirectToRoute()`, `generateUrl()`, `redirectBack()`, the flash helpers and the
+Inertia helpers are the framework's. The container comes from the service
+subscriber locator of the framework: a controller built outside the container
+fails with a `LogicException` that says so, and there is no `getService()`.
+`AbstractApiController` extends `AbstractController` and uses the framework's
+`ApiResponses`.
 
 **CSRF.** `AbstractController::preHandle()` verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
@@ -335,10 +357,12 @@ without it the prop is an empty tree.
 
 **API envelope.** `AbstractApiController` answers JSON only. A success carries
 `success: true` and the payload (a non-array value is wrapped as `data`), unless
-the payload sets `success` itself. An error from `errorResponse()` carries
-`success: false`, `message` and `error_code` (the HTTP status), plus `debug` only
-when Moodle developer debugging is on. A refusal raised by the gate is rendered
-as in the JSON case above.
+the payload sets `success` itself. An error from `errorResponse()`, `notFound()`,
+`forbidden()` or `unauthorized()` is the framework's envelope, written by its
+`ApiResponses` trait: `success: false`, `error` (the code of the status) and
+`message`, plus `debug` only on a 5xx of a request marked as debug. There is no
+`error_code` member. A refusal raised by the gate is rendered as in the JSON
+case above.
 
 **Web service tokens.** A token authenticates an API request only on an entry
 point that runs without Moodle cookies (`NO_MOODLE_COOKIES`), through Moodle's own

@@ -23,6 +23,7 @@ use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Contracts\Service\ServiceSubscriberInterface;
 
 /**
  * The composition root of the fixture products, in the shape a consumer
@@ -92,6 +93,8 @@ final class FixtureComposition
     {
         $builder = new ContainerBuilder();
         $builder->register(RouterInterface::class)->setSynthetic(true);
+        // As the service discovery does: a controller is a service subscriber.
+        $builder->registerForAutoconfiguration(ServiceSubscriberInterface::class)->addTag('container.service_subscriber');
 
         $facades = FrameworkDefaults::register($builder);
         // The product's capability map comes before the bootstrap; a fixture

@@ -131,7 +131,7 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
     private function compileWithAuthRoute(?Closure $change = null): ContainerBuilder
     {
         return FixtureComposition::compile('local_producta', static function (ContainerBuilder $builder) use ($change): void {
-            $builder->register(AccessPageController::class, AccessPageController::class)->addTag('controller.service_arguments');
+            $builder->register(AccessPageController::class, AccessPageController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
 
             if ($change instanceof Closure) {
                 $change($builder);

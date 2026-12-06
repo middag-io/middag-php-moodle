@@ -70,7 +70,7 @@ abstract class RouterBridgeTestCase extends KernelTestCase
             ProductAKernel::class,
             'local_producta',
             static function (ContainerBuilder $builder): void {
-                $builder->register(ProxyController::class, ProxyController::class)->addTag('controller.service_arguments');
+                $builder->register(ProxyController::class, ProxyController::class)->setAutowired(true)->setAutoconfigured(true)->addTag('controller.service_arguments');
             },
             routes: [
                 'p_echo' => ['/api/echo', [ProxyController::class, 'echo']],
