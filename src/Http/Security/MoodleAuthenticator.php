@@ -232,42 +232,54 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 
         $startUser = $GLOBALS['USER'] ?? null;
         $startSession = $GLOBALS['SESSION'] ?? null;
-        $accepted = false;
+        $outcome = [false, null];
 
         try {
-            if (!class_exists(webservice::class, false)) {
-                require_once $GLOBALS['CFG']->dirroot . '/webservice/lib.php';
-            }
-
-            try {
-                $result = (new webservice())->authenticate_user($token);
-            } catch (webservice_access_exception) {
-                return $this->answer(false, false, null);
-            } catch (moodle_exception $moodleException) {
-                if (\in_array($moodleException->errorcode, self::TOKEN_REFUSALS, true)) {
-                    return $this->answer(false, false, null);
-                }
-
-                throw $moodleException;
-            }
-
-            $service = $result['service'] ?? null;
-            $shortname = \is_object($service) ? ($service->shortname ?? null) : null;
-
-            if (!\is_string($shortname) || $shortname === '' || !\in_array($shortname, $this->acceptedTokenServices, true)) {
-                return $this->answer(false, false, null);
-            }
-
-            [$authenticated, $pending] = $this->loginCheck(false);
-            $accepted = $authenticated;
-
-            return $this->answer($authenticated, $authenticated, $pending);
+            $outcome = $this->tokenOutcome($token);
         } finally {
-            if (!$accepted) {
+            if (!$outcome[0]) {
                 manager::set_user($startUser instanceof stdClass ? $startUser : (object) ['id' => 0]);
                 $GLOBALS['SESSION'] = $startSession;
             }
         }
+
+        // Built after the restore, so a refused token records the user the
+        // request started with and the next check() reuses the answer.
+        return $this->answer($outcome[0], $outcome[0], $outcome[1]);
+    }
+
+    /**
+     * Moodle's authentication of `$token`, then its login check for the token
+     * user when the token belongs to an accepted service.
+     *
+     * @return array{0: bool, 1: ?string} whether the token user passes, and the step Moodle waits for
+     */
+    private function tokenOutcome(string $token): array
+    {
+        if (!class_exists(webservice::class, false)) {
+            require_once $GLOBALS['CFG']->dirroot . '/webservice/lib.php';
+        }
+
+        try {
+            $result = (new webservice())->authenticate_user($token);
+        } catch (webservice_access_exception) {
+            return [false, null];
+        } catch (moodle_exception $moodleException) {
+            if (\in_array($moodleException->errorcode, self::TOKEN_REFUSALS, true)) {
+                return [false, null];
+            }
+
+            throw $moodleException;
+        }
+
+        $service = $result['service'] ?? null;
+        $shortname = \is_object($service) ? ($service->shortname ?? null) : null;
+
+        if (!\is_string($shortname) || $shortname === '' || !\in_array($shortname, $this->acceptedTokenServices, true)) {
+            return [false, null];
+        }
+
+        return $this->loginCheck(false);
     }
 
     /**

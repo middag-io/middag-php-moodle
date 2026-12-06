@@ -342,6 +342,19 @@ final class MoodleWebServiceEntryTest extends SecurityTestCase
     }
 
     #[Test]
+    public function aRefusedTokenIsAuthenticatedOnceAcrossChecks(): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        self::moodleAcceptsTokensOf('moodle_mobile_app');
+        $authenticator = $this->authenticator($this->bearer('tok'), ['shop_api']);
+
+        self::assertFalse($authenticator->check());
+        self::assertFalse($authenticator->check());
+        self::assertNull($authenticator->id());
+        self::assertSame(['tok'], $GLOBALS['__middag_test_token_seen']);
+    }
+
+    #[Test]
     public function aSessionRequestIsNeverStateless(): void
     {
         foreach (['GET', 'POST'] as $method) {
