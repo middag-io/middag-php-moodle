@@ -16,6 +16,7 @@ use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -50,7 +51,34 @@ final class MoodleUserContextMiddlewareTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['__middag_test_cron_sets_user'], $GLOBALS['__middag_test_cron_user'], $GLOBALS['__middag_test_missing_users'], $GLOBALS['__middag_test_inactive_users']);
+        unset($GLOBALS['__middag_test_cron_sets_user'], $GLOBALS['__middag_test_cron_user'], $GLOBALS['__middag_test_missing_users'], $GLOBALS['__middag_test_inactive_users'], $GLOBALS['__middag_test_user_record']);
+    }
+
+    /**
+     * @return iterable<string, array{object}>
+     */
+    public static function refusedUsers(): iterable
+    {
+        yield 'suspended' => [(object) ['id' => 5, 'auth' => 'manual', 'suspended' => 1]];
+        yield 'nologin' => [(object) ['id' => 5, 'auth' => 'nologin', 'suspended' => 0]];
+    }
+
+    #[Test]
+    #[DataProvider('refusedUsers')]
+    public function aSuspendedOrNologinUserIsUnrecoverable(object $user): void
+    {
+        $GLOBALS['__middag_test_user_record'] = $user;
+        $ran = false;
+
+        try {
+            $this->handle($this->received(5), static function () use (&$ran): void {
+                $ran = true;
+            });
+            self::fail('A suspended or nologin user must be refused, as cron does.');
+        } catch (UnrecoverableMessageHandlingException) {
+            self::assertFalse($ran);
+            self::assertSame(0, $GLOBALS['USER']->id);
+        }
     }
 
     #[Test]

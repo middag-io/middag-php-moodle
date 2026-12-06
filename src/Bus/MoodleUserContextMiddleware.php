@@ -30,7 +30,8 @@ use Throwable;
  * stamp and does nothing. It acts only on an envelope that carries a
  * `ReceivedStamp`, so a message sent on the bus never switches user.
  *
- * A refused stamp, or a user that is missing or not active, throws
+ * A refused stamp, or a user that is missing, deleted, suspended or `nologin`
+ * (the checks cron makes), throws
  * `UnrecoverableMessageHandlingException` from inside the handling, so the
  * Worker catches it and the failure listener keeps the message in the failure
  * transport. The previous user is restored in a `finally`.
@@ -70,7 +71,7 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
                 throw new UnrecoverableMessageHandlingException('The user of the message does not exist.');
             }
 
-            core_user::require_active_user($user);
+            core_user::require_active_user($user, true, true);
         } catch (UnrecoverableMessageHandlingException $exception) {
             throw $exception;
         } catch (Throwable $throwable) {
