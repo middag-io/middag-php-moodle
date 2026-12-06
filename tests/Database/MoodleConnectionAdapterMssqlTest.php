@@ -121,6 +121,46 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
             'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK) CROSS JOIN{b} b WITH (UPDLOCK, ROWLOCK)',
         ];
 
+        yield 'a dotted column named offset in an ON' => [
+            'SELECT * FROM {a} a JOIN {b} b ON b.offset = a.id JOIN {c} c ON c.id = a.id WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK) JOIN {b} b WITH (UPDLOCK, ROWLOCK) ON b.offset = a.id JOIN {c} c WITH (UPDLOCK, ROWLOCK) ON c.id = a.id',
+        ];
+
+        yield 'a bracketed column named where in an ON' => [
+            'SELECT * FROM {a} a JOIN {b} b ON b.[where] = a.id JOIN {c} c ON c.id = a.id WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK) JOIN {b} b WITH (UPDLOCK, ROWLOCK) ON b.[where] = a.id JOIN {c} c WITH (UPDLOCK, ROWLOCK) ON c.id = a.id',
+        ];
+
+        yield 'a bracketed column named order by, then a comma source' => [
+            'SELECT * FROM {a} a JOIN {b} b ON b.[order by] = a.id, {c} c WHERE c.id = a.id WITH (UPDLOCK, ROWLOCK)',
+            'SELECT * FROM {a} a WITH (UPDLOCK, ROWLOCK) JOIN {b} b WITH (UPDLOCK, ROWLOCK) ON b.[order by] = a.id, {c} c WITH (UPDLOCK, ROWLOCK) WHERE c.id = a.id',
+        ];
+
+        yield 'DISTINCT orders by the first column' => [
+            'SELECT DISTINCT name FROM {t} OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+            'SELECT DISTINCT name FROM {t} ORDER BY 1 OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'UNION orders by the first column' => [
+            'SELECT id FROM {t} UNION SELECT id FROM {u} OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+            'SELECT id FROM {t} UNION SELECT id FROM {u} ORDER BY 1 OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'EXCEPT orders by the first column' => [
+            'SELECT id FROM {t} EXCEPT SELECT id FROM {u} OFFSET 2 ROWS',
+            'SELECT id FROM {t} EXCEPT SELECT id FROM {u} ORDER BY 1 OFFSET 2 ROWS',
+        ];
+
+        yield 'DISTINCT only in a subquery keeps SELECT NULL' => [
+            'SELECT * FROM {t} WHERE id IN (SELECT DISTINCT id FROM {u}) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+            'SELECT * FROM {t} WHERE id IN (SELECT DISTINCT id FROM {u}) ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
+        ];
+
+        yield 'an ordered UNION member page runs as written' => [
+            'SELECT id FROM {t} UNION SELECT * FROM (SELECT id FROM {u} ORDER BY id OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) AS union_part_1',
+            'SELECT id FROM {t} UNION SELECT * FROM (SELECT id FROM {u} ORDER BY id OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) AS union_part_1',
+        ];
+
         yield 'lock before the pagination' => [
             'SELECT * FROM {t} ORDER BY id WITH (UPDLOCK, ROWLOCK) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
             'SELECT * FROM {t} WITH (UPDLOCK, ROWLOCK) ORDER BY id OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY',
@@ -192,7 +232,31 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
 
         yield 'AS before a quoted alias' => ['SELECT * FROM {a} AS "a" WITH (UPDLOCK, ROWLOCK)'];
 
+        yield 'an alias named offset ends the list early' => ['SELECT * FROM {a} offset JOIN {b} b ON b.id = offset.id WITH (UPDLOCK, ROWLOCK)'];
+
         yield 'a hint already written on a source' => ['SELECT * FROM {a} a WITH (NOLOCK) JOIN {b} b ON b.id = a.id WITH (UPDLOCK, ROWLOCK)'];
+    }
+
+    #[Test]
+    #[DataProvider('unorderedInnerPages')]
+    public function anInnerPageWithoutItsOwnOrderIsRefused(string $sql): void
+    {
+        $db = $this->db('mssql');
+        $db->expects($this->never())->method('get_recordset_sql');
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('needs its own ORDER BY');
+        (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unorderedInnerPages(): iterable
+    {
+        yield 'union member' => ['SELECT id FROM {t} UNION SELECT * FROM (SELECT id FROM {u} OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) AS union_part_1'];
+
+        yield 'subquery' => ['SELECT * FROM {t} WHERE id IN (SELECT id FROM {u} OFFSET 1 ROWS)'];
+
+        yield 'ORDER BY only in a deeper subquery' => ['SELECT * FROM (SELECT id FROM {u} WHERE id IN (SELECT id FROM {v} ORDER BY id OFFSET 0 ROWS) OFFSET 0 ROWS FETCH NEXT 1 ROWS ONLY) s'];
     }
 
     #[Test]

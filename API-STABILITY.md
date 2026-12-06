@@ -952,16 +952,21 @@ On mssql (sqlsrv) the dialect writes T-SQL and the adapter finishes it before
 it runs (MDL-028, item 44):
 
 - Pagination is `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY`. A query with no
-  top-level ORDER BY gets `ORDER BY (SELECT NULL)`, so its order is
-  unspecified: order the query when the page must be stable.
+  top-level ORDER BY gets `ORDER BY (SELECT NULL)` (`ORDER BY 1` after
+  `DISTINCT` or on a `UNION`, `EXCEPT` or `INTERSECT`), so its order is
+  unspecified: order the query when the page must be stable. A paginated
+  subquery, derived table or UNION member must carry its own ORDER BY;
+  without one it is refused with `MiddagPersistenceException`.
 - A row lock is the table hint `WITH (UPDLOCK, ROWLOCK)` (or `HOLDLOCK` to
   share) on every table of the top-level FROM and its JOINs, so a join locks
   every table, as `FOR UPDATE` does elsewhere. The supported shape for a
   locked read on mssql is a single SELECT whose top-level sources are all
-  `{table}`s (with or without aliases). A locked read with a derived table, a
-  CTE, a table written without braces, a quoted or bracketed alias, a source
+  `{table}`s (with or without aliases). A locked read with a derived table or
+  a CTE as a top-level source, a table written without braces, a quoted or bracketed alias, a source
   with its own table hint, `APPLY`, `UNION`/`EXCEPT`/`INTERSECT`, or no FROM
-  is refused with `MiddagPersistenceException`.
+  is refused with `MiddagPersistenceException`. Subqueries and CTEs outside
+  the top-level FROM (in a WHERE, for example) are not locked, as with
+  `FOR UPDATE` on postgres and mysql.
 - An upsert runs as a `MERGE ... WITH (HOLDLOCK)`, and its count is the rows
   inserted or updated. A failing MERGE is an exception and leaves the session's
   NOCOUNT as it was. With `DO NOTHING`, the first of several rows with the same

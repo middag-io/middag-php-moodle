@@ -141,9 +141,11 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
      * they hold for the shapes the adapter can finish (MDL-028, item 44): a
      * locked read must be a single SELECT whose top-level FROM and JOIN sources
      * are all `{table}`s, and every one of them is locked; a locked read with a
-     * derived table, a CTE, a table without braces, APPLY, UNION, EXCEPT,
-     * INTERSECT or no FROM throws `MiddagPersistenceException` instead of
-     * running with a partial lock. An upsert is `INSERT ... VALUES ... ON
+     * derived table or a CTE as a top-level source, a table without braces,
+     * APPLY, UNION, EXCEPT, INTERSECT or no FROM throws
+     * `MiddagPersistenceException` instead of running with a partial lock.
+     * Subqueries and CTEs outside the top-level FROM are not locked, as with
+     * FOR UPDATE on postgres and mysql. An upsert is `INSERT ... VALUES ... ON
      * CONFLICT` as the dialect writes it, run as a MERGE.
      */
     public function supports(Capability $feature): bool
@@ -166,8 +168,8 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             Capability::SchemaDiff => false,
             // FOR UPDATE / FOR SHARE (InnoDB, pgsql) and table hints (mssql). On
             // mssql a locked read must be a single SELECT whose top-level
-            // sources are all {table}s: a derived table, a CTE, a table
-            // without braces, APPLY or UNION is refused, never half-locked.
+            // sources are all {table}s: a derived table or CTE as a source, a
+            // table without braces, APPLY or UNION is refused, never half-locked.
             Capability::RowLock => true,
         };
     }
@@ -357,13 +359,16 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     }
 
     /**
-     * The statement with every literal, comment and parenthesised part blanked
+     * The statement with every literal, comment, `[bracketed]` name and
+     * parenthesised part blanked
      * to spaces of the same length, so offsets found in it hold in the original.
      */
     private function mask(string $sql): string
     {
         $blank = static fn (array $match): string => str_repeat(' ', \strlen($match[0]));
         $masked = preg_replace_callback(self::LITERALS, $blank, $sql) ?? $sql;
+        // T-SQL [bracketed] names; elsewhere an array subscript, blanked alike.
+        $masked = preg_replace_callback('~\[[^\]]*\]~', $blank, $masked) ?? $masked;
 
         do {
             $masked = preg_replace_callback('~\([^()]*\)~', $blank, $masked, -1, $replaced) ?? $masked;
@@ -400,13 +405,46 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             }
 
             $head = substr($sql, 0, $page[0][1]);
+            $top = $this->mask($head);
 
-            if (preg_match('~\bORDER\s+BY\b~i', $this->mask($head)) !== 1) {
-                $sql = $head . ' ORDER BY (SELECT NULL)' . substr($sql, $page[0][1]);
+            if (preg_match('~(?<![.\w])ORDER\s+BY\b~i', $top) !== 1) {
+                // SQL Server refuses ORDER BY (SELECT NULL) after DISTINCT and
+                // on a UNION, EXCEPT or INTERSECT; the first column works there.
+                $order = preg_match('~(?<![.\w])(?:DISTINCT|UNION|EXCEPT|INTERSECT)\b~i', $top) === 1 ? ' ORDER BY 1' : ' ORDER BY (SELECT NULL)';
+                $sql = $head . $order . substr($sql, $page[0][1]);
             }
         }
 
+        $this->refuseUnorderedInnerPages($sql);
+
         return $hint === null ? $sql : $this->placeHint($sql, $hint);
+    }
+
+    /**
+     * Refuse a paginated subquery, derived table or UNION member without an
+     * ORDER BY of its own: SQL Server rejects OFFSET without one, and only the
+     * top-level page is completed here.
+     */
+    private function refuseUnorderedInnerPages(string $sql): void
+    {
+        $blank = static fn (array $match): string => str_repeat(' ', \strlen($match[0]));
+        $flat = preg_replace_callback(self::LITERALS, $blank, $sql) ?? $sql;
+        $flat = preg_replace_callback('~\[[^\]]*\]~', $blank, $flat) ?? $flat;
+
+        $opens = [];
+
+        foreach (str_split($flat) as $offset => $char) {
+            if ($char === '(') {
+                $opens[] = $offset;
+            } elseif ($char === ')' && $opens !== []) {
+                $open = array_pop($opens);
+                $inner = substr($sql, $open + 1, $offset - $open - 1);
+
+                if (preg_match(self::MSSQL_PAGE, $inner) === 1 && preg_match('~(?<![.\w])ORDER\s+BY\b~i', $this->mask($inner)) !== 1) {
+                    throw new MiddagPersistenceException('SQL read failed: on mssql a paginated subquery or UNION member needs its own ORDER BY.');
+                }
+            }
+        }
     }
 
     /**
@@ -415,8 +453,11 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
      * on postgres and mysql locks the matching rows of every table, so the
      * hint goes on each. A locked read is refused instead of running with a
      * partial lock when a source is not a `{table}` (a derived table, a CTE
-     * name, a table without braces), when there is no top-level FROM, or when
-     * the statement combines SELECTs (UNION, EXCEPT, INTERSECT) or uses APPLY.
+     * name, a table without braces), when there is no top-level FROM, when
+     * the statement combines SELECTs (UNION, EXCEPT, INTERSECT) or uses APPLY,
+     * or when a source follows the point where the FROM list seemed to end.
+     * Subqueries and CTEs outside the top-level FROM are not locked, as with
+     * FOR UPDATE on postgres and mysql.
      */
     private function placeHint(string $sql, string $hint): string
     {
@@ -432,7 +473,14 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         }
 
         $start = $from[0][1];
-        $end = preg_match('~\b(?:WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|OFFSET)\b~i', $masked, $stop, PREG_OFFSET_CAPTURE, $start) === 1 ? $stop[0][1] : \strlen($masked);
+        // A clause word ends the FROM list only as a keyword, never as a name
+        // after a dot (b.offset) or inside a longer word.
+        $end = preg_match('~(?<![.\w])(?:WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|OFFSET)\b~i', $masked, $stop, PREG_OFFSET_CAPTURE, $start) === 1 ? $stop[0][1] : \strlen($masked);
+
+        // Fail closed: no source may follow the end of the FROM list.
+        if (preg_match('~(?<![.\w])(?:FROM|JOIN)\b|,\s*\{~i', substr($masked, $end)) === 1) {
+            throw $refuse('a FROM list it can read to its end; a source follows a clause word');
+        }
         $sources = substr($masked, $start, $end - $start);
         $pattern = '~(?:\bFROM|\bJOIN|,)\s*(?:(\{\w+\}(?:\s+(?:AS\s+)?(?!(?:' . self::NOT_AN_ALIAS . ')\b)[A-Za-z_]\w*)?)|(\S*))~i';
         preg_match_all($pattern, $sources, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);

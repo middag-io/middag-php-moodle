@@ -131,6 +131,66 @@ final class MoodleUpsertAndLockTest extends TestCase
         $this->assertSame(['name' => 'item', 'note' => 'note'], $row);
     }
 
+    #[Test]
+    public function aLockedReadOverAJoinAndACommaSourceRuns(): void
+    {
+        $this->db->execute('INSERT INTO {' . self::ITEMS . "} (id, name) VALUES (1, 'item')");
+        $this->db->execute('INSERT INTO {' . self::NOTES . "} (id, note) VALUES (1, 'note')");
+
+        $sql = 'SELECT i.name, n.note, m.note AS other FROM {' . self::ITEMS . '} i JOIN {' . self::NOTES . '} n ON n.id = i.id, {' . self::NOTES . '} m'
+            . ' WHERE m.id = i.id AND i.id = :id' . $this->adapter->dialect()->lockClause('update');
+
+        $row = $this->adapter->transaction(static fn (ConnectionAdapterInterface $c): ?array => $c->fetch($sql, ['id' => 1]));
+
+        $this->assertSame(['name' => 'item', 'note' => 'note', 'other' => 'note'], $row);
+    }
+
+    #[Test]
+    public function distinctReadsPageOnEveryEngine(): void
+    {
+        $this->db->execute('INSERT INTO {' . self::ITEMS . "} (id, name) VALUES (1, 'same'), (2, 'same'), (3, 'other')");
+        $query = QueryBuilder::on($this->adapter, self::ITEMS)->select('name')->distinct();
+
+        $this->assertNotNull($query->first());
+        $this->assertTrue($query->exists());
+        $this->assertCount(1, $query->paginate(2, 1)->items());
+    }
+
+    #[Test]
+    public function aLimitedUnionRunsOnEveryEngine(): void
+    {
+        $this->db->execute('INSERT INTO {' . self::ITEMS . "} (id, name) VALUES (1, 'a'), (2, 'b')");
+        $this->db->execute('INSERT INTO {' . self::NOTES . "} (id, note) VALUES (3, 'c')");
+
+        $notes = QueryBuilder::on($this->adapter, self::NOTES)->select('id');
+
+        $rows = QueryBuilder::on($this->adapter, self::ITEMS)->select('id')->union($notes)->limit(2)->get();
+
+        $this->assertCount(2, $rows);
+    }
+
+    #[Test]
+    public function aUnionMemberWithItsOwnLimitNeedsItsOwnOrderOnMssql(): void
+    {
+        $this->db->execute('INSERT INTO {' . self::ITEMS . "} (id, name) VALUES (1, 'a')");
+        $this->db->execute('INSERT INTO {' . self::NOTES . "} (id, note) VALUES (2, 'b'), (3, 'c')");
+
+        $unordered = QueryBuilder::on($this->adapter, self::ITEMS)->select('id')->union(QueryBuilder::on($this->adapter, self::NOTES)->select('id')->limit(1));
+        $ordered = QueryBuilder::on($this->adapter, self::ITEMS)->select('id')->union(QueryBuilder::on($this->adapter, self::NOTES)->select('id')->orderBy('id')->limit(1));
+
+        $this->assertCount(2, $ordered->get());
+
+        if ($this->db->get_dbfamily() !== 'mssql') {
+            $this->assertCount(2, $unordered->get());
+
+            return;
+        }
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('needs its own ORDER BY');
+        $unordered->get();
+    }
+
     private function rows(): int
     {
         return (int) $this->db->count_records_sql('SELECT COUNT(*) FROM {' . self::ITEMS . '}');
