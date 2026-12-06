@@ -61,8 +61,17 @@ final readonly class SiteBrowser
 
         $answer = $this->post('/login/index.php', ['username' => $username, 'password' => $password, 'logintoken' => $match[1]]);
 
-        if ($answer->status !== 303 || str_contains($answer->header('location') ?? '', '/login/index.php')) {
-            throw new RuntimeException(sprintf('The login of %s was refused (%d, %s).', $username, $answer->status, $answer->header('location') ?? 'no location'));
+        $location = $answer->header('location') ?? '';
+
+        // Moodle checks the session cookie first: a redirect to its own
+        // testsession URL, which then sends the user on.
+        if ($answer->status === 303 && str_contains($location, 'testsession=')) {
+            $answer = $this->get((string) substr($location, strlen($this->wwwroot)));
+            $location = $answer->header('location') ?? '';
+        }
+
+        if (!in_array($answer->status, [302, 303], true) || str_contains($location, '/login/index.php')) {
+            throw new RuntimeException(sprintf('The login of %s was refused (%d, %s).', $username, $answer->status, $location !== '' ? $location : 'no location'));
         }
     }
 
