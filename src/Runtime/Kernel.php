@@ -476,9 +476,9 @@ abstract class Kernel implements HostKernelInterface
     /**
      * The gate's decision, then for a page the host's login policy, as the
      * framework's route access listener applies it: `forcelogin` refuses a
-     * granted page to a visitor.
-     */
-    /**
+     * granted page to a visitor. Only a granted decision is swapped: a refusal
+     * of the gate is returned as it is.
+     *
      * @param class-string $class the decided action's class: forcelogin follows it, never the request's route
      */
     private static function decide(AccessGate $gate, MoodleLoginPolicy $loginPolicy, AccessRequirements $requirements, Request $request, string $class): AccessOutcome
@@ -864,9 +864,6 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * @param class-string<Model> $modelBase
-     */
-    /**
      * The product's facade base declares its own slot: `slotOf()` answers the
      * base itself, never the default slot of the standalone runtime.
      *
@@ -887,6 +884,12 @@ abstract class Kernel implements HostKernelInterface
         }
     }
 
+    /**
+     * The product's Model base extends the framework's Model and uses the
+     * slot trait itself, so the product keeps its models in its own slot.
+     *
+     * @param class-string<Model> $modelBase
+     */
     private function assertOwnModelSlot(string $modelBase): void
     {
         if (!is_subclass_of($modelBase, Model::class) || !\in_array(OwnsModelSlot::class, class_uses($modelBase), true)) {

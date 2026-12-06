@@ -23,6 +23,7 @@ use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
+use Middag\Moodle\Tests\Runtime\Fixture\ProductAFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAGreeterFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\ProductBModel;
@@ -72,6 +73,25 @@ final class KernelSlotsTest extends KernelTestCase
 
         self::assertInstanceOf(LogicException::class, $cause);
         self::assertStringContainsString('facadeSlot()', $cause->getMessage());
+        self::assertFalse($bound, 'Nothing was built or bound before the refusal.');
+    }
+
+    #[Test]
+    public function aFacadeBaseWhoseSlotIsAnotherClassIsRefusedAtBoot(): void
+    {
+        // A facade of product A answers product A's base as its slot, not itself.
+        ProductCKernel::$facade = ProductAGreeterFacade::class;
+        $bound = false;
+        FixtureComposition::$builders[ProductCKernel::class] = static function () use (&$bound): ContainerBuilder {
+            $bound = true;
+
+            return FixtureComposition::compile('local_productc');
+        };
+
+        $cause = $this->bootFailure();
+
+        self::assertInstanceOf(LogicException::class, $cause);
+        self::assertStringContainsString('its slot is ' . ProductAFacade::class, $cause->getMessage());
         self::assertFalse($bound, 'Nothing was built or bound before the refusal.');
     }
 

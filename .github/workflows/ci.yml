@@ -26,7 +26,10 @@ concurrency:
 # which is not a Composer package. The closure includes the packages that
 # middag-io/framework (rc.10) and symfony/mailer require: doctrine/*,
 # dragonmantank/cron-expression, egulias/email-validator, phpdocumentor/*,
-# phpstan/phpdoc-parser and webmozart/assert. The host API includes the core
+# phpstan/phpdoc-parser and webmozart/assert. Those transitive names stay
+# listed because the gate checks every runtime package of the lock with the
+# same list; composer.json declares every package that src/ imports, so no
+# import relies on a transitive package. The host API includes the core
 # MFA tool (tool_mfa) and the Slim router Moodle ships for its own routes.
 env:
   PURITY_ALLOWED_PACKAGES: |
