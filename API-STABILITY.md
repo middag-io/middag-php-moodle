@@ -362,14 +362,16 @@ trace only when Moodle displays developer debugging (`debugdisplay` on and the
 debug level at `DEBUG_DEVELOPER`).
 
 **Shared props.** The props the adapter shares with every Inertia page (`auth`,
-`theme`, `flash`, `errors`, `csrf_token`, `locale`, `scope`, `navigation`) follow
+`theme`, `flash`, `errors`, `csrfToken`, `locale`, `scope`, `navigation`) follow
 the `shared-props.json` schema published by `middag-io/ui`
 (`schema/shared-props.json`). The schema is the contract; the adapter
 (`InertiaSharedProps`, `@internal`) fills it from Moodle and does not promise a
-value beyond that shape. `csrf_token` is the Moodle sesskey, to send back as
+value beyond that shape. `csrfToken` is the Moodle sesskey, to send back as
 `X-CSRF-Token`. `navigation` comes from the `NavigationRegistryInterface`
 (`middag-io/ui`) the consumer binds in its container; no library ships one, and
-without it the prop is an empty tree.
+without it the prop is an empty tree. This release does not deliver these props
+yet: they reach the pages through the shared-prop provider services of the
+framework rc.11.
 
 **API envelope.** `AbstractApiController` answers JSON only. A success carries
 `success: true` and the payload (a non-array value is wrapped as `data`), unless
