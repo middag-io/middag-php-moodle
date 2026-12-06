@@ -95,6 +95,7 @@ final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
     private function overlaps(): array
     {
         $moodle = $this->moodleNamespaces();
+        $byName = $this->moodlePackageVersions();
         $overlaps = [];
 
         foreach ($this->libraryPackages() as $package => [$version, $prefixes]) {
@@ -106,6 +107,14 @@ final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
                         $overlaps[$package]['moodle'] ??= $theirVersion;
                     }
                 }
+            }
+        }
+
+        // Several packages can share one namespace (psr/http-message and
+        // psr/http-factory): Moodle's version of the same package wins.
+        foreach ($overlaps as $package => $overlap) {
+            if (isset($byName[$package])) {
+                $overlaps[$package]['moodle'] = $byName[$package];
             }
         }
 
@@ -188,6 +197,36 @@ final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
         }
 
         return $namespaces;
+    }
+
+    /**
+     * The version of each package Moodle bundles, by Composer name where Moodle
+     * states it: its own Composer vendor (5.1+) and the thirdpartylibs.xml
+     * entries whose location is a vendor/package path.
+     *
+     * @return array<string, string>
+     */
+    private function moodlePackageVersions(): array
+    {
+        global $CFG;
+
+        $versions = [];
+
+        foreach ($this->thirdPartyVersions() as $location => $version) {
+            if (preg_match('#^lib/([a-z0-9_.-]+/[a-z0-9_.-]+)$#', $location, $match) === 1) {
+                $versions[$match[1]] = $version;
+            }
+        }
+
+        $installed = dirname((string) $CFG->dirroot) . '/vendor/composer/installed.json';
+
+        if (is_file($installed) && str_ends_with((string) $CFG->dirroot, '/public')) {
+            foreach ((array) (json_decode((string) file_get_contents($installed), true)['packages'] ?? []) as $package) {
+                $versions[(string) $package['name']] = ltrim((string) $package['version'], 'v');
+            }
+        }
+
+        return $versions;
     }
 
     /**
