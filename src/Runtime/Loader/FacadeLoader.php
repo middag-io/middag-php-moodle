@@ -26,7 +26,7 @@ use ReflectionClass;
  * There is no fixed scan of other directories and no cache: the result goes
  * into the compiled container, which is the cache.
  *
- * @api
+ * @experimental
  */
 final readonly class FacadeLoader implements FacadeLoaderInterface
 {
