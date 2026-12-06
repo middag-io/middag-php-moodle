@@ -119,6 +119,7 @@ if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
         public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; }
         public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
+        public static function is_loggedinas() { return !empty($GLOBALS["USER"]->realuser); }
         public static function is_session_active() { return $GLOBALS["__middag_test_session_active"] ?? true; }
         public static function write_close() { $GLOBALS["__middag_test_session_active"] = false; }
         public static function login_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_id"] = "regenerated-" . $user->id; }
