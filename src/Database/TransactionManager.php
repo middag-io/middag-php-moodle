@@ -19,10 +19,28 @@ use Middag\Moodle\Support\DbSupport;
 use Throwable;
 
 /**
- * Concrete Transaction Manager mapped over Moodle's native Delegated Transactions.
+ * The transaction manager over Moodle's delegated transactions
+ * (`$DB->start_delegated_transaction()`).
  *
- * Provides safe exception interception globally bypassing the PHP 7+ Error issues
- * and cleanly avoiding fatal transaction nested crashes.
+ * A Throwable that is not an `Exception` is wrapped in a `moodle_exception`
+ * for Moodle's `rollback()`, which takes an `Exception`; the original
+ * Throwable is the one rethrown or returned.
+ *
+ * Nesting, the point the framework leaves host-defined: Moodle has no
+ * savepoint. A boundary opened inside an open one is a nested delegated
+ * transaction, and its rollback rolls back nothing on its own: it marks the
+ * whole transaction for rollback and rethrows the same Throwable. The
+ * enclosing transaction is then doomed. Its later commit, even when the caller
+ * caught the inner failure and the outer operation returned, throws
+ * `dml_transaction_exception` ("Tried to commit transaction after lower level
+ * rollback"), and nothing written in either boundary is kept. Treat an inner
+ * failure as fatal to the enclosing transaction and do not catch it to go on.
+ *
+ * `executeGraceful()` returns the Throwable only at the outermost boundary,
+ * once Moodle's transaction is fully unwound; nested, it rethrows. The
+ * operation must not return a Throwable: the boundary would commit and return
+ * it, and the caller would read a committed write as a failure. An operation
+ * that has a Throwable to report throws it.
  *
  * @api
  */
