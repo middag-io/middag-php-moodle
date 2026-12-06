@@ -18,6 +18,7 @@ use Middag\Framework\Bus\Worker\WorkerServices;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\HttpKernelFactory;
+use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
@@ -46,6 +47,7 @@ final class HostEntryIdsTest extends KernelTestCase
     private const array IDS = [
         HttpKernelFactory::ACCESS_READER_ID,
         HttpKernelFactory::ACCESS_GATE_ID,
+        HostLoginPolicyInterface::class,
         HttpKernelFactory::REQUEST_STACK_ID,
         HttpKernelFactory::KERNEL_ID,
         ResponseEmitterInterface::class,
