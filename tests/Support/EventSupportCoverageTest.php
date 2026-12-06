@@ -17,7 +17,6 @@ use core\event\base;
 use Middag\Moodle\Domain\Event\EventDto;
 use Middag\Moodle\Support\EventSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -161,10 +160,9 @@ final class EventSupportCoverageTest extends TestCase
     }
 
     // The framework reads PHPUNIT_TEST before any environment variable, and a
-    // constant cannot be undefined: other tests define it for the whole run.
-    // A fresh process keeps this one free of that flag.
+    // constant cannot be undefined: every test that defines it runs in its own
+    // process, so the main process never carries the flag.
     #[Test]
-    #[RunInSeparateProcess]
     public function testGetAllEventsBypassesPersistentCacheInDevelopment(): void
     {
         self::assertFalse(\defined('PHPUNIT_TEST'), 'The process must not carry the PHPUnit flag of Moodle.');
