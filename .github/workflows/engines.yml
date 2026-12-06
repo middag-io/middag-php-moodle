@@ -64,7 +64,7 @@ jobs:
           # Moodle tag and the highest PHP that both the Moodle version and
           # this library (^8.3) support.
           - moodle: '4.5'
-            moodle-tag: v4.5.16
+            moodle-tag: v4.5.17
             php: '8.3'
           - moodle: '5.1'
             moodle-tag: v5.1.9
@@ -73,7 +73,7 @@ jobs:
             moodle-tag: v5.2.5
             php: '8.4'
           - moodle: '5.3'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
           - db: pgsql
             image: postgres:17
@@ -96,7 +96,7 @@ jobs:
           - moodle: '5.3'
             db: mysqli
             logslow: '0.000001'
-            moodle-tag: v5.3.1
+            moodle-tag: v5.3.2
             php: '8.4'
             image: mysql:8.4
             port: '3306'
