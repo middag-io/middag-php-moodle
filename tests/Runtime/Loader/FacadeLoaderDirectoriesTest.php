@@ -95,10 +95,10 @@ final class FacadeLoaderDirectoriesTest extends TestCase
         try {
             $loader->getDefinitions();
             self::fail('Two facade classes with one short name were accepted.');
-        } catch (LogicException $exception) {
-            self::assertStringContainsString(ProductAGreeterFacade::class, $exception->getMessage());
-            self::assertStringContainsString(CollidingGreeterFacade::class, $exception->getMessage());
-            self::assertStringContainsString('"ProductAGreeterFacade"', $exception->getMessage());
+        } catch (LogicException $logicException) {
+            self::assertStringContainsString(ProductAGreeterFacade::class, $logicException->getMessage());
+            self::assertStringContainsString(CollidingGreeterFacade::class, $logicException->getMessage());
+            self::assertStringContainsString('"ProductAGreeterFacade"', $logicException->getMessage());
         }
     }
 

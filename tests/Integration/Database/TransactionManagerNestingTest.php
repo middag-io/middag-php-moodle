@@ -68,8 +68,8 @@ final class TransactionManagerNestingTest extends TestCase
                     $this->manager->executeAtomic(static function () use ($boom): never {
                         throw $boom;
                     });
-                } catch (RuntimeException $exception) {
-                    $caught = $exception;
+                } catch (RuntimeException $runtimeException) {
+                    $caught = $runtimeException;
                 }
             });
         } catch (dml_transaction_exception) {
@@ -99,8 +99,8 @@ final class TransactionManagerNestingTest extends TestCase
                 $this->insert(3, 'after');
             });
             $this->fail('The outer boundary committed after an inner rollback.');
-        } catch (dml_transaction_exception $exception) {
-            $this->assertStringContainsString('lower level rollback', $exception->getMessage());
+        } catch (dml_transaction_exception $dmltransactionexception) {
+            $this->assertStringContainsString('lower level rollback', $dmltransactionexception->getMessage());
         }
 
         $this->db->force_transaction_rollback();
@@ -122,8 +122,8 @@ final class TransactionManagerNestingTest extends TestCase
                     $returned = $this->manager->executeGraceful(static function () use ($boom): never {
                         throw $boom;
                     });
-                } catch (RuntimeException $exception) {
-                    $this->assertSame($boom, $exception, 'Inside an open boundary the graceful call rethrows.');
+                } catch (RuntimeException $runtimeException) {
+                    $this->assertSame($boom, $runtimeException, 'Inside an open boundary the graceful call rethrows.');
                 }
             });
             $this->fail('The outer boundary committed after an inner rollback.');
