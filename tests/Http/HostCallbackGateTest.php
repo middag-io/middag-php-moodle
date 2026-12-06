@@ -123,6 +123,29 @@ final class HostCallbackGateTest extends AccessTestCase
     }
 
     #[Test]
+    public function aRefusedCallbackDoesNothing(): void
+    {
+        $this->asCallbackOf('/course/view.php');
+        $GLOBALS['__middag_test_has_capability'] = false;
+        $state = ['read' => 0, 'written' => 0];
+
+        // The callback shape of the table: decide first, then read and change.
+        $callback = static function () use (&$state): bool {
+            if (ProductAKernel::decideForAction(AccessPageController::class, 'manage') !== AccessOutcome::Granted) {
+                return false;
+            }
+
+            ++$state['read'];
+            ++$state['written'];
+
+            return true;
+        };
+
+        self::assertFalse($callback());
+        self::assertSame(['read' => 0, 'written' => 0], $state);
+    }
+
+    #[Test]
     public function decideForActionUsesTheEntryRequest(): void
     {
         // Behind a TLS proxy: the PHP globals say http and a forged host.

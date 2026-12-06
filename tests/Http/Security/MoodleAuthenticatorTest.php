@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http\Security;
 
 use core\exception\coding_exception;
+use core\exception\require_login_exception;
 use dml_exception;
 use LogicException;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
@@ -82,6 +83,19 @@ final class MoodleAuthenticatorTest extends SecurityTestCase
     {
         foreach (['forcepasswordchangenotice', 'nopasswordchangeforced', 'usernotfullysetup', 'sitepolicynotagreed', 'loginasonecourse'] as $code) {
             yield $code => [$code];
+        }
+    }
+
+    #[Test]
+    public function aListedMoodleExceptionIsFalse(): void
+    {
+        // require_login_exception itself, and each code of the closed list.
+        $GLOBALS['__middag_test_require_login_throws'] = new require_login_exception('requireloginerror');
+        self::assertFalse($this->authenticator(Request::create('/'))->check());
+
+        foreach (self::refusalCodes() as [$code]) {
+            $GLOBALS['__middag_test_require_login_throws'] = new moodle_exception($code);
+            self::assertFalse($this->authenticator(Request::create('/'))->check(), $code);
         }
     }
 
