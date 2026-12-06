@@ -37,8 +37,13 @@ use Throwable;
  * range; only {@see self::register()} and the OpenAPI listing are gated at 5.1.
  *
  * This bridge enables:
- * - MIDDAG endpoints accessible via r.php (friendly URLs)
+ * - MIDDAG endpoints accessible via r.php (friendly URLs), for reads
  * - MIDDAG OpenAPI spec visible in /admin/swaggerui.php
+ *
+ * Writes that ride the Moodle session go through the plugin entry
+ * (`<plugin>/index.php`), not r.php: from Moodle 4.5.17 and 5.3.2 on, core
+ * refuses a mutating request on r.php unless it carries the
+ * `X-Moodle-Sesskey` header, before MIDDAG sees it.
  *
  * The bridge is the one place where Moodle's PSR-7 router meets the
  * HttpFoundation kernel. A native route delegates to the product's kernel:
@@ -62,10 +67,11 @@ use Throwable;
  * - From Moodle 5.3, core's `moodle_api_authentication_middleware` reads
  *   `Authorization: Bearer` and Moodle answers it on r.php. From 4.5 to 5.2
  *   the header reaches MIDDAG (5.0 to 5.2 ship the middleware, which only
- *   checks the cookie login): with a session it is ignored and the sesskey
- *   is still required; without one (a `cookies: false` route) only tokens of
- *   the declared `acceptedTokenServices` are accepted, statelessly, as on the
- *   plugin endpoint. Token clients call the plugin's own endpoint
+ *   checks the cookie login): with a session it is ignored, and a session
+ *   write belongs on the plugin entry (see above); without one (a
+ *   `cookies: false` route) only tokens of the declared
+ *   `acceptedTokenServices` are accepted, statelessly, as on the plugin
+ *   endpoint. Token clients call the plugin's own endpoint
  *   (`<plugin>/index.php/api/...`).
  * - Moodle adds `Access-Control-Allow-Origin: *` itself, and the native route
  *   declares no OPTIONS method, so a CORS preflight never reaches MIDDAG and

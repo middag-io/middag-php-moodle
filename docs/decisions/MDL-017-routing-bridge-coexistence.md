@@ -2,7 +2,7 @@
 title: "The framework router is primary; Moodle's native router gets a bridge that converts to HttpFoundation"
 status: accepted
 date: 2026-04-08
-last-updated: 2026-12-04
+last-updated: 2026-12-06
 lang: en
 domains: [routing, http]
 deciders: [leadership]
@@ -31,7 +31,8 @@ The framework already routes every controller through its own kernel, with attri
 - **Termination.** The bridge cannot terminate after emission, because Moodle's router emits after the route returns. The termination of the response is registered with Moodle's shutdown manager by the kernel's `handleRequest()` (MDL-023).
 - **Failure.** A failure inside the kernel is rendered by the framework (FW-010) and relayed like any response. A failure of the bridge itself (the PSR-7 conversion) yields the same envelope, `{"success": false, "error": "server_error", "message": "Internal Server Error"}`, with status 500 and no detail; the detail goes to the error log, never to the client.
 - **What Moodle's router does before the bridge.** It validates the request before the route runs. It drops query parameters the route does not declare and empties an undeclared body, so the bridge rebuilds the query from the URI and parses a url-encoded body again (a multipart POST falls back to `$_POST` and `$_FILES`). It decodes the path, so the bridge forwards the raw path and the framework decodes it once. These are host behaviours the bridge works around, not rules of the framework.
-- **Bearer tokens and CORS stay outside the bridge.** From Moodle 5.3, core's `moodle_api_authentication_middleware` reads `Authorization: Bearer` and Moodle answers it on `r.php`. From 4.5 to 5.2 the header reaches the framework (5.0 to 5.2 ship the middleware, but it only checks the cookie login and never reads the header): with a session it is ignored and the sesskey is still required; without a session (a `cookies: false` route) only tokens of the declared `acceptedTokenServices` are accepted and the request is stateless, as a token entry on the plugin endpoint. Token clients call the plugin's own endpoint either way. Moodle sets `Access-Control-Allow-Origin: *` and the native route has no OPTIONS method, so a CORS preflight never reaches the framework and its CORS rules do not apply on that path.
+- **Bearer tokens and CORS stay outside the bridge.** From Moodle 5.3, core's `moodle_api_authentication_middleware` reads `Authorization: Bearer` and Moodle answers it on `r.php`. From 4.5 to 5.2 the header reaches the framework (5.0 to 5.2 ship the middleware, but it only checks the cookie login and never reads the header): with a session it is ignored, and a session write belongs on the plugin entry (next item); without a session (a `cookies: false` route) only tokens of the declared `acceptedTokenServices` are accepted and the request is stateless, as a token entry on the plugin endpoint. Token clients call the plugin's own endpoint either way. Moodle sets `Access-Control-Allow-Origin: *` and the native route has no OPTIONS method, so a CORS preflight never reaches the framework and its CORS rules do not apply on that path.
+- **Session writes go through the plugin entry.** `r.php` is for reads. From Moodle 4.5.17 and 5.3.2 on, core refuses a mutating request on `r.php` unless it carries the `X-Moodle-Sesskey` header, before the framework sees it. A write that rides the Moodle session (cookie login, sesskey) goes to `<plugin>/index.php`, where the framework's own CSRF check runs.
 
 ## Symfony reference
 
@@ -85,6 +86,7 @@ Moodle host references:
   - a route of Moodle's native router goes to `RouterBridgeSupport::proxyRequest()` from Moodle 4.5 on (Moodle's router discovers the plugin's `route\api` classes), so the framework controller, its access decision and its middleware answer it, from the product's own kernel;
   - a route that streams, sends a ranged download or holds a connection open goes through the plugin entry script (`Kernel::handle()` on the product's own class, MDL-023), never through the native router;
   - a token client (`Authorization: Bearer`) and a CORS preflight call the plugin's own endpoint, not `r.php`.
+  - a write that rides the Moodle session calls `<plugin>/index.php`, not `r.php` (Moodle 4.5.17 and 5.3.2 on require the `X-Moodle-Sesskey` header there).
 - **The Moodle boilerplate:**
   - ships one native route that calls `RouterBridgeSupport::proxyRequest()` and one test that reaches a framework controller through it;
   - serves its streamed download through the plugin entry script.
