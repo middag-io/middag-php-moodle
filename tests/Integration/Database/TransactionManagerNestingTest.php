@@ -100,7 +100,8 @@ final class TransactionManagerNestingTest extends TestCase
             });
             $this->fail('The outer boundary committed after an inner rollback.');
         } catch (dml_transaction_exception $dmltransactionexception) {
-            $this->assertStringContainsString('lower level rollback', $dmltransactionexception->getMessage());
+            // Moodle's message is the generic string; the reason is in debuginfo.
+            $this->assertStringContainsString('lower level rollback', (string) $dmltransactionexception->debuginfo);
         }
 
         $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open after a doomed commit.');
@@ -134,6 +135,69 @@ final class TransactionManagerNestingTest extends TestCase
         $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open after a doomed commit.');
 
         $this->assertNull($returned, 'A nested graceful boundary never returns the Throwable.');
+        $this->assertSame(0, $this->db->count_records(self::TABLE));
+    }
+
+    #[Test]
+    public function aDoomedOutermostGracefulBoundaryReturnsTheCommitFailure(): void
+    {
+        $result = $this->manager->executeGraceful(function (): string {
+            $this->insert(1, 'outer');
+
+            try {
+                $this->manager->executeAtomic(static function (): never {
+                    throw new RuntimeException('inner');
+                });
+            } catch (RuntimeException) {
+                // Swallowed: the outer commit is refused all the same.
+            }
+
+            return 'unreached';
+        });
+
+        $this->assertInstanceOf(dml_transaction_exception::class, $result);
+        $this->assertStringContainsString('lower level rollback', (string) $result->debuginfo);
+        $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open.');
+        $this->assertSame(0, $this->db->count_records(self::TABLE));
+    }
+
+    #[Test]
+    public function aFailingBoundaryLeavesTheCallersOwnTransactionOpen(): void
+    {
+        $outer = $this->db->start_delegated_transaction();
+        $boom = new RuntimeException('inside the caller transaction');
+
+        try {
+            $this->manager->executeAtomic(static function () use ($boom): never {
+                throw $boom;
+            });
+            $this->fail('The failure was not rethrown.');
+        } catch (RuntimeException $runtimeException) {
+            $this->assertSame($boom, $runtimeException);
+        }
+
+        // Not the outermost boundary: it closes nothing it did not open.
+        $this->assertTrue($this->db->is_transaction_started());
+        $this->assertFalse($outer->is_disposed());
+
+        $this->db->force_transaction_rollback();
+    }
+
+    #[Test]
+    public function aLeakedInnerTransactionFailsTheCommitAndLeavesNoTransaction(): void
+    {
+        try {
+            $this->manager->executeAtomic(function (): void {
+                $this->insert(1, 'outer');
+                // Started and never committed or rolled back.
+                $this->db->start_delegated_transaction();
+            });
+            $this->fail('The outer boundary committed over a leaked inner transaction.');
+        } catch (dml_transaction_exception $dmltransactionexception) {
+            $this->assertStringContainsString('Invalid transaction commit attempt', (string) $dmltransactionexception->debuginfo);
+        }
+
+        $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open.');
         $this->assertSame(0, $this->db->count_records(self::TABLE));
     }
 
