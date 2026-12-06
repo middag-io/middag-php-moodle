@@ -13,8 +13,14 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration\Security;
 
 use core\files\curl_security_helper;
+use local_fixtureone\app\Kernel as FixtureOne;
+use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Moodle\Exception\MoodleTransportException;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * The product's outbound HTTP client, as the composition binds it, refuses
@@ -26,6 +32,28 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class OutboundRequestRefusalTest extends MoodleSiteTestCase
 {
+    #[Test]
+    #[DataProvider('internalDestinations')]
+    public function theSiteHelperBlocksTheDestination(string $url): void
+    {
+        self::assertTrue((new curl_security_helper())->url_is_blocked($url), 'the site must block ' . $url);
+    }
+
+    #[Test]
+    #[DataProvider('internalDestinations')]
+    public function theProductClientRefusesTheDestination(string $url): void
+    {
+        $client = FixtureOne::get(HttpClientInterface::class);
+        self::assertInstanceOf(GuardedHttpClient::class, $client);
+
+        try {
+            $client->request('GET', $url)->getStatusCode();
+            self::fail('the request to ' . $url . ' was not refused');
+        } catch (MoodleTransportException $moodleTransportException) {
+            self::assertStringContainsString(parse_url($url, PHP_URL_HOST), $moodleTransportException->getMessage());
+        }
+    }
+
     /**
      * @return iterable<string, array{string}>
      */
