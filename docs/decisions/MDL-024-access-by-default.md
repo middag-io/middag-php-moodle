@@ -260,8 +260,7 @@ All tests are under `tests/` of middag-io/moodle.
 | 17 The same-origin check refuses a cross-site request that carries a valid sesskey | tests/Http/Security/MoodleSesskeyVerifierTest (aCrossSiteRequestWithAValidSesskeyIsRefused) | coded |
 | 18 A refused token is a 403 with `error = csrf_token_mismatch` in JSON, Inertia and browser formats | tests/Http/Security/AccessThroughKernelTest (aRefusedSesskeyIs403CsrfTokenMismatch) | coded |
 | 19 The opt-out of the decided action exempts a callback; the main request's opt-out does not carry to one | tests/Runtime/KernelDecideForActionTest (theCsrfOptOutOfTheDecidedActionExemptsTheCallback, theOptOutOfTheMainRequestDoesNotCarryToACallback) | coded |
-| 19 On the executed method an opt-out wins; on the class it yields to a declaration that requires the check | tests/Http/Security/SesskeyAttributeResolutionTest (methodOptOutWinsAndClassOptOutYields) | coded |
-| 19 `#[Csrf(disabled: true)]` is read by the gate with the same path rule | tests/Http/Security/SesskeyAttributeResolutionTest (theNeutralOptOutFollowsTheSameRule) | coded |
+| 19 `#[Csrf(disabled: true)]` in the concrete controller exempts a route through the kernel | tests/Http/Security/AccessThroughKernelTest (aPublicRoutePostNeedsTheSesskeyUnlessOptedOut) | coded |
 | 20 A POST to a public route needs the sesskey unless it opts out | tests/Http/Security/AccessThroughKernelTest (aPublicRoutePostNeedsTheSesskeyUnlessOptedOut) | coded |
 | 21 The cookie is `Secure` when `wwwroot` is https or `sslproxy` is set, and not otherwise | tests/Http/Security/XsrfCookieTest (secureFollowsWwwrootAndSslproxy) | coded |
 | 21 The cookie path is Moodle's session cookie path, `SameSite=Lax`, not `HttpOnly` | tests/Http/Security/XsrfCookieTest (pathSameSiteAndHttpOnly) | coded |
