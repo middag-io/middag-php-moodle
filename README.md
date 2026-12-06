@@ -83,6 +83,19 @@ repeats, an offset without a limit, `upsert()` through the framework query
 builder, and the refusal of a `delete()` without conditions)
 ([`tests/Integration/Engine`](tests/Integration/Engine)).
 
+What runs inside a real Moodle site and what is only static: the
+integration suite ([`phpunit.integration.xml`](phpunit.integration.xml),
+[`tests/Integration`](tests/Integration)) installs Moodle 4.5 on PHP 8.3 and
+Moodle 5.3 on PHP 8.4 (PostgreSQL) with two fixture plugins and boots both
+products in one process. It proves on the site: each product keeps its own
+kernel, request, container, access gate, capability map (a capability granted
+for one product does not open the other's page), CSRF verifier and routes; the outbound
+HTTP client refuses `127.0.0.1` and `169.254.169.254` through Moodle's own
+`curl_security_helper`; `cache.app` stores in the MUC area the plugin
+declares. Everything else is proved by the unit suite against stubs of the
+Moodle API, and by the architecture tests (`tests/Architecture`), which are
+static.
+
 The Moodle range follows upstream support and belongs to this adapter: adding a
 Moodle version is a minor, and dropping one at the end of Moodle security
 support is not a breaking change. Moodle 5.0 is outside the range; its stubs stay in the

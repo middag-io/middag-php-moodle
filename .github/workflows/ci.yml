@@ -317,13 +317,157 @@ jobs:
       - name: PHPStan against the matrix stubs
         run: composer check:stan
 
+  # The library inside a real Moodle site: phpunit.integration.xml with the
+  # two fixture plugins of tests/Integration/fixtures installed, so two
+  # products boot in one process. Covers the product bindings that only a
+  # site can prove (the outbound client refusing internal destinations
+  # through Moodle's own curl_security_helper, the MUC area behind
+  # cache.app, the per-product kernel, gate, capability map, verifier and
+  # session bags). One cell per end of the supported range: Moodle 4.5 on
+  # PHP 8.3 and Moodle 5.3 on PHP 8.4, both on PostgreSQL 17. The suite runs
+  # once in file order, then twice in random order.
+  integration:
+    name: Integration (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}, pgsql)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - moodle: '4.5'
+            moodle-tag: v4.5.16
+            php: '8.3'
+            jit: ''
+          # PHP 8.4 with the JIT on crashed in execute_ex (SIGSEGV, 8.4.28)
+          # under Moodle; the JIT is disabled on this cell, never retried.
+          - moodle: '5.3'
+            moodle-tag: v5.3.1
+            php: '8.4'
+            jit: ', opcache.jit=disable'
+    services:
+      db:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: moodle
+          POSTGRES_PASSWORD: moodle
+          POSTGRES_DB: moodle
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U moodle -d moodle"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 40
+    env:
+      MOODLE_DIR: ${{ github.workspace }}/moodle
+    steps:
+      - name: Export the database port and work directories
+        env:
+          MAPPED_PORT: ${{ job.services.db.ports['5432'] }}
+        run: |
+          {
+            echo "DB_PORT=${MAPPED_PORT}"
+            echo "MOODLE_DATA=${RUNNER_TEMP}/moodledata"
+          } >> "$GITHUB_ENV"
+
+      - name: Check out this library
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: lib
+          persist-credentials: false
+
+      - name: Check out Moodle ${{ matrix.moodle-tag }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: moodle/moodle
+          ref: ${{ matrix.moodle-tag }}
+          path: moodle
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, exif, gd, iconv, intl, mbstring, pgsql, soap, sodium, xml, xmlreader, zip
+          ini-values: max_input_vars=5000, memory_limit=512M${{ matrix.jit }}
+          coverage: none
+          tools: composer:v2
+
+      - name: JIT state of the PHP that runs the suite
+        run: php -r 'echo "opcache.jit=", var_export(ini_get("opcache.jit"), true), PHP_EOL;'
+
+      - name: Install this library with its dev dependencies
+        working-directory: lib
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Moodle 5.1+ serves from public/ and manages its libraries with Composer.
+      - name: Install Moodle's Composer dependencies and the fixture plugins
+        run: |
+          if [ -d moodle/public ] && [ -f moodle/composer.lock ]; then
+            composer install --working-dir=moodle --no-interaction --no-progress --prefer-dist --no-dev
+            docroot=moodle/public
+          else
+            docroot=moodle
+          fi
+          for fixture in fixtureone fixturetwo; do
+            cp -a "lib/tests/Integration/fixtures/local_${fixture}" "${docroot}/local/${fixture}"
+          done
+
+      - name: Write config.php
+        run: |
+          mkdir -p "$MOODLE_DATA"
+          cat > "$MOODLE_DIR/config.php" <<'PHP'
+          <?php
+          unset($CFG);
+          global $CFG;
+          $CFG = new stdClass();
+          $CFG->dbtype    = 'pgsql';
+          $CFG->dblibrary = 'native';
+          $CFG->dbhost    = '127.0.0.1';
+          $CFG->dbname    = 'moodle';
+          $CFG->dbuser    = 'moodle';
+          $CFG->dbpass    = 'moodle';
+          $CFG->prefix    = 'mdl_';
+          $CFG->dboptions = ['dbpersist' => 0, 'dbport' => (int) getenv('DB_PORT'), 'dbsocket' => ''];
+          $CFG->wwwroot   = 'http://localhost';
+          $CFG->dataroot  = getenv('MOODLE_DATA');
+          $CFG->admin     = 'admin';
+          $CFG->directorypermissions = 02777;
+          $CFG->debug = E_ALL;
+          $CFG->debugdisplay = 1;
+          // Moodle 5.1+ keeps lib/ under public/.
+          require_once(is_file(__DIR__ . '/lib/setup.php') ? __DIR__ . '/lib/setup.php' : __DIR__ . '/public/lib/setup.php');
+          PHP
+
+      - name: Install Moodle with the fixture plugins
+        working-directory: moodle
+        run: |
+          script=admin/cli/install_database.php
+          [ -f "$script" ] || script=public/admin/cli/install_database.php
+          php "$script" --agree-license --adminuser=admin --adminpass='Integration-Admin-1' \
+            --adminemail=admin@example.com --fullname='Integration' --shortname=integration
+
+      - name: Integration suite
+        working-directory: lib
+        env:
+          MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
+        run: |
+          vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox
+          for run in 1 2; do
+            echo "--- random order, run ${run}"
+            vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random
+          done
+
   # One stable check name for the branch rules: it fails unless every job
   # above succeeded, so the rules do not list each PHP or Moodle version of
   # the matrix.
   ci-required:
     name: CI required
     if: always()
-    needs: [ci, purity, purity-red-fixture, php-library-check-highest, php-library-check-highest-81, php-library-check-lowest, stan-matrix]
+    needs: [ci, purity, purity-red-fixture, php-library-check-highest, php-library-check-highest-81, php-library-check-lowest, stan-matrix, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

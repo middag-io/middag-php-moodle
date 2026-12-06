@@ -14,6 +14,11 @@
             <directory>tests</directory>
             <!-- Host-absence suite: needs the stub-free bootstrap (phpunit.no-host.xml). -->
             <exclude>tests/NoHost</exclude>
+            <!-- Real-Moodle suite: needs a site (phpunit.integration.xml). -->
+            <exclude>tests/Integration</exclude>
+        </testsuite>
+        <testsuite name="Engine probe coverage">
+            <directory>tests/Integration/Engine</directory>
         </testsuite>
     </testsuites>
     <source ignoreSuppressionOfDeprecations="true">
