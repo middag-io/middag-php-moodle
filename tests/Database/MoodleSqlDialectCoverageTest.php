@@ -12,10 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Database;
 
+use InvalidArgumentException;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Moodle\Database\MoodleSqlDialect;
 use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -103,7 +105,56 @@ final class MoodleSqlDialectCoverageTest extends TestCase
     #[Test]
     public function anUnhandledFamilyDoesNotSupportUpsert(): void
     {
-        $this->assertFalse($this->dialectFor('mssql')->supportsUpsert());
+        $this->assertFalse($this->dialectFor('oracle')->supportsUpsert());
+    }
+
+    #[Test]
+    #[DataProvider('mssqlBounds')]
+    public function mssqlPaginatesWithOffsetFetch(?int $limit, ?int $offset, string $expected): void
+    {
+        $this->assertSame($expected, $this->dialectFor('mssql')->limitOffset($limit, $offset));
+    }
+
+    /** @return iterable<string, array{?int, ?int, string}> */
+    public static function mssqlBounds(): iterable
+    {
+        yield 'none' => [null, null, ''];
+
+        yield 'limit' => [10, null, ' OFFSET 0 ROWS FETCH NEXT 10 ROWS ONLY'];
+
+        yield 'limit and offset' => [10, 20, ' OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY'];
+
+        yield 'offset only' => [null, 5, ' OFFSET 5 ROWS'];
+
+        yield 'zero offset' => [3, 0, ' OFFSET 0 ROWS FETCH NEXT 3 ROWS ONLY'];
+
+        yield 'limit zero' => [0, null, ' OFFSET 0 ROWS FETCH NEXT 0 ROWS ONLY'];
+    }
+
+    #[Test]
+    public function mssqlLocksWithTableHints(): void
+    {
+        $dialect = $this->dialectFor('mssql');
+
+        $this->assertSame(' WITH (UPDLOCK, ROWLOCK)', $dialect->lockClause('update'));
+        $this->assertSame(' WITH (HOLDLOCK, ROWLOCK)', $dialect->lockClause('share'));
+    }
+
+    #[Test]
+    public function mssqlWritesTheConflictClauseTheAdapterRunsAsAMerge(): void
+    {
+        $dialect = $this->dialectFor('mssql');
+
+        $this->assertTrue($dialect->supportsUpsert());
+        $this->assertSame(' ON CONFLICT (a, b) DO UPDATE SET c = excluded.c, d = excluded.d', $dialect->upsertClause(['a', 'b'], ['c', 'd']));
+        $this->assertSame(' ON CONFLICT (a) DO NOTHING', $dialect->upsertClause(['a'], []));
+    }
+
+    #[Test]
+    public function mssqlRefusesAColumnThatIsNotAName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->dialectFor('mssql')->upsertClause(['a; DROP TABLE x'], ['c']);
     }
 
     #[Test]
