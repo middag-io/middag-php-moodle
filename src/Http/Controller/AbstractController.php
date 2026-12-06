@@ -197,7 +197,8 @@ abstract class AbstractController implements MoodleControllerInterface
      * Lifecycle hook run automatically by the kernel before the action.
      *
      * Subclasses should override it to configure auth and context centrally
-     * (flags + $this->handle()). Page controllers using lazy auth (flags
+     * (flags + $this->handle()), and must call parent::preHandle() first: it
+     * runs the CSRF and "login as" checks. Page controllers using lazy auth (flags
      * configured inside the action) do not need to override it: handle() is
      * still triggered by render() at the right moment.
      */
