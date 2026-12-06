@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -157,7 +158,7 @@ final class InertiaPageController extends AbstractController
     }
 
     #[Auth(login: false)]
-    public function go(): Response
+    public function go(): RedirectResponse
     {
         return $this->inertiaRedirect('inertia_page');
     }

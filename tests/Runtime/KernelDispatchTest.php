@@ -58,8 +58,8 @@ final class KernelDispatchTest extends KernelTestCase
         try {
             ProductAKernel::dispatch(new stdClass());
             self::fail('A container without the dispatcher must refuse.');
-        } catch (MiddagLifecycleViolationException $violation) {
-            self::assertStringContainsString(EventDispatcherRegistrar::class . '::register() (or KernelPasses::register())', $violation->getMessage());
+        } catch (MiddagLifecycleViolationException $middagLifecycleViolationException) {
+            self::assertStringContainsString(EventDispatcherRegistrar::class . '::register() (or KernelPasses::register())', $middagLifecycleViolationException->getMessage());
         }
     }
 

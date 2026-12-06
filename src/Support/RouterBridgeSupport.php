@@ -458,7 +458,7 @@ final class RouterBridgeSupport
 
         [$target, $name] = array_values($callable);
 
-        if ((!\is_object($target) && !(\is_string($target) && class_exists($target))) || !\is_string($name) || !method_exists($target, $name)) {
+        if ((!\is_object($target) && (!\is_string($target) || !class_exists($target))) || !\is_string($name) || !method_exists($target, $name)) {
             return null;
         }
 

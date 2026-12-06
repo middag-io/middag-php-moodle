@@ -460,8 +460,6 @@ abstract class AbstractController extends FrameworkAbstractController implements
      * @param FormInterface     $form   the hydrated (and optionally validated) form
      * @param null|RenderTarget $target override the default render target
      *
-     * @return InertiaResponse|Response
-     *
      * @throws moodle_exception
      */
     protected function renderForm(FormInterface $form, ?RenderTarget $target = null): InertiaResponse|Response
