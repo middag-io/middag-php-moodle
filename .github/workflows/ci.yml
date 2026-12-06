@@ -566,12 +566,15 @@ jobs:
           docker logs "$name" >&2 || true
           exit 1
 
+      # Each pass logs its test events, so a pass that stops answering shows
+      # the test it stopped in ("Dump the web server and PHP logs").
       - name: Integration suite
         working-directory: lib
+        timeout-minutes: 15
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
         run: |
-          vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox
+          vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox --log-events-text="${RUNNER_TEMP}/phpunit-events.log"
           # A distinct seed per pass, printed so a failing order can be replayed.
           for run in 1 2; do
             seed=$(( (RANDOM << 15 | RANDOM) + run ))
@@ -590,8 +593,9 @@ jobs:
           echo "No php-fpm worker died."
 
       - name: Dump the web server and PHP logs
-        if: failure()
+        if: failure() || cancelled()
         run: |
+          echo "--- last test events"; tail -n 15 "${RUNNER_TEMP}/phpunit-events.log" || true
           echo "--- php-fpm"; tail -n 100 "$WEB_DIR/php-fpm.log" || true
           echo "--- php errors"; tail -n 200 "$PHP_ERROR_LOG" || true
           echo "--- nginx"; docker logs --tail 100 "$NGINX_CONTAINER" 2>&1 || true
