@@ -180,7 +180,12 @@ final class MoodleMailTransport extends AbstractHostTransport
         // A link that leaves the allowed directories is as outside as a path that does.
         $real = realpath($path);
 
-        if ($real !== false && !$this->isUnder($real, array_map(static fn (string $directory): string => realpath($directory) ?: $directory, $directories))) {
+        if ($real === false || !is_file($real) || !is_readable($real)) {
+            // email_to_user() would drop the attachment without an error and still report a delivery.
+            throw new TransportException(sprintf('The attachment "%s" is not a readable file.', $path));
+        }
+
+        if (!$this->isUnder($real, array_map(static fn (string $directory): string => realpath($directory) ?: $directory, $directories))) {
             throw new TransportException(sprintf('The attachment "%s" resolves outside the Moodle data and temp directories.', $path));
         }
 
@@ -225,8 +230,13 @@ final class MoodleMailTransport extends AbstractHostTransport
 
     /**
      * A deliverable pseudo-user for an arbitrary address, cloned from the
-     * no-reply user so every field Moodle's mail pipeline reads (id, deleted,
-     * auth, maildisplay, ...) is present.
+     * no-reply user so every field Moodle's mail pipeline reads is present.
+     *
+     * The no-reply user may be a real account (`$CFG->noreplyuserid`), often
+     * with auth `nologin` or suspended; email_to_user() sends nothing to such a
+     * user and still returns true. The fields it checks are therefore fixed,
+     * and the id is Moodle's non-account no-reply id, so no real account's
+     * bounce counts or preferences apply to the recipient.
      */
     private function pseudoUser(Address $address): stdClass
     {
@@ -237,6 +247,10 @@ final class MoodleMailTransport extends AbstractHostTransport
         $user->lastname = '';
         $user->mailformat = 1;
         $user->emailstop = 0;
+        $user->id = core_user::NOREPLY_USER;
+        $user->auth = 'manual';
+        $user->suspended = 0;
+        $user->deleted = 0;
 
         return $user;
     }

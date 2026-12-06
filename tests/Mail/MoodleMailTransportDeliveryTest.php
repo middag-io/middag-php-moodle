@@ -55,8 +55,28 @@ final class MoodleMailTransportDeliveryTest extends MailTransportTestCase
         $this->transport()->send($this->email('nobody@example.org'));
 
         $to = $this->sent()[0]['to'];
-        self::assertSame(-99, $to->id, 'the id and the other fields come from the no-reply user');
+        self::assertSame(-10, $to->id, 'the non-account no-reply id');
+        self::assertSame(1, $to->maildisplay, 'the other fields come from the no-reply user');
         self::assertSame('nobody@example.org', $to->email);
+        self::assertSame(0, $to->emailstop);
+    }
+
+    #[Test]
+    public function aNologinOrSuspendedNoReplyAccountStillDelivers(): void
+    {
+        $GLOBALS['__middag_test_noreply_user'] = (object) ['id' => 7, 'email' => 'noreply@example.test', 'firstname' => 'No reply', 'lastname' => '', 'maildisplay' => 1, 'emailstop' => 1, 'deleted' => 1, 'auth' => 'nologin', 'suspended' => 1, 'mailformat' => 0];
+
+        try {
+            $this->transport()->send($this->email('nobody@example.org'));
+        } finally {
+            unset($GLOBALS['__middag_test_noreply_user']);
+        }
+
+        $to = $this->sent()[0]['to'];
+        self::assertSame(-10, $to->id, 'the id of the real no-reply account is not used');
+        self::assertSame('manual', $to->auth, 'email_to_user() sends nothing to a nologin user');
+        self::assertSame(0, $to->suspended, 'email_to_user() sends nothing to a suspended user');
+        self::assertSame(0, $to->deleted);
         self::assertSame(0, $to->emailstop);
     }
 

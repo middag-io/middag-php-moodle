@@ -97,4 +97,16 @@ final class MoodleMailTransportAttachmentPathsTest extends MailTransportTestCase
             rmdir($sibling);
         }
     }
+
+    #[Test]
+    public function aMissingAttachmentIsRefused(): void
+    {
+        try {
+            $this->transport()->send($this->email()->attachFromPath($this->dataroot . '/exports/missing.pdf'));
+            self::fail('A missing file must be refused: email_to_user() would drop it silently.');
+        } catch (TransportException $transportException) {
+            self::assertStringContainsString('not a readable file', $transportException->getMessage());
+            self::assertSame([], $this->sent());
+        }
+    }
 }
