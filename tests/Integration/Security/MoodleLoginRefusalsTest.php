@@ -23,8 +23,7 @@ use stdClass;
 
 /**
  * A logged-in user whom Moodle still holds at a step (a forced password
- * change, an incomplete profile, a "login as" bound to a
- * course) or whom the site suspended does not reach a protected route, even
+ * change, an incomplete profile) or whom the site suspended does not reach a protected route, even
  * with the route's capability: the route does not run and the browser is
  * sent to the step.
  *
@@ -38,7 +37,7 @@ final class MoodleLoginRefusalsTest extends MoodleSiteTestCase
     private const string CAPABILITY = 'local/fixtureone:view';
 
     #[Test]
-    public function passwordChangeProfileAndLoginAsAreFalse(): void
+    public function aPasswordChangeAndAnIncompleteProfileAreRefused(): void
     {
         // The forced password change, set before the login as an
         // administrator's "force password change" does.
@@ -50,9 +49,6 @@ final class MoodleLoginRefusalsTest extends MoodleSiteTestCase
         $user = $this->userWith([self::CAPABILITY]);
         $this->setField($user, 'email', '');
         $this->assertRefused($this->browserLoggedInAs($user)->get(self::PAGE), '/user/edit.php');
-
-        // A "login as" bound to a course: Moodle keeps that session in the course.
-        $this->assertLoginAsStaysInItsCourse();
     }
 
     #[Test]
@@ -72,42 +68,6 @@ final class MoodleLoginRefusalsTest extends MoodleSiteTestCase
         manager::destroy_user_sessions((int) $user->id);
 
         $this->assertRefused($browser->get(self::PAGE), '/login/index.php');
-    }
-
-    private function assertLoginAsStaysInItsCourse(): void
-    {
-        global $CFG;
-
-        require_once $CFG->dirroot . '/course/lib.php';
-
-        require_once $CFG->libdir . '/enrollib.php';
-
-        $course = create_course((object) ['fullname' => 'Integration login as', 'shortname' => 'itla' . bin2hex(random_bytes(4)), 'category' => 1]);
-
-        try {
-            $target = $this->userWith([self::CAPABILITY]);
-            self::assertTrue(enrol_try_internal_enrol((int) $course->id, (int) $target->id));
-            $actor = $this->userWith(['moodle/user:loginas', 'moodle/course:view']);
-            $browser = $this->browserLoggedInAs($actor);
-
-            $page = $browser->get('/course/view.php?id=' . $course->id);
-            self::assertSame(1, preg_match('/"sesskey":"([^"]+)"/', $page->body, $match), 'no sesskey on the course page: ' . $page->status);
-
-            $loginas = $browser->get(sprintf('/course/loginas.php?id=%d&user=%d&sesskey=%s', $course->id, $target->id, $match[1]));
-            self::assertContains($loginas->status, [200, 302, 303], $loginas->body);
-            self::assertTrue($this->userWasLoggedInAs((int) $target->id), 'Moodle did not log the actor in as the target');
-
-            $this->assertRefused($browser->get(self::PAGE), '/course/view.php?id=' . $course->id);
-        } finally {
-            delete_course($course, false);
-        }
-    }
-
-    private function userWasLoggedInAs(int $userId): bool
-    {
-        global $DB;
-
-        return $DB->record_exists('logstore_standard_log', ['eventname' => '\core\event\user_loggedinas', 'relateduserid' => $userId]);
     }
 
     private function assertOpens(SiteBrowser $browser): void

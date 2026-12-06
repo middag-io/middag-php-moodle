@@ -116,6 +116,7 @@ final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
         // after Symfony's one retry, fails: the plumbing, not the handler.
         $dbman = $DB->get_manager();
         $dbman->rename_table(new xmldb_table(self::FAILED), self::FAILED_AWAY);
+
         $conditions = ['classname' => '\local_fixtureone\task\queue_task', 'userid' => $user->id];
 
         try {
