@@ -96,6 +96,44 @@ final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
     }
 
     #[Test]
+    public function aCourseBoundLoginAsIsRefusedOnThePluginfileCallback(): void
+    {
+        global $CFG;
+
+        require_once $CFG->dirroot . '/course/lib.php';
+
+        require_once $CFG->libdir . '/enrollib.php';
+
+        // The fixture's pluginfile callback asks the gate (decideForAction).
+        $content = 'login-as file ' . bin2hex(random_bytes(4));
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => context_system::instance()->id, 'component' => 'local_fixtureone', 'filearea' => 'docs',
+            'itemid' => 0, 'filepath' => '/', 'filename' => 'la-' . bin2hex(random_bytes(4)) . '.txt',
+        ], $content);
+        $url = '/pluginfile.php/' . context_system::instance()->id . '/local_fixtureone/docs/0/' . rawurlencode($file->get_filename());
+        $course = create_course((object) ['fullname' => 'Integration login as file', 'shortname' => 'itlf' . bin2hex(random_bytes(4)), 'category' => 1]);
+
+        try {
+            $target = $this->userWith([self::CAPABILITY]);
+            self::assertTrue(enrol_try_internal_enrol((int) $course->id, (int) $target->id));
+            self::assertSame($content, $this->browserForUser($target)->get($url)->body, 'the target itself reads the file');
+
+            $actor = $this->userWith([]);
+            $this->grantInCourse($actor, (int) $course->id, ['moodle/user:loginas', 'moodle/course:view']);
+            $browser = $this->browserForUser($actor);
+            $this->loginAs($browser, (int) $course->id, (int) $target->id);
+
+            $answer = $browser->get($url);
+            $this->report('GET pluginfile', $answer);
+            self::assertNotSame(200, $answer->status);
+            self::assertStringNotContainsString($content, $answer->body);
+        } finally {
+            delete_course($course, false);
+            $file->delete();
+        }
+    }
+
+    #[Test]
     public function aSiteLevelLoginAsReachesTheSystemRoute(): void
     {
         $target = $this->userWith([self::CAPABILITY]);

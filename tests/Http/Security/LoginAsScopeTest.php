@@ -63,7 +63,17 @@ final class LoginAsScopeTest extends TestCase
 
         yield 'site-level on a course' => [$system, $course, false];
 
-        yield 'category-level on the system context' => [$category, $system, false];
+        yield 'category-level on the system context' => [$category, $system, true];
+
+        yield 'category-level on a course of its category' => [$category, $course, false];
+
+        yield 'module-level on the system context' => [$module, $system, true];
+
+        yield 'module-level on its own module' => [$module, $module, false];
+
+        yield 'user-level on the system context' => [(object) ['id' => 30, 'contextlevel' => 30, 'path' => '/1/30'], $system, true];
+
+        yield 'level missing refuses' => [(object) ['path' => '/1/3'], $system, true];
 
         yield 'no login-as context' => [null, $system, false];
     }
