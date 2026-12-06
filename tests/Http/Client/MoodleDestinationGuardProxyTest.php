@@ -60,6 +60,10 @@ final class MoodleDestinationGuardProxyTest extends TestCase
         $socks->proxytype = 'SOCKS5';
         self::assertSame(['proxy' => 'socks5h://proxy.example:3128', 'no_proxy' => ''], $this->guard($socks)->clientOptions());
 
+        $lower = clone $socks;
+        $lower->proxytype = 'socks5';
+        self::assertSame(['proxy' => 'http://proxy.example:3128', 'no_proxy' => ''], $this->guard($lower)->clientOptions(), 'core compares the proxy type exactly');
+
         self::assertSame(['no_proxy' => '*'], $this->guard(null)->clientOptions());
         self::assertSame(['no_proxy' => '*'], $this->guard(new stdClass())->clientOptions());
     }

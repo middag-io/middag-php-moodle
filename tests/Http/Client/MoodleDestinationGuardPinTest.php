@@ -146,22 +146,42 @@ final class MoodleDestinationGuardPinTest extends TestCase
     }
 
     #[Test]
-    public function onlyTheLastPinOfAHostIsKept(): void
+    public function twoRequestsInFlightToOneHostEachConnectToTheirOwnPin(): void
     {
         $answers = [['93.184.216.34'], ['93.184.216.35']];
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static function () use (&$answers): array {
             return array_shift($answers) ?? [];
         });
 
-        $guard->pin('moving.example', 'http://moving.example/');
-        $guard->pin('moving.example', 'http://moving.example/');
-        $guard->assertConnected('93.184.216.35', 'http://moving.example/');
+        self::assertSame('93.184.216.34', $guard->pin('rr.example', 'http://rr.example/a'));
+        self::assertSame('93.184.216.35', $guard->pin('rr.example', 'http://rr.example/b'));
 
-        $pinned = (new ReflectionProperty(MoodleDestinationGuard::class, 'pinned'))->getValue($guard);
-        self::assertCount(1, $pinned);
+        $guard->assertConnected('93.184.216.34', 'http://rr.example/a');
+        $guard->assertConnected('93.184.216.35', 'http://rr.example/b');
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('93.184.216.34', 'http://moving.example/');
+        $guard->assertConnected('93.184.216.36', 'http://rr.example/a');
+    }
+
+    #[Test]
+    public function thePinsOfAHostAreCappedOldestFirst(): void
+    {
+        $answers = array_map(static fn (int $i): array => ['93.184.216.' . (10 + $i)], range(0, 8));
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static function () use (&$answers): array {
+            return array_shift($answers) ?? [];
+        });
+
+        for ($i = 0; $i <= 8; ++$i) {
+            $guard->pin('many.example', 'http://many.example/');
+        }
+
+        $pinned = (new ReflectionProperty(MoodleDestinationGuard::class, 'pinned'))->getValue($guard);
+        self::assertCount(8, $pinned['many.example']);
+        $guard->assertConnected('93.184.216.18', 'http://many.example/');
+        $guard->assertConnected('93.184.216.11', 'http://many.example/');
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->assertConnected('93.184.216.10', 'http://many.example/');
     }
 
     #[Test]
