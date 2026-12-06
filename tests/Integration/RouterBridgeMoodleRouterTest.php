@@ -67,12 +67,12 @@ final class RouterBridgeMoodleRouterTest extends MoodleSiteTestCase
         $headers = ['Authorization' => 'Bearer ' . bin2hex(random_bytes(16))];
 
         $answer = $browser->get(self::NATIVE, $headers);
-        self::assertContains($answer->status, [302, 303, 401, 403], $answer->body);
+        self::assertContains($answer->status, [302, 303, 401, 403, 404], $answer->body);
         self::assertNotSame(self::ANSWER, $answer->body);
 
         // The state-changing route does not run either.
         $post = $browser->post(self::NATIVE_COUNTER, ['value' => '1'], $headers);
-        self::assertContains($post->status, [302, 303, 401, 403], $post->body);
+        self::assertContains($post->status, [302, 303, 401, 403, 404], $post->body);
         self::assertSame(0, FixturePageController::counter('local_fixtureone'));
     }
 

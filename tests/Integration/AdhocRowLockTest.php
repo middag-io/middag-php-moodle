@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
-use core\task\adhoc_task;
 use core\task\manager;
 use local_fixtureone\app\Kernel as FixtureOne;
 use local_fixtureone\task\queue_task;
@@ -68,9 +67,16 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
         $user = $this->userWith([]);
         $marker = $this->queue((int) $user->id);
 
-        // Cron's claim of the row, with the call cron makes.
-        $task = manager::get_next_adhoc_task(time(), false, queue_task::class);
-        self::assertInstanceOf(adhoc_task::class, $task);
+        // Cron's claim of the row, in another process, with the call cron makes.
+        $pipes = [];
+        $process = proc_open(
+            [PHP_BINARY, __DIR__ . '/Probe/claim-adhoc.php', queue_task::class],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $claimed = (string) fgets($pipes[1]);
+        self::assertStringStartsWith('claimed ', $claimed, $claimed . stream_get_contents($pipes[2]));
 
         try {
             $factory = FixtureOne::get(WorkerServices::FACTORY_ID);
@@ -79,7 +85,9 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
 
             self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
         } finally {
-            manager::adhoc_task_complete($task);
+            fclose($pipes[0]);
+            stream_get_contents($pipes[1]);
+            proc_close($process);
         }
     }
 
