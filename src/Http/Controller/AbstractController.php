@@ -210,6 +210,11 @@ abstract class AbstractController implements MoodleControllerInterface
         // default-on gate actually cover POST/PUT/PATCH/DELETE routes.
         $this->verifyCsrf();
 
+        // The "login as" scope is eager too: an action that ends in a redirect
+        // or a JSON response never reaches handle(). Page controllers have no
+        // public-route marker, so every page route refuses it.
+        $this->refuseBoundLoginAs();
+
         // Login/capabilities stay lazy: page controllers configure those flags
         // inside the action and handle() applies them at render time.
     }
@@ -383,6 +388,19 @@ abstract class AbstractController implements MoodleControllerInterface
     }
 
     /**
+     * Refuse a "login as" session bound below the system context, as Moodle
+     * does with loginasonecourse.
+     *
+     * @throws moodle_exception loginasonecourse, linking to the bound course page
+     */
+    protected function refuseBoundLoginAs(): void
+    {
+        if (LoginAsScope::refusesCurrentSession()) {
+            throw new moodle_exception('loginasonecourse', '', LoginAsScope::returnUrl());
+        }
+    }
+
+    /**
      * The container, or an error that says what to do about its absence.
      *
      * `$container` is typed with no default, so before `setContainer()` it is not
@@ -424,11 +442,9 @@ abstract class AbstractController implements MoodleControllerInterface
                 true,
             );
 
-            // A "login as" session bound below the system context stays in
-            // that context, as Moodle keeps it with loginasonecourse.
-            if (LoginAsScope::refusesCurrentSession()) {
-                throw new moodle_exception('loginasonecourse', '', LoginAsScope::returnUrl());
-            }
+            // Also checked eagerly in preHandle(); kept for flags set inside
+            // the action.
+            $this->refuseBoundLoginAs();
             $this->requiredLogin = true;
         }
 

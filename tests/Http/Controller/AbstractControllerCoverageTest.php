@@ -413,6 +413,7 @@ final class AbstractControllerCoverageTest extends TestCase
         $prevUser = $GLOBALS['USER'] ?? null;
         $GLOBALS['__middag_test_loginas'] = true;
         $GLOBALS['USER'] = (object) ['id' => 3, 'loginascontext' => (object) ['contextlevel' => 50, 'instanceid' => 7]];
+        $prevWwwroot = $GLOBALS['CFG']->wwwroot ?? null;
         $GLOBALS['CFG']->wwwroot = 'https://lms.example';
 
         try {
@@ -424,12 +425,14 @@ final class AbstractControllerCoverageTest extends TestCase
                 $controller->callRequireLogin();
                 self::fail('a course-bound login-as reached the route');
             } catch (moodle_exception $e) {
-                self::assertStringContainsString('loginasonecourse', $e->getMessage() . ' ' . ($e->errorcode ?? ''));
+                self::assertSame('loginasonecourse', $e->errorcode);
+                self::assertSame('https://lms.example/course/view.php?id=7', $e->link);
                 self::assertSame([[7, true]], $auth->requireLoginArgs);
             }
         } finally {
             unset($GLOBALS['__middag_test_loginas']);
             $GLOBALS['USER'] = $prevUser;
+            $GLOBALS['CFG']->wwwroot = $prevWwwroot;
         }
     }
 

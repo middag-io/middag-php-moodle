@@ -12,11 +12,13 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Concerns;
 
+use core\exception\moodle_exception;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Http\Auth\CapabilityRequirement;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Security\Contract\AuthenticationInterface;
 use Middag\Moodle\Security\Contract\CapabilityInterface;
+use Middag\Moodle\Security\LoginAsScope;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -112,6 +114,10 @@ trait InteractsWithAuth
                 $this->course?->get_id(),
                 true,
             );
+
+            if (LoginAsScope::refusesCurrentSession()) {
+                throw new moodle_exception('loginasonecourse', '', LoginAsScope::returnUrl());
+            }
             $this->requiredLogin = true;
         }
 
