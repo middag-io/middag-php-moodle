@@ -920,6 +920,34 @@ declared in `middag-io/framework`. Depend on the **framework**
 | `BootstrapInterface` | `Middag\Moodle\Runtime\MoodleBootstrap` | `@api`, `final` |
 | `TransactionManagerInterface` | `Middag\Moodle\Database\TransactionManager` | `@api`, `final` |
 
+`MoodleConnectionAdapter::execute()` returns the affected rows, as the
+framework's `ConnectionInterface::execute()` requires, with these host limits
+(MDL-028, items 40 to 43):
+
+- Only a statement whose first keyword is `INSERT`, `UPDATE`, `DELETE` or
+  `WITH` is counted; anything else, DDL, `MERGE` and `REPLACE` included,
+  returns 0.
+- Every failure throws `MiddagPersistenceException` with Moodle's exception
+  (`dml_exception`, `ddl_exception` or `coding_exception`) as `previous`.
+- On the mysql family (`mysqli`, `mariadb`, `auroramysql`) the count is
+  changed rows, not matched rows. Moodle's mysqli connection never sets
+  `MYSQLI_CLIENT_FOUND_ROWS`, and neither a dboption nor `extrainfo` turns it
+  on. An `UPDATE` that writes the values a row already holds counts 0 there and
+  1 on postgres and sqlsrv; it would count 1 on mysql too if Moodle ever set the
+  flag when it connects.
+- On mysql and sqlsrv, the connection's `dboptions` `logall` refuses a counted
+  statement, and `logslow` refuses one the statement takes long enough to reach.
+  Inside your own transaction the `logslow` refusal comes after the write ran:
+  roll back when you catch it. The query log
+  would write between the statement and its count.
+- On postgres, a counted statement may not start with `WITH` or carry its own
+  `RETURNING`, and a table with a `DO INSTEAD` or `DO ALSO` rule is not
+  supported. With a read replica, list the tables it writes in
+  `readonly['exclude_tables']`: Moodle does not mark them as written, so a read
+  after the commit could go to a replica that has not caught up.
+- On oracle (Moodle 4.5) a counted statement throws "unsupported database
+  family".
+
 The domain service contracts are declared here, in `Domain\*\Contract`, and
 their concretes are composition roots: nothing in the adapter builds them, so a
 consumer registers them by name. Each concrete is `@api` and `final`; type-hint
