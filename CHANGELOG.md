@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.0-rc.18](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.17...v2.0.0-rc.18) (2026-12-07)
+
+
+### Features
+
+* check facade slots through the framework's middag.facade_base ([c41e761](https://github.com/middag-io/middag-php-moodle/commit/c41e761519cc52bfa5a00df4cfc0c402d35e5912))
+
+
+### Bug Fixes
+
+* answer every capability in supports(), UpdateLimit false ([23898f0](https://github.com/middag-io/middag-php-moodle/commit/23898f0f31cbd83097cb82b854b3246fae7ac489))
+* bind the config resolver with the plugin's component ([d0de9c0](https://github.com/middag-io/middag-php-moodle/commit/d0de9c0ce3f06a217ddfc375ce3a3f122cd6656b))
+* **deps:** require middag-io/framework ^2.0.0-rc.16 ([2278f32](https://github.com/middag-io/middag-php-moodle/commit/2278f32478d348782c63017c87f15cfcb19586d5))
+* **deps:** require middag-io/framework ^2.0.0-rc.17 ([9752079](https://github.com/middag-io/middag-php-moodle/commit/97520790c50955c284b12361a728b918381a64dc))
+* refuse a proxy at any cloud metadata address and accept a fully qualified proxy name ([5eb6d29](https://github.com/middag-io/middag-php-moodle/commit/5eb6d295f494c08b7ea7aca257acf64376d45618))
+
+
+### Refactoring
+
+* read recurring commands and transports through the compile-time readers ([96e1ffc](https://github.com/middag-io/middag-php-moodle/commit/96e1ffc93979f1c924d01df47a36668a24108f39))
+
 ## [2.0.0-rc.17](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.16...v2.0.0-rc.17) (2026-12-07)
 
 
