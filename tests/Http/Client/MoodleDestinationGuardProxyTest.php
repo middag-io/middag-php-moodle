@@ -236,6 +236,10 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         yield 'IPv4-mapped metadata literal' => ['::ffff:169.254.169.254', []];
 
+        yield 'NAT64 metadata literal' => ['64:ff9b::a9fe:a9fe', []];
+
+        yield 'IPv6 unspecified literal' => ['::', []];
+
         yield 'name with a metadata answer' => ['proxy.example', ['10.0.0.5', '169.254.169.254']];
     }
 
