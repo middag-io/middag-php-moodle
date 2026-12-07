@@ -25,13 +25,15 @@ use stdClass;
 use Stringable;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 
 /**
- * `send()` stores body, the JSON header map, original transport and time and
- * returns the row id; `get()` yields the oldest row; `ack()`, `reject()`,
+ * `send()` stores body, the JSON header map, original transport, time and the
+ * time it becomes available, and returns the row id; `get()` and `all()` read
+ * only available rows, `get()` the one available first; `ack()`, `reject()`,
  * `all()` and `find()` behave as a listable receiver; an undecodable row is
  * skipped and logged without payload; the table is the one named at construction.
  *
@@ -92,7 +94,64 @@ final class MoodleFailureTransportTest extends TestCase
         self::assertSame(QueuedCommand::class, json_decode($row->headers, true)['type']);
         self::assertSame('async', $row->transport);
         self::assertSame(1_700_000_000, $row->timecreated, "the time is Moodle's clock");
+        self::assertSame(1_700_000_000, $row->availableat, 'a message without a delay is available at once');
         self::assertSame(['local_x_failed'], array_values(array_unique($this->db->tables)), 'the table is the one the consumer named');
+    }
+
+    #[Test]
+    public function aDelayedMessageIsAvailableWhenItsDelayIsOver(): void
+    {
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('later'), [new DelayStamp(90_500)]));
+
+        self::assertSame(1_700_000_091, $this->db->rows[1]->availableat, 'the delay in milliseconds is rounded up to whole seconds');
+        self::assertSame([], iterator_to_array($transport->get(), false), 'get() does not yield it before its time');
+        self::assertSame([], iterator_to_array($transport->all(), false), 'all() does not list it before its time');
+        self::assertSame('later', $this->valueOf($transport->find(1) ?? new Envelope(new stdClass())), 'find() reads it by id at any time, as Doctrine does');
+
+        LiveAdhocQueue::$now = 1_700_000_090;
+        self::assertSame([], iterator_to_array($transport->get(), false), 'one second before its time');
+
+        LiveAdhocQueue::$now = 1_700_000_091;
+        self::assertSame(['later'], array_map($this->valueOf(...), iterator_to_array($transport->get(), false)));
+        self::assertSame(['later'], array_map($this->valueOf(...), iterator_to_array($transport->all(), false)));
+    }
+
+    #[Test]
+    public function aDelayBelowOneSecondStillWaitsForTheNextSecond(): void
+    {
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('soon'), [new DelayStamp(1)]));
+
+        self::assertSame(1_700_000_001, $this->db->rows[1]->availableat);
+        self::assertSame([], iterator_to_array($transport->get(), false));
+    }
+
+    #[Test]
+    public function getYieldsTheRowThatIsAvailableFirst(): void
+    {
+        $transport = $this->transport();
+        $transport->send(new Envelope(new QueuedCommand('delayed'), [new DelayStamp(5_000)]));
+        $transport->send(new Envelope(new QueuedCommand('now')));
+
+        LiveAdhocQueue::$now = 1_700_000_010;
+
+        self::assertSame(['now'], array_map($this->valueOf(...), iterator_to_array($transport->get(), false)), 'get() orders by availability, as Doctrine does');
+        self::assertSame(['delayed', 'now'], array_map($this->valueOf(...), iterator_to_array($transport->all(), false)), 'all() lists in id order');
+    }
+
+    #[Test]
+    public function aTableWithoutTheColumnFailsTheRead(): void
+    {
+        $this->db->failSelect = true;
+
+        try {
+            iterator_to_array($this->transport()->all(), false);
+            self::fail('A read the table refuses must throw.');
+        } catch (TransportException $transportException) {
+            self::assertStringContainsString('"local_x_failed"', $transportException->getMessage());
+            self::assertStringContainsString('availableat', $transportException->getMessage());
+        }
     }
 
     #[Test]

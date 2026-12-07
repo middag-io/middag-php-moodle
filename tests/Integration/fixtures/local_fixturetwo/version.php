@@ -20,7 +20,7 @@ if (!defined('MOODLE_INTERNAL')) {
 }
 
 $plugin->component = 'local_fixturetwo';
-$plugin->version = 2026120602;
+$plugin->version = 2026120700;
 $plugin->requires = 2024100700;
 $plugin->maturity = MATURITY_ALPHA;
 $plugin->release = 'fixture';
