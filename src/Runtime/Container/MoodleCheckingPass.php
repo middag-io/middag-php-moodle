@@ -13,6 +13,8 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Framework\Bus\DependencyInjection\RecurringCommandPass;
+use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
+use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Kernel\Version\NullLibraryVersionNotice;
 use Middag\Moodle\Bus\RecurringCommandRules;
@@ -72,9 +74,14 @@ final class MoodleCheckingPass implements CompilerPassInterface
 
     private function checkRecurringCommands(ContainerBuilder $container): void
     {
-        foreach (array_keys($container->findTaggedResourceIds(RecurringCommandPass::TAG)) as $id) {
-            $class = $container->hasDefinition($id) ? ($container->getDefinition($id)->getClass() ?? $id) : $id;
+        // The framework's compile-time reader: it fails when this pass would
+        // read the catalog before RecurringCommandPass wrote it.
+        $classes = array_unique(array_map(
+            static fn (RecurringCommandDeclaration $declaration): string => $declaration->commandClass,
+            RecurringCommandCatalog::declarationsFrom($container),
+        ));
 
+        foreach ($classes as $class) {
             if (!class_exists($class)) {
                 continue;
             }

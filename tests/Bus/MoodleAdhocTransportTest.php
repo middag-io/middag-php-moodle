@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Bus;
 use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
 use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
 use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
+use Middag\Framework\Bus\DependencyInjection\MessengerTopology;
 use Middag\Framework\Bus\DependencyInjection\TransportOptions;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
@@ -77,10 +78,14 @@ final class MoodleAdhocTransportTest extends TransportTestCase
         self::assertSame('async', $definition->getTag('messenger.receiver')[0]['alias']);
         self::assertSame(['moodle-adhoc://async', ['task' => QueueTask::class, 'transport_name' => 'async']], array_slice($definition->getArguments(), 0, 2));
 
-        $transports = $builder->getParameter(MessengerConfigurator::TRANSPORTS_PARAMETER);
+        // The framework's compile-time reader, never the build parameter it removes.
+        $transports = [];
+        foreach (MessengerTopology::fromContainer($builder) as $declaration) {
+            $transports[$declaration->name] = $declaration;
+        }
 
-        self::assertIsArray($transports);
-        self::assertSame('failed', $transports['async']['failure_transport']);
+        self::assertSame('moodle-adhoc://async', $transports['async']->dsn);
+        self::assertSame('failed', $transports['async']->failureTransport);
         self::assertSame([QueuedCommand::class => ['async']], $builder->getParameter(MessengerConfigurator::ROUTING_PARAMETER));
         self::assertSame('failed', $builder->getParameter(MessengerConfigurator::FAILURE_PARAMETER));
     }
