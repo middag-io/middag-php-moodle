@@ -35,25 +35,15 @@ final class FileSupportCoverageTest extends TestCase
 
         $GLOBALS['CFG'] = (object) ['wwwroot' => 'https://moodle.test'];
 
-        foreach ([
-            '__middag_test_area_files',
-            '__middag_test_get_file',
-            '__middag_test_get_file_by_id',
-            '__middag_test_created_file',
-            '__middag_test_delete_area_result',
-            '__middag_test_throw_area_files',
-            '__middag_test_throw_get_file',
-            '__middag_test_throw_get_file_by_id',
-            '__middag_test_throw_create_file',
-            '__middag_test_throw_delete_area',
-        ] as $key) {
-            unset($GLOBALS[$key]);
-        }
+        $this->clearStubState();
     }
 
     protected function tearDown(): void
     {
         $GLOBALS['CFG'] = $this->prevCfg;
+        // The stub reads these globals in any later test of the process: a
+        // failure flag left set made another class's file creation fail.
+        $this->clearStubState();
     }
 
     #[Test]
@@ -542,5 +532,23 @@ final class FileSupportCoverageTest extends TestCase
         ];
 
         self::assertSame([], FileSupport::getAreaFilesTyped(1, 'local_example', 'area', 0));
+    }
+
+    private function clearStubState(): void
+    {
+        foreach ([
+            '__middag_test_area_files',
+            '__middag_test_get_file',
+            '__middag_test_get_file_by_id',
+            '__middag_test_created_file',
+            '__middag_test_delete_area_result',
+            '__middag_test_throw_area_files',
+            '__middag_test_throw_get_file',
+            '__middag_test_throw_get_file_by_id',
+            '__middag_test_throw_create_file',
+            '__middag_test_throw_delete_area',
+        ] as $key) {
+            unset($GLOBALS[$key]);
+        }
     }
 }

@@ -57,11 +57,6 @@ final class MoodleMailTransportRefusalsTest extends MailTransportTestCase
             'at most one attachment',
         ];
 
-        yield 'an attachment that is not a file' => [
-            static fn (self $test): Email => $test->email()->attach('bytes', 'report.txt', 'text/plain'),
-            'not backed by a file',
-        ];
-
         yield 'a path with dot dot' => [
             static fn (self $test): Email => $test->email()->attachFromPath($test->file($test->dataroot . '/exports') . '/../exports/report.pdf'),
             'contains ".."',

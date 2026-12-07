@@ -34,8 +34,8 @@ use Symfony\Component\Mime\Part\File;
  *
  * - a Cc, a Bcc or an envelope-only recipient (it has no Cc or Bcc);
  * - more than one attachment (it has one `$attachment`);
- * - an attachment that is not backed by a file, whose path contains `..`, or
- *   that lies outside `$CFG->dataroot` and `$CFG->tempdir`. Moodle also allows
+ * - an attachment from a path that contains `..`, or that lies outside
+ *   `$CFG->dataroot` and `$CFG->tempdir`. Moodle also allows
  *   `$CFG->dirroot` and the cache directories; the transport narrows the list
  *   because the code directory holds `config.php`, and refuses `..` where
  *   Moodle replaces the attachment with an error text;
@@ -84,7 +84,7 @@ final class MoodleMailTransport extends AbstractHostTransport
             throw new TransportException('email_to_user() takes one Reply-To address.');
         }
 
-        [$attachment, $attachname] = $this->attachment($email);
+        [$attachment, $attachname, $temporary] = $this->attachment($email);
 
         $sender = $from === [] ? core_user::get_noreply_user() : $this->pseudoUser($from[0]);
         $replyToAddress = $replyTo === [] ? '' : $replyTo[0]->getAddress();
@@ -92,6 +92,22 @@ final class MoodleMailTransport extends AbstractHostTransport
         $html = $this->text($email->getHtmlBody());
         $text = $this->text($email->getTextBody()) ?? html_entity_decode(strip_tags((string) $html), ENT_QUOTES);
         $subject = (string) $email->getSubject();
+
+        try {
+            $this->sendToEach($envelope, $sender, $subject, $text, $html, $attachment, $attachname, $replyToAddress, $replyToName);
+        } finally {
+            if ($temporary) {
+                // The request directory goes when the request ends; under cron
+                // or a bulk send that is the end of the process, so the file
+                // goes now.
+                @unlink($attachment);
+                @rmdir(\dirname($attachment));
+            }
+        }
+    }
+
+    private function sendToEach(Envelope $envelope, object $sender, string $subject, string $text, ?string $html, string $attachment, string $attachname, string $replyToAddress, string $replyToName): void
+    {
         $delivered = 0;
 
         foreach ($envelope->getRecipients() as $recipient) {
@@ -122,9 +138,11 @@ final class MoodleMailTransport extends AbstractHostTransport
     }
 
     /**
-     * The one attachment as `[path, name]`, or empty strings for none.
+     * The one attachment as `[path, name, temporary]`, or empty strings for
+     * none; `temporary` is true for a file written from data, which the
+     * transport removes after the send.
      *
-     * @return array{0: string, 1: string}
+     * @return array{0: string, 1: string, 2: bool}
      */
     private function attachment(Email $email): array
     {
@@ -142,28 +160,68 @@ final class MoodleMailTransport extends AbstractHostTransport
         }
 
         if ($parts === []) {
-            return ['', ''];
+            return ['', '', false];
         }
 
         $part = $parts[0];
-        $path = $this->filePath($part);
+        $temporary = $this->isData($part);
+        $path = $temporary ? $this->dataFile($part) : $this->filePath($part);
+        $name = $part->getFilename();
 
-        return [$path, $part->getFilename() ?? basename($path)];
+        // The name the message gave, without a directory part.
+        return [$path, $name !== null && basename($name) !== '' ? basename($name) : basename($path), $temporary];
+    }
+
+    /**
+     * An attachment given as data, which Symfony Mailer accepts and
+     * email_to_user() cannot take: written to a file of a new directory of
+     * Moodle's request directory (`$CFG->localrequestdir`), attached from
+     * there and removed after the send. The file name keeps only
+     * `[A-Za-z0-9._-]` of the given name, with no run of dots, which
+     * email_to_user() would read as a `..` in the path and replace the
+     * attachment with an error text, and no leading dot.
+     */
+    private function dataFile(DataPart $part): string
+    {
+        // Moodle throws when it cannot make the directory.
+        $directory = make_request_directory();
+
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($part->getFilename() ?? '')) ?? '';
+        $name = ltrim(preg_replace('/\.{2,}/', '.', $name) ?? '', '.');
+
+        $path = $directory . '/' . ($name !== '' ? $name : 'attachment');
+
+        if (file_put_contents($path, $part->getBody()) === false) {
+            throw new TransportException('The attachment could not be written to the request directory.');
+        }
+
+        return $path;
     }
 
     /**
      * The path of a file-backed attachment, after the checks that keep it
      * inside `$CFG->dataroot` or `$CFG->tempdir`.
      */
-    private function filePath(DataPart $part): string
+    private function isData(DataPart $part): bool
+    {
+        return !$this->body($part) instanceof File;
+    }
+
+    /**
+     * The body of a part: the File that backs it, or its data.
+     */
+    private function body(DataPart $part): mixed
     {
         // The body of a TextPart is private; its serialized form carries the File that backs it.
         $data = $part->__serialize();
-        $body = $data['_parent']['body'] ?? $data['body'] ?? null;
 
-        if (!$body instanceof File) {
-            throw new TransportException('email_to_user() attaches a file; an attachment that is not backed by a file cannot be sent.');
-        }
+        return $data['_parent']['body'] ?? $data['body'] ?? null;
+    }
+
+    private function filePath(DataPart $part): string
+    {
+        $body = $this->body($part);
+        \assert($body instanceof File);
 
         $path = $body->getPath();
 

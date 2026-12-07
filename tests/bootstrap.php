@@ -155,6 +155,19 @@ if (!function_exists('get_string_manager')) {
     }
 }
 
+// Stub: make_request_directory() — a new directory under the request
+// directory, $CFG->localrequestdir (Moodle's default: sys_get_temp_dir() . '/requestdir').
+if (!function_exists('make_request_directory')) {
+    function make_request_directory(bool $exceptiononerror = true): false|string
+    {
+        global $CFG;
+
+        $directory = rtrim((string) ($CFG->localrequestdir ?? sys_get_temp_dir() . '/requestdir'), '/') . '/' . bin2hex(random_bytes(6));
+
+        return mkdir($directory, 0o777, true) ? $directory : false;
+    }
+}
+
 // Stub: email_to_user() — records calls in $GLOBALS['__middag_test_emails'];
 // return value controlled via $GLOBALS['__middag_test_email_result'] (default true)
 // or call by call through the list $GLOBALS['__middag_test_email_results']
@@ -168,6 +181,7 @@ if (!function_exists('email_to_user')) {
             'text' => $messagetext,
             'html' => $messagehtml,
             'attachment' => $attachment,
+            'attachmentcontent' => is_string($attachment) && $attachment !== '' && is_file($attachment) ? file_get_contents($attachment) : null,
             'attachname' => $attachname,
             'replyto' => $replyto,
             'replytoname' => $replytoname,

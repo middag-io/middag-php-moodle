@@ -13,16 +13,19 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http\Inertia;
 
 use Closure;
+use core\context\system;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaVersionManager;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use moodle_page;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use ReflectionProperty;
+use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
@@ -141,6 +144,38 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         self::assertStringEndsWith('<moodle-footer>', $html);
         self::assertStringContainsString('class="middag-root"', $html);
         self::assertSame([['local_example/inertia_app', 'init']], $GLOBALS['PAGE']->requires->amd);
+    }
+
+    #[Test]
+    public function testAPageWithoutAContextOrAUrlGetsTheSystemContextAndTheRequestUrl(): void
+    {
+        $page = $this->moodlePage();
+        $GLOBALS['PAGE'] = $page;
+        $GLOBALS['__middag_test_qualified_me'] = 'https://moodle.test/local/example/index.php/help';
+
+        try {
+            MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Help'], '{}', '');
+        } finally {
+            unset($GLOBALS['__middag_test_qualified_me']);
+        }
+
+        self::assertEquals(system::instance(), $page->context());
+        self::assertSame('https://moodle.test/local/example/index.php/help', (string) $page->url);
+    }
+
+    #[Test]
+    public function testAPageThatHasAContextAndAUrlKeepsThem(): void
+    {
+        $page = $this->moodlePage();
+        $context = new stdClass();
+        $page->set_context($context);
+        $page->set_url('https://moodle.test/course/view.php?id=2');
+        $GLOBALS['PAGE'] = $page;
+
+        MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Help'], '{}', '');
+
+        self::assertSame($context, $page->context());
+        self::assertSame('https://moodle.test/course/view.php?id=2', (string) $page->url);
     }
 
     #[Test]
@@ -270,6 +305,22 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
      * Recording $PAGE stand-in: a public `requires` object logging js_call_amd()
      * modules and css() stylesheet URLs, mirroring Moodle's page_requirements.
      */
+    /**
+     * A moodle_page stand-in with the members the first visit reads: the
+     * context Moodle keeps in `_context`, and whether a URL was set.
+     */
+    private function moodlePage(): moodle_page
+    {
+        if (!class_exists('moodle_page', false)) {
+            eval('class moodle_page { public ?object $requires = null; public mixed $url = null; protected mixed $_context = null; private bool $urlset = false; public function set_context(mixed $context): void { $this->_context = $context; } public function context(): mixed { return $this->_context; } public function has_set_url(): bool { return $this->urlset; } public function set_url(mixed $url): void { $this->urlset = true; $this->url = $url; } }');
+        }
+
+        $page = new moodle_page();
+        $page->requires = $this->makePage()->requires;
+
+        return $page;
+    }
+
     private function makePage(): object
     {
         $requires = new class {

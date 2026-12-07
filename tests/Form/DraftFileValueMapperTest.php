@@ -41,18 +41,7 @@ final class DraftFileValueMapperTest extends TestCase
         $this->prevUser = $GLOBALS['USER'] ?? null;
         $GLOBALS['USER'] = (object) ['id' => self::USER_ID];
 
-        foreach ([
-            '__middag_test_area_files',
-            '__middag_test_area_files_calls',
-            '__middag_test_throw_area_files',
-            '__middag_test_prepared_draft',
-            '__middag_test_draft_prepare_calls',
-            '__middag_test_draft_save_calls',
-            '__middag_test_throw_draft_api',
-            '__middag_test_deleted_files',
-        ] as $key) {
-            unset($GLOBALS[$key]);
-        }
+        $this->clearStubState();
 
         $this->mapper = new DraftFileValueMapper();
     }
@@ -60,6 +49,7 @@ final class DraftFileValueMapperTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['USER'] = $this->prevUser;
+        $this->clearStubState();
     }
 
     #[Test]
@@ -409,5 +399,25 @@ final class DraftFileValueMapperTest extends TestCase
             'filesize' => 2048,
             'mimetype' => 'application/pdf',
         ]);
+    }
+
+    /**
+     * The globals the file and draft stubs read in any later test of the
+     * process: cleared before and after each test.
+     */
+    private function clearStubState(): void
+    {
+        foreach ([
+            '__middag_test_area_files',
+            '__middag_test_area_files_calls',
+            '__middag_test_throw_area_files',
+            '__middag_test_prepared_draft',
+            '__middag_test_draft_prepare_calls',
+            '__middag_test_draft_save_calls',
+            '__middag_test_throw_draft_api',
+            '__middag_test_deleted_files',
+        ] as $key) {
+            unset($GLOBALS[$key]);
+        }
     }
 }
