@@ -107,6 +107,24 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
     }
 
     #[Test]
+    public function theTokenIdDoesNotChangeTheSesskeyCheck(): void
+    {
+        // From framework 2.0.0-rc.15 the default token id is the component name.
+        $verifier = $this->verifier(Request::create('/'));
+
+        foreach (['local_test', 'mod_x', 'middag', 'custom-form'] as $tokenId) {
+            $request = $this->post();
+            $request->request->set('sesskey', 'sesskey000');
+            self::assertTrue($verifier->isRequestValid($request, $tokenId), $tokenId);
+            self::assertSame('sesskey000', $verifier->getToken($request, $tokenId), $tokenId);
+
+            $wrong = $this->post();
+            $wrong->request->set('sesskey', 'sesskey001');
+            self::assertFalse($verifier->isRequestValid($wrong, $tokenId), $tokenId);
+        }
+    }
+
+    #[Test]
     public function aSesskeyWithExtraCharactersIsRefused(): void
     {
         $verifier = $this->verifier(Request::create('/'));
@@ -174,7 +192,7 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
     #[Test]
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function theStatelessHookRunsOnlyAfterTheOriginCheckAndWithTheSessionClosed(): void
+    public function theStatelessHookRunsOnlyWithTheSessionClosedAndAmbientCredentialsPassTheOriginCheckFirst(): void
     {
         $request = $this->post();
         $authenticator = $this->statelessFor($request);
@@ -182,10 +200,23 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
         // Same origin, the host session closed: the hook accepts without a token.
         self::assertTrue($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($request, 'middag'));
 
-        // A cross-site stateless request is refused by the origin check first.
+        // A cross-site stateless request is accepted: its token is never sent by
+        // the browser on its own, so a cross-origin page cannot forge it.
         $crossSite = $this->post();
         $crossSite->headers->set('Origin', 'https://evil.example');
-        self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($crossSite, 'middag'));
+        self::assertTrue($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($crossSite, 'middag'));
+
+        // With a credential the browser does send on its own (HTTP Basic, or one
+        // the server filled in), the origin check runs first and refuses.
+        $basic = $this->post();
+        $basic->headers->set('Origin', 'https://evil.example');
+        $basic->headers->set('Authorization', 'Basic dXNlcjpwYXNz');
+        self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($basic, 'middag'));
+
+        $remoteUser = $this->post();
+        $remoteUser->headers->set('Origin', 'https://evil.example');
+        $remoteUser->server->set('REMOTE_USER', 'student01');
+        self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($remoteUser, 'middag'));
 
         // With the host session open the hook is never consulted: the token decides.
         self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), true)->isRequestValid($request, 'middag'));
