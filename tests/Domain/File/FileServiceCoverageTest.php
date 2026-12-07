@@ -37,6 +37,12 @@ final class FileServiceCoverageTest extends TestCase
         '__middag_test_get_file_by_id',
         '__middag_test_created_file',
         '__middag_test_delete_area_result',
+        // The failure flags of the file storage stub, which another class may have set.
+        '__middag_test_throw_area_files',
+        '__middag_test_throw_get_file',
+        '__middag_test_throw_get_file_by_id',
+        '__middag_test_throw_create_file',
+        '__middag_test_throw_delete_area',
     ];
 
     protected function setUp(): void
