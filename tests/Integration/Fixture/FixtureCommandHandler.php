@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration\Fixture;
 
+use context_system;
 use RuntimeException;
 
 /**
@@ -29,6 +30,12 @@ final readonly class FixtureCommandHandler
         $previous = self::runs($this->component, $command->marker);
         $previous[] = (int) ($USER->id ?? 0);
         set_config('run_' . $command->marker, json_encode($previous, JSON_THROW_ON_ERROR), $this->component);
+
+        // A marker that starts with "capcheck" records whether the handler
+        // holds the site configuration capability, an administrator's.
+        if (str_starts_with($command->marker, 'capcheck')) {
+            set_config('cap_' . $command->marker, has_capability('moodle/site:config', context_system::instance()) ? '1' : '0', $this->component);
+        }
 
         // A marker that starts with "failonce" fails its first run, so Symfony
         // retries it through the transport.

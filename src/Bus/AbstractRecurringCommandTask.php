@@ -12,11 +12,15 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use core\session\manager;
 use core\task\scheduled_task;
 use LogicException;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
 use Middag\Moodle\Runtime\Kernel;
+use stdClass;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -28,6 +32,12 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * through {@see ScheduledTaskProjection::row()}. `execute()` finds the
  * command's declaration in the catalog and dispatches a new command on the
  * default bus; routing decides whether it runs inline or is queued.
+ *
+ * The command is system work and runs as no user (MDL-027, item 18): it is
+ * dispatched with an explicit `UserContextStamp(null)`, so a queued command
+ * runs as the empty user too, and an inline handler runs while `$USER` is the
+ * empty user (id 0), not the cron user, who is the administrator. The cron
+ * user is put back afterwards.
  *
  * A scheduled task has no Symfony retry in front of it, so an exception from an
  * inline handler fails the task and Moodle records the failure. When the bus
@@ -73,12 +83,22 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
             throw new LogicException(sprintf('The default bus of %s is not a Messenger bus.', $kernel));
         }
 
+        global $CFG, $USER;
+
+        $previous = $USER;
+        $empty = new stdClass();
+        $empty->id = 0;
+        $empty->mnethostid = $CFG->mnet_localhost_id ?? 1;
+        manager::set_user($empty);
+
         try {
-            $bus->dispatch($declarations[0]->createCommand());
+            $bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));
         } catch (HandlerFailedException $handlerFailedException) {
             $wrapped = $handlerFailedException->getWrappedExceptions();
 
             throw count($wrapped) === 1 ? reset($wrapped) : $handlerFailedException;
+        } finally {
+            manager::set_user($previous);
         }
     }
 

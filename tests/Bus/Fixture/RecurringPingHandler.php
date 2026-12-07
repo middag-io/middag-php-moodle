@@ -25,9 +25,13 @@ final class RecurringPingHandler
 
     public static bool $fail = false;
 
+    /** @var list<null|int> the id of `$USER` each run saw */
+    public static array $users = [];
+
     public function __invoke(RecurringPing $command): void
     {
         ++self::$runs;
+        self::$users[] = isset($GLOBALS['USER']->id) ? (int) $GLOBALS['USER']->id : null;
 
         if (self::$fail) {
             throw new RuntimeException('ping failed');
@@ -38,5 +42,6 @@ final class RecurringPingHandler
     {
         self::$runs = 0;
         self::$fail = false;
+        self::$users = [];
     }
 }

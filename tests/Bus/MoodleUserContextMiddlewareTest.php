@@ -156,6 +156,64 @@ final class MoodleUserContextMiddlewareTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('unstampedOrNull')]
+    public function aReceivedMessageWithNoUserRunsAsTheEmptyUserNotTheCronUser(array $stamps): void
+    {
+        // Under cron, $USER is the cron user, who is the administrator.
+        $admin = (object) ['id' => 2, 'username' => 'admin'];
+        $GLOBALS['USER'] = $admin;
+        unset($GLOBALS['__middag_test_cron_user']);
+        $seen = [];
+
+        $this->handle(new Envelope(new QueuedCommand(), $stamps), static function () use (&$seen): void {
+            $seen[] = $GLOBALS['USER']->id;
+        });
+
+        self::assertSame([0], $seen, 'the handler runs as no user');
+        self::assertSame($admin, $GLOBALS['USER'], 'the previous user is put back as it was');
+        self::assertArrayNotHasKey('__middag_test_cron_user', $GLOBALS, 'never through cron::setup_user()');
+    }
+
+    /**
+     * @return iterable<string, array{list<object>}>
+     */
+    public static function unstampedOrNull(): iterable
+    {
+        yield 'no stamp' => [[new ReceivedStamp('async')]];
+
+        yield 'a null stamp' => [[new UserContextStamp(null), new ReceivedStamp('async')]];
+    }
+
+    #[Test]
+    public function theCronUserIsPutBackWhenAHandlerWithNoUserThrows(): void
+    {
+        $admin = (object) ['id' => 2];
+        $GLOBALS['USER'] = $admin;
+
+        try {
+            $this->handle(new Envelope(new QueuedCommand(), [new ReceivedStamp('async')]), static function (): never {
+                throw new RuntimeException('handler failed');
+            });
+            self::fail('The handler failure must surface.');
+        } catch (RuntimeException) {
+            self::assertSame($admin, $GLOBALS['USER']);
+        }
+    }
+
+    #[Test]
+    public function aMessageWithNoUserLeavesTheEmptyUserAlone(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 0];
+        $seen = [];
+
+        $this->handle(new Envelope(new QueuedCommand(), [new ReceivedStamp('async')]), static function () use (&$seen): void {
+            $seen[] = $GLOBALS['USER']->id;
+        });
+
+        self::assertSame([0], $seen);
+    }
+
+    #[Test]
     public function aRefusedStampIsUnrecoverable(): void
     {
         $this->expectException(UnrecoverableMessageHandlingException::class);

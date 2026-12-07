@@ -53,6 +53,48 @@ final class AbstractRecurringCommandTaskTest extends QueueTestCase
     }
 
     #[Test]
+    public function anInlineHandlerRunsAsNoUserAndTheCronUserIsPutBack(): void
+    {
+        // Cron runs a scheduled task as the cron user, the administrator.
+        $cron = (object) ['id' => 2];
+        $GLOBALS['USER'] = $cron;
+
+        (new PingTask())->execute();
+
+        self::assertSame([0], RecurringPingHandler::$users, 'system work runs as no user');
+        self::assertSame($cron, $GLOBALS['USER']);
+    }
+
+    #[Test]
+    public function theCronUserIsPutBackWhenTheHandlerFails(): void
+    {
+        $cron = (object) ['id' => 2];
+        $GLOBALS['USER'] = $cron;
+        RecurringPingHandler::$fail = true;
+
+        try {
+            (new PingTask())->execute();
+            self::fail('The task must fail.');
+        } catch (RuntimeException) {
+            self::assertSame($cron, $GLOBALS['USER']);
+        }
+    }
+
+    #[Test]
+    public function aQueuedCommandCarriesAnExplicitNullUserStamp(): void
+    {
+        QueueComposition::install(routing: [RecurringPing::class => ['async']]);
+
+        (new PingTask())->execute();
+
+        $ids = LiveAdhocQueue::ids();
+        self::assertCount(1, $ids);
+        $data = json_decode((string) LiveAdhocQueue::$rows[$ids[0]]->get_custom_data_as_string(), true);
+        self::assertIsArray($data);
+        self::assertSame('[{"userId":null}]', $data['headers']['X-Message-Stamp-user-context'] ?? null);
+    }
+
+    #[Test]
     public function routingDecidesWhetherItIsQueued(): void
     {
         QueueComposition::install(routing: [RecurringPing::class => ['async']]);
