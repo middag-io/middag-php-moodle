@@ -34,9 +34,13 @@ use Throwable;
  * library ships no `install.xml` and no retention. A row leaves the table when
  * its message is retried or removed: `ack()` and `reject()` delete it.
  *
- * The class reads Moodle's `$DB` at call time and holds no connection.
+ * The class reads Moodle's `$DB` at call time and holds no connection, so a
+ * consumer may build it outside the kernel with the table name alone, as a
+ * Symfony transport is built: in its `db/upgrade.php`, or on a site where the
+ * plugin's kernel does not boot. The serializer defaults to the framework's
+ * `CommandSerializer`, the one the kernel's transport uses.
  *
- * @api for the constant NAME
+ * @api
  */
 final readonly class MoodleFailureTransport implements TransportInterface, ListableReceiverInterface
 {
