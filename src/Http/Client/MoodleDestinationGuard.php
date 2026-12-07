@@ -80,21 +80,34 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         // Azure wire server.
         '100.100.100.200/32', '168.63.129.16/32',
         '::/128', 'fe80::/10', 'ff00::/8',
-        // IPv6 metadata of AWS and Google Cloud.
-        'fd00:ec2::254/128', 'fd20:ce::254/128',
+        // IPv6 metadata of AWS, Google Cloud and Oracle Cloud.
+        'fd00:ec2::254/128', 'fd20:ce::254/128', 'fd00:c1::a9fe:a9fe/128',
     ];
 
     /**
-     * IPv6 ranges that carry an IPv4 address, with the byte offset of that
-     * address: IPv4-mapped, NAT64 well-known (RFC 6052) and local-use
-     * (RFC 8215), 6to4 (RFC 3056), and IPv4-compatible.
+     * IPv6 ranges that carry an IPv4 address at one place, with the byte
+     * offset of that address: IPv4-mapped, the NAT64 well-known prefix
+     * (RFC 6052, /96 only), 6to4 (RFC 3056), and IPv4-compatible.
      */
     private const array EMBEDDED_IPV4 = [
         ['::ffff:0:0', 96, 12],
         ['64:ff9b::', 96, 12],
-        ['64:ff9b:1::', 48, 12],
         ['2002::', 16, 2],
         ['::', 96, 12],
+    ];
+
+    /**
+     * The NAT64 local-use range (RFC 8215), where the operator picks the
+     * prefix length, and the bytes of the IPv4 address in each layout of
+     * RFC 6052 section 2.2 that fits in it (byte 8 is the reserved "u" octet).
+     */
+    private const string NAT64_LOCAL_USE = '64:ff9b:1::';
+
+    private const array NAT64_LAYOUTS = [
+        48 => [6, 7, 9, 10],
+        56 => [7, 9, 10, 11],
+        64 => [9, 10, 11, 12],
+        96 => [12, 13, 14, 15],
     ];
 
     private readonly ?string $proxy;
@@ -427,16 +440,21 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             return false;
         }
 
+        $candidates = [$packed];
+
         if (strlen($packed) === 16) {
-            $packed = $this->embeddedIpv4($packed) ?? $packed;
+            $carried = $this->embeddedIpv4($packed);
+            $candidates = $carried === [] ? [$packed] : $carried;
         }
 
-        foreach (self::PROXY_REFUSED as $cidr) {
-            [$net, $bits] = explode('/', $cidr);
-            $netPacked = (string) inet_pton($net);
+        foreach ($candidates as $candidate) {
+            foreach (self::PROXY_REFUSED as $cidr) {
+                [$net, $bits] = explode('/', $cidr);
+                $netPacked = (string) inet_pton($net);
 
-            if (strlen($netPacked) === strlen($packed) && $this->inRange($packed, $netPacked, (int) $bits)) {
-                return false;
+                if (strlen($netPacked) === strlen($candidate) && $this->inRange($candidate, $netPacked, (int) $bits)) {
+                    return false;
+                }
             }
         }
 
@@ -444,12 +462,42 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
     }
 
     /**
-     * The IPv4 address a 16-byte address carries in one of the
-     * {@see self::EMBEDDED_IPV4} ranges, or null. `::` and `::1` are not
-     * IPv4-compatible addresses: they stay IPv6 (unspecified, loopback).
+     * The IPv4 addresses a 16-byte address may carry, or an empty list when it
+     * carries none: the one address of an {@see self::EMBEDDED_IPV4} range,
+     * or, in the NAT64 local-use range, the address of every layout of
+     * {@see self::NAT64_LAYOUTS} the address fits. A layout fits when its "u"
+     * octet and the suffix after the IPv4 bytes are zero, as RFC 6052
+     * requires; /96 always fits. An all-zero reading is dropped when another
+     * reading is not. The caller refuses the address when any of them is
+     * refused, so the operator's prefix length need not be known.
+     * `::` and `::1` are not IPv4-compatible addresses: they stay IPv6
+     * (unspecified, loopback).
+     *
+     * @return list<string>
      */
-    private function embeddedIpv4(string $packed): ?string
+    private function embeddedIpv4(string $packed): array
     {
+        if ($this->inRange($packed, (string) inet_pton(self::NAT64_LOCAL_USE), 48)) {
+            $carried = [];
+
+            foreach (self::NAT64_LAYOUTS as $length => $bytes) {
+                $suffix = substr($packed, $bytes[3] + 1);
+
+                if ($length !== 96 && ($packed[8] !== "\0" || trim($suffix, "\0") !== '')) {
+                    continue;
+                }
+
+                $carried[] = implode('', array_map(static fn (int $byte): string => $packed[$byte], $bytes));
+            }
+
+            // An all-zero IPv4 address is no address a NAT64 maps to: it is
+            // the reading of a layout the address does not use, unless every
+            // layout reads it, and then 0.0.0.0 is refused.
+            $mapped = array_values(array_filter($carried, static fn (string $ipv4): bool => $ipv4 !== "\0\0\0\0"));
+
+            return $mapped === [] ? $carried : $mapped;
+        }
+
         foreach (self::EMBEDDED_IPV4 as [$net, $bits, $offset]) {
             if (!$this->inRange($packed, (string) inet_pton($net), $bits)) {
                 continue;
@@ -458,13 +506,13 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             $ipv4 = substr($packed, $offset, 4);
 
             if ($net === '::' && str_starts_with($ipv4, "\0\0\0")) {
-                return null;
+                return [];
             }
 
-            return $ipv4;
+            return [$ipv4];
         }
 
-        return null;
+        return [];
     }
 
     private function inRange(string $packed, string $net, int $bits): bool

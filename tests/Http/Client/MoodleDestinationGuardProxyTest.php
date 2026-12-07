@@ -252,19 +252,47 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         yield '6to4 metadata literal' => ['2002:a9fe:a9fe::', []];
 
+        yield 'Oracle Cloud IPv6 metadata literal' => ['fd00:c1::a9fe:a9fe', []];
+
+        yield 'local-use NAT64 metadata literal, /48 layout' => ['64:ff9b:1:a9fe:a9:fe00::', []];
+
+        yield 'local-use NAT64 metadata literal, /56 layout' => ['64:ff9b:1:a9:fe:a9fe::', []];
+
+        yield 'local-use NAT64 metadata literal, /64 layout' => ['64:ff9b:1:0:a9:fea9:fe00:0', []];
+
+        yield 'local-use NAT64 prefix with no address' => ['64:ff9b:1::', []];
+
         yield 'name with a metadata answer' => ['proxy.example', ['10.0.0.5', '169.254.169.254']];
     }
 
     #[Test]
     public function aPrivateOrLoopbackProxyIsAccepted(): void
     {
-        foreach (['10.20.30.40', '127.0.0.1', '::1', 'fd12::1', '::ffff:10.20.30.40', '2002:0a14:1e28::', '64:ff9b:1::a14:1e28'] as $proxyHost) {
+        foreach (['10.20.30.40', '127.0.0.1', '::1', 'fd12::1', '::ffff:10.20.30.40', '2002:0a14:1e28::', '64:ff9b:1::a14:1e28', '64:ff9b:1:a14:1e:2800::', '64:ff9b:1:abcd::a14:1e28'] as $proxyHost) {
             $cfg = $this->cfg();
             $cfg->proxyhost = $proxyHost;
             $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => [], $cfg);
 
             self::assertSame([$proxyHost], $guard->resolveProxy($proxyHost));
         }
+    }
+
+    #[Test]
+    public function theFirstAddressOfANameIsTheOneConnectedToAndNoAddressIsRefused(): void
+    {
+        // ProxyResolvingDestinationGuardInterface: for a name, the client
+        // connects to the first IP address returned, so the order is the
+        // resolver's; an answer without an IP address is refused.
+        $cfg = $this->cfg();
+        $answers = ['proxy.example' => ['10.0.0.6', 'not-an-ip', '10.0.0.5']];
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => $answers[$host] ?? [], $cfg);
+
+        self::assertSame(['10.0.0.6', '10.0.0.5'], $guard->resolveProxy('proxy.example'));
+
+        $answers['proxy.example'] = ['not-an-ip'];
+        $empty = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => $answers[$host] ?? [], $cfg);
+        $this->expectException(MoodleTransportException::class);
+        $empty->resolveProxy('proxy.example');
     }
 
     #[Test]
