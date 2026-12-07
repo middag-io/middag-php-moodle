@@ -924,7 +924,16 @@ abstract class Kernel implements HostKernelInterface
      */
     private function assertFacadeBaseParameter(ContainerInterface $container, string $facadeBase): void
     {
-        $set = $container instanceof SymfonyContainerInterface && $container->hasParameter(FacadeSwapPass::FACADE_BASE_PARAMETER)
+        if (!$container instanceof SymfonyContainerInterface) {
+            throw new LogicException(sprintf(
+                'The builder of %s returned a %s; the kernel needs the Symfony container MoodleBootstrap configures, which carries the facade base as %s.',
+                static::class,
+                get_debug_type($container),
+                FacadeSwapPass::FACADE_BASE_PARAMETER,
+            ));
+        }
+
+        $set = $container->hasParameter(FacadeSwapPass::FACADE_BASE_PARAMETER)
             ? $container->getParameter(FacadeSwapPass::FACADE_BASE_PARAMETER)
             : null;
 
