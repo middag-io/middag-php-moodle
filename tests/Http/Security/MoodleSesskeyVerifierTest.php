@@ -206,6 +206,14 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
         $crossSite->headers->set('Origin', 'https://evil.example');
         self::assertTrue($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($crossSite, 'middag'));
 
+        // The same with the token in an explicit Authorization: Bearer header:
+        // the browser never sends a Bearer credential on its own, so it is no
+        // ambient credential and does not put the request on the origin check.
+        $bearer = $this->post();
+        $bearer->headers->set('Origin', 'https://evil.example');
+        $bearer->headers->set('Authorization', 'Bearer 0123456789abcdef0123456789abcdef');
+        self::assertTrue($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($bearer, 'middag'), 'Bearer');
+
         // With a credential the browser does send on its own (HTTP Basic, or one
         // the server filled in), the origin check runs first and refuses.
         $basic = $this->post();

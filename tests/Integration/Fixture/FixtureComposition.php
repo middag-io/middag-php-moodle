@@ -24,6 +24,7 @@ use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\Framework\Shared\Util\Environment;
@@ -161,7 +162,7 @@ final class FixtureComposition
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)
             ->setArguments([[self::VIEW_KEY => self::capability($component)]]);
 
-        $bootstrap = new MoodleBootstrap($component, failureTable: $component . '_failed');
+        $bootstrap = new MoodleBootstrap($component, failureTable: $component . '_failed', facadeBase: AbstractFacade::slotOf($hookFacades[0]));
         $bootstrap->configure($builder);
 
         // The plugin exposes its API to the tokens of its own service only
@@ -181,7 +182,6 @@ final class FixtureComposition
             ...ServiceDiscovery::register($builder, $root, $component, [...ServiceDiscovery::DEFAULT_EXCLUDE, ...$exclude], sourceDirectory: 'classes'),
         ];
 
-        $bootstrap->checkFacadeSlots($facades);
         KernelPasses::register($builder, $facades);
 
         foreach (self::EXPOSED as $id) {

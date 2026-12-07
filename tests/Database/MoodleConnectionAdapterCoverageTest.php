@@ -59,6 +59,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
         $this->assertTrue($this->adapter->supports(Capability::JsonWhere));
         $this->assertFalse($this->adapter->supports(Capability::Upsert)); // family not stubbed on the mock
         $this->assertTrue($this->adapter->supports(Capability::RowLock));
+        $this->assertFalse($this->adapter->supports(Capability::UpdateLimit));
         $this->assertFalse($this->adapter->supports(Capability::Returning));
         $this->assertFalse($this->adapter->supports(Capability::SchemaDiff));
     }

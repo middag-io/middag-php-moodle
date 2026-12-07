@@ -36,8 +36,7 @@ use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
-use Middag\Framework\Kernel\Facade\AbstractFacade;
-use Middag\Framework\Kernel\Facade\HookFacade;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
@@ -128,15 +127,21 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final readonly class MoodleBootstrap implements BootstrapInterface
 {
     /**
-     * @param string $component    the plugin's component, such as `local_example`
-     * @param string $failureTable the plugin's messenger failure table
-     * @param string $flashBag     `FlashBag::class` (a message lives until it is read) or
-     *                             `AutoExpireFlashBag::class` (a message lives exactly one request)
+     * @param string      $component    the plugin's component, such as `local_example`
+     * @param string      $failureTable the plugin's messenger failure table
+     * @param string      $flashBag     `FlashBag::class` (a message lives until it is read) or
+     *                                  `AutoExpireFlashBag::class` (a message lives exactly one request)
+     * @param null|string $facadeBase   the plugin's facade base, a class that extends `AbstractFacade`
+     *                                  and whose `facadeSlot()` returns the class itself; the
+     *                                  build then refuses a facade on the default slot or on another
+     *                                  plugin's (`FacadeSwapPass`, `middag.facade_base`). Null only
+     *                                  for a plugin without facades
      */
     public function __construct(
         private string $component,
         private string $failureTable,
         private string $flashBag = FlashBag::class,
+        private ?string $facadeBase = null,
     ) {
         if ($failureTable === '') {
             throw new LogicException(sprintf('The plugin %s declares no messenger failure table.', $component));
@@ -152,7 +157,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(ComponentNameResolverInterface::class, MoodleComponentNameResolver::class)
             ->setArguments([$this->component]);
 
-        $builder->register(ConfigResolverInterface::class, MoodleConfigResolver::class);
+        $builder->register(ConfigResolverInterface::class, MoodleConfigResolver::class)
+            ->setArguments([$this->component]);
 
         $builder->register(moodle_database::class, moodle_database::class)
             ->setFactory([self::class, 'database']);
@@ -197,6 +203,13 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->setParameter('middag.moodle.component', $this->component);
         $builder->setParameter('middag.moodle.failure_table', $this->failureTable);
 
+        // Two plugins share one process: a facade on the default slot, or on
+        // another plugin's, would resolve through whichever booted last
+        // (FW-016, FW-022). FacadeSwapPass refuses it at the compile.
+        if ($this->facadeBase !== null) {
+            $builder->setParameter(FacadeSwapPass::FACADE_BASE_PARAMETER, $this->facadeBase);
+        }
+
         $this->configureMessenger($builder);
         $this->configureLibraryGuard($builder);
 
@@ -237,36 +250,6 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     public function failureTable(): string
     {
         return $this->failureTable;
-    }
-
-    /**
-     * Refuse a facade class on the default slot, before `KernelPasses::register()`.
-     *
-     * The composition root calls it with every facade class it hands to
-     * `KernelPasses::register()`, the plugin's `HookFacade` subclass included.
-     * The default slot (`AbstractFacade::class`) is the standalone runtime's:
-     * on a Moodle site two plugins would share it, so a facade there would
-     * resolve through whichever plugin booted last (FW-016, FW-022).
-     *
-     * @param iterable<class-string> $facadeClasses
-     *
-     * @throws LogicException naming the plugin and the class
-     */
-    public function checkFacadeSlots(iterable $facadeClasses): void
-    {
-        foreach ($facadeClasses as $class) {
-            if (AbstractFacade::slotOf($class) !== AbstractFacade::class) {
-                continue;
-            }
-
-            throw new LogicException(sprintf(
-                "The plugin %s has the facade %s on the default slot %s, which is for the standalone runtime only; declare it in the plugin's own facade slot%s.",
-                $this->component,
-                $class,
-                AbstractFacade::class,
-                $class === HookFacade::class ? ' with a subclass of ' . HookFacade::class : '',
-            ));
-        }
     }
 
     /**

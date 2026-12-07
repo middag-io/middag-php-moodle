@@ -21,8 +21,9 @@ use Throwable;
  *
  * The framework's final `isRequestValid()` runs unchanged: safe methods pass;
  * with the host session closed and no ambient credential (HTTP Basic, one the
- * server filled in, or a verified TLS client certificate), the stateless hook answers before the same-origin
- * check, so a token request is accepted from any origin; otherwise the
+ * server filled in, or a verified TLS client certificate), the stateless hook
+ * answers before the same-origin check, so a token request is accepted from
+ * any origin; otherwise the
  * same-origin check refuses a cross-site request first; then any candidate
  * that equals the session's sesskey in constant time validates.
  *
