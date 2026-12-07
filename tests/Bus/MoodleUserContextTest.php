@@ -154,6 +154,23 @@ final class MoodleUserContextTest extends TestCase
     }
 
     #[Test]
+    public function theGuestIsNoUser(): void
+    {
+        $previous = $GLOBALS['CFG'] ?? null;
+        $GLOBALS['CFG'] = (object) ['siteguest' => 1];
+        $GLOBALS['USER'] = (object) ['id' => 1];
+
+        try {
+            self::assertNull($this->context->getCurrentUserId());
+
+            $GLOBALS['USER'] = (object) ['id' => 3];
+            self::assertSame(3, $this->context->getCurrentUserId(), 'another user is named');
+        } finally {
+            $GLOBALS['CFG'] = $previous;
+        }
+    }
+
+    #[Test]
     public function underLoginAsNothingIsNamedAndTheDispatchIsRefused(): void
     {
         $GLOBALS['USER'] = (object) ['id' => 42, 'realuser' => 2];

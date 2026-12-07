@@ -32,7 +32,8 @@ use Middag\Moodle\Exception\LoginAsDispatchException;
  *  - while an administrator is logged in as another user, it throws
  *    {@see LoginAsDispatchException}: the message would run as the user
  *    logged in as, with a full session;
- *  - otherwise it returns the id of `$USER`, or null for the empty user (id 0).
+ *  - otherwise it returns the id of `$USER`, or null for the empty user (id 0)
+ *    and for the guest account (`$CFG->siteguest`).
  *
  * Public surface: the consumer's composition root registers this concrete for
  * the framework `UserContextResolverInterface` — the adapter ships no container
@@ -70,6 +71,12 @@ final class MoodleUserContext implements UserContextResolverInterface
         }
 
         if (!isset($USER->id) || (int) $USER->id === 0) {
+            return null;
+        }
+
+        // The guest account is no one: its work would be refused on receipt
+        // and end in the failure table on every visit.
+        if (isset($CFG->siteguest) && (int) $USER->id === (int) $CFG->siteguest) {
             return null;
         }
 
