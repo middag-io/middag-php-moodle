@@ -41,7 +41,9 @@ use Throwable;
  * so the empty string is returned (the client, with its proxy active, never
  * uses it; a client without that proxy refuses it). The connected address is
  * then accepted only when it is the proxy's own, which the client matches
- * against {@see self::resolveProxy()}; any other address is refused.
+ * against {@see self::resolveProxy()}; any other address is refused. A proxy,
+ * given by name or as an IP literal, at a link-local, cloud metadata, multicast
+ * or unspecified address is refused; a private or loopback proxy is allowed.
  *
  * Without a proxy in play {@see self::assertConnected()} accepts only an
  * address {@see self::pin()} returned for the host of the URL.
@@ -64,6 +66,18 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
 
     /** Most addresses kept per host; the oldest goes first. */
     private const int MAX_PINS_PER_HOST = 8;
+
+    /**
+     * The ranges no proxy can sit at: link-local (cloud metadata included), the
+     * AWS IPv6 metadata address, unspecified, multicast and broadcast. A private
+     * or loopback proxy is allowed.
+     *
+     * @var list<string>
+     */
+    private const array PROXY_REFUSED = [
+        '0.0.0.0/8', '169.254.0.0/16', '224.0.0.0/4', '255.255.255.255/32',
+        '::/128', 'fe80::/10', 'fd00:ec2::254/128', 'ff00::/8',
+    ];
 
     private readonly ?string $proxy;
 
@@ -195,14 +209,16 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             throw new MoodleTransportException(sprintf('"%s" is not the proxy of this Moodle site.', $host));
         }
 
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return [$host];
-        }
-
-        $addresses = $this->addresses(($this->resolver)($host));
+        $addresses = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : $this->addresses(($this->resolver)($host));
 
         if ($addresses === []) {
             throw new MoodleTransportException(sprintf('Could not resolve the proxy host "%s".', $host));
+        }
+
+        foreach ($addresses as $ip) {
+            if (!$this->isPossibleProxyAddress($ip)) {
+                throw new MoodleTransportException(sprintf('The proxy host "%s" is at a link-local, metadata, multicast or unspecified address and is refused.', $host));
+            }
         }
 
         return $addresses;
@@ -378,6 +394,53 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         }
 
         return true;
+    }
+
+    /**
+     * Whether the address is outside {@see self::PROXY_REFUSED}; an IPv4-mapped
+     * or NAT64 IPv6 address is read as the IPv4 address it carries.
+     */
+    private function isPossibleProxyAddress(string $ip): bool
+    {
+        $packed = @inet_pton($ip);
+
+        if ($packed === false) {
+            return false;
+        }
+
+        if (strlen($packed) === 16 && ($this->inRange($packed, (string) inet_pton('::ffff:0:0'), 96) || $this->inRange($packed, (string) inet_pton('64:ff9b::'), 96))) {
+            $packed = substr($packed, 12);
+        }
+
+        foreach (self::PROXY_REFUSED as $cidr) {
+            [$net, $bits] = explode('/', $cidr);
+            $netPacked = (string) inet_pton($net);
+
+            if (strlen($netPacked) === strlen($packed) && $this->inRange($packed, $netPacked, (int) $bits)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function inRange(string $packed, string $net, int $bits): bool
+    {
+        $bytes = intdiv($bits, 8);
+
+        if (substr($packed, 0, $bytes) !== substr($net, 0, $bytes)) {
+            return false;
+        }
+
+        $rest = $bits % 8;
+
+        if ($rest === 0) {
+            return true;
+        }
+
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+
+        return (ord($packed[$bytes]) & $mask) === (ord($net[$bytes]) & $mask);
     }
 
     /**

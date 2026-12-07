@@ -18,6 +18,7 @@ use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Tests\Http\Client\Fixture\FakeCurlSecurityHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -197,6 +198,57 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         $this->expectException(MoodleTransportException::class);
         $this->guard(null)->resolveProxy('proxy.example');
+    }
+
+    /**
+     * @param list<string> $answer
+     */
+    #[Test]
+    #[DataProvider('proxiesNoProxyCanSitAt')]
+    public function aProxyAtAnAddressNoProxyCanSitAtIsRefused(string $proxyHost, array $answer): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyhost = $proxyHost;
+
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => $answer, $cfg);
+
+        $this->expectException(MoodleTransportException::class);
+        $this->expectExceptionMessage('link-local, metadata, multicast or unspecified');
+        $guard->resolveProxy($proxyHost);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function proxiesNoProxyCanSitAt(): iterable
+    {
+        yield 'cloud metadata literal' => ['169.254.169.254', []];
+
+        yield 'link-local literal' => ['169.254.10.1', []];
+
+        yield 'IPv6 link-local literal' => ['fe80::1', []];
+
+        yield 'AWS IPv6 metadata literal' => ['fd00:ec2::254', []];
+
+        yield 'unspecified literal' => ['0.0.0.0', []];
+
+        yield 'multicast literal' => ['224.0.0.1', []];
+
+        yield 'IPv4-mapped metadata literal' => ['::ffff:169.254.169.254', []];
+
+        yield 'name with a metadata answer' => ['proxy.example', ['10.0.0.5', '169.254.169.254']];
+    }
+
+    #[Test]
+    public function aPrivateOrLoopbackProxyIsAccepted(): void
+    {
+        foreach (['10.20.30.40', '127.0.0.1', '::1', 'fd12::1'] as $proxyHost) {
+            $cfg = $this->cfg();
+            $cfg->proxyhost = $proxyHost;
+            $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => [], $cfg);
+
+            self::assertSame([$proxyHost], $guard->resolveProxy($proxyHost));
+        }
     }
 
     #[Test]
