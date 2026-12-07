@@ -69,7 +69,7 @@ jobs:
     name: ci
     permissions:
       contents: read
-    uses: middag-io/actions/.github/workflows/php-library-ci.yml@d9df06fafd83273977e3a1d6bda37c69a958022b # php-library-check-v1.10.0, php-oss-purity-check-v1.1.0
+    uses: middag-io/actions/.github/workflows/php-library-ci.yml@43e0114d86149a56cdfffe14614d1977e919414c # php-library-check-v1.12.0, php-oss-purity-check-v1.1.0
     with:
       full-matrix: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
       php-versions: '["8.3","8.4"]'
@@ -143,6 +143,17 @@ jobs:
         tool_mfa
       purity-red-fixture: tests/fixtures/purity-outside-allowlist
       purity-red-fixture-violations: 2
+      # bc-report (a report, never in ci-required): the @api breaks against the
+      # latest tag. The Moodle core classes the adapter extends (tasks,
+      # renderers, checks, tables, external functions, events, messages) come
+      # from the stubs, which have no autoload rules: the classmap lets the
+      # check locate them instead of listing their subclasses as Skipped.
+      bc-check: true
+      bc-extra-classmap: |
+        michaelmeneses/moodle-stubs:stubs/public/lib/classes
+        michaelmeneses/moodle-stubs:stubs/public/lib/table/classes
+        michaelmeneses/moodle-stubs:stubs/public/lib/external/classes
+        michaelmeneses/moodle-stubs:stubs/public/message/classes
       audit-blocking-severities: critical,high
 
   # The highest dependencies with every Symfony component held at

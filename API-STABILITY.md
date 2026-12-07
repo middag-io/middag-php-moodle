@@ -648,6 +648,11 @@ one. A change that cannot be deprecated in place, such as a new abstract method
 on an interface or a changed signature, ships in a MAJOR with an entry in
 `UPGRADING.md`.
 
+The CI reports the breaks of the `@api` elements against the latest tag
+(`bc-report`, roave/backward-compatibility-check). The Moodle core classes that
+the adapter's `@api` classes extend are located through the Moodle stubs of the
+development dependencies, so those subclasses are compared like any other.
+
 ## Support
 
 Fixes go to the latest MINOR of the current MAJOR, as PATCH releases. When the
