@@ -20,8 +20,11 @@ use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Http\Security\Fixture\SecurityTestCase;
+use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Throwable;
 
 /**
@@ -103,12 +106,36 @@ final class MoodleCapabilityCheckerTest extends SecurityTestCase
         }
     }
 
-    private function checker(): MoodleCapabilityChecker
+    #[Test]
+    public function anUnmappedKeyIsLoggedWithTheKeyOnly(): void
+    {
+        RecordingLogger::$records = [];
+        $checker = $this->checker(new RecordingLogger());
+        $GLOBALS['__middag_test_has_capability'] = true;
+        $GLOBALS['__middag_test_undefined_capabilities'] = ['local/shop:gone'];
+
+        self::assertFalse($checker->isGranted(CapabilityRequirement::from('orders.refund', ['contextlevel' => 'course', 'instanceid' => 7])));
+
+        self::assertCount(1, RecordingLogger::$records);
+        self::assertSame(LogLevel::WARNING, RecordingLogger::$records[0]['level']);
+        self::assertSame(['key' => 'orders.refund'], RecordingLogger::$records[0]['context'], 'the key, never the user or the scope');
+        self::assertStringContainsString('{key}', RecordingLogger::$records[0]['message']);
+
+        // A mapped key logs nothing, granted or not; neither does a capability
+        // the site does not define, which is the site's state, not a map gap.
+        self::assertTrue($checker->isGranted(CapabilityRequirement::from('orders.manage')));
+        self::assertFalse($checker->isGranted(CapabilityRequirement::from('orders.archive')));
+        self::assertCount(1, RecordingLogger::$records);
+
+        RecordingLogger::$records = [];
+    }
+
+    private function checker(?LoggerInterface $logger = null): MoodleCapabilityChecker
     {
         return new MoodleCapabilityChecker(new MoodleCapabilityMap([
             'orders.manage' => 'local/shop:manageorders',
             'orders.archive' => 'local/shop:gone',
-        ]));
+        ]), $logger);
     }
 }
 

@@ -93,8 +93,8 @@ final class MoodleCompositionShapeTest extends KernelTestCase
         self::assertInstanceOf(ConnectionAdapterInterface::class, $resolver->connection());
 
         $DB = $this->createMock(moodle_database::class);
-        $DB->expects(self::once())->method('get_record')->with('user', ['id' => 2])->willReturn((object) ['id' => 2]);
+        $DB->expects(self::once())->method('get_record')->with('local_plugina_items', ['id' => 2])->willReturn((object) ['id' => 2]);
 
-        self::assertSame(['id' => 2], $resolver->connection()->find('user', ['id' => 2]));
+        self::assertSame(['id' => 2], $resolver->connection()->find('items', ['id' => 2]));
     }
 }

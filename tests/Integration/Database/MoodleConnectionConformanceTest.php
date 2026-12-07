@@ -30,6 +30,6 @@ final class MoodleConnectionConformanceTest extends ConnectionDialectConformance
     {
         global $DB;
 
-        return new MoodleConnectionAdapter($DB);
+        return new MoodleConnectionAdapter($DB, 'local_test');
     }
 }

@@ -42,7 +42,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db = $this->db('mssql');
         $db->expects($this->once())->method('get_recordset_sql')->with($expected, ['x' => 1])->willReturn(new moodle_recordset([]));
 
-        $this->assertSame([], (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql, ['x' => 1]));
+        $this->assertSame([], (new MoodleConnectionAdapter($db, 'local_test', null, []))->fetchAll($sql, ['x' => 1]));
     }
 
     #[Test]
@@ -52,7 +52,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db = $this->db('mssql');
         $db->expects($this->once())->method('get_record_sql')->with($expected, null)->willReturn(false);
         $db->expects($this->once())->method('get_recordset_sql')->with($expected, null)->willReturn(new moodle_recordset([]));
-        $adapter = new MoodleConnectionAdapter($db, null, []);
+        $adapter = new MoodleConnectionAdapter($db, 'local_test', null, []);
 
         $this->assertNull($adapter->fetch($sql));
         $this->assertSame([], iterator_to_array($adapter->cursor($sql)));
@@ -191,7 +191,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db = $this->db('mssql');
         $db->expects($this->never())->method('get_record_sql');
         $db->expects($this->never())->method('get_recordset_sql');
-        $adapter = new MoodleConnectionAdapter($db, null, []);
+        $adapter = new MoodleConnectionAdapter($db, 'local_test', null, []);
 
         $this->assertNull($adapter->fetch($sql));
         $this->assertSame([], $adapter->fetchAll($sql));
@@ -206,7 +206,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db->expects($this->never())->method('get_recordset_sql');
 
         $this->expectException(MiddagPersistenceException::class);
-        (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql);
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->fetchAll($sql);
     }
 
     /** @return iterable<string, array{string}> */
@@ -246,7 +246,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
 
         $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('needs its own ORDER BY');
-        (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql);
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->fetchAll($sql);
     }
 
     /** @return iterable<string, array{string}> */
@@ -266,7 +266,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db = $this->db('postgres');
         $db->expects($this->once())->method('get_recordset_sql')->with($sql, null)->willReturn(new moodle_recordset([]));
 
-        (new MoodleConnectionAdapter($db, null, []))->fetchAll($sql);
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->fetchAll($sql);
     }
 
     #[Test]
@@ -292,7 +292,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
                 return '1';
             });
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql, [1, 'a']));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql, [1, 'a']));
         $this->assertTrue($transaction->committed);
     }
 
@@ -340,7 +340,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db->expects($restored ? $this->once() : $this->never())->method('execute')->with('SET NOCOUNT OFF', null);
 
         try {
-            (new MoodleConnectionAdapter($db, null, []))->execute('INSERT INTO {missing} (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
+            (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('INSERT INTO {missing} (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
             $this->fail('No exception.');
         } catch (MiddagPersistenceException $middagPersistenceException) {
             $this->assertSame($failure, $middagPersistenceException->getPrevious());
@@ -371,7 +371,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db->method('execute')->willThrowException(new RuntimeException('connection gone'));
 
         try {
-            (new MoodleConnectionAdapter($db, null, []))->execute('INSERT INTO {missing} (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
+            (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('INSERT INTO {missing} (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
             $this->fail('No exception.');
         } catch (MiddagPersistenceException $middagPersistenceException) {
             $this->assertSame($failure, $middagPersistenceException->getPrevious());
@@ -387,7 +387,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
             ->with("WITH middag_affected AS ({$sql}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected", [1, 'a'])
             ->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql, [1, 'a']));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql, [1, 'a']));
     }
 
     #[Test]
@@ -398,7 +398,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db->expects($this->never())->method('get_field_sql');
 
         $this->expectException(MiddagPersistenceException::class);
-        (new MoodleConnectionAdapter($db, null, []))->execute($sql);
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql);
     }
 
     /** @return iterable<string, array{string}> */
@@ -415,7 +415,7 @@ final class MoodleConnectionAdapterMssqlTest extends TestCase
         $db = $this->db('postgres');
         $db->expects($this->once())->method('get_field_sql')->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute("UPDATE {t} SET a = E'it\\'s RETURNING id'"));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute("UPDATE {t} SET a = E'it\\'s RETURNING id'"));
     }
 
     /**

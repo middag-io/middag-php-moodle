@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Test MoodleSqlDialect.
  *
- * Covers table() bracing, the inClause()/compareText() delegations to the
+ * Covers table() (component prefix and bracing), the inClause()/compareText() delegations to the
  * moodle_database stub (tests/bootstrap.php) and the database-family choice of
  * the LIMIT/OFFSET, upsert and lock idioms.
  *
@@ -37,13 +37,134 @@ final class MoodleSqlDialectCoverageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dialect = new MoodleSqlDialect(new moodle_database());
+        $this->dialect = new MoodleSqlDialect(new moodle_database(), 'local_test');
     }
 
     #[Test]
-    public function tableWrapsLogicalNameInBraces(): void
+    public function tableGivesTheLogicalNameTheComponentPrefixInBraces(): void
     {
-        $this->assertSame('{middag_items}', $this->dialect->table('middag_items'));
+        $this->assertSame('{local_test_middag_items}', $this->dialect->table('middag_items'));
+    }
+
+    #[Test]
+    #[DataProvider('componentTables')]
+    public function tableFollowsMoodlesPluginTableNames(string $component, string $logical, string $physical): void
+    {
+        $this->assertSame($physical, (new MoodleSqlDialect(new moodle_database(), $component))->table($logical));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function componentTables(): iterable
+    {
+        yield 'local plugin' => ['local_middaghelpdesk', 'helpdesk_tickets', '{local_middaghelpdesk_helpdesk_tickets}'];
+
+        yield 'activity module: the module name' => ['mod_journal', 'entries', '{journal_entries}'];
+
+        yield 'block' => ['block_recent', 'items', '{block_recent_items}'];
+
+        yield 'plugin name with an underscore' => ['tool_my_tool', 'log', '{tool_my_tool_log}'];
+
+        yield 'mod whose name has an underscore' => ['mod_my_mod', 'log', '{my_mod_log}'];
+    }
+
+    #[Test]
+    #[DataProvider('notLogicalNames')]
+    public function tableRefusesANameThatIsNotLogical(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('bare logical name');
+
+        $this->dialect->table($name);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function notLogicalNames(): iterable
+    {
+        yield 'empty' => [''];
+
+        yield 'braced' => ['{items}'];
+
+        yield 'schema-qualified' => ['public.items'];
+
+        yield 'upper case' => ['Items'];
+
+        yield 'leading digit' => ['1items'];
+
+        yield 'trailing newline' => ["items\n"];
+
+        yield 'injection' => ['items; DROP TABLE x'];
+    }
+
+    #[Test]
+    #[DataProvider('notComponents')]
+    public function constructorRefusesANameThatIsNotAComponent(string $component): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('is not a Moodle component');
+
+        new MoodleSqlDialect(new moodle_database(), $component);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function notComponents(): iterable
+    {
+        yield 'empty' => [''];
+
+        yield 'no plugin name' => ['local'];
+
+        yield 'no type' => ['_example'];
+
+        yield 'upper case' => ['Local_example'];
+
+        yield 'trailing newline' => ["local_example\n"];
+    }
+
+    #[Test]
+    public function aNameThatAlreadyCarriesThePrefixIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('already starts with the plugin\'s table prefix "local_test_"; pass the logical name');
+
+        $this->dialect->table('local_test_items');
+    }
+
+    #[Test]
+    public function aModulesPrefixIsRefusedToo(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('table prefix "journal_"');
+
+        (new MoodleSqlDialect(new moodle_database(), 'mod_journal'))->table('journal_entries');
+    }
+
+    #[Test]
+    public function aCoreTableNameIsTheLogicalNameOfAPluginTable(): void
+    {
+        $this->assertSame('{local_x_user}', (new MoodleSqlDialect(new moodle_database(), 'local_x'))->table('user'));
+    }
+
+    #[Test]
+    public function thePhysicalNameMayHaveFiftyThreeCharacters(): void
+    {
+        // local_test_ is 11 characters: 42 more make 53.
+        $logical = str_repeat('a', 42);
+
+        $this->assertSame('{local_test_' . $logical . '}', $this->dialect->table($logical));
+    }
+
+    #[Test]
+    public function aPhysicalNameAboveMoodlesLimitIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('has 54 characters, above the 53 Moodle allows');
+
+        $this->dialect->table(str_repeat('a', 43));
     }
 
     #[Test]
@@ -168,6 +289,6 @@ final class MoodleSqlDialectCoverageTest extends TestCase
         $db = $this->createMock(moodle_database::class);
         $db->method('get_dbfamily')->willReturn($family);
 
-        return new MoodleSqlDialect($db);
+        return new MoodleSqlDialect($db, 'local_test');
     }
 }

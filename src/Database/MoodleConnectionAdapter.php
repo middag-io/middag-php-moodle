@@ -34,9 +34,10 @@ use Throwable;
  * `stdClass` rows, so this adapter converts to/from assoc arrays. Mapping rows to
  * domain entities happens above, in repositories.
  *
- * Table names received by the record helpers are *logical* (unprefixed, unbraced):
- * Moodle's DML applies the table prefix internally, so the record helpers strip the
- * `{...}` braces the dialect emits before handing the name to `$DB`.
+ * Table names received by the record helpers are *logical*, as the query builder
+ * passes them: the record helpers map the name through the dialect, which adds
+ * the plugin's component prefix, and hand `$DB` the physical name without the
+ * `{...}` braces (Moodle's record helpers add the site prefix themselves).
  *
  * `execute()` returns the number of affected rows. Only a statement whose first
  * keyword (after whitespace and comments) is INSERT, UPDATE, DELETE or WITH is
@@ -123,16 +124,20 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     private array $dboptions;
 
     /**
+     * @param string                    $component the plugin's component, whose
+     *                                             prefix the default dialect
+     *                                             gives every table
      * @param null|array<string, mixed> $dboptions the connection's database
      *                                             options; null reads them from
      *                                             `$db->export_dbconfig()`
      */
     public function __construct(
         private moodle_database $db,
+        string $component,
         ?SqlDialectInterface $dialect = null,
         ?array $dboptions = null,
     ) {
-        $this->dialect = $dialect ?? new MoodleSqlDialect($db);
+        $this->dialect = $dialect ?? new MoodleSqlDialect($db, $component);
         $this->dboptions = $dboptions ?? $this->connectionDboptions();
     }
 
@@ -243,12 +248,12 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function insert(string $table, array $record): int
     {
-        return (int) $this->db->insert_record($this->logical($table), (object) $record);
+        return (int) $this->db->insert_record($this->physical($table), (object) $record);
     }
 
     public function update(string $table, array $record): void
     {
-        $this->db->update_record($this->logical($table), (object) $record);
+        $this->db->update_record($this->physical($table), (object) $record);
     }
 
     public function delete(string $table, array $conditions): void
@@ -259,19 +264,19 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             throw new MiddagPersistenceException('SQL delete failed: refusing to delete all rows (empty conditions).');
         }
 
-        $this->db->delete_records($this->logical($table), $conditions);
+        $this->db->delete_records($this->physical($table), $conditions);
     }
 
     public function find(string $table, array $conditions): ?array
     {
-        $record = $this->db->get_record($this->logical($table), $conditions);
+        $record = $this->db->get_record($this->physical($table), $conditions);
 
         return $record === false ? null : (array) $record;
     }
 
     public function findAll(string $table, array $conditions = []): array
     {
-        $records = $this->db->get_records($this->logical($table), $conditions === [] ? null : $conditions);
+        $records = $this->db->get_records($this->physical($table), $conditions === [] ? null : $conditions);
 
         return array_values(array_map(static fn ($row): array => (array) $row, $records));
     }
@@ -716,11 +721,12 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     }
 
     /**
-     * Strip the dialect's `{tablename}` braces back to the logical name Moodle's
-     * record helpers expect (they prefix internally and reject braces).
+     * The physical name of a logical table, without the `{...}` braces the
+     * dialect writes: Moodle's record helpers add the site prefix themselves
+     * and reject braces.
      */
-    private function logical(string $table): string
+    private function physical(string $table): string
     {
-        return trim($table, '{}');
+        return trim($this->dialect->table($table), '{}');
     }
 }

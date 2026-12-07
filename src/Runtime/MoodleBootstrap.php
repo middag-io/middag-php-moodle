@@ -36,6 +36,8 @@ use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
 use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
+use Middag\Framework\Kernel\Facade\AbstractFacade;
+use Middag\Framework\Kernel\Facade\HookFacade;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
@@ -157,7 +159,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         // A host entry: Kernel::bindModelSlot() reads it at boot. It is a lazy
         // proxy of the interface, so the boot reads no `$DB` before a query.
         $builder->register(ConnectionAdapterInterface::class, MoodleConnectionAdapter::class)
-            ->setArguments([new Reference(moodle_database::class)])
+            ->setArguments([new Reference(moodle_database::class), $this->component])
             ->setLazy(true)
             ->addTag('proxy', ['interface' => ConnectionAdapterInterface::class])
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
@@ -235,6 +237,36 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     public function failureTable(): string
     {
         return $this->failureTable;
+    }
+
+    /**
+     * Refuse a facade class on the default slot, before `KernelPasses::register()`.
+     *
+     * The composition root calls it with every facade class it hands to
+     * `KernelPasses::register()`, the plugin's `HookFacade` subclass included.
+     * The default slot (`AbstractFacade::class`) is the standalone runtime's:
+     * on a Moodle site two plugins would share it, so a facade there would
+     * resolve through whichever plugin booted last (FW-016, FW-022).
+     *
+     * @param iterable<class-string> $facadeClasses
+     *
+     * @throws LogicException naming the plugin and the class
+     */
+    public function checkFacadeSlots(iterable $facadeClasses): void
+    {
+        foreach ($facadeClasses as $class) {
+            if (AbstractFacade::slotOf($class) !== AbstractFacade::class) {
+                continue;
+            }
+
+            throw new LogicException(sprintf(
+                "The plugin %s has the facade %s on the default slot %s, which is for the standalone runtime only; declare it in the plugin's own facade slot%s.",
+                $this->component,
+                $class,
+                AbstractFacade::class,
+                $class === HookFacade::class ? ' with a subclass of ' . HookFacade::class : '',
+            ));
+        }
     }
 
     /**
@@ -436,8 +468,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ]);
         $builder->setAlias(AuthenticatorInterface::class, MoodleAuthenticator::class);
 
+        // An unmapped key is logged through the kernel's error logger.
         $builder->register(CapabilityCheckerInterface::class, MoodleCapabilityChecker::class)
-            ->setArguments([new Reference(MoodleCapabilityMap::class)]);
+            ->setArguments([
+                new Reference(MoodleCapabilityMap::class),
+                new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+            ]);
         $builder->register(CsrfTokenVerifierInterface::class, MoodleSesskeyVerifier::class)
             ->setArguments([new Reference(MoodleAuthenticator::class)]);
         $builder->register(HostLoginPolicyInterface::class, MoodleLoginPolicy::class)

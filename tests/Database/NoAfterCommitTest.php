@@ -74,7 +74,7 @@ final class NoAfterCommitTest extends TestCase
         };
         $GLOBALS['DB'] = $db;
 
-        $connection = new MoodleConnectionAdapter($db);
+        $connection = new MoodleConnectionAdapter($db, 'local_test');
         $sideEffects = [];
         $failure = new RuntimeException('outer work fails after the inner transaction');
 

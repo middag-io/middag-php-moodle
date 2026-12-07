@@ -46,7 +46,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->never())->method('get_field_sql');
         $db->expects($this->never())->method('start_delegated_transaction');
 
-        $this->assertSame(0, (new MoodleConnectionAdapter($db, null, []))->execute($sql));
+        $this->assertSame(0, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql));
     }
 
     /** @return iterable<string, array{string}> */
@@ -75,7 +75,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
             ->with("WITH middag_affected AS ({$sql}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected", ['a' => 1])
             ->willReturn('3');
 
-        $this->assertSame(3, (new MoodleConnectionAdapter($db, null, []))->execute($sql, ['a' => 1]));
+        $this->assertSame(3, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql, ['a' => 1]));
     }
 
     /** @return iterable<string, array{string}> */
@@ -96,7 +96,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->never())->method('start_delegated_transaction');
 
         $this->expectException(MiddagPersistenceException::class);
-        (new MoodleConnectionAdapter($db, null, []))->execute('WITH x AS (SELECT 1) DELETE FROM {t}');
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('WITH x AS (SELECT 1) DELETE FROM {t}');
     }
 
     #[Test]
@@ -106,7 +106,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->never())->method('get_field_sql');
 
         $this->expectException(MiddagPersistenceException::class);
-        (new MoodleConnectionAdapter($db, null, []))->execute('UPDATE {t} SET a = 1 RETURNING id');
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('UPDATE {t} SET a = 1 RETURNING id');
     }
 
     #[Test]
@@ -116,7 +116,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('postgres');
         $db->expects($this->once())->method('get_field_sql')->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql));
     }
 
     #[Test]
@@ -127,7 +127,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->never())->method('get_field_sql');
 
         $this->expectException(MiddagPersistenceException::class);
-        (new MoodleConnectionAdapter($db, null, []))->execute($sql);
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql);
     }
 
     /** @return iterable<string, array{string}> */
@@ -148,7 +148,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('postgres');
         $db->expects($this->once())->method('get_field_sql')->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute('UPDATE {t} SET a = $tag$ RETURNING id $tag$'));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('UPDATE {t} SET a = $tag$ RETURNING id $tag$'));
     }
 
     #[Test]
@@ -181,7 +181,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->method('get_field_sql')->willThrowException($failure);
 
         try {
-            (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+            (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('DELETE FROM {t}');
             $this->fail('No exception.');
         } catch (MiddagPersistenceException $middagPersistenceException) {
             $this->assertSame($failure, $middagPersistenceException->getPrevious());
@@ -207,7 +207,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
                 return '2';
             });
 
-        $this->assertSame(2, (new MoodleConnectionAdapter($db, null, []))->execute('UPDATE {t} SET a = :a', ['a' => 1]));
+        $this->assertSame(2, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('UPDATE {t} SET a = :a', ['a' => 1]));
         $this->assertSame(['execute', 'count'], $calls);
     }
 
@@ -217,7 +217,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('mysql');
         $db->method('get_field_sql')->willReturn('-1');
 
-        $this->assertSame(0, (new MoodleConnectionAdapter($db, null, []))->execute('WITH x AS (SELECT 1) SELECT * FROM x'));
+        $this->assertSame(0, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('WITH x AS (SELECT 1) SELECT * FROM x'));
     }
 
     #[Test]
@@ -228,7 +228,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
 
         $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('unsupported database family "oracle"');
-        (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('DELETE FROM {t}');
     }
 
     #[Test]
@@ -237,7 +237,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('oracle');
         $db->expects($this->once())->method('execute');
 
-        $this->assertSame(0, (new MoodleConnectionAdapter($db, null, []))->execute('DROP TABLE {t}'));
+        $this->assertSame(0, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('DROP TABLE {t}'));
     }
 
     #[Test]
@@ -249,7 +249,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
 
         $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('logall');
-        (new MoodleConnectionAdapter($db, null, ['logall' => 1]))->execute('DELETE FROM {t}');
+        (new MoodleConnectionAdapter($db, 'local_test', null, ['logall' => 1]))->execute('DELETE FROM {t}');
     }
 
     #[Test]
@@ -258,7 +258,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('postgres');
         $db->method('get_field_sql')->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, ['logall' => 1, 'logslow' => 0.000001]))->execute('DELETE FROM {t}'));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, ['logall' => 1, 'logslow' => 0.000001]))->execute('DELETE FROM {t}'));
     }
 
     #[Test]
@@ -277,7 +277,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
 
         $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('logslow');
-        (new MoodleConnectionAdapter($db, null, ['logslow' => 0.01]))->execute('DELETE FROM {t}');
+        (new MoodleConnectionAdapter($db, 'local_test', null, ['logslow' => 0.01]))->execute('DELETE FROM {t}');
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -294,7 +294,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db = $this->db('mysql');
         $db->method('get_field_sql')->willReturn('4');
 
-        $this->assertSame(4, (new MoodleConnectionAdapter($db, null, ['logslow' => 30]))->execute('DELETE FROM {t}'));
+        $this->assertSame(4, (new MoodleConnectionAdapter($db, 'local_test', null, ['logslow' => 30]))->execute('DELETE FROM {t}'));
     }
 
     #[Test]
@@ -306,7 +306,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
 
         $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('logall');
-        (new MoodleConnectionAdapter($db))->execute('DELETE FROM {t}');
+        (new MoodleConnectionAdapter($db, 'local_test'))->execute('DELETE FROM {t}');
     }
 
     #[Test]
@@ -316,7 +316,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->method('export_dbconfig')->willReturn((object) []);
         $db->method('get_field_sql')->willReturn('1');
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db))->execute('DELETE FROM {t}'));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test'))->execute('DELETE FROM {t}'));
     }
 
     #[Test]
@@ -328,7 +328,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
             ->with("WITH middag_affected AS ({$wrapped}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected", null)
             ->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute($sql));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql));
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -350,7 +350,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->method('rollback_delegated_transaction')->willThrowException($failure);
 
         try {
-            (new MoodleConnectionAdapter($db, null, []))->execute($sql);
+            (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute($sql);
             $this->fail('No exception.');
         } catch (MiddagPersistenceException $middagPersistenceException) {
             $this->assertSame($failure, $middagPersistenceException->getPrevious());
@@ -381,7 +381,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->once())->method('start_delegated_transaction');
         $db->method('get_field_sql')->willReturn(1);
 
-        (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('DELETE FROM {t}');
 
         $this->assertTrue($transaction->committed);
     }
@@ -394,7 +394,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->never())->method('start_delegated_transaction');
         $db->method('get_field_sql')->willReturn(1);
 
-        $this->assertSame(1, (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}'));
+        $this->assertSame(1, (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('DELETE FROM {t}'));
     }
 
     #[Test]
@@ -407,7 +407,7 @@ final class MoodleConnectionAdapterExecuteCountTest extends TestCase
         $db->expects($this->once())->method('rollback_delegated_transaction')->with($transaction, $failure);
 
         try {
-            (new MoodleConnectionAdapter($db, null, []))->execute('DELETE FROM {t}');
+            (new MoodleConnectionAdapter($db, 'local_test', null, []))->execute('DELETE FROM {t}');
             $this->fail('No exception.');
         } catch (RuntimeException $runtimeException) {
             $this->assertSame($failure, $runtimeException);

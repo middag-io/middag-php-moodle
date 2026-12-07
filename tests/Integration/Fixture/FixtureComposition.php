@@ -161,7 +161,8 @@ final class FixtureComposition
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)
             ->setArguments([[self::VIEW_KEY => self::capability($component)]]);
 
-        (new MoodleBootstrap($component, failureTable: $component . '_failed'))->configure($builder);
+        $bootstrap = new MoodleBootstrap($component, failureTable: $component . '_failed');
+        $bootstrap->configure($builder);
 
         // The plugin exposes its API to the tokens of its own service only
         // (db/services.php), on its cookieless entry api.php.
@@ -180,6 +181,7 @@ final class FixtureComposition
             ...ServiceDiscovery::register($builder, $root, $component, [...ServiceDiscovery::DEFAULT_EXCLUDE, ...$exclude], sourceDirectory: 'classes'),
         ];
 
+        $bootstrap->checkFacadeSlots($facades);
         KernelPasses::register($builder, $facades);
 
         foreach (self::EXPOSED as $id) {

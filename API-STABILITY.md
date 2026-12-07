@@ -1098,6 +1098,18 @@ Each A and B row runs the framework's conformance kit in this repository's
 suite (`tests/Conformance`, `tests/Bus`, `tests/Runtime` and the integration
 suite on a real site).
 
+`MoodleSqlDialect::table()` and the record helpers of
+`MoodleConnectionAdapter` take the logical table name and reach the plugin's
+physical table: the component prefix Moodle requires of a plugin table (the
+module name for an activity module) is prepended, so `helpdesk_tickets` of
+`local_middaghelpdesk` is `{local_middaghelpdesk_helpdesk_tickets}`. A name
+that is not a bare logical name, one that already starts with the plugin's
+table prefix, and a physical name longer than Moodle's 53 characters throw
+`InvalidArgumentException`. The query builder, the record helpers and
+`table()` never name a core table (`user` is `{local_example_user}`);
+hand-written SQL that writes `{user}` still runs through `execute()` and the
+fetch methods (MDL-028, item 46).
+
 `MoodleConnectionAdapter::execute()` returns the affected rows, as the
 framework's `ConnectionInterface::execute()` requires, with these host limits
 (MDL-028, items 40 to 43):
