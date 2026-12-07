@@ -67,8 +67,8 @@ final class KernelFacadeBaseBootTest extends KernelTestCase
             $builder = FixtureComposition::compile('local_plugina');
             $builder->set(RouterInterface::class, $router);
 
-            return new class($builder) implements ContainerInterface {
-                public function __construct(private readonly ContainerInterface $inner) {}
+            return new readonly class($builder) implements ContainerInterface {
+                public function __construct(private ContainerInterface $inner) {}
 
                 public function get(string $id): mixed
                 {

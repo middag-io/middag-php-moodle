@@ -489,7 +489,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             foreach (self::NAT64_LAYOUTS as $length => $bytes) {
                 $suffix = substr($packed, $bytes[3] + 1);
 
-                if ($length !== 96 && ($packed[8] !== "\0" || trim($suffix, "\0") !== '')) {
+                if ($length !== 96 && trim($suffix, "\0") !== '') {
                     continue;
                 }
 

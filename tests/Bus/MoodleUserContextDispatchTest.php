@@ -66,9 +66,9 @@ final class MoodleUserContextDispatchTest extends TransportTestCase
         try {
             $this->bus()->dispatch(new QueuedCommand('as 5, by 2'));
             self::fail('A dispatch to a transport under login-as must be refused.');
-        } catch (LoginAsDispatchException $exception) {
+        } catch (LoginAsDispatchException $loginAsDispatchException) {
             // The sending middleware asked the resolver, before any sender ran.
-            self::assertStringStartsWith('Asynchronous work cannot be dispatched', $exception->getMessage());
+            self::assertStringStartsWith('Asynchronous work cannot be dispatched', $loginAsDispatchException->getMessage());
             self::assertSame(0, $this->adhoc->queued, 'nothing is sent');
         }
     }
