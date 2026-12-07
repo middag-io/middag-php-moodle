@@ -90,10 +90,15 @@ final class MoodleAdhocTransport implements TransportInterface
             ));
         }
 
-        $userId = AdhocUserId::ofEnvelope($envelope);
+        // The stamp is checked here, so a refused id never queues, but the task
+        // carries no user: cron deletes a task whose user is no longer active
+        // before it runs, which would lose the message without the failure
+        // transport. The user travels in the envelope, and the Worker's
+        // MoodleUserContextMiddleware checks it (MDL-027, item 5).
+        AdhocUserId::ofEnvelope($envelope);
         $data = $this->serializer->encode($envelope) + [self::TRANSPORT_KEY => $this->name];
 
-        $task = $this->adhocService->create($this->taskClass, $data, $userId);
+        $task = $this->adhocService->create($this->taskClass, $data);
 
         $delay = $envelope->last(DelayStamp::class);
 

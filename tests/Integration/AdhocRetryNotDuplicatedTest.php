@@ -79,7 +79,7 @@ final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
         $bus->dispatch(new FixtureCommand($marker), [new UserContextStamp((int) $user->id)]);
 
         // One attempt left: the boot failure spends it, and Moodle stops there.
-        $conditions = ['classname' => '\local_fixtureone\task\queue_task', 'userid' => $user->id];
+        $conditions = ['id' => self::adhocRowId($marker)];
         $DB->set_field('task_adhoc', 'attemptsavailable', 1, $conditions);
         $flag = FixtureComposition::brokenFlag('local_fixtureone');
         touch($flag);
@@ -117,8 +117,6 @@ final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
         $dbman = $DB->get_manager();
         $dbman->rename_table(new xmldb_table(self::FAILED), self::FAILED_AWAY);
 
-        $conditions = ['classname' => '\local_fixtureone\task\queue_task', 'userid' => $user->id];
-
         try {
             // The first delivery fails and is retried through a new row; the
             // retry fails and cannot reach the failure table.
@@ -131,6 +129,7 @@ final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
             self::assertSame([(int) $user->id, (int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
 
             // Moodle kept the retry row and spent one of its attempts.
+            $conditions = ['id' => self::adhocRowId($marker)];
             $row = $DB->get_record('task_adhoc', $conditions);
             self::assertNotFalse($row, $cron);
             self::assertSame(11, (int) $row->attemptsavailable, $cron);

@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Moodle\Bus\AdhocUserId;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\TransportTestCase;
@@ -23,10 +25,12 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 
 /**
- * The user context id of the stamp becomes the user of the task: an integer
- * above zero and a decimal string are accepted, `null` and no stamp set no
- * user, and anything else is refused before a task is queued. The id is never
- * cast.
+ * The user context id of the stamp is checked when the message is sent: an
+ * integer above zero and a decimal string are accepted, `null` and no stamp
+ * name no user, and anything else is refused before a task is queued. The id
+ * is never cast. The task carries no user in any case: the user travels in the
+ * envelope (MDL-027, item 5), because cron deletes a task whose user is no
+ * longer active before it runs.
  *
  * @internal
  */
@@ -35,11 +39,15 @@ final class MoodleAdhocTransportUserContextTest extends TransportTestCase
 {
     #[Test]
     #[DataProvider('accepted')]
-    public function anAcceptedIdSetsTheUserOfTheTask(int|string|null $id, ?int $expected): void
+    public function anAcceptedIdTravelsInTheEnvelopeAndTheTaskHasNoUser(int|string|null $id, ?int $expected): void
     {
         $task = $this->send($this->transport(), new Envelope(new QueuedCommand(), [new UserContextStamp($id)]));
 
-        self::assertSame($expected, $task->get_userid());
+        self::assertNull($task->get_userid());
+        $data = json_decode((string) $task->get_custom_data_as_string(), true);
+        self::assertIsArray($data);
+        $headers = \is_array($data['headers'] ?? null) ? $data['headers'] : json_decode((string) ($data['headers'] ?? ''), true);
+        self::assertSame($expected, AdhocUserId::ofEnvelope((new CommandSerializer())->decode(['body' => $data['body'], 'headers' => $headers])));
     }
 
     /**

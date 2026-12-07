@@ -63,9 +63,19 @@ final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
 
         yield 'a padded string' => [' 5', 5];
 
-        yield 'another user' => [6, 5];
+        yield 'another user, on a task queued with a user by an earlier release' => [6, 5];
+    }
 
-        yield 'a task with no user' => [5, null];
+    #[Test]
+    public function aStampedMessageOnATaskWithNoUserRunsTheMessage(): void
+    {
+        // The adapter queues tasks without a user: the user is in the envelope.
+        $task = $this->craft(new Envelope(new QueuedCommand('theirs'), [new UserContextStamp(5)]));
+
+        $task->execute();
+
+        self::assertSame(['theirs'], QueuedCommandHandler::$handled);
+        self::assertSame([], $this->logged('error'));
     }
 
     #[Test]

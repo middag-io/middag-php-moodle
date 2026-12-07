@@ -231,6 +231,21 @@ abstract class MoodleSiteTestCase extends TestCase
     }
 
     /**
+     * The id of the queued adhoc row of the fixture's command with this
+     * marker. The adapter queues rows without a user (MDL-027, item 5), so a
+     * test finds its row by the marker in the custom data.
+     */
+    protected static function adhocRowId(string $marker): int
+    {
+        global $DB;
+
+        $ids = $DB->get_fieldset_select('task_adhoc', 'id', 'classname = ? AND ' . $DB->sql_like('customdata', '?'), ['\local_fixtureone\task\queue_task', '%' . $marker . '%']);
+        self::assertCount(1, $ids, 'one queued row for ' . $marker);
+
+        return (int) reset($ids);
+    }
+
+    /**
      * Drop every queued row of the fixtures' adhoc transports, and the failure
      * rows: a row another test left claimed or rescheduled must not change
      * what the next test's tick or cron run sees.

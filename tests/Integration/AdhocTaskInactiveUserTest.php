@@ -22,8 +22,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * The deliberate exception: a message queued for a user who is no longer
- * active is dropped by Moodle's cron without running.
+ * A message queued for a user who is no longer active when cron runs it does
+ * not run and is not lost: the task carries no user, so cron does not delete
+ * it, and the Worker's user check sends the message to the failure transport
+ * (MDL-027, item 5).
  *
  * @internal
  */
@@ -31,7 +33,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 final class AdhocTaskInactiveUserTest extends MoodleSiteTestCase
 {
     #[Test]
-    public function aMessageOfASuspendedUserIsDroppedWithoutRunning(): void
+    public function aMessageOfAUserSuspendedBeforeCronEndsInTheFailureTransport(): void
     {
         global $DB;
 
@@ -39,16 +41,20 @@ final class AdhocTaskInactiveUserTest extends MoodleSiteTestCase
         $marker = 'inactive' . bin2hex(random_bytes(4));
         $bus = FixtureOne::get(MessageBusInterface::class);
         self::assertInstanceOf(MessageBusInterface::class, $bus);
+        $failedBefore = $DB->count_records('local_fixtureone_failed');
 
         $bus->dispatch(new FixtureCommand($marker), [new UserContextStamp((int) $user->id)]);
-        $task = $DB->get_record('task_adhoc', ['classname' => '\local_fixtureone\task\queue_task', 'userid' => $user->id]);
+        $task = $DB->get_record_select('task_adhoc', 'classname = ? AND ' . $DB->sql_like('customdata', '?'), ['\local_fixtureone\task\queue_task', '%' . $marker . '%']);
         self::assertNotFalse($task);
 
+        // Suspended as the user edit page does it, between the send and cron.
         $DB->set_field('user', 'suspended', 1, ['id' => $user->id]);
 
         $cron = self::runCron();
 
         self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
-        self::assertFalse($DB->record_exists('task_adhoc', ['id' => $task->id]));
+        self::assertFalse($DB->record_exists('task_adhoc', ['id' => $task->id]), 'the row is consumed');
+        self::assertSame($failedBefore + 1, $DB->count_records('local_fixtureone_failed'), 'the message is kept in the failure transport: ' . $cron);
+        self::assertTrue($DB->record_exists_select('local_fixtureone_failed', $DB->sql_like('body', '?'), ['%' . $marker . '%']));
     }
 }
