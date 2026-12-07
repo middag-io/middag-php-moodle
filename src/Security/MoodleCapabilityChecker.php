@@ -26,6 +26,7 @@ use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Support\CapabilitySupport;
 use moodle_exception;
+use Psr\Log\LoggerInterface;
 use ReflectionClass;
 use stdClass;
 
@@ -41,12 +42,17 @@ use stdClass;
  * a mapped capability that the site does not define. A site administrator
  * passes a capability that exists, as `has_capability()` decides.
  *
+ * A key the map does not know is a gap in the plugin's configuration, not a
+ * user's lack of permission, so it is also logged at `warning` with the key
+ * (never the user or the scope) through the logger it is given.
+ *
  * @api
  */
 final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterface
 {
     public function __construct(
         private MoodleCapabilityMap $map,
+        private ?LoggerInterface $logger = null,
     ) {}
 
     public function isGranted(CapabilityRequirement $requirement): bool
@@ -60,7 +66,13 @@ final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterfa
 
         $capability = $this->map->capabilityFor($key);
 
-        if ($capability === null || !get_capability_info($capability) instanceof stdClass) {
+        if ($capability === null) {
+            $this->logger?->warning('The capability key "{key}" is not in the plugin\'s capability map; access is denied.', ['key' => $key]);
+
+            return false;
+        }
+
+        if (!get_capability_info($capability) instanceof stdClass) {
             return false;
         }
 

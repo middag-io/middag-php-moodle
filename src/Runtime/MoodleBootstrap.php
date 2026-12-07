@@ -436,8 +436,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ]);
         $builder->setAlias(AuthenticatorInterface::class, MoodleAuthenticator::class);
 
+        // An unmapped key is logged through the kernel's error logger.
         $builder->register(CapabilityCheckerInterface::class, MoodleCapabilityChecker::class)
-            ->setArguments([new Reference(MoodleCapabilityMap::class)]);
+            ->setArguments([
+                new Reference(MoodleCapabilityMap::class),
+                new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+            ]);
         $builder->register(CsrfTokenVerifierInterface::class, MoodleSesskeyVerifier::class)
             ->setArguments([new Reference(MoodleAuthenticator::class)]);
         $builder->register(HostLoginPolicyInterface::class, MoodleLoginPolicy::class)

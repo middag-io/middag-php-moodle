@@ -75,8 +75,8 @@ The framework fixes the gate: `AccessGate::decide()` runs login, capability, the
 
 ### Capability
 
-15. **`MoodleCapabilityMap` is the seam, and the consumer supplies it.** `MoodleCapabilityMap` (`@api`) holds the plugin's own table from a domain capability key to a Moodle capability name, and answers `null` for a key it does not know. `MoodleBootstrap::configure()` binds the checker over the map the consumer composition provides; the library ships no default entries.
-16. **`MoodleCapabilityChecker::isGranted()` denies whatever it cannot evaluate.** It reads the key of the requirement (or of the definition it built for a definition class), maps it, resolves the checked scope with `$requirement->scope($definition)` (FW-018) and calls `has_capability()` for the session user. It denies, and never throws, when: the scope is `null`; the context level is not a Moodle level; the course, module, category, block or user of the scope does not exist; the key is not in the map; the mapped capability does not exist on the site. A site administrator passes a capability that exists, as `has_capability()` decides, and fails one that does not.
+15. **`MoodleCapabilityMap` is the seam, and the consumer supplies it.** `MoodleCapabilityMap` (`@api`) holds the plugin's own table from a domain capability key to a Moodle capability name, and answers `null` for a key it does not know. `MoodleBootstrap::configure()` binds the checker over the map the consumer composition provides; the library ships no default entries. The map is a bijection onto the plugin's capabilities, checked when it is built: every value is a Moodle capability name (`type/name:capability`), no two keys share a capability, and a core capability (`moodle/...`) is refused, because a domain key must not borrow a permission the plugin does not own. Each case throws `InvalidArgumentException` naming the key and the capability.
+16. **`MoodleCapabilityChecker::isGranted()` denies whatever it cannot evaluate.** It reads the key of the requirement (or of the definition it built for a definition class), maps it, resolves the checked scope with `$requirement->scope($definition)` (FW-018) and calls `has_capability()` for the session user. It denies, and never throws, when: the scope is `null`; the context level is not a Moodle level; the course, module, category, block or user of the scope does not exist; the key is not in the map; the mapped capability does not exist on the site. A key that is not in the map is a gap in the plugin's configuration, so the checker also logs it at `warning` with the key in the context and nothing else (no user, no scope), through the kernel's error logger that `MoodleBootstrap::configure()` gives it. A site administrator passes a capability that exists, as `has_capability()` decides, and fails one that does not.
 
 ### CSRF
 
@@ -251,8 +251,10 @@ All tests are under `tests/` of middag-io/moodle.
 | 14 A stateless request without the capability is refused with 403 | tests/Http/Security/AccessThroughKernelTest (aStatelessRequestStillGetsTheCapabilityCheck) | coded |
 | 14 A token on a public route is not a credential and the request is not stateless | tests/Http/Security/AccessThroughKernelTest (aTokenOnAPublicRouteIsNotStateless) | coded |
 | 15 The map answers null for an unknown key; the library ships no entries | tests/Security/MoodleCapabilityMapTest (anUnknownKeyIsNullAndNoDefaultEntriesExist) | coded |
+| 15 Two keys for one capability, a core capability and a value that is not a capability name are refused when the map is built | tests/Security/MoodleCapabilityMapTest (twoKeysForOneCapabilityAreRefused, aCoreCapabilityIsRefused, aNameThatIsNotACapabilityIsRefused, distinctPluginCapabilitiesAreAccepted) | coded |
 | 16 A mapped key is checked with `has_capability()` at the resolved scope | tests/Http/Security/MoodleCapabilityCheckerTest (aMappedKeyIsCheckedAtTheResolvedScope) | coded |
 | 16 A null scope, an unknown level, a missing context, an unmapped key and an unknown Moodle capability are denied and never throw | tests/Http/Security/MoodleCapabilityCheckerTest (whatItCannotEvaluateIsDenied) | coded |
+| 16 An unmapped key is logged at warning with the key only; a mapped key and a capability unknown to the site log nothing | tests/Http/Security/MoodleCapabilityCheckerTest (anUnmappedKeyIsLoggedWithTheKeyOnly) | coded |
 | 16 An ancestor without a scope under a scoped child is checked at system | tests/Http/Controller/RequirementScopeTest (anAncestorWithoutAScopeIsCheckedAtSystem) | coded |
 | 17 Safe methods are exempt; a POST overridden to a safe method is checked | tests/Http/Security/MoodleSesskeyVerifierTest (safeMethodsAreExemptAndAnOverriddenPostIsNot) | coded |
 | 17 The sesskey is read from a header, `_token`, the query and the payload, and compared in constant time; an empty sesskey never validates | tests/Http/Security/MoodleSesskeyVerifierTest (candidatesAndConstantTimeComparison) | coded |
@@ -315,3 +317,7 @@ All tests are under `tests/` of middag-io/moodle.
 
 - The shell uses the shared domain's `#[Auth]` declarations unchanged and binds its own `MoodleCapabilityMap`.
 - The end-to-end suite runs the same permission-denied case on the Moodle target and expects 403, and the same forged-POST case and expects 403 with `csrf_token_mismatch`.
+
+## Amendments
+
+- **2026-12-07.** Item 15: `MoodleCapabilityMap` enforces the bijection onto the plugin's capabilities and refuses a core capability, instead of leaving both to the consumer. Item 16: `MoodleCapabilityChecker` logs a key the map does not know, with the key only; it takes an optional PSR-3 logger, which `MoodleBootstrap::configure()` binds to the kernel's error logger.
