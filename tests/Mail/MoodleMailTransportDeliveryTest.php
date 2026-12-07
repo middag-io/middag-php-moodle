@@ -29,6 +29,22 @@ use Symfony\Component\Mime\Email;
 final class MoodleMailTransportDeliveryTest extends MailTransportTestCase
 {
     #[Test]
+    public function anAttachmentGivenAsDataArrivesAsAFileOfTheRequestDirectory(): void
+    {
+        $this->transport()->send($this->email()->attach('#7 Printer on fire', '../ticket-7.txt', 'text/plain'));
+
+        $sent = $GLOBALS['__middag_test_emails'][0] ?? null;
+        self::assertIsArray($sent);
+        $path = (string) $sent['attachment'];
+
+        self::assertStringStartsWith($this->tempdir . '/requestdir/', $path, 'under the temp directory, in a request directory');
+        self::assertStringNotContainsString('..', $path);
+        self::assertSame('#7 Printer on fire', file_get_contents($path));
+        self::assertSame('ticket-7.txt', basename($path));
+        self::assertSame('ticket-7.txt', $sent['attachname'], 'the name the message gave, without a directory part');
+    }
+
+    #[Test]
     public function eachToRecipientGetsItsOwnCall(): void
     {
         $email = (new Email())->from('Sender <sender@example.org>')->to('jane@example.org', 'John <john@example.org>')

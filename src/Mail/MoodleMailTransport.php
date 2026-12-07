@@ -34,8 +34,8 @@ use Symfony\Component\Mime\Part\File;
  *
  * - a Cc, a Bcc or an envelope-only recipient (it has no Cc or Bcc);
  * - more than one attachment (it has one `$attachment`);
- * - an attachment that is not backed by a file, whose path contains `..`, or
- *   that lies outside `$CFG->dataroot` and `$CFG->tempdir`. Moodle also allows
+ * - an attachment from a path that contains `..`, or that lies outside
+ *   `$CFG->dataroot` and `$CFG->tempdir`. Moodle also allows
  *   `$CFG->dirroot` and the cache directories; the transport narrows the list
  *   because the code directory holds `config.php`, and refuses `..` where
  *   Moodle replaces the attachment with an error text;
@@ -147,8 +147,34 @@ final class MoodleMailTransport extends AbstractHostTransport
 
         $part = $parts[0];
         $path = $this->filePath($part);
+        $name = $part->getFilename();
 
-        return [$path, $part->getFilename() ?? basename($path)];
+        // The name the message gave, without a directory part.
+        return [$path, $name !== null && basename($name) !== '' ? basename($name) : basename($path)];
+    }
+
+    /**
+     * An attachment given as data, which Symfony Mailer accepts and
+     * email_to_user() cannot take: written to a file of Moodle's request
+     * directory (under `$CFG->tempdir`, removed when the request ends), and
+     * attached from there.
+     */
+    private function dataFile(DataPart $part): string
+    {
+        $directory = make_request_directory();
+
+        if (!is_string($directory) || $directory === '') {
+            throw new TransportException('Moodle gave no request directory for the attachment.');
+        }
+
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($part->getFilename() ?? 'attachment')) ?: 'attachment';
+        $path = $directory . '/' . ltrim($name, '.');
+
+        if (file_put_contents($path, $part->getBody()) === false) {
+            throw new TransportException('The attachment could not be written to the request directory.');
+        }
+
+        return $path;
     }
 
     /**
@@ -162,7 +188,7 @@ final class MoodleMailTransport extends AbstractHostTransport
         $body = $data['_parent']['body'] ?? $data['body'] ?? null;
 
         if (!$body instanceof File) {
-            throw new TransportException('email_to_user() attaches a file; an attachment that is not backed by a file cannot be sent.');
+            return $this->dataFile($part);
         }
 
         $path = $body->getPath();

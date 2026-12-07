@@ -831,9 +831,11 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 `email_to_user()`, bound by `MoodleBootstrap::configure()` with a `MailerInterface`
 over it. It sends one `email_to_user()` call per To recipient and refuses, before
 anything is sent and with a `TransportException`, a Cc, a Bcc, an envelope-only
-recipient, more than one attachment, an attachment that is not backed by a file,
-whose path contains `..` or that lies outside `$CFG->dataroot` and `$CFG->tempdir`,
-a `cid:` part, and more than one From or Reply-To address. A `false` result of
+recipient, more than one attachment, an attachment from a path that contains `..`
+or that lies outside `$CFG->dataroot` and `$CFG->tempdir`, a `cid:` part, and more
+than one From or Reply-To address. An attachment given as data, as Symfony Mailer
+accepts it, is written to a file of Moodle's request directory and attached from
+there; the attachment name drops any directory part. A `false` result of
 `email_to_user()` throws naming the recipient and the number already delivered.
 
 ### Output
