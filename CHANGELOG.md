@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0-rc.19](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.18...v2.0.0-rc.19) (2026-12-07)
+
+
+### Features
+
+* name no user for system work and refuse login-as in MoodleUserContext ([547a710](https://github.com/middag-io/middag-php-moodle/commit/547a710b2f6a0dbe3309ea9a78f512f777be163e))
+
+
+### Bug Fixes
+
+* **deps:** require middag-io/framework ^2.0.0-rc.18 ([3065d80](https://github.com/middag-io/middag-php-moodle/commit/3065d805e1d7a86ee613e43ab79090ec531daf50))
+* fail the boot of a container built without the kernel's facade base ([d7ea6ec](https://github.com/middag-io/middag-php-moodle/commit/d7ea6ec5ffe4c71e9924beae7b1d2953240e07b3))
+* keep the user of a queued message in the envelope so an inactive user ends in the failure transport ([a3488fd](https://github.com/middag-io/middag-php-moodle/commit/a3488fda71ece6f3b14c18384c8eb60e11d30240))
+* refuse a stamped user on the adhoc transport under login-as ([0f72fd2](https://github.com/middag-io/middag-php-moodle/commit/0f72fd20714f240600e601a9e3f6f3de2225bb0f))
+* refuse Oracle Cloud's IPv6 metadata proxy and read NAT64 local-use addresses in every RFC 6052 layout ([0c8bb49](https://github.com/middag-io/middag-php-moodle/commit/0c8bb49d1095ca115ae543de32eeef2a6d52a08b))
+* run a message without a stamped user as no user, never as the cron user ([5f9bd48](https://github.com/middag-io/middag-php-moodle/commit/5f9bd48eabf031d0ca28e9e21a8660349af7aaca))
+
 ## [2.0.0-rc.18](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.17...v2.0.0-rc.18) (2026-12-07)
 
 
