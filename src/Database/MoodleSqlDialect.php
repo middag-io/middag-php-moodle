@@ -32,7 +32,11 @@ use const SQL_PARAMS_NAMED;
  *    `helpdesk_tickets` of `local_middaghelpdesk` is
  *    `{local_middaghelpdesk_helpdesk_tickets}`, and `entries` of `mod_journal`
  *    is `{journal_entries}`. The domain names a table only by its logical
- *    name; a schema-qualified, braced or empty name is refused;
+ *    name; a schema-qualified, braced or empty name, a name that already
+ *    starts with the plugin's table prefix, and a physical name longer than
+ *    Moodle's 53 characters are refused. `table()` never names a core table
+ *    (`user` is `{local_example_user}`); hand-written SQL with `{user}` still
+ *    runs through the connection's `execute()` and fetch methods;
  *  - `compareText()` wraps in `sql_compare_text()` for TEXT/CLOB comparison;
  *  - `inClause()` delegates to `moodle_database::get_in_or_equal()` with named params.
  *
@@ -67,6 +71,13 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
 
     /** A frankenstyle component: plugin type, `_`, plugin name. */
     private const string COMPONENT = '/^([a-z][a-z0-9]*)_([a-z][a-z0-9_]*)$/D';
+
+    /**
+     * The longest table name Moodle accepts without the site prefix
+     * (`xmldb_table::NAME_MAX_LENGTH`, 63 minus the 10 of the site prefix, on
+     * 4.5 and 5.x).
+     */
+    private const int NAME_MAX_LENGTH = 53;
 
     /** A bare logical table name. */
     private const string LOGICAL = '/^[a-z][a-z0-9_]*$/D';
@@ -111,7 +122,27 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
             ));
         }
 
-        return '{' . $this->tablePrefix . $logicalName . '}';
+        if (str_starts_with($logicalName, $this->tablePrefix)) {
+            throw new InvalidArgumentException(sprintf(
+                'Invalid table name "%s": it already starts with the plugin\'s table prefix "%s"; pass the logical name, without the prefix.',
+                $logicalName,
+                $this->tablePrefix,
+            ));
+        }
+
+        $physical = $this->tablePrefix . $logicalName;
+
+        if (strlen($physical) > self::NAME_MAX_LENGTH) {
+            throw new InvalidArgumentException(sprintf(
+                'Invalid table name "%s": the physical name "%s" has %d characters, above the %d Moodle allows for a table name without the site prefix.',
+                $logicalName,
+                $physical,
+                strlen($physical),
+                self::NAME_MAX_LENGTH,
+            ));
+        }
+
+        return '{' . $physical . '}';
     }
 
     /**

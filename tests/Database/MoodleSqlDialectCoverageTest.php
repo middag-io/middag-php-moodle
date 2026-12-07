@@ -126,6 +126,48 @@ final class MoodleSqlDialectCoverageTest extends TestCase
     }
 
     #[Test]
+    public function aNameThatAlreadyCarriesThePrefixIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('already starts with the plugin\'s table prefix "local_test_"; pass the logical name');
+
+        $this->dialect->table('local_test_items');
+    }
+
+    #[Test]
+    public function aModulesPrefixIsRefusedToo(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('table prefix "journal_"');
+
+        (new MoodleSqlDialect(new moodle_database(), 'mod_journal'))->table('journal_entries');
+    }
+
+    #[Test]
+    public function aCoreTableNameIsTheLogicalNameOfAPluginTable(): void
+    {
+        $this->assertSame('{local_x_user}', (new MoodleSqlDialect(new moodle_database(), 'local_x'))->table('user'));
+    }
+
+    #[Test]
+    public function thePhysicalNameMayHaveFiftyThreeCharacters(): void
+    {
+        // local_test_ is 11 characters: 42 more make 53.
+        $logical = str_repeat('a', 42);
+
+        $this->assertSame('{local_test_' . $logical . '}', $this->dialect->table($logical));
+    }
+
+    #[Test]
+    public function aPhysicalNameAboveMoodlesLimitIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('has 54 characters, above the 53 Moodle allows');
+
+        $this->dialect->table(str_repeat('a', 43));
+    }
+
+    #[Test]
     public function inClauseWithEmptyValuesEmitsNeverTruePredicate(): void
     {
         $this->assertSame(['IN (NULL)', []], $this->dialect->inClause([]));
