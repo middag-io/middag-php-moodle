@@ -62,8 +62,9 @@ final class MoodleBootstrapAccessWiringTest extends KernelTestCase
         self::assertSame(AccessDefault::RequireLogin, $this->gateProperty($this->compileWithAuthRoute(), 'default'));
         self::assertSame([], $builder->findDefinition(MoodleAuthenticator::class)->getArgument('$acceptedTokenServices'));
 
-        // The bootstrap has no option that leaves a port out; the flash bag class is its only option.
-        self::assertSame(['component', 'failureTable', 'flashBag'], array_map(
+        // The bootstrap has no option that leaves a port out: its options are the
+        // flash bag class and the facade base the compile checks slots against.
+        self::assertSame(['component', 'failureTable', 'flashBag', 'facadeBase'], array_map(
             static fn (ReflectionParameter $parameter): string => $parameter->getName(),
             (new ReflectionMethod(MoodleBootstrap::class, '__construct'))->getParameters(),
         ));

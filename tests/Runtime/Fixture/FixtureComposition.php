@@ -102,7 +102,7 @@ final class FixtureComposition
         // The plugin's capability map comes before the bootstrap; a fixture
         // plugin maps nothing, so every capability is denied.
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
-        $bootstrap = new MoodleBootstrap($component, $component . '_failed');
+        $bootstrap = new MoodleBootstrap($component, $component . '_failed', facadeBase: PluginAFacade::class);
         $bootstrap->configure($builder);
         // A fixture plugin has no vendor directory of its own: its guard results are not logged.
         $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
@@ -116,7 +116,6 @@ final class FixtureComposition
             $extra($builder);
         }
 
-        $bootstrap->checkFacadeSlots([...$facades, PluginAGreeterFacade::class]);
         KernelPasses::register($builder, [...$facades, PluginAGreeterFacade::class]);
         $builder->compile();
 
