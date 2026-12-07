@@ -152,7 +152,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(ComponentNameResolverInterface::class, MoodleComponentNameResolver::class)
             ->setArguments([$this->component]);
 
-        $builder->register(ConfigResolverInterface::class, MoodleConfigResolver::class);
+        $builder->register(ConfigResolverInterface::class, MoodleConfigResolver::class)
+            ->setArguments([$this->component]);
 
         $builder->register(moodle_database::class, moodle_database::class)
             ->setFactory([self::class, 'database']);
