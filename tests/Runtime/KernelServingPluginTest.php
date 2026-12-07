@@ -304,6 +304,34 @@ final class KernelServingPluginTest extends EntryTestCase
     }
 
     #[Test]
+    public function aSubRequestThatEmbedsATokenIsMarkedPrivate(): void
+    {
+        $this->script->plugin('plugina');
+        $this->script->plugin('pluginb');
+        $this->script->run($this->script->router());
+        $this->globalsFor('/r.php', '/local_pluginb/hello');
+
+        // Plugin B serves; plugin A answers inside it, as a sub-request, which
+        // the framework's main-request cache listener never sees.
+        $GLOBALS['__middag_test_dispatched_route'] = [\local_pluginb\route\ProxyRoute::class, 'proxy'];
+        $this->proxy(PluginBKernel::class, 'hello');
+        self::assertSame(PluginBKernel::class, $this->servingPlugin());
+
+        // The plain call first: the session's usage counts for the process.
+        $plain = PluginAKernel::handleRequest(Request::create('/hello'));
+        $token = PluginAKernel::handleRequest(Request::create('/token'));
+        $session = PluginAKernel::handleRequest(Request::create('/session'));
+
+        foreach (['token' => $token, 'session' => $session] as $case => $response) {
+            self::assertStringContainsString('private', (string) $response->headers->get('Cache-Control'), $case);
+            self::assertStringContainsString('max-age=0', (string) $response->headers->get('Cache-Control'), $case);
+            self::assertStringContainsString('must-revalidate', (string) $response->headers->get('Cache-Control'), $case);
+        }
+
+        self::assertStringNotContainsString('must-revalidate', (string) $plain->headers->get('Cache-Control'), 'A sub-request that used no session and took no token stays as it is.');
+    }
+
+    #[Test]
     public function aNoPluginResponseThatUsedTheSessionIsPrivate(): void
     {
         $this->script->run($this->script->root . '/public/index.php');

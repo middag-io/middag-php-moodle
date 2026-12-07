@@ -602,9 +602,11 @@ abstract class Kernel implements HostKernelInterface
 
         $response = $httpKernel->handle($request, $isEntry ? HttpKernelInterface::MAIN_REQUEST : HttpKernelInterface::SUB_REQUEST);
 
-        if (!$isEntry && self::$servingPlugin === null) {
-            // A request of no plugin has no main request, and the main-request
-            // listener that marks a session response private never ran.
+        if (!$isEntry) {
+            // The framework's listener that marks a response private when it
+            // used the session or took a verifier token runs on the main
+            // request only (FW-016). A sub-request, of another plugin or of a
+            // request no plugin serves, gets the same rule here.
             (new SessionCacheControlListener())(new ResponseEvent($httpKernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
         }
 
