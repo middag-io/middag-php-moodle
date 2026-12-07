@@ -17,7 +17,6 @@
 
 ### Refactoring
 
-* call the consuming application a plugin ([10ace53](https://github.com/middag-io/middag-php-moodle/commit/10ace539a12ea43f440e798f5b8325101a7adc1f))
 * call the consuming application a plugin in the runtime internals ([e6edd1e](https://github.com/middag-io/middag-php-moodle/commit/e6edd1ece412e639196174ece1f6a6783efecdc0))
 
 
