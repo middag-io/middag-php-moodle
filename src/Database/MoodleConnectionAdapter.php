@@ -176,6 +176,11 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             // sources are all {table}s: a derived table or CTE as a source, a
             // table without braces, APPLY or UNION is refused, never half-locked.
             Capability::RowLock => true,
+            // Unclaimed: UpdateLimit (UPDATE ... LIMIT exists only on the mysql
+            // family; postgres and mssql have none, so the claim would not hold
+            // on every engine), and any capability a later framework adds until
+            // this adapter states it (supports() is total).
+            default => false,
         };
     }
 
