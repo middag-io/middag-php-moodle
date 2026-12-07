@@ -41,8 +41,11 @@ use Throwable;
  * untouched row (12 attempts by default).
  *
  * A row that cannot be decoded, or whose user stamp is not accepted or
- * differs from the task's user, is logged without its payload and completed.
- * The user the message runs as is the one cron set up for the task.
+ * differs from the user of a task queued with one, is logged without its
+ * payload and completed. The task carries no user: the user travels in the
+ * envelope, and the Worker's `MoodleUserContextMiddleware` applies it while
+ * the message is handled; with no stamp, or a null one, the message runs with
+ * no user, never as the cron user (MDL-027, item 5).
  *
  * @api
  */
