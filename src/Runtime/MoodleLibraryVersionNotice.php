@@ -130,11 +130,11 @@ final class MoodleLibraryVersionNotice implements LibraryVersionNoticeInterface
     {
         return [
             'kind' => $mismatch->kind,
-            'plugin' => $mismatch->product,
+            'plugin' => $mismatch->component,
             'package' => $mismatch->package,
             'expected' => $mismatch->expected,
             'found' => $mismatch->found,
-            'lower_plugin' => $mismatch->lowerProduct,
+            'lower_plugin' => $mismatch->lowerComponent,
             'reason' => $mismatch->reason,
         ];
     }

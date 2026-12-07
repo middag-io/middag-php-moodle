@@ -62,13 +62,30 @@ final class MoodleDestinationGuardPinTest extends TestCase
         $helper = new FakeCurlSecurityHelper();
         $guard = new MoodleDestinationGuard($helper, static fn (): array => [], static fn (string $host): array => 'one.example' === $host ? ['93.184.216.34', '2606:2800:220:1::1'] : ['93.184.216.36']);
 
-        $this->client($guard, ['one.example' => 'http://three.example:8080/c'])->request('GET', 'https://one.example/a')->getContent();
+        $this->client($guard, ['one.example' => 'https://three.example:8443/c'])->request('GET', 'https://one.example/a')->getContent();
 
         self::assertSame(['one.example' => '93.184.216.34'], $this->reached[0][1]['resolve']);
         self::assertSame(['three.example' => '93.184.216.36'], $this->reached[1][1]['resolve']);
         self::assertContains('https://93.184.216.34:443/a', $helper->asked);
         self::assertContains('https://[2606:2800:220:1::1]:443/a', $helper->asked);
-        self::assertContains('http://93.184.216.36:8080/c', $helper->asked);
+        self::assertContains('https://93.184.216.36:8443/c', $helper->asked);
+    }
+
+    #[Test]
+    public function aRedirectFromHttpsToHttpIsRefusedBeforeTheHopIsChecked(): void
+    {
+        $helper = new FakeCurlSecurityHelper();
+        $guard = new MoodleDestinationGuard($helper, static fn (): array => [], static fn (string $host): array => ['93.184.216.34']);
+
+        try {
+            $this->client($guard, ['one.example' => 'http://one.example/plain'])->request('GET', 'https://one.example/a')->getContent();
+            self::fail('the downgrade was followed');
+        } catch (TransportExceptionInterface $transportException) {
+            self::assertStringContainsString('leaves HTTPS for HTTP', $transportException->getMessage());
+        }
+
+        self::assertCount(1, $this->reached);
+        self::assertNotContains('http://93.184.216.34:80/plain', $helper->asked);
     }
 
     #[Test]

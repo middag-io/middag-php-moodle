@@ -62,7 +62,7 @@ final class KernelLibraryGuardTest extends KernelTestCase
 
         self::assertCount(1, SeenLibraryVersionNotice::$notified);
         self::assertTrue(SeenLibraryVersionNotice::$notified[0]->isUnverifiable());
-        self::assertSame('local_plugina', SeenLibraryVersionNotice::$notified[0]->product);
+        self::assertSame('local_plugina', SeenLibraryVersionNotice::$notified[0]->component);
         self::assertSame('local_plugina', PluginAKernel::component()->componentName());
     }
 
