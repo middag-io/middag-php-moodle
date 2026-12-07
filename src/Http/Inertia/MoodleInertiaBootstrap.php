@@ -13,10 +13,13 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Inertia;
 
 use core\component as core_component;
+use core\context\system;
 use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Support\OutputSupport;
+use moodle_page;
+use moodle_url;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -72,6 +75,7 @@ final class MoodleInertiaBootstrap
     public static function htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response
     {
         global $CFG, $PAGE;
+        self::setUpPage($PAGE);
         $webBase = self::componentWebBase(strstr($amdModule, '/', true) ?: $amdModule);
         $PAGE->requires->js_call_amd($amdModule, 'init');
 
@@ -133,6 +137,30 @@ final class MoodleInertiaBootstrap
             <div id="{$id}" class="middag-root"></div>
             <script type="application/json" data-page="{$id}">{$json}</script>
         HTML;
+    }
+
+    /**
+     * Give the page a context and a URL when the request did not: a route
+     * open to everyone calls no `require_login()`, which would have set the
+     * context, and Moodle then warns on the layout that the context and the
+     * URL were not set. The system context, as Moodle falls back to, and the
+     * URL of the request.
+     */
+    private static function setUpPage(mixed $page): void
+    {
+        if (!$page instanceof moodle_page) {
+            return;
+        }
+
+        $context = (fn (): mixed => $this->_context)->call($page);
+
+        if ($context === null) {
+            $page->set_context(system::instance());
+        }
+
+        if (!$page->has_set_url()) {
+            $page->set_url(new moodle_url(qualified_me()));
+        }
     }
 
     /**
