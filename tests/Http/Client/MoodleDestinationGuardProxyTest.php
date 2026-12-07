@@ -262,6 +262,10 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         yield 'local-use NAT64 prefix with no address' => ['64:ff9b:1::', []];
 
+        // Reads 8.8.8.8 in the /96 layout and 169.254.169.254 for a /48
+        // translator that ignores the "u" octet, which RFC 6052 requires zero.
+        yield 'local-use NAT64 address with a non-zero u octet' => ['64:ff9b:1:a9fe:1a9:fe00:808:808', []];
+
         yield 'name with a metadata answer' => ['proxy.example', ['10.0.0.5', '169.254.169.254']];
     }
 
