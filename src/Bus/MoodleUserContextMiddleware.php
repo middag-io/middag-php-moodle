@@ -67,11 +67,11 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
         $current = isset($USER->id) ? (int) $USER->id : 0;
 
         if ($stamped === null) {
-            return $current === 0 ? $stack->next()->handle($envelope, $stack) : $this->asNoUser($envelope, $stack);
+            return $current === 0 ? $this->asCurrentUser($envelope, $stack) : $this->asNoUser($envelope, $stack);
         }
 
         if ($stamped === $current) {
-            return $stack->next()->handle($envelope, $stack);
+            return $this->asCurrentUser($envelope, $stack);
         }
 
         $previous = $USER;
@@ -99,6 +99,28 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
                 cron::setup_user($previous);
             } else {
                 // cron::setup_user(null) would log in the cron user (the admin), not the empty user.
+                manager::set_user($previous);
+            }
+        }
+    }
+
+    /**
+     * Handle the message as the user already set up, and put that user back
+     * when the handler changed the global user, so the change does not leak
+     * into the rest of the process (a CLI tick, the next task).
+     */
+    private function asCurrentUser(Envelope $envelope, StackInterface $stack): Envelope
+    {
+        global $USER;
+
+        $previous = $USER;
+
+        try {
+            return $stack->next()->handle($envelope, $stack);
+        } finally {
+            if ($USER !== $previous) {
+                // Through the session manager, which works in a web request
+                // too (a sync:// handler): cron::setup_user() refuses one.
                 manager::set_user($previous);
             }
         }

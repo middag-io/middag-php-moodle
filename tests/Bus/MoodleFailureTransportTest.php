@@ -62,6 +62,24 @@ final class MoodleFailureTransportTest extends TestCase
     }
 
     #[Test]
+    public function builtOutsideTheKernelWithTheTableAloneItWritesAndReadsARow(): void
+    {
+        $transport = new MoodleFailureTransport('local_x_failed');
+
+        $sent = $transport->send(new Envelope(new QueuedCommand('outside'), [new SentToFailureTransportStamp('async')]));
+        $id = $sent->last(TransportMessageIdStamp::class)?->getId();
+        self::assertIsInt($id);
+
+        $found = $transport->find($id);
+        self::assertInstanceOf(Envelope::class, $found);
+        $message = $found->getMessage();
+        self::assertInstanceOf(QueuedCommand::class, $message);
+        self::assertSame('outside', $message->value);
+        self::assertSame('async', $found->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName());
+        self::assertSame(['local_x_failed'], array_values(array_unique($this->db->tables)));
+    }
+
+    #[Test]
     public function sendStoresTheRow(): void
     {
         $sent = $this->transport()->send(new Envelope(new QueuedCommand('a'), [new SentToFailureTransportStamp('async')]));

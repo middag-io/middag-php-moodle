@@ -671,6 +671,12 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Bus\MoodleUserContext`
 - `Middag\Moodle\Bus\ScheduledTaskProjection`
 
+`MoodleFailureTransport` is `@api` with its constructor, as a Symfony transport is:
+`new MoodleFailureTransport($table)` takes the table name without the Moodle
+prefix, and an optional serializer (default `CommandSerializer`) and logger. It
+reads `$DB` at call time, so a consumer builds it outside the kernel, for
+example in `db/upgrade.php`, to move or list failed messages.
+
 ### Cache
 
 - `Middag\Moodle\Cache\MoodleMucAdapter`

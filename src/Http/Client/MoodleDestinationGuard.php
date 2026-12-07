@@ -468,8 +468,11 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
      * {@see self::NAT64_LAYOUTS} the address fits. A layout fits when its "u"
      * octet and the suffix after the IPv4 bytes are zero, as RFC 6052
      * requires; /96 always fits. An all-zero reading is dropped when another
-     * reading is not. The caller refuses the address when any of them is
-     * refused, so the operator's prefix length need not be known.
+     * reading is not. A non-zero "u" octet breaks RFC 6052 in every layout,
+     * /96 included, and a translator that ignores it maps by a reading this
+     * method cannot know: such an address reads as 0.0.0.0, which is
+     * refused. The caller refuses the address when any of them is refused,
+     * so the operator's prefix length need not be known.
      * `::` and `::1` are not IPv4-compatible addresses: they stay IPv6
      * (unspecified, loopback).
      *
@@ -478,12 +481,16 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
     private function embeddedIpv4(string $packed): array
     {
         if ($this->inRange($packed, (string) inet_pton(self::NAT64_LOCAL_USE), 48)) {
+            if ($packed[8] !== "\0") {
+                return ["\0\0\0\0"];
+            }
+
             $carried = [];
 
             foreach (self::NAT64_LAYOUTS as $length => $bytes) {
                 $suffix = substr($packed, $bytes[3] + 1);
 
-                if ($length !== 96 && ($packed[8] !== "\0" || trim($suffix, "\0") !== '')) {
+                if ($length !== 96 && trim($suffix, "\0") !== '') {
                     continue;
                 }
 

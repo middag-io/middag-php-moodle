@@ -22,6 +22,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
@@ -56,6 +57,36 @@ final class KernelFacadeBaseBootTest extends KernelTestCase
             self::fail('The boot must fail.');
         } catch (KernelBootException $kernelBootException) {
             self::assertStringContainsString('was built without its facade base', (string) $kernelBootException->getPrevious()?->getMessage());
+        }
+    }
+
+    #[Test]
+    public function aContainerThatIsNotSymfonysFailsTheBootWithItsOwnMessage(): void
+    {
+        FixtureComposition::$builders[PluginAKernel::class] = static function (RouterInterface $router): ContainerInterface {
+            $builder = FixtureComposition::compile('local_plugina');
+            $builder->set(RouterInterface::class, $router);
+
+            return new readonly class($builder) implements ContainerInterface {
+                public function __construct(private ContainerInterface $inner) {}
+
+                public function get(string $id): mixed
+                {
+                    return $this->inner->get($id);
+                }
+
+                public function has(string $id): bool
+                {
+                    return $this->inner->has($id);
+                }
+            };
+        };
+
+        try {
+            PluginAKernel::container();
+            self::fail('The boot must fail.');
+        } catch (KernelBootException $kernelBootException) {
+            self::assertStringContainsString('needs the Symfony container', (string) $kernelBootException->getPrevious()?->getMessage());
         }
     }
 

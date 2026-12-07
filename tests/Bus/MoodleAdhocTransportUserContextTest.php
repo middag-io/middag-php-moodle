@@ -21,6 +21,8 @@ use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\TransportTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
@@ -92,6 +94,21 @@ final class MoodleAdhocTransportUserContextTest extends TransportTestCase
             } catch (LoginAsDispatchException) {
                 self::assertSame(0, $this->adhoc->queued, 'nothing is queued');
             }
+        });
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function inACliScriptAStampedUserIsQueuedEvenWithARealUserSet(): void
+    {
+        \define('CLI_SCRIPT', true);
+
+        $this->asLoginAs(function (): void {
+            $task = $this->send($this->transport(), new Envelope(new QueuedCommand(), [new UserContextStamp(7)]));
+
+            self::assertNull($task->get_userid(), 'the user travels in the envelope');
+            self::assertSame(1, $this->adhoc->queued);
         });
     }
 
