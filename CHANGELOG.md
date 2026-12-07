@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.0.0-rc.17](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.16...v2.0.0-rc.17) (2026-12-07)
+
+
+### Bug Fixes
+
+* add MoodleBootstrap::checkFacadeSlots() ([709a39d](https://github.com/middag-io/middag-php-moodle/commit/709a39d444b0ef102e7d3e774d40ec1a6dcc1876))
+* **deps:** require middag-io/framework ^2.0.0-rc.15 ([9f54a7f](https://github.com/middag-io/middag-php-moodle/commit/9f54a7f5bacef873ba155d7326697e4652f60b3e))
+* enforce the capability map bijection and log an unmapped key ([076ae34](https://github.com/middag-io/middag-php-moodle/commit/076ae3481235e2b8442dfcc851145d8e9b4acd15))
+* map a logical table name to the plugin's physical table ([be4db57](https://github.com/middag-io/middag-php-moodle/commit/be4db57b5eda28b96d1dcebe10004fd9345d3de1))
+* project an exact every: interval onto Moodle cron fields ([7c8ae14](https://github.com/middag-io/middag-php-moodle/commit/7c8ae14698e7c31983e8a2af445c28572b5fdb71))
+* read the component of a library version mismatch ([96df8bb](https://github.com/middag-io/middag-php-moodle/commit/96df8bb3878a32856b187816bcb2115bf304d3d3))
+* refuse a prefixed or too long table name and state the core-table reach ([47c9b17](https://github.com/middag-io/middag-php-moodle/commit/47c9b17abdc6ce3cd887e8b93b7d24c9f5fda167))
+* refuse a proxy at a link-local or metadata address ([62a98cd](https://github.com/middag-io/middag-php-moodle/commit/62a98cdc87be30767a2fb6088d515dda25bed82c))
+
+
+### Refactoring
+
+* call the consuming application a plugin in the runtime internals ([e6edd1e](https://github.com/middag-io/middag-php-moodle/commit/e6edd1ece412e639196174ece1f6a6783efecdc0))
+
+
+### Documentation
+
+* call the consuming application a plugin ([889de08](https://github.com/middag-io/middag-php-moodle/commit/889de0882c9bef808441bda3e0a31c595d92629c))
+
 ## [2.0.0-rc.16](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.15...v2.0.0-rc.16) (2026-12-06)
 
 
