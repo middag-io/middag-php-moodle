@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Database;
 
+use InvalidArgumentException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
@@ -47,7 +48,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     protected function setUp(): void
     {
         $this->db = $this->createMock(moodle_database::class);
-        $this->adapter = new MoodleConnectionAdapter($this->db);
+        $this->adapter = new MoodleConnectionAdapter($this->db, 'local_test');
     }
 
     #[Test]
@@ -77,7 +78,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
             $db = $this->createMock(moodle_database::class);
             $db->method('get_dbfamily')->willReturn($family);
 
-            $this->assertSame($expected, (new MoodleConnectionAdapter($db))->supports(Capability::Upsert), $family);
+            $this->assertSame($expected, (new MoodleConnectionAdapter($db, 'local_test'))->supports(Capability::Upsert), $family);
         }
     }
 
@@ -91,7 +92,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     public function usesAnInjectedDialect(): void
     {
         $dialect = $this->createStub(SqlDialectInterface::class);
-        $adapter = new MoodleConnectionAdapter($this->db, $dialect);
+        $adapter = new MoodleConnectionAdapter($this->db, 'local_test', $dialect);
 
         $this->assertSame($dialect, $adapter->dialect());
     }
@@ -168,21 +169,21 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     }
 
     #[Test]
-    public function insertStripsBracesAndReturnsNewId(): void
+    public function insertWritesThePhysicalTableAndReturnsNewId(): void
     {
         $this->db->expects($this->once())->method('insert_record')
-            ->with('items', $this->isInstanceOf(stdClass::class))
+            ->with('local_test_items', $this->isInstanceOf(stdClass::class))
             ->willReturn(42);
 
-        $this->assertSame(42, $this->adapter->insert('{items}', ['name' => 'x']));
+        $this->assertSame(42, $this->adapter->insert('items', ['name' => 'x']));
     }
 
     #[Test]
-    public function updateStripsBracesAndForwardsRecord(): void
+    public function updateWritesThePhysicalTableAndForwardsRecord(): void
     {
-        $this->db->expects($this->once())->method('update_record')->with('items', $this->isInstanceOf(stdClass::class));
+        $this->db->expects($this->once())->method('update_record')->with('local_test_items', $this->isInstanceOf(stdClass::class));
 
-        $this->adapter->update('{items}', ['id' => 1, 'name' => 'x']);
+        $this->adapter->update('items', ['id' => 1, 'name' => 'x']);
     }
 
     #[Test]
@@ -192,15 +193,35 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
 
         $this->expectException(MiddagPersistenceException::class);
 
-        $this->adapter->delete('{items}', []);
+        $this->adapter->delete('items', []);
     }
 
     #[Test]
-    public function deleteStripsBracesAndForwardsConditions(): void
+    public function deleteWritesThePhysicalTableAndForwardsConditions(): void
     {
-        $this->db->expects($this->once())->method('delete_records')->with('items', ['id' => 1]);
+        $this->db->expects($this->once())->method('delete_records')->with('local_test_items', ['id' => 1]);
 
-        $this->adapter->delete('{items}', ['id' => 1]);
+        $this->adapter->delete('items', ['id' => 1]);
+    }
+
+    #[Test]
+    public function readsGoToThePhysicalTable(): void
+    {
+        $this->db->expects($this->once())->method('get_record')->with('local_test_items', ['id' => 3])->willReturn(false);
+        $this->db->expects($this->once())->method('get_records')->with('local_test_items', null)->willReturn([]);
+
+        $this->assertNull($this->adapter->find('items', ['id' => 3]));
+        $this->assertSame([], $this->adapter->findAll('items'));
+    }
+
+    #[Test]
+    public function recordHelpersRefuseANameThatIsNotLogical(): void
+    {
+        $this->db->expects($this->never())->method('insert_record');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->adapter->insert('{local_test_items}', ['name' => 'x']);
     }
 
     #[Test]
@@ -208,7 +229,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     {
         $this->db->method('get_record')->willReturn((object) ['id' => 3]);
 
-        $this->assertSame(['id' => 3], $this->adapter->find('{items}', ['id' => 3]));
+        $this->assertSame(['id' => 3], $this->adapter->find('items', ['id' => 3]));
     }
 
     #[Test]
@@ -216,7 +237,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     {
         $this->db->method('get_record')->willReturn(false);
 
-        $this->assertNull($this->adapter->find('{items}', ['id' => 99]));
+        $this->assertNull($this->adapter->find('items', ['id' => 99]));
     }
 
     #[Test]
@@ -224,7 +245,7 @@ final class MoodleConnectionAdapterCoverageTest extends TestCase
     {
         $this->db->method('get_records')->willReturn([2 => (object) ['id' => 2]]);
 
-        $this->assertSame([['id' => 2]], $this->adapter->findAll('{items}'));
+        $this->assertSame([['id' => 2]], $this->adapter->findAll('items'));
     }
 
     #[Test]

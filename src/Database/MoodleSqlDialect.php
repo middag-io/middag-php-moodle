@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Database;
 
+use InvalidArgumentException;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\MysqlSqlDialect;
 use Middag\Framework\Database\SqlIdentifier;
@@ -24,8 +25,14 @@ use const SQL_PARAMS_NAMED;
  * Moodle SQL dialect helpers for raw queries built by generic repositories.
  *
  * The Moodle-specific name/text/IN idioms live here:
- *  - `table()` wraps a logical name in braces (`middag_items` → `{middag_items}`)
- *    so Moodle's `$DB` prefixes it at execution time;
+ *  - `table()` turns a logical name into the plugin's physical table name, in
+ *    braces so Moodle's `$DB` adds the site prefix at execution time. Moodle
+ *    requires a plugin's tables to start with its component (an activity
+ *    module's with the module name), so the dialect prepends that prefix:
+ *    `helpdesk_tickets` of `local_middaghelpdesk` is
+ *    `{local_middaghelpdesk_helpdesk_tickets}`, and `entries` of `mod_journal`
+ *    is `{journal_entries}`. The domain names a table only by its logical
+ *    name; a schema-qualified, braced or empty name is refused;
  *  - `compareText()` wraps in `sql_compare_text()` for TEXT/CLOB comparison;
  *  - `inClause()` delegates to `moodle_database::get_in_or_equal()` with named params.
  *
@@ -58,12 +65,31 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
 
     private const string FAMILY_MSSQL = 'mssql';
 
+    /** A frankenstyle component: plugin type, `_`, plugin name. */
+    private const string COMPONENT = '/^([a-z][a-z0-9]*)_([a-z][a-z0-9_]*)$/D';
+
+    /** A bare logical table name. */
+    private const string LOGICAL = '/^[a-z][a-z0-9_]*$/D';
+
     private MysqlSqlDialect $mysql;
 
     private StandardSqlDialect $standard;
 
-    public function __construct(private moodle_database $db)
+    /** The prefix every physical table of the plugin starts with. */
+    private string $tablePrefix;
+
+    /**
+     * @param string $component the plugin's component, such as `local_example`
+     */
+    public function __construct(private moodle_database $db, string $component)
     {
+        if (preg_match(self::COMPONENT, $component, $parts) !== 1) {
+            throw new InvalidArgumentException(sprintf('"%s" is not a Moodle component (type_name).', $component));
+        }
+
+        // An activity module's tables start with the module name (forum_posts),
+        // every other plugin's with the full component (local_example_items).
+        $this->tablePrefix = ($parts[1] === 'mod' ? $parts[2] : $component) . '_';
         $this->mysql = new MysqlSqlDialect();
         $this->standard = new StandardSqlDialect();
     }
@@ -78,7 +104,14 @@ final readonly class MoodleSqlDialect implements SqlDialectInterface
 
     public function table(string $logicalName): string
     {
-        return '{' . $logicalName . '}';
+        if (preg_match(self::LOGICAL, $logicalName) !== 1) {
+            throw new InvalidArgumentException(sprintf(
+                'Invalid table name "%s": a Moodle table is named by its bare logical name (lower case, digits, _).',
+                $logicalName,
+            ));
+        }
+
+        return '{' . $this->tablePrefix . $logicalName . '}';
     }
 
     /**

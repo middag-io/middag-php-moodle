@@ -40,14 +40,14 @@ final class MoodleConnectionAdapterDmlTest extends TestCase
     protected function setUp(): void
     {
         $this->db = $this->createMock(moodle_database::class);
-        $this->adapter = new MoodleConnectionAdapter($this->db);
+        $this->adapter = new MoodleConnectionAdapter($this->db, 'local_test');
     }
 
     #[Test]
-    public function aBuilderReadGoesThroughGetRecordSqlWithTheBracedTable(): void
+    public function aBuilderReadGoesThroughGetRecordSqlWithTheBracedPhysicalTable(): void
     {
         $this->db->expects($this->once())->method('get_record_sql')
-            ->with($this->stringContains('{middag_item}'), [7])
+            ->with($this->stringContains('{local_test_middag_item}'), [7])
             ->willReturn(false);
 
         $this->assertNull((new QueryBuilder('middag_item', $this->adapter))->where('id', 7)->first());
@@ -58,7 +58,7 @@ final class MoodleConnectionAdapterDmlTest extends TestCase
     {
         $recordset = new moodle_recordset([(object) ['id' => 1]]);
         $this->db->expects($this->once())->method('get_recordset_sql')
-            ->with($this->stringContains('{middag_item}'))
+            ->with($this->stringContains('{local_test_middag_item}'))
             ->willReturn($recordset);
 
         $this->assertSame([['id' => 1]], (new QueryBuilder('middag_item', $this->adapter))->get());
@@ -66,10 +66,10 @@ final class MoodleConnectionAdapterDmlTest extends TestCase
     }
 
     #[Test]
-    public function aWriteGoesThroughTheRecordHelpersWithTheLogicalName(): void
+    public function aWriteGoesThroughTheRecordHelpersWithThePhysicalName(): void
     {
         $this->db->expects($this->once())->method('insert_record')
-            ->with('middag_item', $this->anything())
+            ->with('local_test_middag_item', $this->anything())
             ->willReturn(5);
 
         $this->assertSame(5, (new QueryBuilder('middag_item', $this->adapter))->insertGetId(['name' => 'x']));

@@ -35,7 +35,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(MoodleConnectionAdapter::class)]
 final class MoodleConnectionAffectedRowsTest extends TestCase
 {
-    private const string TABLE = '{middag_kit_counts}';
+    private const string TABLE = '{local_test_middag_kit_counts}';
 
     private moodle_database $db;
 
@@ -57,7 +57,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     #[Test]
     public function anUpdateOfAnIdenticalRowCountsChangedRowsOnMysqlAndMatchedRowsElsewhere(): void
     {
-        $count = (new MoodleConnectionAdapter($this->db, null, []))
+        $count = (new MoodleConnectionAdapter($this->db, 'local_test', null, []))
             ->execute('UPDATE ' . self::TABLE . ' SET name = :name WHERE id = :id', ['name' => 'same', 'id' => 1]);
 
         if ($this->db->get_dbfamily() === 'mysql') {
@@ -72,7 +72,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     #[Test]
     public function updateOrInsertOfAnIdenticalRowSucceedsWithoutASecondRow(): void
     {
-        $adapter = new MoodleConnectionAdapter($this->db, null, []);
+        $adapter = new MoodleConnectionAdapter($this->db, 'local_test', null, []);
 
         $this->assertTrue(QueryBuilder::on($adapter, 'middag_kit_counts')->updateOrInsert(['id' => 1], ['name' => 'same']));
         $this->assertSame(1, (int) $this->db->count_records_sql('SELECT COUNT(*) FROM ' . self::TABLE));
@@ -81,7 +81,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     #[Test]
     public function aLowLogslowRefusesTheCountOnTheSecondQueryFamiliesAndRollsBack(): void
     {
-        $adapter = new MoodleConnectionAdapter($this->db, null, ['logslow' => 0.000000001]);
+        $adapter = new MoodleConnectionAdapter($this->db, 'local_test', null, ['logslow' => 0.000000001]);
         $sql = 'UPDATE ' . self::TABLE . ' SET name = :name WHERE id = :id';
 
         if ($this->db->get_dbfamily() === 'postgres') {
@@ -106,7 +106,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
         $options = $this->db->export_dbconfig()->dboptions ?? [];
         $logslow = (float) ($options['logslow'] ?? 0);
         $guarded = !empty($options['logall']) || ($logslow > 0 && $logslow < 0.001);
-        $adapter = new MoodleConnectionAdapter($this->db);
+        $adapter = new MoodleConnectionAdapter($this->db, 'local_test');
         $sql = 'DELETE FROM ' . self::TABLE . ' WHERE id = :id';
 
         if (!$guarded || $this->db->get_dbfamily() === 'postgres') {
@@ -122,7 +122,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     #[Test]
     public function aDuplicateKeyIsAPersistenceExceptionWithMoodlesExceptionAsPrevious(): void
     {
-        $adapter = new MoodleConnectionAdapter($this->db, null, []);
+        $adapter = new MoodleConnectionAdapter($this->db, 'local_test', null, []);
 
         try {
             $adapter->execute('INSERT INTO ' . self::TABLE . " (id, name) VALUES (1, 'again')");
@@ -138,7 +138,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     public function aFailedDdlIsAPersistenceExceptionWithMoodlesExceptionAsPrevious(): void
     {
         try {
-            (new MoodleConnectionAdapter($this->db, null, []))->execute('DROP TABLE {middag_kit_missing}');
+            (new MoodleConnectionAdapter($this->db, 'local_test', null, []))->execute('DROP TABLE {middag_kit_missing}');
             $this->fail('Dropping a missing table succeeded.');
         } catch (MiddagPersistenceException $middagPersistenceException) {
             $this->assertInstanceOf(dml_exception::class, $middagPersistenceException->getPrevious());
@@ -148,7 +148,7 @@ final class MoodleConnectionAffectedRowsTest extends TestCase
     #[Test]
     public function aTrailingLineCommentDoesNotSwallowTheCount(): void
     {
-        $count = (new MoodleConnectionAdapter($this->db, null, []))
+        $count = (new MoodleConnectionAdapter($this->db, 'local_test', null, []))
             ->execute('DELETE FROM ' . self::TABLE . ' WHERE id = :id -- the claim', ['id' => 1]);
 
         $this->assertSame(1, $count);

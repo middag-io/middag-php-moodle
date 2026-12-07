@@ -47,6 +47,16 @@ final class DbSupportEngineProbe
 {
     public const string TABLE = 'middag_dbsprobe';
 
+    /**
+     * The adapter's component and the probe table's logical name: an activity
+     * module's tables start with the module name, so the adapter maps
+     * `dbsprobe` of `mod_middag` to {@see self::TABLE}, the table the probe
+     * creates with xmldb.
+     */
+    public const string COMPONENT = 'mod_middag';
+
+    public const string LOGICAL = 'dbsprobe';
+
     public const string ADAPTER = 'MoodleConnectionAdapter';
 
     private const string FAMILY_MYSQL = 'mysql';
@@ -196,7 +206,7 @@ final class DbSupportEngineProbe
                 global $DB;
 
                 try {
-                    $this->adapter()->delete(self::TABLE, []);
+                    $this->adapter()->delete(self::LOGICAL, []);
 
                     throw new RuntimeException('delete([]) was not refused');
                 } catch (MiddagPersistenceException) {
@@ -206,7 +216,7 @@ final class DbSupportEngineProbe
             ['upsert updates the colliding row and inserts the new one', function (): void {
                 global $DB;
 
-                QueryBuilder::on($this->adapter(), self::TABLE)->upsert([
+                QueryBuilder::on($this->adapter(), self::LOGICAL)->upsert([
                     // lastname is not in the update list: the stored value must stay.
                     ['id' => 1, 'firstname' => 'Ana', 'lastname' => 'Changed', 'num' => 99],
                     ['id' => 6, 'firstname' => 'Dee', 'lastname' => 'Moss', 'num' => 4],
@@ -453,7 +463,7 @@ final class DbSupportEngineProbe
     {
         global $DB;
 
-        return new MoodleConnectionAdapter($DB);
+        return new MoodleConnectionAdapter($DB, self::COMPONENT);
     }
 
     private function writeHeader(): void

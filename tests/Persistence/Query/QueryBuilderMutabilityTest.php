@@ -57,7 +57,7 @@ final class QueryBuilderMutabilityTest extends TestCase
     {
         $db = $this->createMock(moodle_database::class);
         $db->method('get_record_sql')->willReturn(false);
-        $query = (new QueryBuilder('middag_item', new MoodleConnectionAdapter($db)))->where('a', 1);
+        $query = (new QueryBuilder('middag_item', new MoodleConnectionAdapter($db, 'local_test')))->where('a', 1);
         $before = $query->toSql();
 
         $this->assertNull($query->first());
@@ -65,13 +65,13 @@ final class QueryBuilderMutabilityTest extends TestCase
     }
 
     #[Test]
-    public function theCompiledTableCarriesMoodleBraces(): void
+    public function theCompiledTableCarriesTheComponentPrefixInMoodleBraces(): void
     {
-        $this->assertStringContainsString('{middag_item}', $this->builder()->toSql());
+        $this->assertStringContainsString('{local_test_middag_item}', $this->builder()->toSql());
     }
 
     private function builder(): QueryBuilder
     {
-        return new QueryBuilder('middag_item', new MoodleConnectionAdapter($this->createStub(moodle_database::class)));
+        return new QueryBuilder('middag_item', new MoodleConnectionAdapter($this->createStub(moodle_database::class), 'local_test'));
     }
 }
