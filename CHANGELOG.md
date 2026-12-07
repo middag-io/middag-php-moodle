@@ -1,5 +1,39 @@
 # Changelog
 
+## [2.0.0-rc.20](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.19...v2.0.0-rc.20) (2026-12-07)
+
+
+### Features
+
+* build MoodleFailureTransport outside the kernel with the table name alone ([743416c](https://github.com/middag-io/middag-php-moodle/commit/743416c00ce85e01c30ac42991c6de280dac0e26))
+
+
+### Bug Fixes
+
+* **deps:** require middag-io/framework ^2.0.0-rc.19 ([68d642c](https://github.com/middag-io/middag-php-moodle/commit/68d642cc08e9b8b893e005b674da870fcf30ae9c))
+* **deps:** require middag-io/framework ^2.0.0-rc.20 ([40fd70b](https://github.com/middag-io/middag-php-moodle/commit/40fd70bed522c554a502a178efcf2b7ffabed5e4))
+* give a first visit page the system context and the request URL when the route set none ([214f00e](https://github.com/middag-io/middag-php-moodle/commit/214f00e95f304685ab52b21c4d70451ec99b1692))
+* keep a run of dots out of a data attachment file name and remove the file after the send ([b6c0b47](https://github.com/middag-io/middag-php-moodle/commit/b6c0b47cebf4e8394782a46e34eb5cf32a7dda47))
+* mark a sub-request that used the session or took a token private ([c347773](https://github.com/middag-io/middag-php-moodle/commit/c347773ccfa57a79fa4c945deee3b9ffdecf4426))
+* name a builder that returns no Symfony container instead of asking for facadeBase ([1d99f52](https://github.com/middag-io/middag-php-moodle/commit/1d99f52b2d6fe4a3de022f1d1e45769307a8448e))
+* name no user for the guest account and prove the system clause of the user context kit ([fa4b4c0](https://github.com/middag-io/middag-php-moodle/commit/fa4b4c075b74b51aaba687ff8ceb6bc170970ce7))
+* put the current user back through the session manager in a web request too ([7d948cb](https://github.com/middag-io/middag-php-moodle/commit/7d948cbd05d11acaea92ca52f23846624bb60e2c))
+* put the user back when a handler switches it on the paths that keep the current user ([0426ddc](https://github.com/middag-io/middag-php-moodle/commit/0426ddce117369ff468db90ffb71f37a004db7eb))
+* refuse a NAT64 local-use proxy address with a non-zero u octet ([c7e29d5](https://github.com/middag-io/middag-php-moodle/commit/c7e29d52afeefb9e0ab5ba648db67b287afa19c5))
+* send an attachment given as data through a file of the request directory ([beaf627](https://github.com/middag-io/middag-php-moodle/commit/beaf627388d0d0cbec7d63db66c5a9656610fcd6))
+
+
+### Refactoring
+
+* drop the u octet check the local-use guard already made ([7890942](https://github.com/middag-io/middag-php-moodle/commit/7890942804ebf677240c526d779d8610262f82b7))
+* set the first visit context through PageSupport and drop a check Moodle already makes ([e673e83](https://github.com/middag-io/middag-php-moodle/commit/e673e83afef8bf27e85f735386ae1f914de25347))
+
+
+### Documentation
+
+* place the u octet rule after the layout reading and state who decides an explicit stamp ([617acf9](https://github.com/middag-io/middag-php-moodle/commit/617acf911837a10ccf3a12ea2c7d1c91a7f13b12))
+* state the guest, CLI and failure transport cases of the user context and prove the CLI queue ([5db1820](https://github.com/middag-io/middag-php-moodle/commit/5db18201091bd51fe1d64f0e33f36959ba719ff5))
+
 ## [2.0.0-rc.19](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.18...v2.0.0-rc.19) (2026-12-07)
 
 
