@@ -53,6 +53,7 @@ abstract class MailTransportTestCase extends TestCase
         $CFG = new stdClass();
         $CFG->dataroot = $this->dataroot;
         $CFG->tempdir = $this->tempdir;
+        $CFG->localrequestdir = $this->root . '/localrequestdir';
         $CFG->dirroot = $this->dirroot;
         $GLOBALS['__middag_test_emails'] = [];
         unset($GLOBALS['__middag_test_email_result']);

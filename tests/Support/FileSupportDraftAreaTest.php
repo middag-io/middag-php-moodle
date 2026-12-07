@@ -27,17 +27,12 @@ final class FileSupportDraftAreaTest extends TestCase
 {
     protected function setUp(): void
     {
-        foreach ([
-            '__middag_test_area_files',
-            '__middag_test_area_files_calls',
-            '__middag_test_throw_area_files',
-            '__middag_test_prepared_draft',
-            '__middag_test_draft_prepare_calls',
-            '__middag_test_draft_save_calls',
-            '__middag_test_throw_draft_api',
-        ] as $key) {
-            unset($GLOBALS[$key]);
-        }
+        $this->clearStubState();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clearStubState();
     }
 
     #[Test]
@@ -111,5 +106,24 @@ final class FileSupportDraftAreaTest extends TestCase
         $file = new stored_file(['itemid' => 321, 'filepath' => '/sub/', 'filename' => 'a.txt']);
 
         self::assertSame('https://moodle.test/draftfile.php/5/user/draft/321/sub/a.txt', FileSupport::getDraftFileUrl($file));
+    }
+
+    /**
+     * The globals the file and draft stubs read in any later test of the
+     * process: cleared before and after each test.
+     */
+    private function clearStubState(): void
+    {
+        foreach ([
+            '__middag_test_area_files',
+            '__middag_test_area_files_calls',
+            '__middag_test_throw_area_files',
+            '__middag_test_prepared_draft',
+            '__middag_test_draft_prepare_calls',
+            '__middag_test_draft_save_calls',
+            '__middag_test_throw_draft_api',
+        ] as $key) {
+            unset($GLOBALS[$key]);
+        }
     }
 }

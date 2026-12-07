@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Mail;
 
 use Middag\Moodle\Mail\MoodleMailTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mime\Email;
@@ -29,19 +30,51 @@ use Symfony\Component\Mime\Email;
 final class MoodleMailTransportDeliveryTest extends MailTransportTestCase
 {
     #[Test]
-    public function anAttachmentGivenAsDataArrivesAsAFileOfTheRequestDirectory(): void
+    #[DataProvider('dataAttachmentNames')]
+    public function anAttachmentGivenAsDataArrivesAsAFileOfTheRequestDirectoryAndIsRemoved(string $given, string $file, string $attachname): void
     {
-        $this->transport()->send($this->email()->attach('#7 Printer on fire', '../ticket-7.txt', 'text/plain'));
+        $this->transport()->send($this->email()->attach('#7 Printer on fire', $given, 'text/plain'));
 
         $sent = $GLOBALS['__middag_test_emails'][0] ?? null;
         self::assertIsArray($sent);
         $path = (string) $sent['attachment'];
 
-        self::assertStringStartsWith($this->tempdir . '/requestdir/', $path, 'under the temp directory, in a request directory');
-        self::assertStringNotContainsString('..', $path);
-        self::assertSame('#7 Printer on fire', file_get_contents($path));
-        self::assertSame('ticket-7.txt', basename($path));
-        self::assertSame('ticket-7.txt', $sent['attachname'], 'the name the message gave, without a directory part');
+        self::assertStringStartsWith($this->root . '/localrequestdir/', $path, 'in a directory of the request directory');
+        self::assertStringNotContainsString('..', $path, 'email_to_user() replaces an attachment whose path holds ".."');
+        self::assertSame($file, basename($path));
+        self::assertSame('#7 Printer on fire', $sent['attachmentcontent'], 'the file held the data when Moodle read it');
+        self::assertSame($attachname, $sent['attachname']);
+        self::assertFileDoesNotExist($path, 'removed after the send');
+        self::assertDirectoryDoesNotExist(\dirname($path));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function dataAttachmentNames(): iterable
+    {
+        yield 'a directory part' => ['../ticket-7.txt', 'ticket-7.txt', 'ticket-7.txt'];
+
+        yield 'a run of dots inside' => ['a..b.pdf', 'a.b.pdf', 'a..b.pdf'];
+
+        yield 'only dots' => ['...', 'attachment', '...'];
+
+        yield 'unsafe characters' => ['relatório final?.txt', 'relat__rio_final_.txt', 'relatório final?.txt'];
+    }
+
+    #[Test]
+    public function aFailedSendStillRemovesTheFile(): void
+    {
+        $GLOBALS['__middag_test_email_result'] = false;
+
+        try {
+            $this->transport()->send($this->email()->attach('bytes', 'report.txt', 'text/plain'));
+            self::fail('A false result of email_to_user() throws.');
+        } catch (TransportException) {
+            $path = (string) ($GLOBALS['__middag_test_emails'][0]['attachment'] ?? '');
+            self::assertNotSame('', $path);
+            self::assertFileDoesNotExist($path);
+        }
     }
 
     #[Test]

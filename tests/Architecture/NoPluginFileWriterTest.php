@@ -49,7 +49,9 @@ final class NoPluginFileWriterTest extends TestCase
      * Reviewed writers: "<file relative to src>:<function>" => where it writes.
      */
     private const array ALLOWED_WRITERS = [
-        'Mail/MoodleMailTransport.php:file_put_contents' => 'an attachment given as data, under make_request_directory() (dataroot/temp, removed at the end of the request), never a plugin directory',
+        'Mail/MoodleMailTransport.php:file_put_contents' => 'an attachment given as data, in a new directory of make_request_directory() ($CFG->localrequestdir), never a plugin directory',
+        'Mail/MoodleMailTransport.php:unlink' => 'that attachment file, after the send',
+        'Mail/MoodleMailTransport.php:rmdir' => 'the directory make_request_directory() made for that attachment, after the send',
         'Support/MessageSupport.php:file_put_contents' => 'a temporary attachment under make_temp_directory() (dataroot/temp), never a plugin directory',
         'Filesystem/MoodledataFilesystem.php:mkdir' => 'its own root under $CFG->dataroot, never a plugin directory',
         'Runtime/MoodleContainerCache.php:mkdir' => 'the container dump directory under $CFG->localcachedir, never a plugin directory',

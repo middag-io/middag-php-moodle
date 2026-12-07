@@ -834,8 +834,10 @@ anything is sent and with a `TransportException`, a Cc, a Bcc, an envelope-only
 recipient, more than one attachment, an attachment from a path that contains `..`
 or that lies outside `$CFG->dataroot` and `$CFG->tempdir`, a `cid:` part, and more
 than one From or Reply-To address. An attachment given as data, as Symfony Mailer
-accepts it, is written to a file of Moodle's request directory and attached from
-there; the attachment name drops any directory part. A `false` result of
+accepts it, is written to a file of a new directory under Moodle's request directory
+(`$CFG->localrequestdir`), attached from there and removed after the send; its file
+name keeps only `[A-Za-z0-9._-]`, with no run of dots and no leading dot. The
+attachment name drops any directory part. A `false` result of
 `email_to_user()` throws naming the recipient and the number already delivered.
 
 ### Output
