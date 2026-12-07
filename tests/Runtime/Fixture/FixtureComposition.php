@@ -22,6 +22,7 @@ use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
+use ReflectionMethod;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Contracts\Service\ServiceSubscriberInterface;
@@ -68,7 +69,7 @@ final class FixtureComposition
                 return (self::$builders[$kernel])($router);
             }
 
-            $builder = self::compile($component);
+            $builder = self::compile($component, facadeBase: (new ReflectionMethod($kernel, 'facadeBase'))->invoke(null));
             $builder->set(RouterInterface::class, $router);
 
             return $builder;
@@ -88,21 +89,25 @@ final class FixtureComposition
     /**
      * The compiled builder of a fixture plugin.
      *
-     * @param null|Closure(ContainerBuilder): void $extra registrations before KernelPasses
+     * @param null|Closure(ContainerBuilder): void $extra      registrations before KernelPasses
+     * @param null|class-string                    $facadeBase the facade base of the kernel the build is for, by default the fixture plugin's
      */
-    public static function compile(string $component, ?Closure $extra = null): ContainerBuilder
+    public static function compile(string $component, ?Closure $extra = null, ?string $facadeBase = null): ContainerBuilder
     {
+        // The facade base of the fixture plugin the component names.
+        $facadeBase ??= $component === 'local_pluginb' ? PluginBFacade::class : PluginAFacade::class;
         $builder = new ContainerBuilder();
         $builder->register(RouterInterface::class)->setSynthetic(true);
         // As the service discovery does: a controller is a service subscriber.
         $builder->registerForAutoconfiguration(ServiceSubscriberInterface::class)->addTag('container.service_subscriber');
 
         // A plugin has its own facade base: the default slot hands it no HookFacade.
-        $facades = FrameworkDefaults::register($builder, [PluginAGreeterFacade::class], false);
+        $greeter = $facadeBase === PluginBFacade::class ? PluginBGreeterFacade::class : PluginAGreeterFacade::class;
+        $facades = FrameworkDefaults::register($builder, [$greeter], false);
         // The plugin's capability map comes before the bootstrap; a fixture
         // plugin maps nothing, so every capability is denied.
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
-        $bootstrap = new MoodleBootstrap($component, $component . '_failed', facadeBase: PluginAFacade::class);
+        $bootstrap = new MoodleBootstrap($component, $component . '_failed', facadeBase: $facadeBase);
         $bootstrap->configure($builder);
         // A fixture plugin has no vendor directory of its own: its guard results are not logged.
         $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
@@ -116,7 +121,7 @@ final class FixtureComposition
             $extra($builder);
         }
 
-        KernelPasses::register($builder, [...$facades, PluginAGreeterFacade::class]);
+        KernelPasses::register($builder, [...$facades, $greeter]);
         $builder->compile();
 
         return $builder;
