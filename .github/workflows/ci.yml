@@ -24,7 +24,12 @@ jobs:
   # The reusable CI of the library family (php-library-ci of
   # middag-io/actions), pinned by commit SHA.
   #
-  # checks: PHP 8.3 to 8.6 with the platform pin (8.3.0) kept. The static
+  # Full matrix on the main branch, the Release PR, the schedule and a manual
+  # run; a pull request runs the standard cell and the frontier (8.3, 8.4) and
+  # skips the highest job (highest-full-matrix-only).
+  #
+  # checks: PHP 8.3 to 8.6 (8.3 and 8.4 on a pull request) with the platform
+  # pin (8.3.0) kept. The static
   # checks (composer validate, strict PSR-4, PHPStan on the canonical stubs,
   # PHP-CS-Fixer, Rector, then the composer-scripts: the check:lint parse lint
   # and the PHPStan ceiling pass, .phpstan-ceiling.neon at phpVersion 80600)
@@ -34,8 +39,8 @@ jobs:
   #
   # lowest: the lowest dependency versions on PHP 8.3.
   #
-  # highest: on every run (highest-full-matrix-only: false), with the platform
-  # pin removed, on 8.4 to 8.6 (Symfony 8.x needs PHP 8.4). It asserts that
+  # highest: with the full matrix only (highest-full-matrix-only), with the
+  # platform pin removed, on 8.4 to 8.6 (Symfony 8.x needs PHP 8.4). It asserts that
   # every Symfony component this adapter requires resolved to 8.2
   # (expect-majors-highest, which the checks job never reads: it resolves
   # Symfony 7.x under the pin).
@@ -63,7 +68,9 @@ jobs:
       contents: read
     uses: middag-io/actions/.github/workflows/php-library-ci.yml@812fd094a31726f1bd51e9210c997d7ffb44f32b # php-library-check-v1.9.0, php-oss-purity-check-v1.0.1
     with:
-      php-versions: '["8.3","8.4","8.5","8.6"]'
+      full-matrix: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+      php-versions: '["8.3","8.4"]'
+      php-versions-full: '["8.3","8.4","8.5","8.6"]'
       php-versions-highest: '["8.4","8.5","8.6"]'
       static-checks-php: "8.3"
       composer-scripts: |
@@ -71,7 +78,7 @@ jobs:
         check:stan:ceiling
       tool-cache-paths: .cache
       lowest: true
-      highest-full-matrix-only: false
+      highest-full-matrix-only: true
       expect-majors-highest: |
         symfony/dependency-injection:8.2
         symfony/http-client:8.2
@@ -198,8 +205,10 @@ jobs:
   # through Moodle's own curl_security_helper, the MUC area behind
   # cache.app, the per-plugin kernel, gate, capability map, verifier and
   # session bags). One cell per end of the supported range: Moodle 4.5 on
-  # PHP 8.3 and Moodle 5.3 on PHP 8.4, both on PostgreSQL 17. The suite runs
-  # once in file order, then twice in random order.
+  # PHP 8.3 and Moodle 5.3 on PHP 8.4, both on PostgreSQL 17. On the main
+  # branch, the Release PR, the schedule and a manual run the suite runs once
+  # in file order, then twice in random order; on any other pull request it
+  # runs once, in random order. Every random pass prints its seed.
   integration:
     name: Integration (Moodle ${{ matrix.moodle }}, PHP ${{ matrix.php }}, pgsql)
     runs-on: ubuntu-24.04
@@ -447,13 +456,22 @@ jobs:
         timeout-minutes: 15
         env:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
+          FULL_PASSES: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
         run: |
-          vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox --log-events-text="${RUNNER_TEMP}/phpunit-events.log"
+          runs=1
+          if [ "$FULL_PASSES" = "true" ]; then
+            vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox --log-events-text="${RUNNER_TEMP}/phpunit-events.log"
+            runs=2
+          fi
           # A distinct seed per pass, printed so a failing order can be replayed.
-          for run in 1 2; do
+          for run in $(seq 1 "$runs"); do
             seed=$(( (RANDOM << 15 | RANDOM) + run ))
-            echo "--- random order, run ${run}, seed ${seed}"
-            vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random --random-order-seed="${seed}"
+            echo "--- random order, run ${run} of ${runs}, seed ${seed}"
+            if [ "$FULL_PASSES" = "true" ]; then
+              vendor/bin/phpunit --configuration=phpunit.integration.xml --order-by=random --random-order-seed="${seed}"
+            else
+              vendor/bin/phpunit --configuration=phpunit.integration.xml --testdox --order-by=random --random-order-seed="${seed}" --log-events-text="${RUNNER_TEMP}/phpunit-events.log"
+            fi
           done
 
       - name: No PHP worker crashed
