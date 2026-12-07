@@ -18,8 +18,10 @@ use Middag\Framework\Http\Inertia\InertiaConfiguration;
 use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Support\OutputSupport;
+use Middag\Moodle\Support\PageSupport;
 use moodle_page;
 use moodle_url;
+use ReflectionProperty;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -152,10 +154,11 @@ final class MoodleInertiaBootstrap
             return;
         }
 
-        $context = (fn (): mixed => $this->_context)->call($page);
+        // Moodle keeps no getter that does not warn: read the property it falls back on.
+        $context = (new ReflectionProperty(moodle_page::class, '_context'))->getValue($page);
 
         if ($context === null) {
-            $page->set_context(system::instance());
+            PageSupport::setContext(system::instance());
         }
 
         if (!$page->has_set_url()) {

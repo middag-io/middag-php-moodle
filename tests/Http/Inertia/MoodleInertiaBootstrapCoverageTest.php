@@ -309,7 +309,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
      * A moodle_page stand-in with the members the first visit reads: the
      * context Moodle keeps in `_context`, and whether a URL was set.
      */
-    private function moodlePage(): object
+    private function moodlePage(): moodle_page
     {
         if (!class_exists('moodle_page', false)) {
             eval('class moodle_page { public ?object $requires = null; public mixed $url = null; protected mixed $_context = null; private bool $urlset = false; public function set_context(mixed $context): void { $this->_context = $context; } public function context(): mixed { return $this->_context; } public function has_set_url(): bool { return $this->urlset; } public function set_url(mixed $url): void { $this->urlset = true; $this->url = $url; } }');

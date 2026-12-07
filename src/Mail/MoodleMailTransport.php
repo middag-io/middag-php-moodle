@@ -161,11 +161,8 @@ final class MoodleMailTransport extends AbstractHostTransport
      */
     private function dataFile(DataPart $part): string
     {
+        // Moodle throws when it cannot make the directory.
         $directory = make_request_directory();
-
-        if (!is_string($directory) || $directory === '') {
-            throw new TransportException('Moodle gave no request directory for the attachment.');
-        }
 
         $name = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($part->getFilename() ?? 'attachment')) ?: 'attachment';
         $path = $directory . '/' . ltrim($name, '.');

@@ -35,7 +35,7 @@ final class FileSupportCoverageTest extends TestCase
 
         $GLOBALS['CFG'] = (object) ['wwwroot' => 'https://moodle.test'];
 
-        self::clearStubState();
+        $this->clearStubState();
     }
 
     protected function tearDown(): void
@@ -43,7 +43,7 @@ final class FileSupportCoverageTest extends TestCase
         $GLOBALS['CFG'] = $this->prevCfg;
         // The stub reads these globals in any later test of the process: a
         // failure flag left set made another class's file creation fail.
-        self::clearStubState();
+        $this->clearStubState();
     }
 
     #[Test]
@@ -534,7 +534,7 @@ final class FileSupportCoverageTest extends TestCase
         self::assertSame([], FileSupport::getAreaFilesTyped(1, 'local_example', 'area', 0));
     }
 
-    private static function clearStubState(): void
+    private function clearStubState(): void
     {
         foreach ([
             '__middag_test_area_files',
