@@ -470,8 +470,9 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
      * requires; /96 always fits. An all-zero reading is dropped when another
      * reading is not. A non-zero "u" octet breaks RFC 6052 in every layout,
      * /96 included, and a translator that ignores it maps by a reading this
-     * method cannot know: such an address reads as 0.0.0.0, which is refused. The caller refuses the address when any of them is
-     * refused, so the operator's prefix length need not be known.
+     * method cannot know: such an address reads as 0.0.0.0, which is
+     * refused. The caller refuses the address when any of them is refused,
+     * so the operator's prefix length need not be known.
      * `::` and `::1` are not IPv4-compatible addresses: they stay IPv6
      * (unspecified, loopback).
      *

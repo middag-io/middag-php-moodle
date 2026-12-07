@@ -39,6 +39,7 @@ use Throwable;
  * Symfony transport is built: in its `db/upgrade.php`, or on a site where the
  * plugin's kernel does not boot. The serializer defaults to the framework's
  * `CommandSerializer`, the one the kernel's transport uses.
+ * The table name comes from the plugin's code, never from input.
  *
  * @api
  */
