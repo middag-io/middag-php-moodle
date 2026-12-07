@@ -50,7 +50,7 @@ final class ScheduledTaskProjectionRefusalsTest extends TestCase
             self::assertStringContainsString($token, $message, 'it names the token');
 
             if ($attributes !== [] && count($attributes) === 1) {
-                self::assertStringContainsString('Supported tokens', $message, 'it lists the supported tokens');
+                self::assertStringContainsString('Supported ', $message, 'it lists the supported forms');
             }
         }
     }
@@ -100,7 +100,11 @@ final class ScheduledTaskProjectionRefusalsTest extends TestCase
 
         yield 'too few fields' => [["cron: '* * * *'"], 'cron', '* * * *'];
 
-        yield 'an interval' => [['every: 5400'], 'every', '5400'];
+        yield 'an interval of 90 minutes' => [['every: 5400'], 'every', '5400'];
+
+        yield 'an interval with a start' => [["every: '1 day', from: '2026-01-01'"], 'from', '2026-01-01'];
+
+        yield 'an interval with an end' => [["every: '1 day', until: '2027-01-01'"], 'until', '2027-01-01'];
 
         yield 'a time zone' => [["cron: '0 3 * * *', timezone: 'America/Sao_Paulo'"], 'timezone', 'America/Sao_Paulo'];
 

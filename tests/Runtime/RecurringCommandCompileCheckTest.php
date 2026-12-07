@@ -22,9 +22,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
- * The compile fails for an expression Moodle cannot express, before any
- * install, and the checking pass sees `transports`, which the catalog does not
- * carry.
+ * The compile fails for an expression or an interval Moodle cannot express,
+ * before any install, an exact interval compiles, and the checking pass sees
+ * `transports`, which the catalog does not carry.
  *
  * @internal
  */
@@ -72,6 +72,35 @@ final class RecurringCommandCompileCheckTest extends TestCase
         });
 
         self::assertTrue($builder->isCompiled());
+    }
+
+    #[Test]
+    public function anExactIntervalCompiles(): void
+    {
+        $command = RecurringFixture::command("every: '1 day'");
+
+        $builder = FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder) use ($command): void {
+            $builder->register($command, $command)->setAutoconfigured(true);
+        });
+
+        self::assertTrue($builder->isCompiled());
+    }
+
+    #[Test]
+    public function anInexactIntervalFailsTheCompileWithTheReason(): void
+    {
+        $command = RecurringFixture::command('every: 5400');
+
+        try {
+            FixtureComposition::compile('local_plugina', static function (ContainerBuilder $builder) use ($command): void {
+                $builder->register($command, $command)->setAutoconfigured(true);
+            });
+            self::fail('The compile must fail.');
+        } catch (MoodleConfigurationException $moodleConfigurationException) {
+            self::assertStringContainsString($command, $moodleConfigurationException->getMessage());
+            self::assertStringContainsString('every "5400"', $moodleConfigurationException->getMessage());
+            self::assertStringContainsString('uneven gaps', $moodleConfigurationException->getMessage());
+        }
     }
 
     #[Test]
