@@ -143,6 +143,35 @@ final class MoodleUserContextMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function aHandlerThatSwitchesTheUserOfTheTaskDoesNotLeakIt(): void
+    {
+        $owner = (object) ['id' => 5];
+        $GLOBALS['USER'] = $owner;
+
+        $this->handle($this->received(5), static function (): void {
+            $GLOBALS['USER'] = (object) ['id' => 2];
+        });
+
+        self::assertSame($owner, $GLOBALS['USER'], 'the user of the task is set up again');
+        self::assertSame($owner, $GLOBALS['__middag_test_cron_user']);
+    }
+
+    #[Test]
+    public function aHandlerThatSwitchesTheEmptyUserDoesNotLeakIt(): void
+    {
+        $empty = (object) ['id' => 0];
+        $GLOBALS['USER'] = $empty;
+        unset($GLOBALS['__middag_test_cron_user']);
+
+        $this->handle(new Envelope(new QueuedCommand(), [new ReceivedStamp('async')]), static function (): void {
+            $GLOBALS['USER'] = (object) ['id' => 2];
+        });
+
+        self::assertSame($empty, $GLOBALS['USER'], 'the empty user is put back');
+        self::assertArrayNotHasKey('__middag_test_cron_user', $GLOBALS, 'never through cron::setup_user()');
+    }
+
+    #[Test]
     public function aMessageThatWasNotReceivedNeverSwitchesUser(): void
     {
         $seen = [];
