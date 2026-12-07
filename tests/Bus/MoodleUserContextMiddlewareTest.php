@@ -152,8 +152,26 @@ final class MoodleUserContextMiddlewareTest extends TestCase
             $GLOBALS['USER'] = (object) ['id' => 2];
         });
 
-        self::assertSame($owner, $GLOBALS['USER'], 'the user of the task is set up again');
-        self::assertSame($owner, $GLOBALS['__middag_test_cron_user']);
+        self::assertSame($owner, $GLOBALS['USER'], 'the user of the task is put back');
+    }
+
+    #[Test]
+    public function inAWebRequestAHandlerThatSwitchesTheUserIsUndoneWithoutCron(): void
+    {
+        // A sync:// handler in a web request: cron::setup_user() refuses there.
+        $GLOBALS['__middag_test_web'] = true;
+        $owner = (object) ['id' => 5];
+        $GLOBALS['USER'] = $owner;
+
+        try {
+            $this->handle($this->received(5), static function (): void {
+                $GLOBALS['USER'] = (object) ['id' => 2];
+            });
+
+            self::assertSame($owner, $GLOBALS['USER'], 'the user of the request is put back');
+        } finally {
+            unset($GLOBALS['__middag_test_web']);
+        }
     }
 
     #[Test]
