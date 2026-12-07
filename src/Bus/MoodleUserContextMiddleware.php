@@ -15,6 +15,7 @@ namespace Middag\Moodle\Bus;
 use core\cron;
 use core\session\manager;
 use core_user;
+use stdClass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
@@ -23,13 +24,17 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Throwable;
 
 /**
- * Runs a received message as the Moodle user of its `UserContextStamp`.
+ * Runs a received message as the Moodle user of its `UserContextStamp`, or as
+ * no user when it has none (MDL-027, items 5 and 17).
  *
- * It serves a Worker that cron does not drive: a plugin tick over
- * {@see MoodleAdhocTransport::get()} and {@see FailedMessagesCli}. Under cron
- * the user is already set up, and this middleware sees `$USER->id` equal to the
- * stamp and does nothing. It acts only on an envelope that carries a
- * `ReceivedStamp`, so a message sent on the bus never switches user.
+ * It serves every Worker of the adapter: the adhoc task under cron, a plugin
+ * tick over {@see MoodleAdhocTransport::get()} and {@see FailedMessagesCli}.
+ * The adhoc task carries no user (item 5), so cron runs it as the cron user,
+ * the administrator; this middleware then switches to the stamped user, or,
+ * for a message without a stamp or with a null one, to the empty user (id 0),
+ * which holds only the capabilities of the role for users who are not logged
+ * in. System privilege is never implicit. It acts only on an envelope that
+ * carries a `ReceivedStamp`, so a message sent on the bus never switches user.
  *
  * A refused stamp, or a user that is missing, deleted, suspended or `nologin`
  * (the checks cron makes), throws
@@ -61,7 +66,11 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
 
         $current = isset($USER->id) ? (int) $USER->id : 0;
 
-        if ($stamped === null || $stamped === $current) {
+        if ($stamped === null) {
+            return $current === 0 ? $stack->next()->handle($envelope, $stack) : $this->asNoUser($envelope, $stack);
+        }
+
+        if ($stamped === $current) {
             return $stack->next()->handle($envelope, $stack);
         }
 
@@ -92,6 +101,28 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
                 // cron::setup_user(null) would log in the cron user (the admin), not the empty user.
                 manager::set_user($previous);
             }
+        }
+    }
+
+    /**
+     * Handle the message as the empty user, then put the previous user back as
+     * is, through the session manager, which works in a web request too.
+     */
+    private function asNoUser(Envelope $envelope, StackInterface $stack): Envelope
+    {
+        global $CFG, $USER;
+
+        $previous = $USER;
+        $empty = new stdClass();
+        $empty->id = 0;
+        $empty->mnethostid = $CFG->mnet_localhost_id ?? 1;
+
+        manager::set_user($empty);
+
+        try {
+            return $stack->next()->handle($envelope, $stack);
+        } finally {
+            manager::set_user($previous);
         }
     }
 }

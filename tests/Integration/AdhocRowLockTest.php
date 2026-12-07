@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Integration;
 use core\lock\lock;
 use core\lock\lock_config;
 use local_fixtureone\app\Kernel as FixtureOne;
-use local_fixtureone\task\queue_task;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
@@ -51,7 +50,7 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
         self::assertCount(1, $claimed);
 
         // As under cron, the claimed row records its start, host and process.
-        $row = $DB->get_record('task_adhoc', ['classname' => '\\' . queue_task::class, 'userid' => $user->id], '*', MUST_EXIST);
+        $row = $DB->get_record('task_adhoc', ['id' => self::adhocRowId($marker)], '*', MUST_EXIST);
         self::assertNotEmpty($row->timestarted);
         self::assertSame(gethostname(), $row->hostname);
         self::assertSame(getmypid(), (int) $row->pid);
@@ -61,7 +60,7 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
 
         $transport->releaseUnacked();
         // Released with Moodle's fail delay: make it due now, and cron runs it once.
-        $DB->set_field('task_adhoc', 'nextruntime', time() - 1, ['classname' => '\\' . queue_task::class, 'userid' => $user->id]);
+        $DB->set_field('task_adhoc', 'nextruntime', time() - 1, ['id' => self::adhocRowId($marker)]);
         $cron = self::runCron();
         self::assertSame([(int) $user->id], FixtureCommandHandler::runs('local_fixtureone', $marker), $cron);
         unset_config('run_' . $marker, 'local_fixtureone');
@@ -74,7 +73,7 @@ final class AdhocRowLockTest extends MoodleSiteTestCase
 
         $user = $this->userWith([]);
         $marker = $this->queue((int) $user->id);
-        $id = (int) $DB->get_field('task_adhoc', 'id', ['classname' => '\\' . queue_task::class, 'userid' => $user->id]);
+        $id = self::adhocRowId($marker);
         self::assertGreaterThan(0, $id);
 
         // Cron's lock on the row, held by another process until this test

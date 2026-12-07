@@ -49,6 +49,7 @@ use Middag\Moodle\Logging\MoodleLogger;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -783,6 +784,7 @@ abstract class Kernel implements HostKernelInterface
 
             $this->router = new MoodleRouter(static::component()->componentName());
             $this->container = $this->factory->build($this->router);
+            $this->assertFacadeBaseParameter($this->container, static::facadeBase());
 
             $this->bindModelSlot($modelBase, $this->container);
             $this->bootModules($this->container);
@@ -904,6 +906,33 @@ abstract class Kernel implements HostKernelInterface
                 static::class,
                 AbstractFacade::class,
                 $slot ?? 'none',
+            ));
+        }
+    }
+
+    /**
+     * The container was built with the plugin's facade base as
+     * `middag.facade_base`, which `MoodleBootstrap(facadeBase:)` sets, so the
+     * framework's FacadeSwapPass refused at compile time a facade on the
+     * default slot or on another plugin's (MDL-026). A composition that left
+     * `facadeBase:` out, or named another base, fails the boot instead of
+     * running unchecked.
+     *
+     * @param class-string $facadeBase
+     */
+    private function assertFacadeBaseParameter(ContainerInterface $container, string $facadeBase): void
+    {
+        $set = $container instanceof SymfonyContainerInterface && $container->hasParameter(FacadeSwapPass::FACADE_BASE_PARAMETER)
+            ? $container->getParameter(FacadeSwapPass::FACADE_BASE_PARAMETER)
+            : null;
+
+        if ($set !== $facadeBase) {
+            throw new LogicException(sprintf(
+                'The container of %s was built without its facade base %s as %s; pass facadeBase: %s::class to MoodleBootstrap.',
+                static::class,
+                $facadeBase,
+                FacadeSwapPass::FACADE_BASE_PARAMETER,
+                $facadeBase,
             ));
         }
     }

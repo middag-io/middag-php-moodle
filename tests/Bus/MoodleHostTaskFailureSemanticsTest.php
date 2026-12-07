@@ -19,6 +19,7 @@ use Middag\Framework\Bus\Conformance\HostTaskFailureSemanticsConformanceTestCase
 use Middag\Framework\Bus\MessageBusFactory;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerServices;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
@@ -28,6 +29,7 @@ use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocService;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginBKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
@@ -167,6 +169,7 @@ final class MoodleHostTaskFailureSemanticsTest extends HostTaskFailureSemanticsC
         $container->set(CommandSerializer::class, $serializer);
         $container->set(LoggerInterface::class, $logger);
         $container->set(LibraryVersionGuard::class, new LibraryVersionGuard($logger, new SeenLibraryVersionNotice()));
+        $container->setParameter(FacadeSwapPass::FACADE_BASE_PARAMETER, PluginAFacade::class);
 
         FixtureComposition::$builders[PluginAKernel::class] = static fn (): Container => $container;
 

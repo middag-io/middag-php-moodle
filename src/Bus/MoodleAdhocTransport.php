@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use core\session\manager as SessionManager;
 use core\task\adhoc_task;
 use core\task\manager;
 use LogicException;
@@ -20,6 +21,7 @@ use Middag\Framework\Bus\Contract\CommandInterface;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
+use Middag\Moodle\Exception\LoginAsDispatchException;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
@@ -38,10 +40,14 @@ use Throwable;
  * `send()` queues one adhoc task per envelope. The task's custom data is the
  * envelope encoded by the serializer (`body` and `headers`) plus the key
  * `transport` with the name the transport is registered under. A `DelayStamp`
- * sets the next run time and a `UserContextStamp` sets the task's user.
+ * sets the next run time. The task carries no user: a `UserContextStamp`
+ * travels in the envelope, and the Worker's `MoodleUserContextMiddleware`
+ * applies it while the message is handled (MDL-027, item 5). Under login-as,
+ * outside a CLI script, an envelope whose stamp names a user is refused with
+ * {@see LoginAsDispatchException} and nothing is queued (item 5b).
  *
- * In production cron consumes the queue: it claims a due row, sets up its user
- * and runs {@see AbstractMessengerAdhocTask}. The receive side here serves a
+ * In production cron consumes the queue: it claims a due row and runs
+ * {@see AbstractMessengerAdhocTask}. The receive side here serves a
  * plugin tick that drains the transport from its own CLI script
  * ({@see drain()}) and the conformance kit. Both paths take Moodle's own lock
  * on the row, so a row never runs under cron and under a tick at once.
@@ -90,10 +96,26 @@ final class MoodleAdhocTransport implements TransportInterface
             ));
         }
 
+        // The stamp is checked here, so a refused id never queues, but the task
+        // carries no user: cron deletes a task whose user is no longer active
+        // before it runs, which would lose the message without the failure
+        // transport. The user travels in the envelope, and the Worker's
+        // MoodleUserContextMiddleware checks it (MDL-027, item 5).
         $userId = AdhocUserId::ofEnvelope($envelope);
+
+        // An explicit stamp wins over the user context, so code under login-as
+        // could name the user logged in as and have the message run later as
+        // that user, without the limit of the login-as (MDL-027, item 5b).
+        if ($userId !== null && !CliGuard::isCli() && SessionManager::is_loggedinas()) {
+            throw new LoginAsDispatchException(sprintf(
+                'The transport "%s" does not queue work for a user while an administrator is logged in as another user.',
+                $this->name,
+            ));
+        }
+
         $data = $this->serializer->encode($envelope) + [self::TRANSPORT_KEY => $this->name];
 
-        $task = $this->adhocService->create($this->taskClass, $data, $userId);
+        $task = $this->adhocService->create($this->taskClass, $data);
 
         $delay = $envelope->last(DelayStamp::class);
 
@@ -113,8 +135,9 @@ final class MoodleAdhocTransport implements TransportInterface
      * Claim the next due row of the task class and yield its envelope.
      *
      * A row the transport refuses (it cannot be decoded, its `transport` key
-     * names another transport, or its user stamp differs from the task's user) is logged and completed, and the next due
-     * row is claimed in its place: a poison row never ends a tick.
+     * names another transport, or its user stamp differs from the user of a
+     * task queued with one) is logged and completed, and the next due row is
+     * claimed in its place: a poison row never ends a tick.
      *
      * @return iterable<Envelope>
      */

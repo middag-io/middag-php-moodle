@@ -15,11 +15,13 @@ namespace Middag\Moodle\Tests\Runtime;
 use LogicException;
 use Middag\Framework\Exception\MiddagLifecycleViolationException;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
+use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\SeenLibraryVersionNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -45,6 +47,7 @@ final class KernelDispatchTest extends KernelTestCase
     {
         FixtureComposition::$builders[PluginAKernel::class] = static function (RouterInterface $router): ContainerBuilder {
             $builder = new ContainerBuilder();
+            $builder->setParameter(FacadeSwapPass::FACADE_BASE_PARAMETER, PluginAFacade::class);
             $builder->register(RouterInterface::class)->setSynthetic(true)->setPublic(true);
             $builder->register(LibraryVersionGuard::class, LibraryVersionGuard::class)
                 ->setArguments([new Definition(NullLogger::class), new Definition(SeenLibraryVersionNotice::class)])

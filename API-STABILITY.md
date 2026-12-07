@@ -787,6 +787,7 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 
 - `Middag\Moodle\Exception\EmailNotSentException`
 - `Middag\Moodle\Exception\KernelBootException`
+- `Middag\Moodle\Exception\LoginAsDispatchException`
 - `Middag\Moodle\Exception\MoodleAdapterException`
 - `Middag\Moodle\Exception\MoodleConfigurationException`
 - `Middag\Moodle\Exception\MoodleTransportException`

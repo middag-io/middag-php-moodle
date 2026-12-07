@@ -12,8 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Moodle\Bus\AdhocUserId;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
+use Middag\Moodle\Exception\LoginAsDispatchException;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\TransportTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,10 +26,14 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 
 /**
- * The user context id of the stamp becomes the user of the task: an integer
- * above zero and a decimal string are accepted, `null` and no stamp set no
- * user, and anything else is refused before a task is queued. The id is never
- * cast.
+ * The user context id of the stamp is checked when the message is sent: an
+ * integer above zero and a decimal string are accepted, `null` and no stamp
+ * name no user, and anything else is refused before a task is queued. The id
+ * is never cast. The task carries no user in any case: the user travels in the
+ * envelope (MDL-027, item 5), because cron deletes a task whose user is no
+ * longer active before it runs. Under login-as, outside a CLI script, a
+ * stamp that names a user is refused: the message would run later as the user
+ * logged in as, without the limit of the login-as.
  *
  * @internal
  */
@@ -35,11 +42,15 @@ final class MoodleAdhocTransportUserContextTest extends TransportTestCase
 {
     #[Test]
     #[DataProvider('accepted')]
-    public function anAcceptedIdSetsTheUserOfTheTask(int|string|null $id, ?int $expected): void
+    public function anAcceptedIdTravelsInTheEnvelopeAndTheTaskHasNoUser(int|string|null $id, ?int $expected): void
     {
         $task = $this->send($this->transport(), new Envelope(new QueuedCommand(), [new UserContextStamp($id)]));
 
-        self::assertSame($expected, $task->get_userid());
+        self::assertNull($task->get_userid());
+        $data = json_decode((string) $task->get_custom_data_as_string(), true);
+        self::assertIsArray($data);
+        $headers = \is_array($data['headers'] ?? null) ? $data['headers'] : json_decode((string) ($data['headers'] ?? ''), true);
+        self::assertSame($expected, AdhocUserId::ofEnvelope((new CommandSerializer())->decode(['body' => $data['body'], 'headers' => $headers])));
     }
 
     /**
@@ -60,6 +71,36 @@ final class MoodleAdhocTransportUserContextTest extends TransportTestCase
         $task = $this->send($this->transport(), new Envelope(new QueuedCommand()));
 
         self::assertNull($task->get_userid());
+    }
+
+    #[Test]
+    #[DataProvider('accepted')]
+    public function underLoginAsAStampThatNamesAUserIsRefused(int|string|null $id, ?int $expected): void
+    {
+        $this->asLoginAs(function () use ($id, $expected): void {
+            $envelope = new Envelope(new QueuedCommand(), [new UserContextStamp($id)]);
+
+            if ($expected === null) {
+                self::assertNull($this->send($this->transport(), $envelope)->get_userid());
+
+                return;
+            }
+
+            try {
+                $this->transport()->send($envelope);
+                self::fail('A stamped user must be refused under login-as.');
+            } catch (LoginAsDispatchException) {
+                self::assertSame(0, $this->adhoc->queued, 'nothing is queued');
+            }
+        });
+    }
+
+    #[Test]
+    public function underLoginAsNoStampIsQueuedWithNoUser(): void
+    {
+        $this->asLoginAs(function (): void {
+            self::assertNull($this->send($this->transport(), new Envelope(new QueuedCommand()))->get_userid());
+        });
     }
 
     #[Test]
@@ -96,5 +137,17 @@ final class MoodleAdhocTransportUserContextTest extends TransportTestCase
         yield 'a uuid' => ['6f1c7c0e-8f3b-4c43-9b65-0f1f2f0f4f41'];
 
         yield 'beyond the integer range' => ['99999999999999999999'];
+    }
+
+    private function asLoginAs(callable $run): void
+    {
+        $previous = $GLOBALS['USER'] ?? null;
+        $GLOBALS['USER'] = (object) ['id' => 5, 'realuser' => 2];
+
+        try {
+            $run();
+        } finally {
+            $GLOBALS['USER'] = $previous;
+        }
     }
 }

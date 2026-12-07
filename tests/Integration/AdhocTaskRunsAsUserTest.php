@@ -23,7 +23,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * A message the plugin queues on its adhoc transport runs under Moodle's
- * real cron, in another process, as the Moodle user of the task.
+ * real cron, in another process, as the Moodle user of its stamp. The task
+ * itself carries no user: the user travels in the envelope (MDL-027, item 5).
  *
  * @internal
  */
@@ -31,7 +32,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 final class AdhocTaskRunsAsUserTest extends MoodleSiteTestCase
 {
     #[Test]
-    public function theMessageRunsAsTheUserOfTheTask(): void
+    public function theMessageRunsAsTheUserOfItsStamp(): void
     {
         global $DB;
 
@@ -42,8 +43,9 @@ final class AdhocTaskRunsAsUserTest extends MoodleSiteTestCase
 
         $bus->dispatch(new FixtureCommand($marker), [new UserContextStamp((int) $user->id)]);
 
-        $task = $DB->get_record('task_adhoc', ['classname' => '\local_fixtureone\task\queue_task', 'userid' => $user->id]);
-        self::assertNotFalse($task, 'the message was not queued as an adhoc task of the user');
+        $task = $DB->get_record_select('task_adhoc', 'classname = ? AND ' . $DB->sql_like('customdata', '?'), ['\local_fixtureone\task\queue_task', '%' . $marker . '%']);
+        self::assertNotFalse($task, 'the message was not queued as an adhoc task');
+        self::assertNull($task->userid, 'the task carries no user');
         self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
 
         $cron = self::runCron();

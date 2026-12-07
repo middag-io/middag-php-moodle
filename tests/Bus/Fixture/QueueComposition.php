@@ -27,6 +27,7 @@ use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAGreeterFacade;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
@@ -75,9 +76,10 @@ final class QueueComposition
             ));
             WorkerServices::register($builder);
 
-            $facades = FrameworkDefaults::register($builder);
+            // A plugin has its own facade base: the default slot hands it no HookFacade.
+            $facades = FrameworkDefaults::register($builder, [PluginAGreeterFacade::class], false);
             $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
-            (new MoodleBootstrap(self::COMPONENT, $failureTable ?? self::TABLE))->configure($builder);
+            (new MoodleBootstrap(self::COMPONENT, $failureTable ?? self::TABLE, facadeBase: PluginAFacade::class))->configure($builder);
             $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
 
             if ($recordingLogger) {
