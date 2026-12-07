@@ -218,6 +218,23 @@ final class MoodleSesskeyVerifierTest extends SecurityTestCase
         $remoteUser->server->set('REMOTE_USER', 'student01');
         self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($remoteUser, 'middag'));
 
+        // The same credentials after an internal redirect, a verified client
+        // certificate, and a credential the server left in $_SERVER only.
+        foreach (['REDIRECT_REMOTE_USER' => 'student01', 'SSL_CLIENT_VERIFY' => 'SUCCESS', 'REDIRECT_SSL_CLIENT_VERIFY' => 'SUCCESS'] as $name => $value) {
+            $ambient = $this->post();
+            $ambient->headers->set('Origin', 'https://evil.example');
+            $ambient->server->set($name, $value);
+            self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($ambient, 'middag'), $name);
+        }
+
+        $_SERVER['REMOTE_USER'] = 'student01';
+
+        try {
+            self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), false)->isRequestValid($crossSite, 'middag'), '$_SERVER');
+        } finally {
+            unset($_SERVER['REMOTE_USER']);
+        }
+
         // With the host session open the hook is never consulted: the token decides.
         self::assertFalse($this->withHostSession(new MoodleSesskeyVerifier($authenticator), true)->isRequestValid($request, 'middag'));
 
