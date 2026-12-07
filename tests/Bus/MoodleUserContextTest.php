@@ -12,8 +12,14 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use core\task\adhoc_task;
+use core\task\manager as task_manager;
+use core\task\scheduled_task;
 use Middag\Moodle\Bus\MoodleUserContext;
+use Middag\Moodle\Exception\LoginAsDispatchException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -98,5 +104,73 @@ final class MoodleUserContextTest extends TestCase
     {
         $reflection = new ReflectionClass(MoodleUserContext::class);
         $this->assertTrue($reflection->isFinal());
+    }
+
+    #[Test]
+    public function duringAnUpgradeNoUserIsNamed(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 42];
+        $previous = $GLOBALS['CFG'] ?? null;
+        $GLOBALS['CFG'] = (object) ['upgraderunning' => time()];
+
+        try {
+            self::assertNull($this->context->getCurrentUserId());
+        } finally {
+            $GLOBALS['CFG'] = $previous;
+        }
+    }
+
+    #[Test]
+    public function insideATaskWithoutAUserNoUserIsNamedNotTheCronUser(): void
+    {
+        // Cron runs a task without a user as the cron user, the administrator.
+        $GLOBALS['USER'] = (object) ['id' => 2];
+        $task = new class extends adhoc_task {};
+
+        try {
+            task_manager::$runningtask = $task;
+            self::assertNull($this->context->getCurrentUserId(), 'an adhoc task without a user');
+
+            task_manager::$runningtask = new scheduled_task();
+            self::assertNull($this->context->getCurrentUserId(), 'a scheduled task');
+        } finally {
+            task_manager::$runningtask = null;
+        }
+    }
+
+    #[Test]
+    public function insideAnAdhocTaskWithAUserThatUserIsNamed(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 9];
+        $task = new class extends adhoc_task {};
+        $task->set_userid(9);
+
+        try {
+            task_manager::$runningtask = $task;
+            self::assertSame(9, $this->context->getCurrentUserId());
+        } finally {
+            task_manager::$runningtask = null;
+        }
+    }
+
+    #[Test]
+    public function underLoginAsNothingIsNamedAndTheDispatchIsRefused(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 42, 'realuser' => 2];
+
+        $this->expectException(LoginAsDispatchException::class);
+
+        $this->context->getCurrentUserId();
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function inACliScriptNoUserIsNamed(): void
+    {
+        \define('CLI_SCRIPT', true);
+        $GLOBALS['USER'] = (object) ['id' => 2];
+
+        self::assertNull((new MoodleUserContext())->getCurrentUserId());
     }
 }

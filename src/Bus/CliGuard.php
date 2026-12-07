@@ -29,12 +29,15 @@ final class CliGuard
      */
     public static function require(string $what): void
     {
-        if (!self::isCliScript()) {
+        if (!self::isCli()) {
             throw new LogicException(sprintf('%s runs only in a CLI script.', $what));
         }
     }
 
-    private static function isCliScript(): bool
+    /**
+     * Whether the process is a Moodle CLI script (`CLI_SCRIPT` true).
+     */
+    public static function isCli(): bool
     {
         return filter_var(defined('CLI_SCRIPT') ? constant('CLI_SCRIPT') : false, FILTER_VALIDATE_BOOLEAN);
     }
