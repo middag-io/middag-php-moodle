@@ -76,7 +76,25 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
      */
     private const array PROXY_REFUSED = [
         '0.0.0.0/8', '169.254.0.0/16', '224.0.0.0/4', '255.255.255.255/32',
-        '::/128', 'fe80::/10', 'fd00:ec2::254/128', 'ff00::/8',
+        // Cloud metadata outside the link-local range: Alibaba Cloud and the
+        // Azure wire server.
+        '100.100.100.200/32', '168.63.129.16/32',
+        '::/128', 'fe80::/10', 'ff00::/8',
+        // IPv6 metadata of AWS and Google Cloud.
+        'fd00:ec2::254/128', 'fd20:ce::254/128',
+    ];
+
+    /**
+     * IPv6 ranges that carry an IPv4 address, with the byte offset of that
+     * address: IPv4-mapped, NAT64 well-known (RFC 6052) and local-use
+     * (RFC 8215), 6to4 (RFC 3056), and IPv4-compatible.
+     */
+    private const array EMBEDDED_IPV4 = [
+        ['::ffff:0:0', 96, 12],
+        ['64:ff9b::', 96, 12],
+        ['64:ff9b:1::', 48, 12],
+        ['2002::', 16, 2],
+        ['::', 96, 12],
     ];
 
     private readonly ?string $proxy;
@@ -397,8 +415,9 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
     }
 
     /**
-     * Whether the address is outside {@see self::PROXY_REFUSED}; an IPv4-mapped
-     * or NAT64 IPv6 address is read as the IPv4 address it carries.
+     * Whether the address is outside {@see self::PROXY_REFUSED}; an IPv6
+     * address in one of the {@see self::EMBEDDED_IPV4} ranges is read as the
+     * IPv4 address it carries.
      */
     private function isPossibleProxyAddress(string $ip): bool
     {
@@ -408,8 +427,8 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
             return false;
         }
 
-        if (strlen($packed) === 16 && ($this->inRange($packed, (string) inet_pton('::ffff:0:0'), 96) || $this->inRange($packed, (string) inet_pton('64:ff9b::'), 96))) {
-            $packed = substr($packed, 12);
+        if (strlen($packed) === 16) {
+            $packed = $this->embeddedIpv4($packed) ?? $packed;
         }
 
         foreach (self::PROXY_REFUSED as $cidr) {
@@ -422,6 +441,30 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         }
 
         return true;
+    }
+
+    /**
+     * The IPv4 address a 16-byte address carries in one of the
+     * {@see self::EMBEDDED_IPV4} ranges, or null. `::` and `::1` are not
+     * IPv4-compatible addresses: they stay IPv6 (unspecified, loopback).
+     */
+    private function embeddedIpv4(string $packed): ?string
+    {
+        foreach (self::EMBEDDED_IPV4 as [$net, $bits, $offset]) {
+            if (!$this->inRange($packed, (string) inet_pton($net), $bits)) {
+                continue;
+            }
+
+            $ipv4 = substr($packed, $offset, 4);
+
+            if ($net === '::' && str_starts_with($ipv4, "\0\0\0")) {
+                return null;
+            }
+
+            return $ipv4;
+        }
+
+        return null;
     }
 
     private function inRange(string $packed, string $net, int $bits): bool
@@ -465,7 +508,9 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
     {
         $host = parse_url($proxy, PHP_URL_HOST);
 
-        return is_string($host) && $host !== '' ? strtolower(trim($host, '[]')) : null;
+        // The fully qualified form (`proxy.example.`) is the same host as the
+        // relative one: resolveProxy() compares without the trailing dot.
+        return is_string($host) && $host !== '' ? strtolower(rtrim(trim($host, '[]'), '.')) : null;
     }
 
     private function proxyUrl(?object $cfg): ?string

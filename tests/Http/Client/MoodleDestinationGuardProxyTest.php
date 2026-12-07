@@ -240,19 +240,43 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         yield 'IPv6 unspecified literal' => ['::', []];
 
+        yield 'Google Cloud IPv6 metadata literal' => ['fd20:ce::254', []];
+
+        yield 'Azure wire server literal' => ['168.63.129.16', []];
+
+        yield 'Alibaba Cloud metadata literal' => ['100.100.100.200', []];
+
+        yield 'IPv4-compatible metadata literal' => ['::a9fe:a9fe', []];
+
+        yield 'local-use NAT64 metadata literal' => ['64:ff9b:1::a9fe:a9fe', []];
+
+        yield '6to4 metadata literal' => ['2002:a9fe:a9fe::', []];
+
         yield 'name with a metadata answer' => ['proxy.example', ['10.0.0.5', '169.254.169.254']];
     }
 
     #[Test]
     public function aPrivateOrLoopbackProxyIsAccepted(): void
     {
-        foreach (['10.20.30.40', '127.0.0.1', '::1', 'fd12::1'] as $proxyHost) {
+        foreach (['10.20.30.40', '127.0.0.1', '::1', 'fd12::1', '::ffff:10.20.30.40', '2002:0a14:1e28::', '64:ff9b:1::a14:1e28'] as $proxyHost) {
             $cfg = $this->cfg();
             $cfg->proxyhost = $proxyHost;
             $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => [], $cfg);
 
             self::assertSame([$proxyHost], $guard->resolveProxy($proxyHost));
         }
+    }
+
+    #[Test]
+    public function aFullyQualifiedProxyNameIsTheSameProxy(): void
+    {
+        $cfg = $this->cfg();
+        $cfg->proxyhost = 'Proxy.Example.';
+
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => ['10.20.30.40'], $cfg);
+
+        self::assertSame(['10.20.30.40'], $guard->resolveProxy('proxy.example'));
+        self::assertSame(['10.20.30.40'], $guard->resolveProxy('proxy.example.'));
     }
 
     #[Test]
