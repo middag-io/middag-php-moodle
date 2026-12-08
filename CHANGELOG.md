@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.0.0-rc.21](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.20...v2.0.0-rc.21) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** require middag-io/framework ^2.0.0-rc.21 ([aedf203](https://github.com/middag-io/middag-php-moodle/commit/aedf203362be8b0610bc2614975b5f8f884832c4))
+* **deps:** require middag-io/framework ^2.0.0-rc.22 ([224a3c2](https://github.com/middag-io/middag-php-moodle/commit/224a3c2713b1e1395fa7db8d028e478d72cdbc8a))
+* keep a delayed failed message unavailable until its delay is over ([0e5f778](https://github.com/middag-io/middag-php-moodle/commit/0e5f778496210ec73f06bc1bdb8e4165ecd31630))
+
+
+### Documentation
+
+* state that the BC report compares the subclasses of Moodle core classes ([c8e31c4](https://github.com/middag-io/middag-php-moodle/commit/c8e31c4ee9a86d0e1fd5bf816f87ac636d7d8fb3))
+
 ## [2.0.0-rc.20](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.19...v2.0.0-rc.20) (2026-12-07)
 
 
