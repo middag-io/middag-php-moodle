@@ -28,13 +28,28 @@ use Middag\Moodle\Exception\MoodleConfigurationException;
 final readonly class ScheduledTaskProjection
 {
     /**
+     * The two columns of a task row that are NOT a schedule, and so are not in
+     * the attribute: whether the task blocks the rest of the cron run, and
+     * whether it ships switched off.
+     *
+     * They are arguments rather than attribute fields on purpose.
+     * `#[RecurringCommand]` says WHEN a command runs, and it is read by every
+     * host; `blocking` and `disabled` are columns of Moodle's own task table
+     * and mean nothing anywhere else. Keeping them here also keeps them where
+     * the decision is made: `db/tasks.php` is the file an installation edits,
+     * and a task switched off by hand there must stay off across a plugin
+     * upgrade — before this they were fixed at 0, so the row re-enabled it on
+     * every build.
+     *
      * @param class-string<AbstractRecurringCommandTask> $taskClass
+     * @param bool                                       $blocking  true marks the task as blocking the cron run while it holds; Moodle's default is false
+     * @param bool                                       $disabled  true ships the task switched off; an installation enables it in the admin UI
      *
      * @return array{classname: string, blocking: int, minute: string, hour: string, day: string, month: string, dayofweek: string, disabled: int}
      *
      * @throws MoodleConfigurationException for a schedule Moodle's cron cannot express
      */
-    public static function row(string $taskClass): array
+    public static function row(string $taskClass, bool $blocking = false, bool $disabled = false): array
     {
         if (!is_subclass_of($taskClass, AbstractRecurringCommandTask::class)) {
             throw new MoodleConfigurationException(sprintf('%s is not a subclass of %s.', $taskClass, AbstractRecurringCommandTask::class));
@@ -45,13 +60,13 @@ final readonly class ScheduledTaskProjection
 
         return [
             'classname' => $taskClass,
-            'blocking' => 0,
+            'blocking' => $blocking ? 1 : 0,
             'minute' => $fields['minute'],
             'hour' => $fields['hour'],
             'day' => $fields['day'],
             'month' => $fields['month'],
             'dayofweek' => $fields['dayofweek'],
-            'disabled' => 0,
+            'disabled' => $disabled ? 1 : 0,
         ];
     }
 }
