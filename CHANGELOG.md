@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-rc.22](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.21...v2.0.0-rc.22) (2026-12-08)
+
+
+### Features
+
+* **bus:** let a task row carry blocking and disabled ([45c7f91](https://github.com/middag-io/middag-php-moodle/commit/45c7f9115bbf4ac45145eca19a9079a30c7f5353))
+* **bus:** let a task row carry disabled ([6b6b0d5](https://github.com/middag-io/middag-php-moodle/commit/6b6b0d56531828dfa0d0b2f22f579e0faf9d0406))
+
+
+### Bug Fixes
+
+* **bus:** drop the blocking argument; Moodle ignores the column ([2c99edc](https://github.com/middag-io/middag-php-moodle/commit/2c99edc411de20b1f2d266ed9b77941e2e0d4140))
+
 ## [2.0.0-rc.21](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.20...v2.0.0-rc.21) (2026-12-08)
 
 
