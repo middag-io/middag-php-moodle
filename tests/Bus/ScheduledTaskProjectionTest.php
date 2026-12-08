@@ -51,6 +51,40 @@ final class ScheduledTaskProjectionTest extends KernelTestCase
     }
 
     #[Test]
+    public function disabledDefaultsToOffAndIsCarriedWhenAsked(): void
+    {
+        $default = ScheduledTaskProjection::row(NightlyReportTask::class);
+
+        self::assertSame(0, $default['disabled'], 'Moodle default: a task ships switched on');
+
+        $disabled = ScheduledTaskProjection::row(NightlyReportTask::class, disabled: true);
+
+        self::assertSame(1, $disabled['disabled'], 'a task switched off by hand stays off across a build');
+    }
+
+    #[Test]
+    public function blockingStaysZeroBecauseMoodleIgnoresIt(): void
+    {
+        // task_scheduled.blocking went away in Moodle 4.4 (MDL-67667). The key
+        // keeps the row's long-standing shape; the value is never anything else,
+        // so no caller can promise an exclusion the host will not honour.
+        foreach ([ScheduledTaskProjection::row(NightlyReportTask::class), ScheduledTaskProjection::row(NightlyReportTask::class, disabled: true)] as $row) {
+            self::assertSame(0, $row['blocking']);
+        }
+    }
+
+    #[Test]
+    public function theFlagLeavesTheScheduleAlone(): void
+    {
+        $plain = ScheduledTaskProjection::row(NightlyReportTask::class);
+        $flagged = ScheduledTaskProjection::row(NightlyReportTask::class, disabled: true);
+
+        foreach (['minute', 'hour', 'day', 'month', 'dayofweek'] as $field) {
+            self::assertSame($plain[$field], $flagged[$field], sprintf('the flag is not a schedule: %s moved', $field));
+        }
+    }
+
+    #[Test]
     public function theCronFieldsMapInOrder(): void
     {
         $row = ScheduledTaskProjection::row(RecurringFixture::task("cron: '1 2 3 4 5'"));
