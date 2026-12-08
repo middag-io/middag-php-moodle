@@ -51,36 +51,36 @@ final class ScheduledTaskProjectionTest extends KernelTestCase
     }
 
     #[Test]
-    public function blockingAndDisabledDefaultToOffAndAreCarriedWhenAsked(): void
+    public function disabledDefaultsToOffAndIsCarriedWhenAsked(): void
     {
         $default = ScheduledTaskProjection::row(NightlyReportTask::class);
 
-        self::assertSame(0, $default['blocking'], 'Moodle default: a task does not block the cron run');
         self::assertSame(0, $default['disabled'], 'Moodle default: a task ships switched on');
-
-        $blocking = ScheduledTaskProjection::row(NightlyReportTask::class, blocking: true);
-
-        self::assertSame(1, $blocking['blocking']);
-        self::assertSame(0, $blocking['disabled'], 'blocking alone never switches a task off');
 
         $disabled = ScheduledTaskProjection::row(NightlyReportTask::class, disabled: true);
 
         self::assertSame(1, $disabled['disabled'], 'a task switched off by hand stays off across a build');
-        self::assertSame(0, $disabled['blocking']);
-
-        $both = ScheduledTaskProjection::row(NightlyReportTask::class, blocking: true, disabled: true);
-
-        self::assertSame([1, 1], [$both['blocking'], $both['disabled']]);
     }
 
     #[Test]
-    public function theFlagsLeaveTheScheduleAlone(): void
+    public function blockingStaysZeroBecauseMoodleIgnoresIt(): void
+    {
+        // task_scheduled.blocking went away in Moodle 4.4 (MDL-67667). The key
+        // keeps the row's long-standing shape; the value is never anything else,
+        // so no caller can promise an exclusion the host will not honour.
+        foreach ([ScheduledTaskProjection::row(NightlyReportTask::class), ScheduledTaskProjection::row(NightlyReportTask::class, disabled: true)] as $row) {
+            self::assertSame(0, $row['blocking']);
+        }
+    }
+
+    #[Test]
+    public function theFlagLeavesTheScheduleAlone(): void
     {
         $plain = ScheduledTaskProjection::row(NightlyReportTask::class);
-        $flagged = ScheduledTaskProjection::row(NightlyReportTask::class, blocking: true, disabled: true);
+        $flagged = ScheduledTaskProjection::row(NightlyReportTask::class, disabled: true);
 
         foreach (['minute', 'hour', 'day', 'month', 'dayofweek'] as $field) {
-            self::assertSame($plain[$field], $flagged[$field], sprintf('the flags are not a schedule: %s moved', $field));
+            self::assertSame($plain[$field], $flagged[$field], sprintf('the flag is not a schedule: %s moved', $field));
         }
     }
 
