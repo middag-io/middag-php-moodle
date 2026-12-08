@@ -125,8 +125,8 @@ Outcomes of the Worker:
 FW-008 asks the host adapter to register a durable failure transport that implements `ListableReceiverInterface`, so that `messenger:failed:*` can read it, and to name it in `MessengerOptions::$failureTransport`. A library cannot ship an `install.xml`, so the table belongs to the consumer and the library ships the class over it.
 
 27. `Middag\Moodle\Bus\MoodleFailureTransport` (`final`, `@api`) implements Symfony's `TransportInterface` and `ListableReceiverInterface`. Its constructor takes the table name without the Moodle prefix and a `SerializerInterface` (default `CommandSerializer`); the constant `MoodleFailureTransport::NAME` is `'failed'`. It is `@api` for the constant `NAME`.
-    - `send()` inserts one row: the encoded `body` and the JSON of the header map in `headers`, the original receiver name from `SentToFailureTransportStamp::getOriginalReceiverName()` in `transport`, and the Moodle clock time in `timecreated`. It returns the envelope with a `TransportMessageIdStamp` that holds the row id. A failed insert throws `Symfony\Component\Messenger\Exception\TransportException`.
-    - `get()` yields the oldest row only, as Symfony's Doctrine receiver does, with its `TransportMessageIdStamp`; `ack()` and `reject()` delete the row. `all(?int $limit = null)` lists rows in id order and `find(mixed $id)` returns one envelope or `null`.
+    - `send()` inserts one row: the encoded `body` and the JSON of the header map in `headers`, the original receiver name from `SentToFailureTransportStamp::getOriginalReceiverName()` in `transport`, the Moodle clock time in `timecreated`, and in `availableat` that time plus the envelope's `DelayStamp` in whole seconds, rounded up (the rounding of `MoodleAdhocTransport`, so a positive delay never makes a row available in the second it was written). It returns the envelope with a `TransportMessageIdStamp` that holds the row id. A failed insert throws `Symfony\Component\Messenger\Exception\TransportException`.
+    - **Availability, as Symfony's Doctrine transport.** A row is available when `availableat` is at or before the Moodle clock time. `get()` yields one available row, the one with the lowest `availableat` and then the lowest id (Doctrine orders `get()` by `available_at`), with its `TransportMessageIdStamp`; `ack()` and `reject()` delete the row. `all(?int $limit = null)` lists the available rows in id order (Doctrine's `findAll()` reads the same available rows). `find(mixed $id)` returns the row with that id whether it is available or not, or `null`, as Doctrine's `find()` does, so `messenger:failed:retry <id>` and `messenger:failed:remove <id>` reach a message that waits for its delay. Without availability, a message that fails again under `messenger:failed:retry` is sent back to this transport with its retry `DelayStamp` and read again at once: `retry --force` without ids reads `all(1)` until it is empty and would run the message without waiting, and a worker over the transport would spin on it. A read the table refuses (a table without `availableat`) throws `TransportException` that names the table and the column.
     - A row that cannot be decoded is skipped by `get()` and `all()`, and `find()` answers `null` for it. The transport logs it at `error` with the transport name and the row id and no payload, through the container logger (item 16).
     - The class reads Moodle's `$DB` at call time and holds no connection.
 28. **The table is the consumer's.** The consumer creates it in its own `db/install.xml`, edited with Moodle's XMLDB editor, and changes it later in its own `db/upgrade.php`; the table name is the one it passes to the `MoodleBootstrap` constructor. The library ships no `install.xml` and no upgrade step. The definition the consumer copies, with `local_example_failed` as the example name:
@@ -139,12 +139,14 @@ FW-008 asks the host adapter to register a durable failure transport that implem
         <FIELD NAME="headers" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="transport" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="availableat" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
       <INDEXES>
         <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+        <INDEX NAME="availableat" UNIQUE="false" FIELDS="availableat"/>
       </INDEXES>
     </TABLE>
     ```
@@ -152,6 +154,26 @@ FW-008 asks the host adapter to register a durable failure transport that implem
 29. **Registration.** `MoodleFailureTransportFactory` (`@internal`) builds `MoodleFailureTransport` from the DSN `moodle-failed://default` and the table name that the consumer passed to the `MoodleBootstrap` constructor (MDL-026); the DSN carries no table, so the factory uses that one table. The consumer declares that transport in `MessengerOptions::$transports` and names it in `failureTransport: MoodleFailureTransport::NAME`, so the framework configurator registers `messenger.transport.failed` tagged `messenger.receiver` and puts it in the failure transports locator, and the framework's `MessageRoutingPass` sees it as a receiver.
 30. **Running the failed-message commands.** The library ships `Middag\Moodle\Bus\FailedMessagesCli` (`final`, `@api`): `run(string $kernelClass, array $argv, ?OutputInterface $output = null): int` builds a Symfony Console application with `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over the plugin's container and reads only ids tagged `middag.host_entry`. The framework defines the three commands with Symfony's own classes (`FailedMessagesShowCommand`, `FailedMessagesRetryCommand`, `FailedMessagesRemoveCommand`) under the ids `console.command.messenger_failed_messages_show`, `console.command.messenger_failed_messages_retry` and `console.command.messenger_failed_messages_remove`; the tagging pass of `MoodleBootstrap::configure()` gives them the failure transport and tags them `middag.host_entry`; the Worker runs under the middleware of item 17a. `$output` defaults to the console of the script and exists for a wrapper or a test that captures it. A plugin's `cli/failed_messages.php` defines `CLI_SCRIPT` and calls `FailedMessagesCli::run(\local_example\Kernel::class, $argv)`. The library ships no script of its own. The library requires `symfony/console`.
 31. **Who cleans the table.** A row leaves the table when its failed message is retried or removed through `FailedMessagesCli`: `ack()` and `reject()` delete the row. The library runs no retention; a consumer that wants one writes its own scheduled task over `timecreated`. Uninstall drops the table with the plugin's other tables, because Moodle drops every table of the plugin's `install.xml`.
+31a. **A table created before `availableat`.** A table declared from an earlier copy of item 28 has no `availableat` column, and the transport cannot read it. The consumer adds the column and its index in its own `db/upgrade.php`, in a step of the plugin version that ships this library version. Rows already kept get the default `0` and are available at once:
+
+    ```php
+    if ($oldversion < 2026120800) {
+        $table = new xmldb_table('local_example_failed');
+        $field = new xmldb_field('availableat', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timecreated');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $index = new xmldb_index('availableat', XMLDB_INDEX_NOTUNIQUE, ['availableat']);
+
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120800, 'local', 'example');
+    }
+    ```
 32. **Boot fails loudly without it.** The tagging pass of `MoodleBootstrap::configure()` fails the compile with a `MoodleConfigurationException` that names the missing table (the `$failureTable` argument and the table of the `db/install.xml`), the transports and the XMLDB snippet of item 28 when a transport with the DSN `moodle-adhoc://` is declared and either no failure table was passed or no transport with the DSN `moodle-failed://` is declared. The framework's `MessageRoutingPass` fails the compile for a transport with no failure transport (FW-008). A container with no `moodle-adhoc://` transport needs no failure table.
 
 ## Symfony reference
@@ -266,6 +288,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 26: a `scheduler.task` tag fails the Moodle compile, through the checking pass | tests/Runtime/SchedulerTaskTagFailsBootTest | coded |
 | Item 27: `send()` stores body, the JSON header map, original transport and time and returns the row id as a `TransportMessageIdStamp`; `get()` yields the oldest row; `ack()`, `reject()`, `all()` and `find()` behave as a listable receiver; an undecodable row is skipped and logged without payload | tests/Bus/MoodleFailureTransportTest (`sendStoresTheRow`, `getYieldsTheOldestRow`, `getAckAndRejectDeleteTheRow`, `allAndFindList`, `anUndecodableRowIsSkippedAndLogged`) | coded |
 | Item 28: the table comes from the consumer's `db/install.xml` and `db/upgrade.php`, and the XMLDB definition of this record loads in Moodle's XMLDB classes and has the columns the transport reads | tests/Bus/MoodleFailureTableDefinitionTest | coded |
+| Item 27: `availableat` is the write time plus the `DelayStamp` rounded up to whole seconds; `get()` and `all()` read only available rows and `get()` orders by availability; `find()` reads a row that waits; a table without the column fails the read with `TransportException`; `messenger:failed:retry --force` over a message whose handler keeps failing runs it once and keeps it, delayed | tests/Bus/MoodleFailureTransportTest (`aDelayedMessageIsAvailableWhenItsDelayIsOver`, `aDelayBelowOneSecondStillWaitsForTheNextSecond`, `getYieldsTheRowThatIsAvailableFirst`, `aTableWithoutTheColumnFailsTheRead`), tests/Bus/FailedMessagesCliTest (`retryOfEveryMessageEndsWhenTheHandlerKeepsFailing`), tests/Integration/FailureTransportAvailabilityTest | coded |
 | Item 29: the failure transport is built from the DSN and the table name, registered as `messenger.transport.failed`, and the failure listener resolves it | tests/Runtime/FailureTransportRequiredTest (`theFactoryBuildsTheFailureTransport`, `configureWiresTheFailureTransport`) | coded |
 | Item 30: `FailedMessagesCli` runs show, retry and remove over the kernel it receives and reads only host entries, including the three command ids | tests/Bus/FailedMessagesCliTest (`retryHandlesTheMessageAndDeletesTheRow`, `retryRunsAsTheMessageUser`, `showListsTheFailedMessage`, `removeDeletesTheRow`, `theCommandIdsAreHostEntries`) | coded |
 | Item 31: `ack()` and `reject()` delete the row; the library ships no retention task | tests/Bus/MoodleFailureTransportTest (`ackAndRejectDeleteTheRow`), tests/Architecture/NoFailureRetentionInTheLibraryTest | coded |

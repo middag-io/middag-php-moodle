@@ -96,6 +96,23 @@ final class FailedMessagesCliTest extends QueueTestCase
     }
 
     #[Test]
+    public function retryOfEveryMessageEndsWhenTheHandlerKeepsFailing(): void
+    {
+        \define('CLI_SCRIPT', true);
+        $this->db->insertLimit = 20;
+        $this->failed('stubborn', mode: QueuedCommand::FAIL);
+
+        $code = $this->cli(['messenger:failed:retry', '--force']);
+
+        self::assertSame(0, $code);
+        self::assertSame(['stubborn'], QueuedCommandHandler::$handled, 'the message ran once and waits for its delay');
+        self::assertCount(1, $this->db->rows, 'the message is still kept as failed');
+
+        $row = array_values($this->db->rows)[0];
+        self::assertGreaterThan($row->timecreated, $row->availableat, 'the resent message is delayed');
+    }
+
+    #[Test]
     public function showListsTheFailedMessage(): void
     {
         \define('CLI_SCRIPT', true);
@@ -146,7 +163,7 @@ final class FailedMessagesCliTest extends QueueTestCase
     }
 
     /** A failed message in the consumer's table, as the failure listener keeps it. */
-    private function failed(string $value, ?UserContextStamp $user = null): void
+    private function failed(string $value, ?UserContextStamp $user = null, string $mode = QueuedCommand::OK): void
     {
         $stamps = [new SentToFailureTransportStamp('async')];
 
@@ -154,7 +171,7 @@ final class FailedMessagesCliTest extends QueueTestCase
             $stamps[] = $user;
         }
 
-        (new MoodleFailureTransport('local_plugina_failed'))->send(new Envelope(new QueuedCommand($value), $stamps));
+        (new MoodleFailureTransport('local_plugina_failed'))->send(new Envelope(new QueuedCommand($value, $mode), $stamps));
     }
 
     /**

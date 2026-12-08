@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
+use LogicException;
+use RuntimeException;
 use stdClass;
 
 /**
@@ -26,6 +28,14 @@ final class FakeFailureDb
 
     public bool $failInsert = false;
 
+    /** Makes every select throw, as Moodle does for a column the table lacks. */
+    public bool $failSelect = false;
+
+    /** Inserts allowed before the fake throws: a guard that turns an endless resend into a failure. */
+    public int $insertLimit = 1000;
+
+    public int $inserts = 0;
+
     /** @var list<string> */
     public array $tables = [];
 
@@ -37,6 +47,10 @@ final class FakeFailureDb
 
         if ($this->failInsert) {
             return false;
+        }
+
+        if (++$this->inserts > $this->insertLimit) {
+            throw new LogicException(sprintf('More than %d inserts: the failed messages are resent without end.', $this->insertLimit));
         }
 
         $record->id = ++$this->sequence;
@@ -52,6 +66,35 @@ final class FakeFailureDb
         ksort($rows);
 
         return new FakeRecordset(array_values($rows));
+    }
+
+    /**
+     * Understands the one select the transport sends: `availableat <= :now`,
+     * sorted by `availableat ASC, id ASC` or by `id ASC`.
+     *
+     * @param array<string, int> $params
+     */
+    public function get_recordset_select(string $table, string $select, array $params = [], string $sort = ''): FakeRecordset
+    {
+        $this->tables[] = $table;
+
+        if ($this->failSelect) {
+            throw new RuntimeException('Error reading from database');
+        }
+
+        if ($select !== 'availableat <= :now' || !\array_key_exists('now', $params)) {
+            throw new LogicException('Unexpected select: ' . $select);
+        }
+
+        $rows = array_values(array_filter($this->rows, static fn (stdClass $row): bool => (int) ($row->availableat ?? 0) <= $params['now']));
+
+        usort($rows, match ($sort) {
+            'availableat ASC, id ASC' => static fn (stdClass $a, stdClass $b): int => [(int) ($a->availableat ?? 0), $a->id] <=> [(int) ($b->availableat ?? 0), $b->id],
+            'id ASC' => static fn (stdClass $a, stdClass $b): int => $a->id <=> $b->id,
+            default => throw new LogicException('Unexpected sort: ' . $sort),
+        });
+
+        return new FakeRecordset($rows);
     }
 
     public function get_record(string $table, array $conditions): false|stdClass
@@ -77,6 +120,7 @@ final class FakeFailureDb
         $row->headers = '{"type":"Not\\\A\\\Command"}';
         $row->transport = 'async';
         $row->timecreated = 1;
+        $row->availableat = 1;
 
         return (int) $this->insert_record('x_failed', $row);
     }

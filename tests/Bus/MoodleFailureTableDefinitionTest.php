@@ -40,6 +40,7 @@ final class MoodleFailureTableDefinitionTest extends TestCase
         'headers' => ['text', null, 'true'],
         'transport' => ['char', '100', 'true'],
         'timecreated' => ['int', '10', 'true'],
+        'availableat' => ['int', '10', 'true'],
     ];
 
     #[Test]
@@ -64,6 +65,14 @@ final class MoodleFailureTableDefinitionTest extends TestCase
         $keys = $table->getElementsByTagName('KEY');
         self::assertSame(1, $keys->length);
         self::assertSame('id', $keys->item(0)?->getAttribute('FIELDS'));
+
+        $indexes = [];
+        foreach ($table->getElementsByTagName('INDEX') as $index) {
+            self::assertInstanceOf(DOMElement::class, $index);
+            $indexes[$index->getAttribute('NAME')] = $index->getAttribute('FIELDS');
+        }
+
+        self::assertSame(['timecreated' => 'timecreated', 'availableat' => 'availableat'], $indexes, 'the reads filter on availableat');
     }
 
     #[Test]

@@ -134,12 +134,14 @@ final class MoodleHostEntryPass implements CompilerPassInterface
                 <FIELD NAME="headers" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
                 <FIELD NAME="transport" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false"/>
                 <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+                <FIELD NAME="availableat" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
               </FIELDS>
               <KEYS>
                 <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
               </KEYS>
               <INDEXES>
                 <INDEX NAME="timecreated" UNIQUE="false" FIELDS="timecreated"/>
+                <INDEX NAME="availableat" UNIQUE="false" FIELDS="availableat"/>
               </INDEXES>
             </TABLE>
             XML;

@@ -19,6 +19,7 @@ use stdClass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
@@ -33,6 +34,12 @@ use Throwable;
  * its own `db/upgrade.php` (see the decision record for the definition); the
  * library ships no `install.xml` and no retention. A row leaves the table when
  * its message is retried or removed: `ack()` and `reject()` delete it.
+ *
+ * A row is available from its `availableat` time on: the write time plus the
+ * envelope's `DelayStamp`. `get()` and `all()` read only available rows and
+ * `find()` reads any row, as Symfony's Doctrine transport does, so a message
+ * that fails again under `messenger:failed:retry` waits for its retry delay
+ * instead of coming back at once.
  *
  * The class reads Moodle's `$DB` at call time and holds no connection, so a
  * consumer may build it outside the kernel with the table name alone, as a
@@ -69,6 +76,7 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
         $row->headers = json_encode($encoded['headers'] ?? [], JSON_THROW_ON_ERROR);
         $row->transport = $failed instanceof SentToFailureTransportStamp ? $failed->getOriginalReceiverName() : '';
         $row->timecreated = MoodleClock::time();
+        $row->availableat = $row->timecreated + $this->delayInSeconds($envelope);
 
         try {
             $id = $DB->insert_record($this->table, $row);
@@ -84,13 +92,13 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     }
 
     /**
-     * The oldest row that can be decoded.
+     * The available row that became available first and can be decoded.
      *
      * @return iterable<Envelope>
      */
     public function get(): iterable
     {
-        foreach ($this->rows(1) as $envelope) {
+        foreach ($this->rows(1, 'availableat ASC, id ASC') as $envelope) {
             return [$envelope];
         }
 
@@ -108,13 +116,20 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     }
 
     /**
+     * The available rows in id order.
+     *
      * @return iterable<Envelope>
      */
     public function all(?int $limit = null): iterable
     {
-        return $this->rows($limit);
+        return $this->rows($limit, 'id ASC');
     }
 
+    /**
+     * The row with this id, available or not, as Symfony's Doctrine receiver
+     * finds it: `messenger:failed:retry <id>` and `messenger:failed:remove <id>`
+     * reach a message that waits for its delay.
+     */
     public function find(mixed $id): ?Envelope
     {
         global $DB;
@@ -131,12 +146,17 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     /**
      * @return list<Envelope>
      */
-    private function rows(?int $limit): array
+    private function rows(?int $limit, string $sort): array
     {
         global $DB;
 
         $envelopes = [];
-        $records = $DB->get_recordset($this->table, null, 'id ASC');
+
+        try {
+            $records = $DB->get_recordset_select($this->table, 'availableat <= :now', ['now' => MoodleClock::time()], $sort);
+        } catch (Throwable $throwable) {
+            throw new TransportException(sprintf('The failure table "%s" could not be read: it needs the columns of the definition in MDL-027 item 28, availableat included.', $this->table), 0, $throwable);
+        }
 
         try {
             foreach ($records as $row) {
@@ -155,6 +175,17 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
         }
 
         return $envelopes;
+    }
+
+    /**
+     * The `DelayStamp` in whole seconds, rounded up, so a positive delay never
+     * makes a row available within the second it was written.
+     */
+    private function delayInSeconds(Envelope $envelope): int
+    {
+        $delay = $envelope->last(DelayStamp::class);
+
+        return $delay instanceof DelayStamp && $delay->getDelay() > 0 ? (int) ceil($delay->getDelay() / 1000) : 0;
     }
 
     private function delete(Envelope $envelope): void
