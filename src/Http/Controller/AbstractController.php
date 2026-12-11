@@ -610,6 +610,9 @@ abstract class AbstractController extends FrameworkAbstractController implements
     /**
      * Render a Moodle view (HTML response) or widget.
      *
+     * It appends only a `moodleform` set by {@see self::setForm()}; a framework
+     * form is rendered by {@see self::renderForm()}.
+     *
      * @param object|string $content   the content or widget to render
      * @param null|string   $component optional component name for rendering widgets
      *
