@@ -414,6 +414,15 @@ Moodle's `required_capability_exception` (403) and `require_login_exception`
 trace only when Moodle displays developer debugging (`debugdisplay` on and the
 debug level at `DEBUG_DEVELOPER`).
 
+**Messenger logs.** Symfony's send and handle middleware log every dispatch
+at INFO ("Sending message ...", "Message ... handled by ..."). On Moodle they
+log through a logger that forwards only WARNING and above to the PSR-3 logger
+the container binds, so a dispatch never reaches `Logging\MoodleLogger` and its
+`debugging()` call: no line per message on a page with developer debugging,
+and no "Unexpected debugging() call" in a PHPUnit test that dispatches. Retries
+and moves to the failure transport log through their own listeners, at
+warning and error, and still reach the container logger.
+
 **Shared props.** The props the adapter shares with every Inertia page (`auth`,
 `theme`, `flash`, `errors`, `csrfToken`, `locale`, `scope`, `navigation`) follow
 the `shared-props.json` schema published by `middag-io/ui`

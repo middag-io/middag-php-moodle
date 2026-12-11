@@ -60,6 +60,7 @@ use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
 use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
 use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Http\Session\MoodleSessionStorage;
+use Middag\Moodle\Logging\MinimumLevelLogger;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
@@ -78,6 +79,7 @@ use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -390,7 +392,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
-     * The two transport factories and the middleware of Messenger on Moodle.
+     * The two transport factories, the middleware of Messenger on Moodle and
+     * the logger of Symfony's send and handle middleware.
      *
      * The tagging pass completes the rest at compile time: the failure table
      * check, the `messenger:failed:*` commands and the middleware position.
@@ -413,6 +416,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->addTag('messenger.transport_factory');
 
         $builder->register('messenger.middleware.' . MoodleUserContextMiddleware::ID, MoodleUserContextMiddleware::class);
+
+        // Symfony's send and handle middleware log every dispatch at INFO, which
+        // MoodleLogger turns into debugging(). The tagging pass gives them this
+        // logger, which forwards only WARNING and above to the container's.
+        $builder->register(MoodleHostEntryPass::MESSENGER_MIDDLEWARE_LOGGER_ID, MinimumLevelLogger::class)
+            ->setArguments([new Reference(LoggerInterface::class), LogLevel::WARNING]);
     }
 
     /**

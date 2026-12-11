@@ -31,7 +31,7 @@ use Symfony\Component\DependencyInjection\Reference;
  * The tagging pass of the Moodle bootstrap.
  *
  * It runs at priority 50, before the module passes (0) and after Symfony's
- * autoconfiguration, and it does four things:
+ * autoconfiguration, and it does five things:
  *
  * - it tags the ids that Moodle code outside the container reads by class, so
  *   `CommandSerializer::class` is a host entry under its own id and the
@@ -43,13 +43,23 @@ use Symfony\Component\DependencyInjection\Reference;
  *   and tags them as host entries;
  * - it inserts the middleware that sets up a received message's Moodle user
  *   into the middleware list of every bus, between the failed-message
- *   processing and the sending, before `MessengerPass` reads the list.
+ *   processing and the sending, before `MessengerPass` reads the list;
+ * - it gives Symfony's send and handle middleware the logger that drops what
+ *   is below WARNING, so a routine dispatch logged at INFO never reaches
+ *   `MoodleLogger` and its `debugging()` call. Retries and moves to the
+ *   failure transport log through their own listeners, at warning and error.
  *
  * @internal registered by MoodleBootstrap::configure()
  */
 final class MoodleHostEntryPass implements CompilerPassInterface
 {
     public const int PRIORITY = 50;
+
+    /** The logger of Symfony's send and handle middleware: WARNING and above. */
+    public const string MESSENGER_MIDDLEWARE_LOGGER_ID = 'middag.moodle.messenger_middleware_logger';
+
+    /** The abstract middleware definitions whose bus copies log every dispatch at INFO. */
+    private const array LOGGING_MIDDLEWARE = ['messenger.middleware.send_message', 'messenger.middleware.handle_message'];
 
     private const string FAILED_MESSAGE_PROCESSING = 'failed_message_processing_middleware';
 
@@ -66,6 +76,7 @@ final class MoodleHostEntryPass implements CompilerPassInterface
         $this->checkFailureTable($container);
         $this->wireFailedMessageCommands($container);
         $this->insertUserContextMiddleware($container);
+        $this->thresholdMiddlewareLogger($container);
     }
 
     private function tag(ContainerBuilder $container, string $id): void
@@ -198,6 +209,37 @@ final class MoodleHostEntryPass implements CompilerPassInterface
 
             array_splice($middleware, (int) $position, 0, [['id' => MoodleUserContextMiddleware::ID]]);
             $container->setParameter($parameter, $middleware);
+        }
+    }
+
+    /**
+     * Point the `setLogger()` call of the two middleware definitions at the
+     * logger that drops what is below WARNING. Each bus's middleware is a child
+     * of these definitions, so it inherits the call.
+     */
+    private function thresholdMiddlewareLogger(ContainerBuilder $container): void
+    {
+        if (!$container->hasDefinition(self::MESSENGER_MIDDLEWARE_LOGGER_ID)) {
+            return;
+        }
+
+        $logger = new Reference(self::MESSENGER_MIDDLEWARE_LOGGER_ID, ContainerBuilder::IGNORE_ON_INVALID_REFERENCE);
+
+        foreach (self::LOGGING_MIDDLEWARE as $id) {
+            if (!$container->hasDefinition($id)) {
+                continue;
+            }
+
+            $definition = $container->getDefinition($id);
+            $calls = $definition->getMethodCalls();
+
+            foreach ($calls as $index => $call) {
+                if ($call[0] === 'setLogger') {
+                    $calls[$index][1] = [$logger];
+                }
+            }
+
+            $definition->setMethodCalls($calls);
         }
     }
 }
