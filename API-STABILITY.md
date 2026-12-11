@@ -319,6 +319,16 @@ fails with a `LogicException` that says so, and there is no `getService()`.
 `AbstractApiController` extends `AbstractController` and uses the framework's
 `ApiResponses`.
 
+**Forms by class name.** `setForm()` keeps an instance as given and builds a
+class name by its kind. A framework form (a `FormInterface`, such as a subclass
+of the framework's `AbstractForm`) gets the `FormValidatorInterface` the
+container binds, a subscribed service of the controller; its constructor may
+require nothing else, and the form parameters are not passed to it. A form that
+needs more is declared as an argument of the action, or passed as an instance.
+A `moodleform` is built as Moodle builds it, with the form parameters as its
+custom data. Any other class fails with a `coding_exception` that says how to
+build it.
+
 **CSRF.** The framework's access gate verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
 It is on by default. A route or a class opts out with the framework's
