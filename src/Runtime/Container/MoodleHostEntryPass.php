@@ -22,16 +22,19 @@ use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Exception\MoodleConfigurationException;
+use Middag\Moodle\Logging\MinimumLevelLogger;
+use Psr\Log\LogLevel;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\ServiceLocatorTagPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * The tagging pass of the Moodle bootstrap.
  *
  * It runs at priority 50, before the module passes (0) and after Symfony's
- * autoconfiguration, and it does four things:
+ * autoconfiguration, and it does five things:
  *
  * - it tags the ids that Moodle code outside the container reads by class, so
  *   `CommandSerializer::class` is a host entry under its own id and the
@@ -43,13 +46,29 @@ use Symfony\Component\DependencyInjection\Reference;
  *   and tags them as host entries;
  * - it inserts the middleware that sets up a received message's Moodle user
  *   into the middleware list of every bus, between the failed-message
- *   processing and the sending, before `MessengerPass` reads the list.
+ *   processing and the sending, before `MessengerPass` reads the list;
+ * - it wraps the logger of Symfony's send and handle middleware and of the
+ *   worker factory in a filter that drops what is below WARNING, so a routine
+ *   dispatch, a handled message and a worker stop, all logged at INFO, never
+ *   reach `MoodleLogger` and its `debugging()` call. The retry and
+ *   failure-transport listeners stay outside the filter and reach the
+ *   container logger as they log: a retry at warning, a message removed after
+ *   its last retry at critical, and a move to the failure transport at info.
  *
  * @internal registered by MoodleBootstrap::configure()
  */
 final class MoodleHostEntryPass implements CompilerPassInterface
 {
     public const int PRIORITY = 50;
+
+    /** The abstract middleware definitions whose bus copies log every dispatch at INFO. */
+    private const array LOGGING_MIDDLEWARE = ['messenger.middleware.send_message', 'messenger.middleware.handle_message'];
+
+    /** The worker factory, whose worker logs every handled message and its stop at INFO. */
+    private const string WORKER_FACTORY = 'middag.worker_factory';
+
+    /** The position of the logger among the worker factory's arguments. */
+    private const int WORKER_FACTORY_LOGGER = 4;
 
     private const string FAILED_MESSAGE_PROCESSING = 'failed_message_processing_middleware';
 
@@ -66,6 +85,7 @@ final class MoodleHostEntryPass implements CompilerPassInterface
         $this->checkFailureTable($container);
         $this->wireFailedMessageCommands($container);
         $this->insertUserContextMiddleware($container);
+        $this->thresholdMessengerLoggers($container);
     }
 
     private function tag(ContainerBuilder $container, string $id): void
@@ -199,5 +219,52 @@ final class MoodleHostEntryPass implements CompilerPassInterface
             array_splice($middleware, (int) $position, 0, [['id' => MoodleUserContextMiddleware::ID]]);
             $container->setParameter($parameter, $middleware);
         }
+    }
+
+    /**
+     * Wrap the logger the two middleware definitions and the worker factory
+     * receive in a filter that forwards only WARNING and above. Each bus's
+     * middleware is a child of these definitions, so it inherits the call. A
+     * definition without a logger is left as it is.
+     */
+    private function thresholdMessengerLoggers(ContainerBuilder $container): void
+    {
+        foreach (self::LOGGING_MIDDLEWARE as $id) {
+            if (!$container->hasDefinition($id)) {
+                continue;
+            }
+
+            $definition = $container->getDefinition($id);
+            $calls = $definition->getMethodCalls();
+
+            foreach ($calls as $index => $call) {
+                if ($call[0] === 'setLogger' && isset($call[1][0])) {
+                    $calls[$index][1][0] = $this->threshold($call[1][0]);
+                }
+            }
+
+            $definition->setMethodCalls($calls);
+        }
+
+        if ($container->hasDefinition(self::WORKER_FACTORY)) {
+            $factory = $container->getDefinition(self::WORKER_FACTORY);
+            $arguments = $factory->getArguments();
+
+            if (isset($arguments[self::WORKER_FACTORY_LOGGER])) {
+                $factory->replaceArgument(self::WORKER_FACTORY_LOGGER, $this->threshold($arguments[self::WORKER_FACTORY_LOGGER]));
+            }
+        }
+    }
+
+    /**
+     * The given logger argument, wrapped once in the WARNING filter.
+     */
+    private function threshold(mixed $logger): mixed
+    {
+        if ($logger instanceof Definition && $logger->getClass() === MinimumLevelLogger::class) {
+            return $logger;
+        }
+
+        return (new Definition(MinimumLevelLogger::class))->setArguments([$logger, LogLevel::WARNING]);
     }
 }

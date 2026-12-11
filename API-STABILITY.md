@@ -319,6 +319,22 @@ fails with a `LogicException` that says so, and there is no `getService()`.
 `AbstractApiController` extends `AbstractController` and uses the framework's
 `ApiResponses`.
 
+**Forms by class name.** `setForm()` keeps an instance as given and builds a
+class name by its kind. A framework form (a `FormInterface`, such as a subclass
+of the framework's `AbstractForm`) gets the `FormValidatorInterface` the
+container binds, a subscribed service of the controller, when its constructor
+takes one first: a required validator must be bound, an optional one is passed
+when it is. The constructor may require nothing else, and the form parameters
+are not passed to it. A form that needs more is declared as an argument of the
+action, or passed as an instance. A `moodleform` is built as Moodle builds it,
+with the form parameters as its custom data. Any other class fails with a
+`coding_exception` that says how to build it. A framework form set this way is
+rendered by `renderForm()`, never by `render()`, which appends only a
+`moodleform`; `isFormSubmitted()`, `handleFormSubmission()`,
+`processFormSubmission()` and `processFormCancel()` speak the `moodleform` API
+and refuse a framework form with a `coding_exception` that says how to read
+it.
+
 **CSRF.** The framework's access gate verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
 It is on by default. A route or a class opts out with the framework's
@@ -413,6 +429,19 @@ Moodle's `required_capability_exception` (403) and `require_login_exception`
 (401) are mapped to `notice`. The default error page shows the exception and its
 trace only when Moodle displays developer debugging (`debugdisplay` on and the
 debug level at `DEBUG_DEVELOPER`).
+
+**Messenger logs.** Symfony's send and handle middleware log every dispatch
+at INFO ("Sending message ...", "Message ... handled by ..."), and the worker
+of an adhoc task logs each handled message and its stop at INFO. On Moodle the
+logger of those middleware and of the worker factory is wrapped in a filter
+that forwards only WARNING and above to the PSR-3 logger the container binds,
+so none of these lines reaches `Logging\MoodleLogger` and its `debugging()`
+call: no line per message on a page with developer debugging, and no
+"Unexpected debugging() call" in a PHPUnit test that dispatches or runs an
+adhoc task. The retry and failure-transport listeners stay outside the filter
+and reach the container logger as they log: a retry at warning, a message
+removed after its last retry at critical, and a move to the failure transport
+at info (on `MoodleLogger`, `DEBUG_DEVELOPER`).
 
 **Shared props.** The props the adapter shares with every Inertia page (`auth`,
 `theme`, `flash`, `errors`, `csrfToken`, `locale`, `scope`, `navigation`) follow
