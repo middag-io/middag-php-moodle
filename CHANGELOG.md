@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0-rc.23](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.22...v2.0.0-rc.23) (2026-12-11)
+
+
+### Bug Fixes
+
+* build framework forms in setForm() and log Messenger dispatches only from WARNING up ([ffb2e6e](https://github.com/middag-io/middag-php-moodle/commit/ffb2e6efa28b34709654c1583fee4974451b507f))
+* **http:** build a framework form named in setForm() with its validator ([03f03e5](https://github.com/middag-io/middag-php-moodle/commit/03f03e52e7d95dae17170e70377123a48aee0a52))
+* **http:** keep a framework form from setForm() out of the moodleform paths ([c158abb](https://github.com/middag-io/middag-php-moodle/commit/c158abb2a36631295d8f45d12870a487c70c7ac7))
+* **runtime:** filter the worker logger too and wrap the original loggers ([819fafe](https://github.com/middag-io/middag-php-moodle/commit/819fafe14aed5d0c4fb8dc81797bc58193f2efd4))
+* **runtime:** log Messenger middleware dispatches only from WARNING up ([7f252d4](https://github.com/middag-io/middag-php-moodle/commit/7f252d40cddcdb0724a18bdd4374d3618fed8386))
+
+
+### Documentation
+
+* **http:** say that render() appends only a moodleform ([ac9699d](https://github.com/middag-io/middag-php-moodle/commit/ac9699d931bf869ffc12d059b858b3ca1baada25))
+
 ## [2.0.0-rc.22](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.21...v2.0.0-rc.22) (2026-12-08)
 
 
