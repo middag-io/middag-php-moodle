@@ -35,8 +35,9 @@ use Middag\Moodle\Support\UrlSupport;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use ReflectionClass;
-use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionParameter;
+use ReflectionUnionType;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -280,15 +281,17 @@ abstract class AbstractController extends FrameworkAbstractController implements
      *
      * - a framework form (a {@see FormInterface}, such as a subclass of the
      *   framework's `AbstractForm`) gets the {@see FormValidatorInterface} the
-     *   container binds; its constructor may require nothing else, and
-     *   `$formparams` is not passed to it. A form that needs more is declared
+     *   container binds when its constructor takes one first (required, or
+     *   optional when the container binds one); its constructor may require
+     *   nothing else, and `$formparams` is not passed to it. A form that needs more is declared
      *   as an argument of the action, which the framework resolves from the
      *   container, or passed here as an instance;
      * - a Moodle `moodleform` is built as Moodle builds it, with `$formparams`
      *   as its custom data.
      *
      * Any other class name fails with a `coding_exception` that says how to
-     * build it.
+     * build it. A framework form is rendered by {@see self::renderForm()}, not by
+     * {@see self::render()}, and the `moodleform` submission helpers refuse it.
      *
      * @param object|string $form       Class string or instance
      * @param mixed         $formparams Custom data of a `moodleform` built from its class name
@@ -417,6 +420,8 @@ abstract class AbstractController extends FrameworkAbstractController implements
      */
     protected function handleFormSubmission(): bool
     {
+        $this->refuseFrameworkForm(__FUNCTION__);
+
         return is_object($this->form) && $this->form->is_submitted() && $this->form->is_validated();
     }
 
@@ -425,6 +430,8 @@ abstract class AbstractController extends FrameworkAbstractController implements
      */
     protected function processFormSubmission(): mixed
     {
+        $this->refuseFrameworkForm(__FUNCTION__);
+
         if ($this->handleFormSubmission()) {
             return $this->form->get_data();
         }
@@ -437,6 +444,8 @@ abstract class AbstractController extends FrameworkAbstractController implements
      */
     protected function processFormCancel(): bool
     {
+        $this->refuseFrameworkForm(__FUNCTION__);
+
         if (is_object($this->form)) {
             return $this->form->is_cancelled();
         }
@@ -449,15 +458,22 @@ abstract class AbstractController extends FrameworkAbstractController implements
      */
     protected function isFormSubmitted(): bool
     {
+        $this->refuseFrameworkForm(__FUNCTION__);
+
         return is_object($this->form) && $this->form->is_submitted();
     }
 
     /**
      * Internal helper to render the form and return HTML.
+     *
+     * Only a `moodleform` is rendered here, which {@see self::render()} appends
+     * to the page. A framework form ({@see FormInterface}) renders nothing: it
+     * is rendered through {@see self::renderForm()}, which picks the HTML or
+     * the Inertia renderer and would otherwise render it twice.
      */
     protected function renderFormHtml(): string
     {
-        if (empty($this->form)) {
+        if (empty($this->form) || $this->form instanceof FormInterface) {
             return '';
         }
 
@@ -772,6 +788,23 @@ abstract class AbstractController extends FrameworkAbstractController implements
     }
 
     /**
+     * The submission helpers speak the `moodleform` API; a framework form
+     * held by {@see self::setForm()} is refused with how to read it instead.
+     *
+     * @throws coding_exception
+     */
+    private function refuseFrameworkForm(string $method): void
+    {
+        if ($this->form instanceof FormInterface) {
+            throw new coding_exception(sprintf(
+                "%s() reads a Moodle moodleform, and the form set is the framework form '%s'. Hydrate and validate it with hydrate() and validate(), then read isSubmittedAndValid() and validated(), or declare it as an argument of the action, which the framework resolves hydrated and validated; render it with renderForm().",
+                $method,
+                $this->form::class,
+            ));
+        }
+    }
+
+    /**
      * Build a form named by its class: a framework form with its validator, a
      * `moodleform` with its custom data.
      *
@@ -810,36 +843,57 @@ abstract class AbstractController extends FrameworkAbstractController implements
         }
 
         $constructor = $class->getConstructor();
+        $parameters = $constructor?->getParameters() ?? [];
+        $required = $constructor?->getNumberOfRequiredParameters() ?? 0;
+        $takesValidator = $parameters !== [] && $this->acceptsValidator($parameters[0]);
 
-        if (!$constructor instanceof ReflectionMethod || $constructor->getNumberOfRequiredParameters() === 0) {
-            return $class->newInstance();
-        }
-
-        $type = $constructor->getParameters()[0]->getType();
-
-        if (
-            $constructor->getNumberOfRequiredParameters() > 1
-            || !$type instanceof ReflectionNamedType
-            || !is_a(FormValidatorInterface::class, $type->getName(), true)
-        ) {
+        if ($required > 1 || ($required === 1 && !$takesValidator)) {
             throw new coding_exception(sprintf(
-                "The form class '%s' needs more than the form validator to be built. Declare it as an argument of the action, which the framework resolves from the container, or pass a built instance to setForm().",
-                $form,
-            ));
-        }
-
-        $container = $this->container();
-        $validator = $container->has(FormValidatorInterface::class) ? $container->get(FormValidatorInterface::class) : null;
-
-        if (!$validator instanceof FormValidatorInterface) {
-            throw new coding_exception(sprintf(
-                "The form class '%s' needs the %s the container binds, and the controller's container has none.",
+                "The form class '%s' needs more than the form validator to be built: its constructor must take a %s first and require nothing else. Declare it as an argument of the action, which the framework resolves from the container, or pass a built instance to setForm().",
                 $form,
                 FormValidatorInterface::class,
             ));
         }
 
-        return $class->newInstance($validator);
+        if (!$takesValidator) {
+            return $class->newInstance();
+        }
+
+        $container = $this->container();
+        $validator = $container->has(FormValidatorInterface::class) ? $container->get(FormValidatorInterface::class) : null;
+
+        if ($validator instanceof FormValidatorInterface) {
+            return $class->newInstance($validator);
+        }
+
+        if ($required === 0) {
+            return $class->newInstance();
+        }
+
+        throw new coding_exception(sprintf(
+            "The form class '%s' needs the %s the container binds, and the controller's container has none.",
+            $form,
+            FormValidatorInterface::class,
+        ));
+    }
+
+    /**
+     * Whether a constructor parameter takes the form validator: a type that
+     * {@see FormValidatorInterface} satisfies, alone or in a union. An untyped
+     * parameter does not count, so it is never given a validator by guess.
+     */
+    private function acceptsValidator(ReflectionParameter $parameter): bool
+    {
+        $type = $parameter->getType();
+        $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+
+        foreach ($types as $member) {
+            if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && is_a(FormValidatorInterface::class, $member->getName(), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // =========================================================================
