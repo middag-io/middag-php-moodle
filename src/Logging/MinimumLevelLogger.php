@@ -22,10 +22,12 @@ use Stringable;
  * PSR-3 logger that forwards a record to the inner logger only from a minimum
  * level up, and drops the records below it.
  *
- * The Moodle bootstrap gives it to Symfony's send and handle middleware of
- * Messenger, with WARNING as the minimum: those middleware log every dispatch
- * at INFO, which `MoodleLogger` turns into a `debugging()` call. A record with
- * a level outside PSR-3 is forwarded, so nothing unknown is lost.
+ * The Moodle bootstrap wraps in it, with WARNING as the minimum, the logger of
+ * Symfony's send and handle middleware of Messenger and of the worker: they
+ * log every dispatch, every handled message and every worker stop at INFO,
+ * which `MoodleLogger` turns into a `debugging()` call. A record with a level
+ * outside PSR-3 is forwarded, so nothing unknown is lost. Without an inner
+ * logger every record is dropped, as the wrapped services do with none.
  *
  * @internal
  */
@@ -46,7 +48,7 @@ final class MinimumLevelLogger extends AbstractLogger
     private readonly int $minimum;
 
     public function __construct(
-        private readonly LoggerInterface $inner,
+        private readonly ?LoggerInterface $inner,
         string $minimumLevel = LogLevel::WARNING,
     ) {
         if (!isset(self::SEVERITY[$minimumLevel])) {
@@ -67,6 +69,6 @@ final class MinimumLevelLogger extends AbstractLogger
             return;
         }
 
-        $this->inner->log($level, $message, $context);
+        $this->inner?->log($level, $message, $context);
     }
 }
