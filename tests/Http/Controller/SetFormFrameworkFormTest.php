@@ -18,6 +18,7 @@ use Middag\Framework\Form\Contract\FormValidatorInterface;
 use Middag\Framework\Form\FieldFactory;
 use Middag\Moodle\Http\Controller\AbstractController;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -78,7 +79,7 @@ final class SetFormFrameworkFormTest extends TestCase
         $controller = $this->controller([FormValidatorInterface::class => new SetFormValidator()]);
 
         $this->expectException(coding_exception::class);
-        $this->expectExceptionMessage('needs more than the form validator to be built. Declare it as an argument of the action');
+        $this->expectExceptionMessage('require nothing else. Declare it as an argument of the action');
 
         $controller->setForm(SetFormNeedsMoreForm::class);
     }
@@ -103,6 +104,66 @@ final class SetFormFrameworkFormTest extends TestCase
         $this->expectExceptionMessage("The form class 'stdClass' is neither a framework form");
 
         $controller->setForm(stdClass::class);
+    }
+
+    #[Test]
+    #[DataProvider('constructorsThatDoNotTakeTheValidator')]
+    public function aRequiredFirstParameterThatIsNotTheValidatorFailsWithHowToBuildIt(string $form): void
+    {
+        $controller = $this->controller([FormValidatorInterface::class => new SetFormValidator()]);
+
+        $this->expectException(coding_exception::class);
+        $this->expectExceptionMessage("The form class '" . $form . "' needs more than the form validator to be built: its constructor must take a " . FormValidatorInterface::class . ' first and require nothing else.');
+
+        $controller->setForm($form);
+    }
+
+    /**
+     * @return iterable<string, array{class-string}>
+     */
+    public static function constructorsThatDoNotTakeTheValidator(): iterable
+    {
+        yield 'one parameter of another type' => [SetFormOtherTypeForm::class];
+
+        yield 'one untyped parameter' => [SetFormUntypedForm::class];
+    }
+
+    #[Test]
+    public function aUnionTypeThatAcceptsTheValidatorGetsIt(): void
+    {
+        $validator = new SetFormValidator();
+        $controller = $this->controller([FormValidatorInterface::class => $validator]);
+
+        $controller->setForm(SetFormUnionForm::class);
+
+        $form = $controller->form();
+        self::assertInstanceOf(SetFormUnionForm::class, $form);
+        self::assertSame($validator, $form->given);
+    }
+
+    #[Test]
+    public function anOptionalValidatorGetsTheContainerOneWhenItIsBound(): void
+    {
+        $validator = new SetFormValidator();
+        $controller = $this->controller([FormValidatorInterface::class => $validator]);
+
+        $controller->setForm(SetFormOptionalValidatorForm::class);
+
+        $form = $controller->form();
+        self::assertInstanceOf(SetFormOptionalValidatorForm::class, $form);
+        self::assertSame($validator, $form->given);
+    }
+
+    #[Test]
+    public function anOptionalValidatorIsLeftOutWhenNoneIsBound(): void
+    {
+        $controller = $this->controller([]);
+
+        $controller->setForm(SetFormOptionalValidatorForm::class);
+
+        $form = $controller->form();
+        self::assertInstanceOf(SetFormOptionalValidatorForm::class, $form);
+        self::assertNull($form->given);
     }
 
     /**
@@ -197,5 +258,65 @@ final class SetFormValidator implements FormValidatorInterface
         $this->values = $values;
 
         return ['name' => 'checked'];
+    }
+}
+
+/** @internal */
+final class SetFormOtherTypeForm extends AbstractForm
+{
+    public function __construct(stdClass $service)
+    {
+        parent::__construct(new SetFormValidator());
+    }
+
+    public function schema(): array
+    {
+        return [];
+    }
+}
+
+/** @internal */
+final class SetFormUntypedForm extends AbstractForm
+{
+    /** @param mixed $anything */
+    public function __construct($anything)
+    {
+        parent::__construct(new SetFormValidator());
+    }
+
+    public function schema(): array
+    {
+        return [];
+    }
+}
+
+/** @internal */
+final class SetFormUnionForm extends AbstractForm
+{
+    public readonly FormValidatorInterface $given;
+
+    public function __construct(FormValidatorInterface|stdClass $validator)
+    {
+        $this->given = $validator instanceof FormValidatorInterface ? $validator : new SetFormValidator();
+        parent::__construct($this->given);
+    }
+
+    public function schema(): array
+    {
+        return [];
+    }
+}
+
+/** @internal */
+final class SetFormOptionalValidatorForm extends AbstractForm
+{
+    public function __construct(public readonly ?FormValidatorInterface $given = null)
+    {
+        parent::__construct($this->given ?? new SetFormValidator());
+    }
+
+    public function schema(): array
+    {
+        return [];
     }
 }

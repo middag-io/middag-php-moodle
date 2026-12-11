@@ -20,6 +20,8 @@ use core\output\renderable;
 use core\output\renderer_base;
 use core\url as moodle_url;
 use LogicException;
+use Middag\Framework\Form\AbstractForm;
+use Middag\Framework\Form\Contract\FormValidatorInterface;
 use Middag\Framework\Form\Renderer\RendererRegistry;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
@@ -33,6 +35,7 @@ use Middag\Ui\Shared\Enum\RenderTarget;
 use Middag\Ui\Shared\ValueObject\RendererOutput;
 use moodleform;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -237,6 +240,7 @@ final class AbstractControllerCoverageTest extends TestCase
         $controller = new CoverageController();
 
         $this->expectException(coding_exception::class);
+        $this->expectExceptionMessage("The form class 'This\\Class\\Does\\Not\\Exist' does not exist.");
         $controller->setForm('This\Class\Does\Not\Exist');
     }
 
@@ -433,6 +437,68 @@ final class AbstractControllerCoverageTest extends TestCase
         $response = $controller->callRenderForm($this->makeFormInterface(), RenderTarget::Props);
 
         self::assertInstanceOf(InertiaResponse::class, $response);
+    }
+
+    #[Test]
+    public function testRenderWithAFrameworkFormFromSetFormRendersThePageWithoutTheForm(): void
+    {
+        $controller = $this->readyRenderController();
+        $controller->setContainer($this->makeContainer([FormValidatorInterface::class => new CoverageFormValidator()]));
+        $controller->setForm(CoverageFrameworkForm::class);
+
+        $response = $controller->callRender('body-html');
+
+        self::assertSame('[header]body-html[footer]', (string) $response->getContent());
+    }
+
+    #[Test]
+    public function testRenderFormRendersAFrameworkFormFromSetFormOnce(): void
+    {
+        $registry = new RendererRegistry([$this->makeHtmlRenderer('<rendered-form>')]);
+        $controller = $this->makeController(new Request(), $this->makeContainer([
+            RendererRegistry::class => $registry,
+            FormValidatorInterface::class => new CoverageFormValidator(),
+        ]), new context(1));
+        $controller->setPageUrl(new moodle_url('/form'));
+        $controller->setForm(CoverageFrameworkForm::class);
+
+        $form = $controller->exposeForm();
+        self::assertInstanceOf(CoverageFrameworkForm::class, $form);
+        $response = $controller->callRenderForm($form);
+
+        self::assertSame(1, substr_count((string) $response->getContent(), '<rendered-form>'));
+    }
+
+    #[Test]
+    #[DataProvider('moodleformHelpers')]
+    public function testMoodleformHelpersRefuseAFrameworkFormWithHowToReadIt(string $helper): void
+    {
+        $controller = $this->makeController(new Request(), $this->makeContainer([FormValidatorInterface::class => new CoverageFormValidator()]), new context(1));
+        $controller->setForm(CoverageFrameworkForm::class);
+
+        $this->expectException(coding_exception::class);
+        $this->expectExceptionMessage($helper . "() reads a Moodle moodleform, and the form set is the framework form '" . CoverageFrameworkForm::class . "'");
+
+        match ($helper) {
+            'isFormSubmitted' => $controller->callIsFormSubmitted(),
+            'handleFormSubmission' => $controller->callHandleFormSubmission(),
+            'processFormSubmission' => $controller->callProcessFormSubmission(),
+            'processFormCancel' => $controller->callProcessFormCancel(),
+        };
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function moodleformHelpers(): iterable
+    {
+        yield 'isFormSubmitted' => ['isFormSubmitted'];
+
+        yield 'handleFormSubmission' => ['handleFormSubmission'];
+
+        yield 'processFormSubmission' => ['processFormSubmission'];
+
+        yield 'processFormCancel' => ['processFormCancel'];
     }
 
     // =========================================================================
@@ -1526,3 +1592,29 @@ class DummyFormForController extends moodleform
  * @internal
  */
 class ControllerRenderable implements renderable {}
+
+/**
+ * A framework form for the setForm() paths of the controller.
+ *
+ * @internal
+ */
+final class CoverageFrameworkForm extends AbstractForm
+{
+    public function schema(): array
+    {
+        return [];
+    }
+}
+
+/**
+ * A form validator that finds no error.
+ *
+ * @internal
+ */
+final class CoverageFormValidator implements FormValidatorInterface
+{
+    public function validate(array $schema, array $values): array
+    {
+        return [];
+    }
+}
