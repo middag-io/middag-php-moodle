@@ -84,6 +84,15 @@ final class MinimumLevelLoggerTest extends TestCase
     }
 
     #[Test]
+    public function itDropsEverythingWithoutAnInnerLogger(): void
+    {
+        $logger = new MinimumLevelLogger(null);
+        $logger->critical('critical');
+
+        self::assertSame([], RecordingLogger::$records);
+    }
+
+    #[Test]
     public function itRefusesAMinimumOutsidePsr3(): void
     {
         $this->expectException(InvalidArgumentException::class);
