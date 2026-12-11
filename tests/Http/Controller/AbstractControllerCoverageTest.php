@@ -31,6 +31,7 @@ use Middag\Ui\Form\Contract\FormRendererInterface;
 use Middag\Ui\Form\FormState;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Middag\Ui\Shared\ValueObject\RendererOutput;
+use moodleform;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +48,8 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
 use TypeError;
+
+require_once __DIR__ . '/../../stubs/formslib.php';
 
 /**
  * Coverage for the base controller.
@@ -245,7 +248,9 @@ final class AbstractControllerCoverageTest extends TestCase
 
         $controller->setForm(DummyFormForController::class, ['param' => 1]);
 
-        self::assertInstanceOf(DummyFormForController::class, $controller->exposeForm());
+        $form = $controller->exposeForm();
+        self::assertInstanceOf(DummyFormForController::class, $form);
+        self::assertSame(['param' => 1], $form->_customdata, 'a moodleform gets the params as its custom data');
     }
 
     #[Test]
@@ -1510,9 +1515,9 @@ class ControllerFormDouble
  *
  * @internal
  */
-class DummyFormForController
+class DummyFormForController extends moodleform
 {
-    public function __construct(mixed $action = null, mixed $params = null) {}
+    public function definition(): void {}
 }
 
 /**
