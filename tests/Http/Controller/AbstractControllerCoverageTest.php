@@ -127,8 +127,8 @@ final class AbstractControllerCoverageTest extends TestCase
 
         InertiaManager::flush();
 
-        // Reset the static Inertia URL generator so nothing leaks into siblings.
-        (new ReflectionProperty(InertiaAdapter::class, 'urlGenerator'))->setValue(null, null);
+        // Reset the static Inertia URL resolver so nothing leaks into siblings.
+        (new ReflectionProperty(InertiaAdapter::class, 'urlResolver'))->setValue(null, null);
     }
 
     // =========================================================================
