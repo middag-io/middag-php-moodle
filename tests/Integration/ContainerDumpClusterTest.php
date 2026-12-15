@@ -44,12 +44,16 @@ final class ContainerDumpClusterTest extends MoodleSiteTestCase
      *
      * @return array{path: string, kept: bool, compiled: bool, exists: bool}
      */
-    public static function node(string $localcachedir, ?int $purgedAt = null): array
+    public static function node(string $localcachedir, ?int $purgedAt = null, bool $late = false): array
     {
         $command = ['timeout', '120', PHP_BINARY, __DIR__ . '/Probe/container-dump-node.php', $localcachedir];
 
         if ($purgedAt !== null) {
             $command[] = (string) $purgedAt;
+
+            if ($late) {
+                $command[] = 'late';
+            }
         }
 
         $pipes = [];
@@ -105,6 +109,23 @@ final class ContainerDumpClusterTest extends MoodleSiteTestCase
         self::assertFalse($next['kept'], 'the dump survived the missed purge');
         self::assertTrue($next['compiled']);
         self::assertFileExists($path);
+    }
+
+    #[Test]
+    public function aMissedPurgeAppliedAfterTheBootKeepsTheFreshDump(): void
+    {
+        $node = $this->newNode();
+        $path = self::node($node)['path'];
+        self::assertFileExists($path);
+
+        // Another node purged after this node's last purge, and the request
+        // uses the local cache directory only after the boot: the boot applies
+        // the purge before it compiles, so Moodle's later call removes nothing.
+        touch($node . '/.lastpurged', time() - 120);
+        $next = self::node($node, time() - 60, true);
+
+        self::assertTrue($next['compiled'], 'the boot read the dump of before the missed purge');
+        self::assertTrue($next['exists'], 'the purge applied after the boot removed the fresh dump');
     }
 
     private function newNode(): string

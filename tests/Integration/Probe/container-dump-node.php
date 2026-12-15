@@ -24,7 +24,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * dump path, whether a dump was left after that call and whether the boot
  * compiled.
  *
- * Usage: php container-dump-node.php <localcachedir> [<localcachedirpurged>]
+ * With a third argument `late`, the boot comes first and Moodle's call
+ * after it, as in a request whose first use of the local cache directory
+ * follows the boot; `exists` then says whether the dump survived that call.
+ *
+ * Usage: php container-dump-node.php <localcachedir> [<localcachedirpurged> [late]]
  */
 
 define('CLI_SCRIPT', true);
@@ -58,9 +62,18 @@ require_once $CFG->dirroot . '/local/fixtureone/lib.php';
 
 // A dump of any key under this node, before and after Moodle's call.
 $dumps = static fn (): array => glob($CFG->localcachedir . '/middag/container/local_fixtureone/*.php') ?: [];
-make_localcache_directory('');
+$late = ($argv[3] ?? '') === 'late';
+
+if (!$late) {
+    make_localcache_directory('');
+}
+
 $kept = $dumps() !== [];
 $compiled = Kernel::container() instanceof ContainerBuilder;
+
+if ($late) {
+    make_localcache_directory('');
+}
 
 // The key is read after the boot, as the composition read it.
 $cache = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());

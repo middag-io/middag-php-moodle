@@ -55,7 +55,9 @@ final readonly class MoodleContainerCache
         ?string $directory = null,
     ) {
         $this->version = $version ?? self::diskVersion($component);
-        $this->directory = rtrim($directory ?? $this->localCacheDirectory(), '/') . '/' . self::DIRECTORY . '/' . $component;
+        $this->directory = $directory === null
+            ? $this->siteDirectory($component)
+            : rtrim($directory, '/') . '/' . self::DIRECTORY . '/' . $component;
     }
 
     /**
@@ -186,6 +188,28 @@ final readonly class MoodleContainerCache
         if (!is_writable($this->directory)) {
             throw new RuntimeException(sprintf('The container cache directory of %s is not writable.', $this->component));
         }
+    }
+
+    /**
+     * The dump directory under the site's local cache directory, through
+     * Moodle's `make_localcache_directory()` when it is loaded: the first call
+     * of a request applies a purge another node made since this node's last
+     * one (`$CFG->localcachedirpurged`). Applied here, before the dump is read
+     * or written, it never removes a dump this request has just written.
+     */
+    private function siteDirectory(string $component): string
+    {
+        $relative = self::DIRECTORY . '/' . $component;
+
+        if (\function_exists('make_localcache_directory')) {
+            $made = make_localcache_directory($relative, false);
+
+            if (\is_string($made) && $made !== '') {
+                return rtrim($made, '/');
+            }
+        }
+
+        return rtrim($this->localCacheDirectory(), '/') . '/' . $relative;
     }
 
     private function localCacheDirectory(): string
