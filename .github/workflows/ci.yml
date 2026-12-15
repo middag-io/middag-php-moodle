@@ -547,11 +547,18 @@ jobs:
   # project's vendor/. The job installs the site and runs
   # tests/Integration/rootmode/check.php: the plugin's kernel boots, the guard
   # of the boot stores no result, the plugin's status check is OK and the
-  # library version guard, over the vendor directory PluginVendorDirectory
-  # finds, reports no difference (not unverifiable). The negative step runs the
-  # same guard over <plugin>/vendor only, the path used before the root mode,
-  # and must get unverifiable. One cell: Moodle 5.3 on PHP 8.4, PostgreSQL 17,
-  # CLI only (the ZIP mode and HTTP are the integration job's).
+  # library version guard, run over the vendor directory PluginVendorDirectory
+  # finds, gets the root vendor/ as a registered Composer set and reports
+  # nothing (not unverifiable). The site has no other Composer set, so no two
+  # sets are compared here: the job proves the root vendor/ is found. Two
+  # negative steps follow: the guard over <plugin>/vendor only, the path used
+  # before the root mode, must get unverifiable; and with the installed copy of
+  # PluginVendorDirectory reverted to <plugin>/vendor, the kernel boot guard
+  # and the status check must turn red. One cell: Moodle 5.3 on PHP 8.4,
+  # PostgreSQL 17, CLI only (the ZIP mode and HTTP are the integration job's).
+  # The project's composer.json turns off Composer's audit block
+  # (audit.block-insecure): the dependency set of the pinned Moodle release may
+  # carry advisories, and this throwaway test site is never served.
   root-mode:
     name: Root mode (Moodle 5.3, PHP 8.4, pgsql)
     runs-on: ubuntu-24.04
@@ -663,6 +670,18 @@ jobs:
       - name: The plugin boots and the library version check is OK
         run: php lib/tests/Integration/rootmode/check.php "$SITE_DIR/moodle/config.php"
 
+      # debugdisplay is off, so warnings go to the log only: a boot that logs a
+      # PHP warning or fatal, or a deprecation from this library or the
+      # fixture, fails here.
+      - name: The boot logged no PHP warning
+        run: |
+          touch "$PHP_ERROR_LOG"
+          if grep -E 'PHP (Fatal error|Warning|Parse error)' "$PHP_ERROR_LOG" \
+            || grep -E 'PHP Deprecated' "$PHP_ERROR_LOG" | grep -E 'middag-io/moodle|fixtureone'; then
+            echo "::error::the PHP error log holds a warning, a fatal or a deprecation of this library"
+            exit 1
+          fi
+
       # The negative proof: the same guard over <plugin>/vendor only finds no
       # registered Composer set and must report unverifiable.
       - name: Over <plugin>/vendor only the check is unverifiable
@@ -677,8 +696,32 @@ jobs:
             exit 1
           fi
 
+      # The negative proof of the served mode: the installed copy of this
+      # library is a mirror (no symlink), so the step reverts
+      # PluginVendorDirectory::of() there to answer <plugin>/vendor, as before
+      # the root mode, and runs the default check again. The kernel boot guard
+      # and the status check must turn red; a pass would mean the served-mode
+      # assertions above cannot fail.
+      - name: With the vendor resolution reverted, the boot guard is red
+        working-directory: site
+        run: |
+          php ../lib/tests/Integration/rootmode/revert-vendor-resolution.php \
+            vendor/middag-io/moodle/src/Runtime/PluginVendorDirectory.php
+          script=moodle/admin/cli/purge_caches.php
+          [ -f "$script" ] || script=moodle/public/admin/cli/purge_caches.php
+          php "$script"
+          set +e
+          php ../lib/tests/Integration/rootmode/check.php "$SITE_DIR/moodle/config.php" > "${RUNNER_TEMP}/reverted.log" 2>&1
+          code=$?
+          set -e
+          cat "${RUNNER_TEMP}/reverted.log"
+          if [ "$code" -eq 0 ] || ! grep -qE '^FAIL: (The guard of the kernel boot reported unverifiable|The status check of the plugin is not OK)' "${RUNNER_TEMP}/reverted.log"; then
+            echo "::error::with the vendor resolution reverted the served-mode check did not turn red (exit ${code})"
+            exit 1
+          fi
+
       - name: Dump the PHP error log
-        if: failure() || cancelled()
+        if: always()
         run: tail -n 200 "$PHP_ERROR_LOG" || true
 
   # One stable check name for the branch rules: it fails unless every job
