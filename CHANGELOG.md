@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-rc.25](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.24...v2.0.0-rc.25) (2026-12-15)
+
+
+### Features
+
+* **routing:** resolve a route to a local URL through the contract's seam ([9129d49](https://github.com/middag-io/middag-php-moodle/commit/9129d498197933e556555c92602cbd2b00de20ed))
+
+
+### Bug Fixes
+
+* **deps:** require framework 2.0.0-rc.27, whose InertiaAdapter holds a URL resolver ([3a6ce80](https://github.com/middag-io/middag-php-moodle/commit/3a6ce801afdce3715f94ed55701074cff0add8b7))
+
 ## [2.0.0-rc.24](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.23...v2.0.0-rc.24) (2026-12-15)
 
 
