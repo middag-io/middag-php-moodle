@@ -801,8 +801,10 @@ abstract class Kernel implements HostKernelInterface
     }
 
     /**
-     * Run the framework's library version guard over the plugin's own
-     * `vendor/`. A mismatch is reported, never repaired, and nothing the guard
+     * Run the framework's library version guard over the vendor directory
+     * that serves the plugin: its own `vendor/` for a ZIP install, the root
+     * vendor directory for a Composer install at the Moodle root
+     * ({@see PluginVendorDirectory}). A mismatch is reported, never repaired, and nothing the guard
      * does stops the plugin.
      */
     private function checkLibraryVersions(ContainerInterface $container): void
@@ -816,7 +818,7 @@ abstract class Kernel implements HostKernelInterface
         $component = static::component();
 
         try {
-            $guard->check($component->componentName(), ($component->basePath() ?? '') . '/vendor');
+            $guard->check($component->componentName(), PluginVendorDirectory::of($component->basePath()));
         } catch (Throwable $throwable) {
             static::errorLogger()->warning('The library version guard of {kernel} failed: {message}', [
                 'kernel' => static::class,

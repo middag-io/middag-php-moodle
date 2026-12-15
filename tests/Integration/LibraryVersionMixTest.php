@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
+use Middag\Moodle\Runtime\PluginVendorDirectory;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
@@ -96,7 +97,8 @@ final class LibraryVersionMixTest extends MoodleSiteTestCase
     {
         global $CFG;
 
-        $real = (string) realpath($CFG->dirroot . '/local/fixtureone/vendor');
+        // The plugin's own vendor/ (ZIP) or the root one (Composer at the Moodle root).
+        $real = (string) realpath(PluginVendorDirectory::of($CFG->dirroot . '/local/fixtureone'));
         $this->mix = $CFG->dataroot . '/it-mix-' . bin2hex(random_bytes(4));
         mkdir($this->mix . '/composer', 0o777, true);
 
