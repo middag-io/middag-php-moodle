@@ -848,6 +848,7 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Http\Controller\AbstractController`
 - `Middag\Moodle\Http\Contract\RouterInterface`
 - `Middag\Moodle\Http\MoodleInputTimeZoneProvider`
+- `Middag\Moodle\Http\Routing\MoodleUrlResolver`
 - `Middag\Moodle\Http\MoodleResponseEmitter`
 - `Middag\Moodle\Http\Security\MoodleAuthenticator`
 - `Middag\Moodle\Http\Session\MoodleSessionStorage`
