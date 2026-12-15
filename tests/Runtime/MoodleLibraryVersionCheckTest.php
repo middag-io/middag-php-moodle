@@ -41,7 +41,9 @@ final class MoodleLibraryVersionCheckTest extends KernelTestCase
         parent::setUp();
 
         $this->root = sys_get_temp_dir() . '/mdl-version-check-' . getmypid();
-        @mkdir($this->root . '/plugina/vendor', 0o777, true);
+        // A ZIP install: the plugin's vendor/ holds a Composer set, so the
+        // guard compares it and never walks up through the temp directory.
+        @mkdir($this->root . '/plugina/vendor/composer', 0o777, true);
         @mkdir($this->root . '/other/vendor', 0o777, true);
         $GLOBALS['__middag_test_component_dir'] = $this->root . '/plugina';
         unset($GLOBALS['__middag_test_cache_store']);
@@ -52,6 +54,7 @@ final class MoodleLibraryVersionCheckTest extends KernelTestCase
     protected function tearDown(): void
     {
         @unlink($this->root . '/error.log');
+        @rmdir($this->root . '/plugina/vendor/composer');
         @rmdir($this->root . '/plugina/vendor');
         @rmdir($this->root . '/other/vendor');
         @rmdir($this->root . '/plugina');
@@ -143,6 +146,31 @@ final class MoodleLibraryVersionCheckTest extends KernelTestCase
 
         self::assertSame(result::OK, $result->get_status());
         self::assertSame([], $notice->stored());
+    }
+
+    #[Test]
+    public function aRootInstallComparesTheRootVendorDirectory(): void
+    {
+        // Composer at the Moodle root: no vendor/ in the plugin, the library
+        // in the root vendor directory, which is the registered set.
+        $plugin = $this->root . '/site/public/local/plugina';
+        $vendor = $this->root . '/site/vendor';
+        @mkdir($plugin, 0o777, true);
+        @mkdir($vendor . '/middag-io/moodle', 0o777, true);
+        $GLOBALS['__middag_test_component_dir'] = $plugin;
+
+        try {
+            $sets = static fn (): array => [$vendor => ['root' => ['name' => 'acme/site'], 'versions' => [
+                'middag-io/framework' => ['version' => '2.0.0.0-RC10', 'pretty_version' => 'v2.0.0-rc.10'],
+            ]]];
+            $result = (new MoodleLibraryVersionCheck(PluginAKernel::class, $sets))->get_result();
+
+            self::assertSame(result::OK, $result->get_status(), $result->get_details());
+        } finally {
+            foreach ([$vendor . '/middag-io/moodle', $vendor . '/middag-io', $vendor, $plugin, \dirname($plugin), \dirname($plugin, 2), $this->root . '/site'] as $dir) {
+                @rmdir($dir);
+            }
+        }
     }
 
     #[Test]

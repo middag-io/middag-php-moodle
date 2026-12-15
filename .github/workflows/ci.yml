@@ -69,7 +69,7 @@ jobs:
     name: ci
     permissions:
       contents: read
-    uses: middag-io/actions/.github/workflows/php-library-ci.yml@43e0114d86149a56cdfffe14614d1977e919414c # php-library-check-v1.12.0, php-oss-purity-check-v1.1.0
+    uses: middag-io/actions/.github/workflows/php-library-ci.yml@5fdbba3fd37371ebdd1e8bf86f285e84e049255e # php-library-check-v1.12.1, php-oss-purity-check-v1.1.0
     with:
       full-matrix: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
       php-versions: '["8.3","8.4"]'

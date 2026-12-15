@@ -25,7 +25,9 @@ use Middag\Moodle\Logging\ErrorLogLogger;
  * The plugin returns `new MoodleLibraryVersionCheck(Kernel::class)` from its
  * `<component>_status_checks()` callback. It boots no kernel: it reads the
  * component through `Kernel::component()`, runs the framework's guard over
- * the plugin's own `vendor/` when the report renders, after Moodle included
+ * the vendor directory that serves the plugin when the report renders (its
+ * own `vendor/` for a ZIP install, the root vendor directory for a Composer
+ * install at the Moodle root), after Moodle included
  * the `lib.php` of every plugin that declares the callback, and shows what
  * that check returns. A stored result the check no longer returns is removed:
  * the mismatch is solved or the other plugin is no longer installed.
@@ -63,7 +65,7 @@ final class MoodleLibraryVersionCheck extends check
 
         $current = [];
 
-        foreach ($guard->check($this->component, ($context->basePath() ?? '') . '/vendor') as $mismatch) {
+        foreach ($guard->check($this->component, PluginVendorDirectory::of($context->basePath())) as $mismatch) {
             $current[$mismatch->fingerprint()] = MoodleLibraryVersionNotice::record($mismatch);
         }
 

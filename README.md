@@ -51,7 +51,8 @@ condition: both ship the same versions of the `middag-io/*` libraries and the
 same minor of every `symfony/*` package. Classes are not prefixed, so a
 class name loads once per process, from the plugin whose autoloader answers
 first. The kernel checks the condition at its first boot: the framework's
-library version guard compares the plugin's `vendor/` with the other plugins'
+library version guard compares the plugin's `vendor/` (or, for a Composer
+install at the Moodle root, the root `vendor/`) with the other plugins'
 (`symfony/*` by minor, `X.Y`, and `middag-io/*` by version), logs a difference, and the
 plugin's status check (`Middag\Moodle\Runtime\MoodleLibraryVersionCheck`, returned
 from `<component>_status_checks()`) reports it to administrators in Moodle's
@@ -133,6 +134,20 @@ and `middag-io/ui` automatically.
 
 Moodle 4.5 runs up to PHP 8.3: resolve the `vendor/` you ship to it on PHP 8.3
 ([Moodle adapter reference](https://docs.middag.dev/framework/reference/adapters/moodle/)).
+
+A plugin built on the adapter can be installed in either of Moodle's two modes:
+
+- **ZIP**, with its own `vendor/` inside the plugin directory. The plugin's
+  files load it (`require_once __DIR__ . '/vendor/autoload.php'`).
+- **Composer at the Moodle root** (Moodle 5.2 and newer), with no `vendor/` in
+  the plugin: Moodle registers the root autoloader before any plugin file
+  runs. Load the plugin's own autoloader only when the file exists
+  (`if (is_file(__DIR__ . '/vendor/autoload.php')) { require_once ...; }`), so
+  the same plugin code works in both modes.
+
+The library version guard compares the vendor directory that serves the
+plugin: its own `vendor/` from a ZIP, or the root `vendor/` of a Composer
+install. Each plugin keeps its own kernel and container in both modes.
 
 ## Wiring it into a host plugin
 

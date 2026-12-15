@@ -93,7 +93,10 @@ Outcomes of the Worker:
     // db/tasks.php
     defined('MOODLE_INTERNAL') || die();
 
-    require_once(__DIR__ . '/../vendor/autoload.php');
+    // A ZIP install ships its own vendor/; a Composer install at the Moodle root does not.
+    if (is_file(__DIR__ . '/../vendor/autoload.php')) {
+        require_once(__DIR__ . '/../vendor/autoload.php');
+    }
 
     $tasks = [
         \Middag\Moodle\Bus\ScheduledTaskProjection::row(\local_example\task\prune_exports::class),
