@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.0.0-rc.23](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.22...v2.0.0-rc.23) (2026-12-15)
+
+
+### Features
+
+* **http:** read the date input time zone from the user's Moodle time zone ([2f227b9](https://github.com/middag-io/middag-php-moodle/commit/2f227b9b77a1eb710fdac1f0b1caae56111e4c20))
+
+
+### Bug Fixes
+
+* build framework forms in setForm() and log Messenger dispatches only from WARNING up ([ffb2e6e](https://github.com/middag-io/middag-php-moodle/commit/ffb2e6efa28b34709654c1583fee4974451b507f))
+* **deps:** require middag-io/framework ^2.0.0-rc.25 for the input time zone port ([9e7509b](https://github.com/middag-io/middag-php-moodle/commit/9e7509b310f32b3df6d3b2a96156db71e815ed75))
+* **http:** build a framework form named in setForm() with its validator ([03f03e5](https://github.com/middag-io/middag-php-moodle/commit/03f03e52e7d95dae17170e70377123a48aee0a52))
+* **http:** keep a framework form from setForm() out of the moodleform paths ([c158abb](https://github.com/middag-io/middag-php-moodle/commit/c158abb2a36631295d8f45d12870a487c70c7ac7))
+* **runtime:** check the root vendor directory of a plugin installed at the Moodle root ([da8b23e](https://github.com/middag-io/middag-php-moodle/commit/da8b23ef51236188faf246966af3aceecd928994))
+* **runtime:** end the vendor directory walk at the project's Composer set ([bffb293](https://github.com/middag-io/middag-php-moodle/commit/bffb293027de473a471bf40fbf7b8f8cc7d3a32f))
+* **runtime:** filter the worker logger too and wrap the original loggers ([819fafe](https://github.com/middag-io/middag-php-moodle/commit/819fafe14aed5d0c4fb8dc81797bc58193f2efd4))
+* **runtime:** log Messenger middleware dispatches only from WARNING up ([7f252d4](https://github.com/middag-io/middag-php-moodle/commit/7f252d40cddcdb0724a18bdd4374d3618fed8386))
+
+
+### Documentation
+
+* describe both install modes, ZIP and Composer at the Moodle root ([099b580](https://github.com/middag-io/middag-php-moodle/commit/099b580d6d21647ec3bc7ce2c8109d15b69bc12c))
+* **http:** make configuration() and htmlBootstrap() of MoodleInertiaBootstrap [@api](https://github.com/api) ([56ab6b0](https://github.com/middag-io/middag-php-moodle/commit/56ab6b075a4a2dfa577f7b0683e538d85e009abe))
+* **http:** say that render() appends only a moodleform ([ac9699d](https://github.com/middag-io/middag-php-moodle/commit/ac9699d931bf869ffc12d059b858b3ca1baada25))
+* **http:** spell out the input time zone binding and keep the stub user order ([82f5803](https://github.com/middag-io/middag-php-moodle/commit/82f5803c9611266c3780b0315e7fa59ee1621cba))
+* state when Moodle's own vendor/ is compared and how a plugin loads its autoloader ([27139cb](https://github.com/middag-io/middag-php-moodle/commit/27139cb8f254df8ec433dec736ac8aeef2ec2ae4))
+
 ## [2.0.0-rc.22](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.21...v2.0.0-rc.22) (2026-12-08)
 
 
