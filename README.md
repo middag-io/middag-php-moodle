@@ -193,6 +193,14 @@ install. Each plugin keeps its own kernel and container in both modes.
   clock fields, one time zone and one schedule per task class, so `every:`,
   `timezone`, `jitter`, `transports`, a seconds field and macros such as `@daily`
   are refused when the container compiles and when the row is built.
+- **Input time zone.** A date-time a person types without an offset
+  (`2026-12-11T10:00`), and a calendar date, are read in the framework's input
+  time zone, UTC by default. The adapter does not change it. To read them in
+  the user's Moodle time zone (`$CFG->forcetimezone` first, then the user's own
+  setting, then the site's), bind `MoodleInputTimeZoneProvider` in the
+  composition root, before or after `FrameworkDefaults::register()`:
+  `$builder->register(InputTimeZoneProviderInterface::class, MoodleInputTimeZoneProvider::class);`
+  (MDL-028, item 47).
 - **Event bridge.** `MoodleHostEventBridge` lives in memory inside one process and
   does not reach Moodle's Hooks API or Events API. Native Moodle code uses those
   directly.

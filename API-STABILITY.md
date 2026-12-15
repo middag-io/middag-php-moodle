@@ -65,7 +65,7 @@ instantiates at boot, so those are `@api` — `Runtime\MoodleBootstrap`, `Runtim
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
 `Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`,
-`Logging\MoodleLogger`,
+`Logging\MoodleLogger`, `Http\MoodleInputTimeZoneProvider`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
 `Domain\File\FileService`, `Domain\Platform\PlatformService`,
@@ -847,6 +847,7 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
 - `Middag\Moodle\Http\Contract\RouterInterface`
+- `Middag\Moodle\Http\MoodleInputTimeZoneProvider`
 - `Middag\Moodle\Http\MoodleResponseEmitter`
 - `Middag\Moodle\Http\Security\MoodleAuthenticator`
 - `Middag\Moodle\Http\Session\MoodleSessionStorage`
@@ -1169,6 +1170,7 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
 | `HostKernelInterface` | E | `Middag\Moodle\Runtime\Kernel` | `@api`, abstract |
 | `ActorResolverInterface` | C | `Middag\Moodle\Logging\MoodleActorResolver` | `@api`, `final` |
 | `OriginResolverInterface` | C | `Middag\Moodle\Logging\MoodleOriginResolver` | `@api`, `final` |
+| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (not bound by `configure()`: the plugin binds it, MDL-028 item 47) | `@api`, `final` |
 | Symfony Messenger `TransportInterface` | C | `Middag\Moodle\Bus\MoodleAdhocTransport`, `Middag\Moodle\Bus\MoodleFailureTransport` | `@api`, `final` |
 
 Each A and B row runs the framework's conformance kit in this repository's

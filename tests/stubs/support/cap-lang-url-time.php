@@ -179,11 +179,24 @@ if (!function_exists('make_timestamp')) {
     }
 }
 
+// Stub: core_date. The user time zone follows the order of
+// core_date::get_user_timezone() (lib/classes/date.php): a forced site time
+// zone ($CFG->forcetimezone other than 99) wins, then the user's own
+// `timezone`, and the default (99) or no user is the server time zone. A test
+// can still pin the user zone with $GLOBALS["__middag_test_user_tz"], which
+// stands for the user's own setting.
 if (!class_exists('core_date', false)) {
     eval('class core_date {
         public static function get_server_timezone() { return $GLOBALS["__middag_test_server_tz"] ?? "UTC"; }
-        public static function get_user_timezone($user = null) { return $GLOBALS["__middag_test_user_tz"] ?? "UTC"; }
-        public static function get_server_timezone_object() { return new \DateTimeZone($GLOBALS["__middag_test_server_tz"] ?? "UTC"); }
-        public static function get_user_timezone_object($user = null) { return new \DateTimeZone($GLOBALS["__middag_test_user_tz"] ?? "UTC"); }
+        public static function get_user_timezone($user = null) {
+            global $CFG, $USER;
+            if (isset($CFG->forcetimezone) && $CFG->forcetimezone != 99) { return (string) $CFG->forcetimezone; }
+            if (isset($GLOBALS["__middag_test_user_tz"])) { return $GLOBALS["__middag_test_user_tz"]; }
+            $owner = is_object($user) ? $user : $USER;
+            $tz = is_object($owner) && isset($owner->timezone) ? $owner->timezone : 99;
+            return $tz == 99 ? self::get_server_timezone() : (string) $tz;
+        }
+        public static function get_server_timezone_object() { return new \DateTimeZone(self::get_server_timezone()); }
+        public static function get_user_timezone_object($user = null) { return new \DateTimeZone(self::get_user_timezone($user)); }
     }');
 }
