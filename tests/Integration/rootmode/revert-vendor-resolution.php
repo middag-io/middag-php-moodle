@@ -19,9 +19,9 @@ declare(strict_types=1);
  *   php revert-vendor-resolution.php <path to PluginVendorDirectory.php>
  */
 
-$file = $argv[1] ?? '';
+$file = realpath($argv[1] ?? '');
 
-if ($file === '' || !is_file($file) || !str_contains(str_replace('\\', '/', $file), '/vendor/middag-io/moodle/')) {
+if ($file === false || !is_file($file) || !str_contains(str_replace('\\', '/', $file), '/vendor/middag-io/moodle/')) {
     fwrite(STDERR, "Usage: php revert-vendor-resolution.php <site>/vendor/middag-io/moodle/src/Runtime/PluginVendorDirectory.php\n");
 
     exit(1);
