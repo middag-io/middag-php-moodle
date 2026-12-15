@@ -183,15 +183,16 @@ if (!function_exists('make_timestamp')) {
 // core_date::get_user_timezone() (lib/classes/date.php): a forced site time
 // zone ($CFG->forcetimezone other than 99) wins, then the user's own
 // `timezone`, and the default (99) or no user is the server time zone. A test
-// can still pin the user zone with $GLOBALS["__middag_test_user_tz"], which
-// stands for the user's own setting.
+// can still pin the current user's zone with $GLOBALS["__middag_test_user_tz"],
+// which stands for $USER's own setting: it applies only when no user is passed,
+// as real Moodle reads the passed user's timezone.
 if (!class_exists('core_date', false)) {
     eval('class core_date {
         public static function get_server_timezone() { return $GLOBALS["__middag_test_server_tz"] ?? "UTC"; }
         public static function get_user_timezone($user = null) {
             global $CFG, $USER;
             if (isset($CFG->forcetimezone) && $CFG->forcetimezone != 99) { return (string) $CFG->forcetimezone; }
-            if (isset($GLOBALS["__middag_test_user_tz"])) { return $GLOBALS["__middag_test_user_tz"]; }
+            if ($user === null && isset($GLOBALS["__middag_test_user_tz"])) { return $GLOBALS["__middag_test_user_tz"]; }
             $owner = is_object($user) ? $user : $USER;
             $tz = is_object($owner) && isset($owner->timezone) ? $owner->timezone : 99;
             return $tz == 99 ? self::get_server_timezone() : (string) $tz;

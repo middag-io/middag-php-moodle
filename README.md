@@ -199,7 +199,13 @@ install. Each plugin keeps its own kernel and container in both modes.
   the user's Moodle time zone (`$CFG->forcetimezone` first, then the user's own
   setting, then the site's), bind `MoodleInputTimeZoneProvider` in the
   composition root, before or after `FrameworkDefaults::register()`:
-  `$builder->register(InputTimeZoneProviderInterface::class, MoodleInputTimeZoneProvider::class);`
+
+  ```php
+  $builder->register(
+      \Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface::class,
+      \Middag\Moodle\Http\MoodleInputTimeZoneProvider::class,
+  );
+  ```
   (MDL-028, item 47).
 - **Event bridge.** `MoodleHostEventBridge` lives in memory inside one process and
   does not reach Moodle's Hooks API or Events API. Native Moodle code uses those

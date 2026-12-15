@@ -243,7 +243,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
   - read the affected-row count from `execute()`: changed rows on the mysql family, and an exception instead of a count with `logall`, with a `logslow` the statement reaches, or on oracle; with a postgres read replica, list the tables a counted statement writes in `exclude_tables`;
   - do not rely on an after-commit hook; a plugin that must act after commit does it after the outer `transaction()` returns;
   - treat a failure inside a nested `TransactionManager` boundary as fatal to the enclosing transaction: there is no savepoint, and the outer commit throws `dml_transaction_exception`; never return a Throwable from an operation;
-  - read server errors from the PHP error log once per failure, with a trace that has no argument values.
+  - read server errors from the PHP error log once per failure, with a trace that has no argument values;
   - bind `InputTimeZoneProviderInterface` to `MoodleInputTimeZoneProvider` in the composition root to read a date-time typed without an offset, and a calendar date, in the user's time zone (item 47); without that binding the input time zone is UTC.
 - **Moodle boilerplate:**
   - ships the `db/caches.php` area that `MoodleMucAdapter` uses and the cache area binding in its composition root; the guard, the mail transport and the translator come from `MoodleBootstrap::configure()`;
