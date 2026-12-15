@@ -1,0 +1,54 @@
+{
+  "name": "middag-io/moodle-rootmode-site",
+  "description": "The Composer project of the root-mode CI job: Moodle, the fixture plugin and this library installed through Composer at the Moodle root. Copied next to the library checkout (../lib) by the job; never published.",
+  "type": "project",
+  "license": "Apache-2.0",
+  "require": {
+    "middag-io/moodle-local_fixtureone": "1.0.x-dev",
+    "moodle/composer-installer": "^1.2",
+    "moodle/moodle": "5.3.2",
+    "moodle/moodle-composer-scaffold": "^1.0"
+  },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../lib",
+      "options": {
+        "symlink": false,
+        "versions": {
+          "middag-io/moodle": "2.0.x-dev"
+        }
+      }
+    },
+    {
+      "type": "path",
+      "url": "../lib/tests/Integration/fixtures/local_fixtureone",
+      "options": {
+        "symlink": false,
+        "versions": {
+          "middag-io/moodle-local_fixtureone": "1.0.x-dev"
+        }
+      }
+    }
+  ],
+  "autoload": {
+    "psr-4": {
+      "Middag\\Moodle\\Tests\\Integration\\Fixture\\": "../lib/tests/Integration/Fixture/"
+    }
+  },
+  "extra": {
+    "install-path": "moodle",
+    "haspublicdir": true
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "config": {
+    "allow-plugins": {
+      "moodle/composer-installer": true,
+      "moodle/moodle-composer-scaffold": true
+    },
+    "audit": {
+      "block-insecure": false
+    }
+  }
+}
