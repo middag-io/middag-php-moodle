@@ -1,0 +1,9 @@
+{
+  "name": "middag-io/moodle-local_fixtureone",
+  "description": "Fixture plugin of the integration suite. The root-mode CI job requires it through Composer at the Moodle root; it is never published.",
+  "type": "moodle-local",
+  "license": "Apache-2.0",
+  "require": {
+    "middag-io/moodle": "^2.0@dev"
+  }
+}
