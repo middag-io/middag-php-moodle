@@ -41,7 +41,9 @@ final class MoodleLibraryVersionCheckTest extends KernelTestCase
         parent::setUp();
 
         $this->root = sys_get_temp_dir() . '/mdl-version-check-' . getmypid();
-        @mkdir($this->root . '/plugina/vendor', 0o777, true);
+        // A ZIP install: the plugin's vendor/ holds a Composer set, so the
+        // guard compares it and never walks up through the temp directory.
+        @mkdir($this->root . '/plugina/vendor/composer', 0o777, true);
         @mkdir($this->root . '/other/vendor', 0o777, true);
         $GLOBALS['__middag_test_component_dir'] = $this->root . '/plugina';
         unset($GLOBALS['__middag_test_cache_store']);
@@ -52,6 +54,7 @@ final class MoodleLibraryVersionCheckTest extends KernelTestCase
     protected function tearDown(): void
     {
         @unlink($this->root . '/error.log');
+        @rmdir($this->root . '/plugina/vendor/composer');
         @rmdir($this->root . '/plugina/vendor');
         @rmdir($this->root . '/other/vendor');
         @rmdir($this->root . '/plugina');
