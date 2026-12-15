@@ -647,7 +647,9 @@ jobs:
           if [ -e "$plugin/vendor" ]; then echo "::error::$plugin has a vendor/ of its own"; exit 1; fi
           [ -f vendor/middag-io/moodle/src/Runtime/PluginVendorDirectory.php ] || { echo "::error::this library is not in the root vendor/"; exit 1; }
           [ -d vendor/composer ] || { echo "::error::the root vendor/ holds no Composer set"; exit 1; }
-          composer show --no-interaction middag-io/moodle middag-io/moodle-local_fixtureone moodle/moodle | grep -E '^(name|versions|type|path) '
+          for package in moodle/moodle middag-io/moodle-local_fixtureone middag-io/moodle; do
+            composer show --no-interaction --path "$package"
+          done
 
       - name: Install the site
         working-directory: site
