@@ -687,7 +687,7 @@ jobs:
   ci-required:
     name: CI required
     if: always()
-    needs: [ci, php-library-check-highest-81, stan-matrix, integration]
+    needs: [ci, php-library-check-highest-81, stan-matrix, integration, root-mode]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
