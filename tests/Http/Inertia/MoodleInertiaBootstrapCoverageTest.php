@@ -115,7 +115,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         MoodleInertiaBootstrap::configuration($this->makeRouter(), 'local_example');
 
         self::assertNull(InertiaFactory::getHtmlBootstrap());
-        self::assertNull((new ReflectionProperty(InertiaAdapter::class, 'urlGenerator'))->getValue());
+        self::assertNull((new ReflectionProperty(InertiaAdapter::class, 'urlResolver'))->getValue());
         self::assertNull((new ReflectionProperty(InertiaVersionManager::class, 'bundlePath'))->getValue());
     }
 
@@ -296,7 +296,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     {
         (new ReflectionProperty(InertiaVersionManager::class, 'manualVersion'))->setValue(null, null);
         (new ReflectionProperty(InertiaVersionManager::class, 'bundlePath'))->setValue(null, null);
-        (new ReflectionProperty(InertiaAdapter::class, 'urlGenerator'))->setValue(null, null);
+        (new ReflectionProperty(InertiaAdapter::class, 'urlResolver'))->setValue(null, null);
         (new ReflectionProperty(InertiaFactory::class, 'htmlBootstrap'))->setValue(null, null);
         (new ReflectionProperty(InertiaFactory::class, 'appId'))->setValue(null, 'app');
     }
