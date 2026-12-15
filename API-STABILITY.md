@@ -851,6 +851,38 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Http\Security\MoodleAuthenticator`
 - `Middag\Moodle\Http\Session\MoodleSessionStorage`
 
+**Two `@api` methods of an internal class.** `Http\Inertia\MoodleInertiaBootstrap`
+is `@internal` and is not listed above: do not instantiate it, extend it or
+call its other methods (`mountMarkup()` included). Two of its static methods
+carry `@api` and follow [Versioning](#versioning) like the types above, their
+parameter names included:
+
+- `MoodleInertiaBootstrap::configuration(RouterInterface $router, string $component): InertiaConfiguration`
+  answers the framework's `InertiaConfiguration` of the plugin `$component`:
+  `bundlePath` is `amd/build/inertia_app.min.js` of the component,
+  `urlGenerator` generates absolute paths through `$router`, and
+  `htmlBootstrap` renders the first visit with `htmlBootstrap()` and the AMD
+  entry point `{component}/inertia_app`; `version` is null and `appId` is the
+  framework's default. A composition root calls it to start from the adapter's
+  configuration and builds a new `InertiaConfiguration` from its fields to set
+  another one, such as its own `appId`.
+- `MoodleInertiaBootstrap::htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response`
+  renders the first visit of an Inertia page inside Moodle's page layout: it
+  calls `init()` of `$amdModule` (`{component}/{module}`), adds the
+  `styles/middag-app.css` and `styles/isolation.css` of that component when
+  they exist, sets the system context and the request URL on a page that has
+  neither, and writes the mount point and the page data element with the app
+  id of `InertiaFactory::getAppId()`. The last three parameters are the ones
+  the framework passes to an `htmlBootstrap` closure; a plugin that serves a
+  page from another of its AMD entry points forwards them from its own
+  closure. `$attr` is not used.
+
+The rest of the Inertia integration (the shared props provider, the mount
+markup, the page setup) stays internal. The `bc-report` job skips internal
+classes, so `tests/Tooling/InertiaBootstrapApiMethodsTest.php` holds the two
+signatures to this section and fails when another method of the class gains
+the tag.
+
 ### Logging
 
 - `Middag\Moodle\Logging\MoodleActorResolver`

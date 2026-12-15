@@ -33,9 +33,21 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * the plugin's router, and the first-visit HTML bootstrap inside Moodle's
  * page layout. `MoodleBootstrap` binds it as a service and the framework's
  * `InertiaRequestListener`, its only reader, writes it on the main request.
- * No plugin calls an Inertia method at boot. The shared props are not part of
- * the configuration: the host props are the provider service
- * {@see InertiaSharedProps}.
+ * The shared props are not part of the configuration: the host props are the
+ * provider service {@see InertiaSharedProps}.
+ *
+ * Two methods are part of the supported surface (each method carries the
+ * tag), and a plugin calls them:
+ *
+ * - {@see configuration()}, from the plugin's composition root, to start from
+ *   the adapter's configuration and change a field, such as its own mount id:
+ *   `new InertiaConfiguration(..., htmlBootstrap: $base->htmlBootstrap, appId: 'example-app')`;
+ * - {@see htmlBootstrap()}, from the plugin's own `htmlBootstrap` closure, to
+ *   render the first visit of a page with another AMD entry point of the
+ *   plugin, such as a second SPA bundle.
+ *
+ * The class itself and its other methods are internal: do not instantiate
+ * it, extend it or call {@see mountMarkup()}.
  *
  * @internal
  */
@@ -49,7 +61,15 @@ final class MoodleInertiaBootstrap
      * `init()` (Moodle's `js_call_amd` contract) that boots the compiled SPA
      * bundle, built to `amd/build/inertia_app.min.js` of the component.
      *
-     * @param string $component the plugin component, such as `local_example`
+     * The answer sets `bundlePath`, `urlGenerator` and `htmlBootstrap`, and
+     * leaves `version` null and `appId` at the framework's default (`app`).
+     * A composition root that needs another value builds a new
+     * {@see InertiaConfiguration} from these fields.
+     *
+     * @param RouterInterface $router    the plugin's router; route names become absolute paths
+     * @param string          $component the plugin component, such as `local_example`
+     *
+     * @api
      */
     public static function configuration(RouterInterface $router, string $component): InertiaConfiguration
     {
@@ -67,12 +87,26 @@ final class MoodleInertiaBootstrap
      * Render the first-visit page: the Inertia mount point inside Moodle's
      * page layout (header and footer).
      *
-     * Hooks into Moodle's `$PAGE->requires` pipeline so AMD modules and plugin
-     * stylesheets load alongside MIDDAG-specific assets. Emits the appearance
-     * script first to avoid a flash of wrong theme before React mounts.
+     * Calls `init()` of `$amdModule` through `$PAGE->requires->js_call_amd()`,
+     * adds `styles/middag-app.css` and `styles/isolation.css` of the module's
+     * component when they exist, gives the page the system context and the
+     * request URL when the request set neither, and writes the appearance
+     * script before the mount point to avoid a flash of the wrong theme. The
+     * mount point and the page data element carry the app id of
+     * `InertiaFactory::getAppId()`, which the framework sets from
+     * `InertiaConfiguration::$appId`.
      *
-     * @param string               $amdModule AMD module name (adapter-owned state)
-     * @param array<string, mixed> $page      Inertia page payload (component/props/url/version)
+     * The first three parameters are the ones the framework passes to an
+     * `htmlBootstrap` closure, so a plugin's closure forwards them as given:
+     * `static fn (array $page, string $json, string $attr): Response =>
+     * MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', $page, $json, $attr)`.
+     *
+     * @param string               $amdModule the AMD entry point, `{component}/{module}`, such as `local_example/inertia_app`
+     * @param array<string, mixed> $page      the Inertia page payload (component, props, url, version)
+     * @param string               $json      the page payload encoded with `JSON_HEX_TAG`, `JSON_HEX_APOS`, `JSON_HEX_QUOT` and `JSON_HEX_AMP`, written as is inside the page data element
+     * @param string               $attr      the same JSON escaped for an HTML attribute; not used by this page, kept for the framework's closure signature
+     *
+     * @api
      */
     public static function htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response
     {
