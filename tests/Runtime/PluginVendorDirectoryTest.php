@@ -69,14 +69,26 @@ final class PluginVendorDirectoryTest extends TestCase
     }
 
     #[Test]
-    public function aVendorDirectoryWithoutTheLibraryIsSkipped(): void
+    public function aVendorDirectoryWithoutAComposerSetIsSkipped(): void
     {
         $plugin = $this->root . '/moodle/public/local/example';
-        // Moodle's own vendor directory holds no MIDDAG library.
-        mkdir($this->root . '/moodle/public/vendor/composer', 0o777, true);
+        // A directory named vendor that is no Composer set and holds no library.
+        mkdir($this->root . '/moodle/public/vendor/other', 0o777, true);
+        mkdir($this->root . '/moodle/vendor/middag-io/moodle', 0o777, true);
+
+        self::assertSame($this->root . '/moodle/vendor', PluginVendorDirectory::of($plugin));
+    }
+
+    #[Test]
+    public function aComposerSetWithoutTheLibraryEndsTheWalk(): void
+    {
+        $plugin = $this->root . '/moodle/public/local/example';
+        // Moodle's own vendor directory holds no MIDDAG library; a vendor
+        // directory above it belongs to another project and is not used.
+        mkdir($this->root . '/moodle/vendor/composer', 0o777, true);
         mkdir($this->root . '/vendor/middag-io/moodle', 0o777, true);
 
-        self::assertSame($this->root . '/vendor', PluginVendorDirectory::of($plugin));
+        self::assertSame($plugin . '/vendor', PluginVendorDirectory::of($plugin));
     }
 
     #[Test]

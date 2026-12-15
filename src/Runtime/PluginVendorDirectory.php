@@ -23,11 +23,19 @@ namespace Middag\Moodle\Runtime;
  * vendor directory of the project that holds Moodle).
  *
  * {@see of()} answers the plugin's own `vendor/` when it holds a Composer set
- * (`vendor/composer/`), so a ZIP plugin keeps its own set. Otherwise it looks
- * for the first directory named `vendor` that holds this library
- * (`vendor/middag-io/moodle`), walking up from the plugin directory through
- * its parents. With none found, the answer is the plugin's own
- * `vendor/` path, and the guard reports the check as unverifiable, as before.
+ * (`vendor/composer/`), so a ZIP plugin keeps its own set. Otherwise it walks
+ * up from the plugin directory through its parents and answers the first
+ * directory named `vendor` that holds this library (`vendor/middag-io/moodle`).
+ * The walk ends at the first `vendor/` that holds a Composer set
+ * (`vendor/composer/`): that is the vendor directory of the project Moodle
+ * runs in (`$CFG->root/vendor` on Moodle 5.1 and newer), and a `vendor/`
+ * further up belongs to another project. With nothing found, the answer is
+ * the plugin's own `vendor/` path, and the guard reports the check as
+ * unverifiable, as before.
+ *
+ * Limits: only a directory named `vendor` is found, so a project that sets
+ * another Composer `vendor-dir` gets the unverifiable answer. A `vendor/`
+ * without a Composer set is skipped and does not end the walk.
  *
  * It reads no file: it only tests that directories exist.
  *
@@ -58,6 +66,12 @@ final class PluginVendorDirectory
         while (true) {
             if (is_dir($dir . '/vendor' . self::LIBRARY)) {
                 return $dir . '/vendor';
+            }
+
+            // The project's own Composer set without this library: a vendor
+            // directory further up belongs to another project.
+            if (is_dir($dir . '/vendor/composer')) {
+                return $own;
             }
 
             $parent = \dirname($dir);
