@@ -652,9 +652,11 @@ jobs:
           done
 
       - name: Install the site
-        working-directory: site
+        working-directory: site/moodle
         run: |
-          php moodle/public/admin/cli/install_database.php --agree-license --adminuser=admin \
+          script=admin/cli/install_database.php
+          [ -f "$script" ] || script=public/admin/cli/install_database.php
+          php "$script" --agree-license --adminuser=admin \
             --adminpass='Integration-Admin-1' --adminemail=admin@example.com \
             --fullname='Root mode' --shortname=rootmode
 
