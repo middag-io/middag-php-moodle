@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0-rc.24](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.23...v2.0.0-rc.24) (2026-12-15)
+
+
+### Bug Fixes
+
+* **runtime:** apply a pending local cache purge before the container dump ([96c3534](https://github.com/middag-io/middag-php-moodle/commit/96c3534c86aae2ffdda44eb178c2b0f91abc4cc9))
+* **runtime:** apply a pending local cache purge before the container dump ([9136a52](https://github.com/middag-io/middag-php-moodle/commit/9136a524197a5220d9a7ee679681c4fa6bfcd7ca)), closes [#254](https://github.com/middag-io/middag-php-moodle/issues/254)
+
 ## [2.0.0-rc.23](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.22...v2.0.0-rc.23) (2026-12-15)
 
 
