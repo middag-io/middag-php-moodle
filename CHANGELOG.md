@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.0-rc.26](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.25...v2.0.0-rc.26) (2026-12-17)
+
+
+### Bug Fixes
+
+* 2.0.0 stable gates — route env, plugin scope, PHPStan level 8 and coverage ([30d8e65](https://github.com/middag-io/middag-php-moodle/commit/30d8e65c2e320277fd6e08c95b6df9c23af1d4a6))
+* **ci:** count the whole suite in the coverage floor ([e53a11a](https://github.com/middag-io/middag-php-moodle/commit/e53a11a1c24fbd050b8ff37917d7d440d4c59e30))
+* **inertia:** write the plugin scope on the mount element ([cbf2ca0](https://github.com/middag-io/middag-php-moodle/commit/cbf2ca03f206bac689dc47a596beb676d620ad54))
+* **routing:** pass the host route env to the framework's route loader ([03c3998](https://github.com/middag-io/middag-php-moodle/commit/03c3998715f45683ab4cd4680d2b3c808869588d))
+
+
+### Documentation
+
+* **api-stability:** give the host wrappers the full [@api](https://github.com/api) promise ([4ae3940](https://github.com/middag-io/middag-php-moodle/commit/4ae3940cfe41b11ca6651dceab894d7cb2e3937b))
+* **api-stability:** give the host wrappers the full [@api](https://github.com/api) promise ([112e74f](https://github.com/middag-io/middag-php-moodle/commit/112e74f2cb72f3065de20e52d60b872542a3c5dd))
+* **contributing:** state that the coverage floor is aggregate ([8f307cf](https://github.com/middag-io/middag-php-moodle/commit/8f307cf124357b77634fb3b0b26223cee3ac7058))
+
 ## [2.0.0-rc.25](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.24...v2.0.0-rc.25) (2026-12-15)
 
 
