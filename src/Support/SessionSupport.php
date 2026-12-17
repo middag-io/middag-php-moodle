@@ -126,10 +126,11 @@ final class SessionSupport
     /**
      * Retrieves the current PHP session ID.
      *
-     * @return string Session ID
+     * @return string Session ID, empty when PHP has no active session
      */
     public static function getId(): string
     {
-        return session_id();
+        // session_id() answers false when the session system is disabled.
+        return session_id() ?: '';
     }
 }

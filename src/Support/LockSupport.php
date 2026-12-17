@@ -98,7 +98,7 @@ final class LockSupport
         try {
             $lock = $factory->get_lock($resource, $timeout, $maxlifetime);
 
-            return $lock !== false ? $lock : null;
+            return $lock instanceof lock ? $lock : null;
         } catch (Throwable $throwable) {
             Debug::traceException($throwable);
 

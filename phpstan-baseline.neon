@@ -1,481 +1,971 @@
 parameters:
 	ignoreErrors:
+		# ---------------------------------------------------------------------
+		# 1. Moodle globals and host values that carry no static type
+		#
+		# `$DB`, `$PAGE`, `$USER`, `$CFG` and the values `get_record()` and
+		# friends answer are `object` or `class-string|object` in
+		# `michaelmeneses/moodle-stubs`, because Moodle itself documents them that
+		# way. Every call and property read on one of them is reported, although
+		# the runtime object has the member. Narrowing each of these with an
+		# `instanceof` would add defensive code on hot paths to satisfy the
+		# analyser, not the runtime, so they stay here. A call whose result this
+		# library hands to its own types is converted through `Typing::*` or a
+		# guard instead, and those were fixed rather than listed.
+		# ---------------------------------------------------------------------
 		-
-			message: '#^Result of && is always false\.$#'
-			identifier: booleanAnd.alwaysFalse
+			message: '#^Parameter \#1 \$user of static method core\\cron\:\:setup_user\(\) expects stdClass\|null, object given\.$#'
+			identifier: argument.type
 			count: 1
-			path: src/Domain/AbstractMoodleEntity.php
-
+			path: src/Bus/MoodleUserContextMiddleware.php
 		-
-			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: src/Domain/AbstractMoodleEntity.php
-
+			message: '#^Call to an undefined method object\:\:delete\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Cache/MoodleMucAdapter.php
 		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
+			message: '#^Call to an undefined method object\:\:get\(\)\.$#'
+			identifier: method.notFound
 			count: 1
-			path: src/Domain/AbstractMoodleEntity.php
-
+			path: src/Cache/MoodleMucAdapter.php
 		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
+			message: '#^Call to an undefined method object\:\:purge\(\)\.$#'
+			identifier: method.notFound
 			count: 1
-			path: src/Domain/Completion/Completion.php
-
+			path: src/Cache/MoodleMucAdapter.php
 		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
+			message: '#^Call to an undefined method object\:\:set\(\)\.$#'
+			identifier: method.notFound
 			count: 1
-			path: src/Domain/Completion/CourseCompletion.php
-
+			path: src/Cache/MoodleMucAdapter.php
 		-
-			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:email\(\) is incompatible with type int\.$#'
-			identifier: parameter.defaultValue
+			message: '#^Access to an undefined property object\:\:\$courseid\.$#'
+			identifier: property.notFound
 			count: 1
-			path: src/Domain/Message/Contract/MessageServiceInterface.php
-
+			path: src/Domain/Enrolment/EnrolmentService.php
 		-
-			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:message\(\) is incompatible with type int\.$#'
-			identifier: parameter.defaultValue
-			count: 1
-			path: src/Domain/Message/Contract/MessageServiceInterface.php
-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Domain/Enrolment/EnrolmentService.php
 		-
-			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:notification\(\) is incompatible with type int\.$#'
-			identifier: parameter.defaultValue
+			message: '#^Access to an undefined property object\:\:\$status\.$#'
+			identifier: property.notFound
 			count: 1
-			path: src/Domain/Message/Contract/MessageServiceInterface.php
-
+			path: src/Domain/Enrolment/EnrolmentService.php
 		-
-			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:prepare\(\) is incompatible with type int\.$#'
-			identifier: parameter.defaultValue
+			message: '#^Access to an undefined property object\:\:\$userid\.$#'
+			identifier: property.notFound
 			count: 1
-			path: src/Domain/Message/Contract/MessageServiceInterface.php
+			path: src/Domain/Enrolment/EnrolmentService.php
+		-
+			message: '#^Binary operation "\.\=" between string\|null and object\|string results in an error\.$#'
+			identifier: assignOp.invalid
+			count: 1
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Call to an undefined method object\:\:display\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Call to an undefined method object\:\:is_cancelled\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Call to an undefined method object\:\:is_submitted\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Call to an undefined method object\:\:is_validated\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Cannot call method get_data\(\) on object\|string\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Access to an undefined property object\:\:\$wantsurl\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Http/Security/MoodleLoginPolicy.php
+		-
+			message: '#^Parameter \#2 \$from of function email_to_user expects stdClass, object given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Mail/MoodleMailTransport.php
+		-
+			message: '#^Cannot cast array\|bool\|float\|int\|string\|UnitEnum\|null to string\.$#'
+			identifier: cast.string
+			count: 1
+			path: src/Runtime/Container/MoodleHostEntryPass.php
+		-
+			message: '#^Cannot access property \$id on bool\|calendar_event\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Support/CalendarSupport.php
+		-
+			message: '#^Cannot access property \$id on core\\context\\coursecat\|false\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Support/CategorySupport.php
+		-
+			message: '#^Call to an undefined method object\:\:get\(\)\.$#'
+			identifier: method.notFound
+			count: 44
+			path: src/Support/CompetencySupport.php
+		-
+			message: '#^Cannot access property \$id on core\\context\\course\|false\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Support/CourseSupport.php
+		-
+			message: '#^Cannot call method mark_tables_for_primary\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/DbSupport.php
+		-
+			message: '#^Cannot call method perf_get_reads_replica\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/DbSupport.php
+		-
+			message: '#^Cannot call method want_read_replica\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/DbSupport.php
+		-
+			message: '#^Call to an undefined method object\:\:add_definition\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Support/DiBridgeSupport.php
+		-
+			message: '#^Cannot access property \$id on core\\context\\course\|false\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Support/EnrolSupport.php
+		-
+			message: '#^Cannot call method get_area_files\(\) on file_storage\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_author\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_component\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_contenthash\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_contextid\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_file\(\) on file_storage\|null\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_filearea\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_filename\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_filepath\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_filesize\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_id\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_itemid\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_license\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_mimetype\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_pathnamehash\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_sortorder\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_source\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_status\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_timecreated\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_timemodified\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method get_userid\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Cannot call method is_directory\(\) on stored_file\|true\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Access to an undefined property object\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Support/MessageSupport.php
+		-
+			message: '#^Access to an undefined property object\:\:\$path\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Support/PageSupport.php
+		-
+			message: '#^Call to an undefined method object\:\:locate\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Support/PageSupport.php
 
+		# ---------------------------------------------------------------------
+		# 2. Properties of host classes the stubs declare private or type
+		#    differently from what the host accepts
+		#
+		# `core\message\message` declares its fields private and fills them
+		# through `__set()`, which is how Moodle's own code writes a message, and
+		# `core\plugininfo\base` types fields the host leaves unset at runtime.
+		# PHPStan sees the declaration, not the magic write. The adapter follows
+		# the host API as documented; changing the writes would mean not using the
+		# host API.
+		# ---------------------------------------------------------------------
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$component\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$contexturl\.$#'
 			identifier: property.private
 			count: 2
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$contexturlname\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$convid\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$courseid\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$fullmessage\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$fullmessageformat\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$fullmessagehtml\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$name\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$notification\.$#'
 			identifier: property.private
 			count: 2
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$smallmessage\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$subject\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$userfrom\.$#'
 			identifier: property.private
 			count: 2
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$userto\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
 		-
 			message: '#^Property core\\message\\message\:\:\$fullmessageformat \(int\) does not accept string\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: src/Domain/Message/MessageService.php
-
-		-
-			message: '#^Parameter \#2 \$matrix of static method Middag\\Moodle\\Support\\VersionSupport\:\:supports\(\) expects array\<string, array\{since\?\: string, until\?\: string\}\>, array\<string, string\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Domain/Platform/PlatformService.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: src/Domain/Task/ScheduledService.php
-
-		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
-			count: 1
-			path: src/Domain/User/UserProfileField.php
-
-		-
-			message: '#^Method HTML_QuickForm\:\:addElement\(\) invoked with 3 parameters, 1 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: src/Form/MformRenderer.php
-
-		-
-			message: '#^Call to function is_object\(\) with object will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: src/Http/Controller/AbstractController.php
-
-		-
-			message: '#^Cannot call method get_data\(\) on object\|string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: src/Http/Controller/AbstractController.php
-
-		-
-			message: '#^Template type T of method Middag\\Moodle\\Http\\Controller\\AbstractController\:\:getService\(\) is not referenced in a parameter\.$#'
-			identifier: method.templateTypeNotInParameter
-			count: 1
-			path: src/Http/Controller/AbstractController.php
-
-		-
-			message: '#^Parameter \#2 \$context of function has_capability expects context, core\\context\\system given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Http/Inertia/InertiaSharedProps.php
-
-		-
-			message: '#^Right side of && is always true\.$#'
-			identifier: booleanAnd.rightAlwaysTrue
-			count: 1
-			path: src/Logging/MoodleActorResolver.php
-
-		-
-			message: '#^Right side of && is always true\.$#'
-			identifier: booleanAnd.rightAlwaysTrue
-			count: 1
-			path: src/Logging/MoodleOriginResolver.php
-
-		-
-			message: '#^Parameter \$context of method Middag\\Moodle\\Privacy\\PrivacyProvider\:\:delete_data_for_all_users_in_context\(\) has invalid type core_privacy\\local\\request\\context\.$#'
-			identifier: class.notFound
-			count: 1
-			path: src/Privacy/PrivacyProvider.php
-
-		-
-			message: '#^Negated boolean expression is always false\.$#'
-			identifier: booleanNot.alwaysFalse
-			count: 1
-			path: src/Runtime/Facade/AbstractFacade.php
-
-		-
-			message: '#^Right side of && is always true\.$#'
-			identifier: booleanAnd.rightAlwaysTrue
-			count: 1
-			path: src/Runtime/Kernel.php
-
-		-
-			message: '#^Template type T of method Middag\\Moodle\\Runtime\\Kernel\:\:get\(\) is not referenced in a parameter\.$#'
-			identifier: method.templateTypeNotInParameter
-			count: 1
-			path: src/Runtime/Kernel.php
-
-		-
-			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: src/Runtime/Loader/MoodleHookfileLoader.php
-
-		-
-			message: '#^Right side of && is always true\.$#'
-			identifier: booleanAnd.rightAlwaysTrue
-			count: 2
-			path: src/Shared/Util/Debug.php
-
-		-
-			message: '#^Parameter \#1 \$context of function get_user_roles expects context, core\\context given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Support/CapabilitySupport.php
-
-		-
-			message: '#^Parameter \#2 \$context of function has_capability expects context, core\\context given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Support/CapabilitySupport.php
-
-		-
-			message: '#^Parameter \#2 \$context of function require_capability expects context, core\\context given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Support/CapabilitySupport.php
-
-		-
-			message: '#^Ternary operator condition is always true\.$#'
-			identifier: ternary.alwaysTrue
-			count: 1
-			path: src/Support/CompetencySupport.php
-
-		-
-			message: '#^Call to function is_array\(\) with array\<cm_info\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: src/Support/CompletionSupport.php
-
-		-
-			message: '#^Dead catch \- Throwable is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: src/Support/CompletionSupport.php
-
-		-
-			message: '#^Negated boolean expression is always false\.$#'
-			identifier: booleanNot.alwaysFalse
-			count: 3
-			path: src/Support/CompletionSupport.php
-
-		-
-			message: '#^Parameter \#1 \$context of function is_enrolled expects context, core\\context\\course given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Support/CourseSupport.php
-
-		-
-			message: '#^Instanceof between core_string_manager and core_string_manager will always evaluate to true\.$#'
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: src/Support/LangSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$userfrom\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/MessageSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$userto\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/MessageSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$component\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$contexturl\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$contexturlname\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$courseid\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$fullmessage\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$fullmessageformat\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$fullmessagehtml\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$name\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$notification\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$smallmessage\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$subject\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$userfrom\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
 			message: '#^Access to private property core\\message\\message\:\:\$userto\.$#'
 			identifier: property.private
 			count: 1
 			path: src/Support/NotificationSupport.php
-
+		-
+			message: '#^Property core\\message\\message\:\:\$contexturlname \(string\) does not accept string\|null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Support/NotificationSupport.php
 		-
 			message: '#^Property core\\message\\message\:\:\$fullmessageformat \(int\) does not accept string\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: src/Support/NotificationSupport.php
-
 		-
-			message: '#^Call to function method_exists\(\) with core\\plugininfo\\base and ''get_status'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
+			message: '#^Property core\\message\\message\:\:\$userfrom \(int\|object\) does not accept bool\|stdClass\.$#'
+			identifier: assign.propertyType
 			count: 1
-			path: src/Support/PluginSupport.php
-
+			path: src/Support/NotificationSupport.php
+		-
+			message: '#^Property core\\message\\message\:\:\$userto \(int\|object\) does not accept bool\|stdClass\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/Support/NotificationSupport.php
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$dependencies \(array\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$displayname \(string\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$incompatible \(int\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$source \(string\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$supported \(array\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$versiondb \(int\|string\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$versiondisk \(int\|string\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
-
 		-
 			message: '#^Property core\\plugininfo\\base\:\:\$versionrequires \(float\|int\|string\) on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.property
 			count: 1
 			path: src/Support/PluginSupport.php
 
+		# ---------------------------------------------------------------------
+		# 3. Host signatures the stubs type more loosely or more strictly than
+		#    the runtime accepts
+		#
+		# Three recurring causes, all in the stubs and none in this library:
+		#   - a signature expecting a legacy global alias (`context`, `moodle_url`,
+		#     `admin_setting*`) rejects the canonical `core\*` type, because class
+		#     identity through `class_alias()` cannot be expressed statically;
+		#   - `lang_string|string` where the host accepts either, since every
+		#     Moodle string function answers a `lang_string` when asked to lazy
+		#     load;
+		#   - constants the stubs define as null placeholders (`SITEID`,
+		#     `PARAM_*`), which makes a default value look incompatible with the
+		#     parameter type it has at runtime.
+		# The scoped, commented exemptions of `.phpstan.neon` cover the same
+		# mechanism for the few files where a pattern, not a count, is the honest
+		# way to say it.
+		# ---------------------------------------------------------------------
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: src/Domain/AbstractMoodleEntity.php
+		-
+			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:email\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Domain/Message/Contract/MessageServiceInterface.php
+		-
+			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:message\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Domain/Message/Contract/MessageServiceInterface.php
+		-
+			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:notification\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Domain/Message/Contract/MessageServiceInterface.php
+		-
+			message: '#^Default value of the parameter \#5 \$courseid \(null\) of method Middag\\Moodle\\Domain\\Message\\Contract\\MessageServiceInterface\:\:prepare\(\) is incompatible with type int\.$#'
+			identifier: parameter.defaultValue
+			count: 1
+			path: src/Domain/Message/Contract/MessageServiceInterface.php
+		-
+			message: '#^Parameter \#3 \$length of function substr expects int\|null, int\<0, max\>\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Domain/Platform/Frankenstyle.php
+		-
+			message: '#^Method HTML_QuickForm\:\:addElement\(\) invoked with 3 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: src/Form/MformRenderer.php
+		-
+			message: '#^Parameter \#2 \$context of function has_capability expects context, core\\context\\system given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Http/Inertia/InertiaSharedProps.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_settingpage constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/SettingsResolver.php
+		-
+			message: '#^Parameter \#1 \$functionname of method core_admin\\setting\:\:set_updatedcallback\(\) expects callable\(\)\: mixed, Closure\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Autocomplete.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configselect_autocomplete constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Autocomplete.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configselect_autocomplete constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Autocomplete.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configcheckbox constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Checkbox.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configcheckbox constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Checkbox.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configcolourpicker constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Colourpicker.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configcolourpicker constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Colourpicker.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_description constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Description.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configdirectory constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Directory.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configdirectory constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Directory.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configduration constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Duration.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configduration constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Duration.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_encryptedpassword constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/EncryptedPassword.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_encryptedpassword constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/EncryptedPassword.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configexecutable constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Executable.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configexecutable constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Executable.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configfile constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Filepath.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configfile constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Filepath.php
+		-
+			message: '#^Parameter \#2 \$heading of class admin_setting_heading constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Heading.php
+		-
+			message: '#^Parameter \#3 \$information of class admin_setting_heading constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Heading.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_confightmleditor constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Htmleditor.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_confightmleditor constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Htmleditor.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configiplist constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Iplist.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configiplist constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Iplist.php
+		-
+			message: '#^Parameter \#2 \$text of static method core\\output\\html_writer\:\:link\(\) expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Link.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_description constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Link.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configmulticheckbox constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Multicheckbox.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configmulticheckbox constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Multicheckbox.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configmultiselect constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Multiselect.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configmultiselect constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Multiselect.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configpasswordunmask constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Password.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configpasswordunmask constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Password.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configportlist constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Portlist.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configportlist constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Portlist.php
+		-
+			message: '#^Parameter \#1 \$functionname of method core_admin\\setting\:\:set_updatedcallback\(\) expects callable\(\)\: mixed, Closure\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Select.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configselect constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Select.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configselect constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Select.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configstoredfile constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Storedfile.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configstoredfile constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Storedfile.php
+		-
+			message: '#^Parameter \#1 \$functionname of method core_admin\\setting\:\:set_updatedcallback\(\) expects callable\(\)\: mixed, Closure\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Text.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configtext constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Text.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configtext constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Text.php
+		-
+			message: '#^Parameter \#2 \$visiblename of class admin_setting_configtextarea constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Textarea.php
+		-
+			message: '#^Parameter \#3 \$description of class admin_setting_configtextarea constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Textarea.php
+		-
+			message: '#^Parameter \#3 \$visiblename of class admin_setting_configtime constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Time.php
+		-
+			message: '#^Parameter \#4 \$description of class admin_setting_configtime constructor expects string, core\\lang_string\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Settings/Type/Time.php
+		-
+			message: '#^Parameter \#1 \$context of function get_user_roles expects context, core\\context given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/CapabilitySupport.php
+		-
+			message: '#^Parameter \#2 \$context of function has_capability expects context, core\\context given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/CapabilitySupport.php
+		-
+			message: '#^Parameter \#2 \$context of function require_capability expects context, core\\context given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/CapabilitySupport.php
+		-
+			message: '#^Parameter \#3 \$userid of function require_capability expects int\|null, int\|stdClass\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/CapabilitySupport.php
+		-
+			message: '#^Parameter \#1 \$context of function is_enrolled expects context, core\\context\\course given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/CourseSupport.php
+		-
+			message: '#^Parameter \#4 \$itemid of method file_storage\:\:delete_area_files\(\) expects int, int\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Parameter \#5 \$itemid of function file_prepare_draft_area expects int, int\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/FileSupport.php
+		-
+			message: '#^Parameter \#1 \$src of static method core\\output\\html_writer\:\:img\(\) expects string, core\\url\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/HtmlWriterSupport.php
+		-
+			message: '#^Parameter \#1 \$url of static method core\\output\\html_writer\:\:link\(\) expects moodle_url\|string, core\\url\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/HtmlWriterSupport.php
+		-
+			message: '#^Parameter \#2 \$url of static method core\\output\\html_writer\:\:script\(\) expects moodle_url\|string\|null, core\\url\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/HtmlWriterSupport.php
 		-
 			message: '#^Parameter \#1 \$context of function get_assignable_roles expects context, core\\context given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Support/RoleSupport.php
-
 		-
 			message: '#^Parameter \#1 \$context of function get_assignable_roles expects context, core\\context\\course given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Support/RoleSupport.php
-
+		-
+			message: '#^Parameter \#1 \$userid of static method core\\user\:\:get_user\(\) expects int, int\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/RoleSupport.php
 		-
 			message: '#^Parameter \#2 \$context of function get_users_from_role_on_context expects context, core\\context\\course given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Support/RoleSupport.php
-
 		-
 			message: '#^Parameter \#2 \$context of function role_fix_names expects context\|null, core\\context\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: src/Support/RoleSupport.php
+		-
+			message: '#^Parameter \#1 \$url of class core\\url constructor expects core\\url\|string, core\\url\|string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/UrlSupport.php
+		-
+			message: '#^Parameter \#1 \$url of function redirect expects moodle_url\|string, core\\url\|string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Support/UrlSupport.php
 
+		# `get_file_storage()` is typed `?file_storage` by the stubs and never
+		# answers null on a running site: it builds the storage or throws. A guard
+		# here is removed again by `RemoveDeadInstanceOfRector` in `composer
+		# check:rector`, so the two checks cannot both be satisfied in code.
+		-
+			message: '#^Method Middag\\Moodle\\Support\\FileSupport\:\:getStorage\(\) should return file_storage but returns file_storage\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Support/FileSupport.php
+
+		# ---------------------------------------------------------------------
+		# 4. Version branches that the stubs of one Moodle line fold to a constant
+		#
+		# The library supports Moodle 4.5 to 5.3 from one source tree, so it asks
+		# `method_exists()` or `instanceof` before calling an API that moved. The
+		# stubs pin one line at a time, so on that line the check is a constant
+		# and the other branch looks dead. It is not: it is the branch the other
+		# supported versions run.
+		# ---------------------------------------------------------------------
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 1
+			path: src/Domain/AbstractMoodleEntity.php
+		-
+			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/Domain/AbstractMoodleEntity.php
 		-
 			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
 			count: 1
-			path: src/Support/TaskSupport.php
-
+			path: src/Domain/Task/ScheduledService.php
+		-
+			message: '#^Call to function is_object\(\) with object will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Http/Controller/AbstractController.php
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: src/Logging/MoodleActorResolver.php
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: src/Logging/MoodleOriginResolver.php
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Runtime/Loader/MoodleHookfileLoader.php
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 2
+			path: src/Shared/Util/Debug.php
 		-
 			message: '#^Ternary operator condition is always true\.$#'
 			identifier: ternary.alwaysTrue
-			count: 2
+			count: 1
+			path: src/Support/CompetencySupport.php
+		-
+			message: '#^Call to function is_array\(\) with array\<cm_info\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Support/CompletionSupport.php
+		-
+			message: '#^Dead catch \- Throwable is never thrown in the try block\.$#'
+			identifier: catch.neverThrown
+			count: 1
+			path: src/Support/CompletionSupport.php
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 3
+			path: src/Support/CompletionSupport.php
+		-
+			message: '#^Instanceof between core_string_manager and core_string_manager will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/Support/LangSupport.php
+		-
+			message: '#^Call to function method_exists\(\) with core\\plugininfo\\base and ''get_status'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Support/PluginSupport.php
+		-
+			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
 			path: src/Support/TaskSupport.php

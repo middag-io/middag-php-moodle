@@ -127,18 +127,36 @@ final readonly class MformRenderer implements FormRendererInterface
      */
     private function errorTexts(array $errors): array
     {
-        return array_map(
-            static fn (array|FieldMessage|string $error): string => is_array($error) && array_is_list($error)
-                ? implode(' ', array_map(self::messageText(...), $error))
-                : self::messageText($error),
-            $errors,
-        );
+        $texts = [];
+
+        foreach ($errors as $field => $error) {
+            if (is_array($error) && array_is_list($error)) {
+                $parts = [];
+
+                foreach ($error as $one) {
+                    $parts[] = self::messageText($one);
+                }
+
+                $texts[$field] = implode(' ', $parts);
+
+                continue;
+            }
+
+            $texts[$field] = self::messageText($error);
+        }
+
+        return $texts;
     }
 
     /**
      * The text of one message: a string as given, a structured message by its `message`.
      *
-     * @param array{message: string, key: string, domain: string, params?: array<string, mixed>}|FieldMessage|string $message
+     * One element of the `$errors` map of {@see errorTexts()}, which is the
+     * shape the framework hands over: a plain string, a `FieldMessage`, or the
+     * structured message array. A nested list is unwrapped by the caller, so
+     * the array type stays open here rather than repeating the shape.
+     *
+     * @param array<array-key, mixed>|FieldMessage|string $message
      */
     private static function messageText(array|FieldMessage|string $message): string
     {
@@ -146,7 +164,13 @@ final readonly class MformRenderer implements FormRendererInterface
             return $message->message;
         }
 
-        return is_array($message) ? $message['message'] : $message;
+        if (!is_array($message)) {
+            return $message;
+        }
+
+        $text = $message['message'] ?? '';
+
+        return is_string($text) ? $text : '';
     }
 
     /**

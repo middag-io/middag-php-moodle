@@ -151,6 +151,8 @@ final class LangSupport
      */
     public static function pluginname(string $component): string
     {
-        return self::get('pluginname', $component);
+        // get() answers a lang_string when asked to lazy load; this call does
+        // not, and the cast keeps the promise of the return type either way.
+        return (string) self::get('pluginname', $component);
     }
 }

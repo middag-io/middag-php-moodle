@@ -74,7 +74,8 @@ final class RoleSupport
     {
         global $COURSE;
 
-        $context = ContextSupport::course(Typing::toInt($COURSE->id));
+        // Outside a course page the global carries no id; fall back to the site course.
+        $context = ContextSupport::course(Typing::toInt($COURSE->id) ?? ConfigSupport::getSiteId());
         $roles = get_assignable_roles($context, ROLENAME_BOTH);
         $roles[0] = LangSupport::getString('none');
 
