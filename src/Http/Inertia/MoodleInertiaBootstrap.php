@@ -112,7 +112,8 @@ final class MoodleInertiaBootstrap
     {
         global $CFG, $PAGE;
         self::setUpPage($PAGE);
-        $webBase = self::componentWebBase(strstr($amdModule, '/', true) ?: $amdModule);
+        $component = strstr($amdModule, '/', true) ?: $amdModule;
+        $webBase = self::componentWebBase($component);
         $PAGE->requires->js_call_amd($amdModule, 'init');
 
         // These two paths are a CONVENTION, not a guarantee: nothing requires a
@@ -150,7 +151,7 @@ final class MoodleInertiaBootstrap
         // \u-escaped — no </script> breakout is possible inside the JSON block.
         // Moodle's header comes after the requires above, so they reach the page.
         $html = OutputSupport::header(true)
-            . self::mountMarkup(InertiaFactory::getAppId(), $appearance, $json)
+            . self::mountMarkup(InertiaFactory::getAppId(), $appearance, $json, $component)
             . OutputSupport::footer(true);
 
         return new Response($html);
@@ -162,15 +163,26 @@ final class MoodleInertiaBootstrap
      * The id is escaped for both attributes it lands in; `$json` is already
      * encoded by the caller (JSON_HEX_*) and `$appearance` is a constant script.
      *
+     * The mount element carries `data-middag-scope` with the Frankenstyle name
+     * of the plugin that owns the context, the contract the React side reads to
+     * scope styles and storage to one plugin (middag-io/middag-react#252). The
+     * component is escaped like the id.
+     *
+     * @param string $appId      the Inertia app id, from `InertiaFactory::getAppId()`
+     * @param string $appearance the blocking appearance script written before the mount point
+     * @param string $json       the page payload, already JSON_HEX_* encoded
+     * @param string $component  the Frankenstyle component owning the context, such as `local_example`
+     *
      * @internal
      */
-    public static function mountMarkup(string $appId, string $appearance, string $json): string
+    public static function mountMarkup(string $appId, string $appearance, string $json, string $component): string
     {
         $id = htmlspecialchars($appId, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $scope = htmlspecialchars($component, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         return <<<HTML
             {$appearance}
-            <div id="{$id}" class="middag-root"></div>
+            <div id="{$id}" class="middag-root" data-middag-scope="{$scope}"></div>
             <script type="application/json" data-page="{$id}">{$json}</script>
         HTML;
     }
