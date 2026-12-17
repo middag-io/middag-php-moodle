@@ -80,3 +80,18 @@ if (!class_exists('App\Controller\RouteLoaderExternalController', false)) {
         public function ext(): void {}
     }');
 }
+
+// Route env fixtures — one route per environment plus one without `env`, so a
+// loader proves which environment it was built for (MFM-122, framework #253).
+if (!class_exists('local_example\RouteLoaderEnvController', false)) {
+    eval('namespace local_example; class RouteLoaderEnvController {
+        #[\Symfony\Component\Routing\Attribute\Route(path: "/debug", name: "rl_env_dev", env: "dev")]
+        public function debug(): void {}
+
+        #[\Symfony\Component\Routing\Attribute\Route(path: "/fixtures", name: "rl_env_test", env: "test")]
+        public function fixtures(): void {}
+
+        #[\Symfony\Component\Routing\Attribute\Route(path: "/always", name: "rl_env_any")]
+        public function always(): void {}
+    }');
+}
