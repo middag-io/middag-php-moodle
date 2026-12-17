@@ -82,6 +82,12 @@ final class CourseSupport
             $records = $DB->get_records_sql($sql, ['visible' => 1]);
             foreach ($records as $record) {
                 $id = Typing::toInt($record->id);
+
+                // A record with no usable id would land on the '' key: skip it.
+                if ($id === null) {
+                    continue;
+                }
+
                 $options[$id] = 'ID: ' . $id . ' - ' . Typing::toString($record->fullname) . ' - '
                     . LangSupport::getString('category') . ': ' . Typing::toString($record->categoryname);
             }
@@ -109,6 +115,12 @@ final class CourseSupport
                 // keep building the list, like the sibling context methods do.
                 $coursecontext = context_course::instance($course->id);
                 $contextid = Typing::toInt($coursecontext->id);
+
+                // A context with no usable id would land on the '' key: skip it.
+                if ($contextid === null) {
+                    continue;
+                }
+
                 $options[$contextid] = 'ID ' . Typing::toInt($course->id) . ' - ' . Typing::toString($course->fullname);
             } catch (Exception $exception) {
                 Debug::traceException($exception);
@@ -265,7 +277,8 @@ final class CourseSupport
         }
 
         try {
-            return context_course::instance($courseid);
+            // False under IGNORE_MISSING; the default strictness throws instead.
+            return context_course::instance($courseid) ?: null;
         } catch (Exception $exception) {
             Debug::traceException($exception);
 

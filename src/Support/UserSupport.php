@@ -39,7 +39,8 @@ final class UserSupport
     {
         $user = core_user::get_user_by_email($email, $fields, $mnethostid, $strictness);
 
-        return $user ? User::fromRecord($user) : null;
+        // The host answers the record or false; the record is what builds the entity.
+        return $user instanceof stdClass ? User::fromRecord($user) : null;
     }
 
     /**
@@ -55,7 +56,8 @@ final class UserSupport
     {
         $user = core_user::get_user($userid, $fields, $strictness);
 
-        return $user ? User::fromRecord($user) : null;
+        // The host answers the record or false; the record is what builds the entity.
+        return $user instanceof stdClass ? User::fromRecord($user) : null;
     }
 
     /**
@@ -71,7 +73,8 @@ final class UserSupport
     {
         $user = core_user::get_user_by_username($username, '*', $mnethostid, $strictness);
 
-        return $user ? User::fromRecord($user) : null;
+        // The host answers the record or false; the record is what builds the entity.
+        return $user instanceof stdClass ? User::fromRecord($user) : null;
     }
 
     /**
@@ -199,7 +202,7 @@ final class UserSupport
     {
         global $USER;
 
-        return isset($USER->id) ? User::fromRecord($USER) : null;
+        return $USER instanceof stdClass && isset($USER->id) ? User::fromRecord($USER) : null;
     }
 
     /**

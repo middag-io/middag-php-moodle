@@ -482,7 +482,9 @@ abstract class AbstractController extends FrameworkAbstractController implements
             $this->form->display();
         }
 
-        return ob_get_clean();
+        // ob_get_clean() answers false only without an active buffer, which
+        // ob_start() above rules out.
+        return ob_get_clean() ?: '';
     }
 
     /**
@@ -726,8 +728,8 @@ abstract class AbstractController extends FrameworkAbstractController implements
      */
     protected function errorPage(string $message, int $status = Response::HTTP_BAD_REQUEST): Response
     {
-        $this->setPageTitle(LangSupport::getString('error', 'error'));
-        $this->setPageHeading(LangSupport::getString('error', 'error'));
+        $this->setPageTitle((string) LangSupport::getString('error', 'error'));
+        $this->setPageHeading((string) LangSupport::getString('error', 'error'));
 
         $this->handle(); // Process login, permissions, and set the page context
 

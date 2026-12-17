@@ -13,7 +13,9 @@ declare(strict_types=1);
 namespace Middag\Moodle\Domain\Task;
 
 use core\exception\moodle_exception;
+use core\task\scheduled_task;
 use Middag\Moodle\Domain\Task\Contract\ScheduledServiceInterface;
+use Middag\Moodle\Exception\MoodleAdapterException;
 use Middag\Moodle\Support\TaskSupport;
 
 /**
@@ -144,6 +146,10 @@ final readonly class ScheduledService implements ScheduledServiceInterface
         // So we call the Moodle API directly for THIS operation only:
         // (You may wrap this in an internal adapter later if preferred.)
         $task = new ('\\' . ltrim($dto->classname, '\\'));
+
+        if (!$task instanceof scheduled_task) {
+            throw new MoodleAdapterException(sprintf('%s is not a scheduled task.', $dto->classname));
+        }
 
         return $this->taskWrapper->runScheduledFromCli($task);
     }

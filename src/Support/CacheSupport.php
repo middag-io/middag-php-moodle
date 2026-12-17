@@ -41,7 +41,11 @@ final class CacheSupport
     public static function make(string $component, string $area = self::DEFAULT_CACHE): ?moodle_cache
     {
         try {
-            return moodle_cache::make($component, $area);
+            $cache = moodle_cache::make($component, $area);
+
+            // make() answers an application or session cache; a store would
+            // not satisfy the cache contract this method promises.
+            return $cache instanceof moodle_cache ? $cache : null;
         } catch (Exception $exception) {
             Debug::traceException($exception);
 

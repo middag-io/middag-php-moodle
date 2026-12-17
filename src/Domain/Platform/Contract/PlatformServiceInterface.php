@@ -51,8 +51,8 @@ interface PlatformServiceInterface
     /**
      * Whether a feature is supported on the current Moodle version.
      *
-     * @param string                $feature Feature identifier
-     * @param array<string, string> $matrix  Map of feature → minimum Moodle version
+     * @param string                                               $feature Feature identifier
+     * @param array<string, array{since?: string, until?: string}> $matrix  Map of feature to its version window, as VersionSupport::supports() reads it
      */
     public function supports(string $feature, array $matrix): bool;
 

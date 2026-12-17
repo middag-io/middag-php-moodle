@@ -49,7 +49,13 @@ final class EnrolmentService implements EnrolmentServiceInterface
             return null;
         }
 
-        return $this->buildDtoFromUserEnrolment($ue->getId());
+        $enrolmentid = $ue->getId();
+
+        if ($enrolmentid === null) {
+            return null;
+        }
+
+        return $this->buildDtoFromUserEnrolment($enrolmentid);
     }
 
     public function getUserEnrolments(int $userid): array

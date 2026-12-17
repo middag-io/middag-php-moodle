@@ -19,6 +19,7 @@ use core\context\coursecat as context_coursecat;
 use core\context\module as context_module;
 use core\context\system as context_system;
 use core\context\user as context_user;
+use Middag\Moodle\Exception\MoodleAdapterException;
 
 /**
  * Utility to obtain Moodle context instances.
@@ -54,7 +55,15 @@ final class ContextSupport
      */
     public static function course(int $courseid, int $strictness = MUST_EXIST): context_course
     {
-        return context_course::instance($courseid, $strictness);
+        $context = context_course::instance($courseid, $strictness);
+
+        // The host answers false instead of throwing under IGNORE_MISSING;
+        // the return type promises an instance, so say which id has none.
+        if ($context === false) {
+            throw new MoodleAdapterException('No course context for ' . $courseid . '.');
+        }
+
+        return $context;
     }
 
     /**
@@ -67,7 +76,15 @@ final class ContextSupport
      */
     public static function coursecat(int $categoryid, int $strictness = MUST_EXIST): context_coursecat
     {
-        return context_coursecat::instance($categoryid, $strictness);
+        $context = context_coursecat::instance($categoryid, $strictness);
+
+        // The host answers false instead of throwing under IGNORE_MISSING;
+        // the return type promises an instance, so say which id has none.
+        if ($context === false) {
+            throw new MoodleAdapterException('No coursecat context for ' . $categoryid . '.');
+        }
+
+        return $context;
     }
 
     /**
@@ -80,7 +97,15 @@ final class ContextSupport
      */
     public static function module(int $cmid, int $strictness = MUST_EXIST): context_module
     {
-        return context_module::instance($cmid, $strictness);
+        $context = context_module::instance($cmid, $strictness);
+
+        // The host answers false instead of throwing under IGNORE_MISSING;
+        // the return type promises an instance, so say which id has none.
+        if ($context === false) {
+            throw new MoodleAdapterException('No module context for ' . $cmid . '.');
+        }
+
+        return $context;
     }
 
     /**
@@ -93,7 +118,15 @@ final class ContextSupport
      */
     public static function user(int $userid, int $strictness = MUST_EXIST): context_user
     {
-        return context_user::instance($userid, $strictness);
+        $context = context_user::instance($userid, $strictness);
+
+        // The host answers false instead of throwing under IGNORE_MISSING;
+        // the return type promises an instance, so say which id has none.
+        if ($context === false) {
+            throw new MoodleAdapterException('No user context for ' . $userid . '.');
+        }
+
+        return $context;
     }
 
     /**
@@ -106,7 +139,15 @@ final class ContextSupport
      */
     public static function block(int $blockid, int $strictness = MUST_EXIST): context_block
     {
-        return context_block::instance($blockid, $strictness);
+        $context = context_block::instance($blockid, $strictness);
+
+        // The host answers false instead of throwing under IGNORE_MISSING;
+        // the return type promises an instance, so say which id has none.
+        if ($context === false) {
+            throw new MoodleAdapterException('No block context for ' . $blockid . '.');
+        }
+
+        return $context;
     }
 
     /**
@@ -122,6 +163,13 @@ final class ContextSupport
      */
     public static function instanceById(int $id, int $strictness = MUST_EXIST): context
     {
-        return context::instance_by_id($id, $strictness);
+        $context = context::instance_by_id($id, $strictness);
+
+        // As above: false under IGNORE_MISSING, never under MUST_EXIST.
+        if (!$context instanceof context) {
+            throw new MoodleAdapterException('No context with id ' . $id . '.');
+        }
+
+        return $context;
     }
 }

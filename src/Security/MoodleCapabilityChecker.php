@@ -115,7 +115,9 @@ final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterfa
         }
 
         try {
-            return match ($level) {
+            // Each instance() answers false instead of throwing under
+            // IGNORE_MISSING; the default strictness throws, caught below.
+            $context = match ($level) {
                 ContextLevel::System => system::instance(),
                 ContextLevel::Coursecat => coursecat::instance($scope->instanceId),
                 ContextLevel::Course => course::instance($scope->instanceId),
@@ -123,6 +125,8 @@ final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterfa
                 ContextLevel::Block => block::instance($scope->instanceId),
                 ContextLevel::User => user::instance($scope->instanceId),
             };
+
+            return $context ?: null;
         } catch (moodle_exception) {
             // No such course, module, category, block or user
             // (dml_missing_record_exception), or no context for it.

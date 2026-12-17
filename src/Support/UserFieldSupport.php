@@ -116,24 +116,26 @@ final class UserFieldSupport
      */
     public static function getFieldOptions(bool $includeEmail = false): array
     {
+        // getString() answers a lang_string when asked to lazy load; these calls
+        // do not, and the cast keeps the value type of the map a string.
         $fields = [
             0 => '-- ' . LangSupport::getString('none') . ' --',
-            'city' => LangSupport::getString('city'),
-            'country' => LangSupport::getString('country'),
-            'firstnamephonetic' => LangSupport::getString('firstnamephonetic'),
-            'lastnamephonetic' => LangSupport::getString('lastnamephonetic'),
-            'middlename' => LangSupport::getString('middlename'),
-            'alternatename' => LangSupport::getString('alternatename'),
-            'idnumber' => LangSupport::getString('idnumber'),
-            'institution' => LangSupport::getString('institution'),
-            'department' => LangSupport::getString('department'),
-            'phone1' => LangSupport::getString('phone1'),
-            'phone2' => LangSupport::getString('phone2'),
-            'address' => LangSupport::getString('address'),
+            'city' => (string) LangSupport::getString('city'),
+            'country' => (string) LangSupport::getString('country'),
+            'firstnamephonetic' => (string) LangSupport::getString('firstnamephonetic'),
+            'lastnamephonetic' => (string) LangSupport::getString('lastnamephonetic'),
+            'middlename' => (string) LangSupport::getString('middlename'),
+            'alternatename' => (string) LangSupport::getString('alternatename'),
+            'idnumber' => (string) LangSupport::getString('idnumber'),
+            'institution' => (string) LangSupport::getString('institution'),
+            'department' => (string) LangSupport::getString('department'),
+            'phone1' => (string) LangSupport::getString('phone1'),
+            'phone2' => (string) LangSupport::getString('phone2'),
+            'address' => (string) LangSupport::getString('address'),
         ];
 
         if ($includeEmail) {
-            $fields['email'] = LangSupport::getString('email');
+            $fields['email'] = (string) LangSupport::getString('email');
         }
 
         $userfields = profile_get_user_fields_with_data(0);
