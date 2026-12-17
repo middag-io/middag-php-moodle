@@ -13,7 +13,9 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Routing;
 
 use Middag\Framework\Http\Contract\RouteLoaderInterface;
+use Middag\Framework\Http\Routing\RouteEnvironment;
 use Middag\Framework\Http\Routing\RouteLoader as FrameworkRouteLoader;
+use Middag\Framework\Shared\Util\Environment;
 use Middag\Moodle\Http\Controller\AbstractApiController;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Routing\RouteCollection;
@@ -28,6 +30,13 @@ use Symfony\Component\Routing\RouteCollection;
  * {@see PluginAwareUrlGenerator} generates its URLs under that plugin's entry
  * point. A route that declares no `methods` answers any method, as in Symfony.
  *
+ * The framework's loader receives the route env of the running Moodle, so
+ * `#[Route(env: ...)]` behaves here as it does on the standalone: the host
+ * environment comes from the framework's `Environment` (fed by
+ * {@see MoodleEnvironmentHint}) and is mapped with
+ * {@see RouteEnvironment::fromFrameworkEnvironment()}. A route that declares
+ * no `env` loads in every environment.
+ *
  * @internal
  *
  * @see RouteLoaderInterface
@@ -39,12 +48,17 @@ final readonly class RouteLoader implements RouteLoaderInterface
     /**
      * @param string                    $component the plugin's component, such as `local_example`
      * @param null|RouteLoaderInterface $inner     the loader decorated; defaults to the framework's
+     * @param null|string               $env       the route env (`dev`, `test` or `prod`) the default
+     *                                             inner loader matches `#[Route(env: ...)]` against;
+     *                                             null resolves it from the host environment. Ignored
+     *                                             when `$inner` is given, which carries its own.
      */
     public function __construct(
         private string $component,
         ?RouteLoaderInterface $inner = null,
+        ?string $env = null,
     ) {
-        $this->inner = $inner ?? new FrameworkRouteLoader();
+        $this->inner = $inner ?? new FrameworkRouteLoader($env ?? self::hostRouteEnv());
     }
 
     /**
@@ -71,6 +85,12 @@ final readonly class RouteLoader implements RouteLoaderInterface
 
         // Keeps the priority each route was loaded with.
         $collection->addCollection($loaded);
+    }
+
+    /** The route env of the running host, from the framework's environment. */
+    private static function hostRouteEnv(): string
+    {
+        return RouteEnvironment::fromFrameworkEnvironment(Environment::getEnvironment());
     }
 
     /**
