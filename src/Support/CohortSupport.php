@@ -75,7 +75,7 @@ final class CohortSupport
         if (array_key_exists('cohorts', $raw) && array_key_exists('totalcohorts', $raw)) {
             $cohorts = $raw['cohorts'] ?? [];
             $items = is_array($cohorts) ? $cohorts : [];
-            $total = Typing::toInt($raw['totalcohorts'] ?? count($items));
+            $total = Typing::toInt($raw['totalcohorts'] ?? count($items)) ?? count($items);
         } else {
             $items = $raw;
             $total = count($items);
@@ -85,13 +85,13 @@ final class CohortSupport
         $normalized = [];
         foreach ($items as $it) {
             if (is_object($it)) {
-                $normalized[] = Cohort::fromRecord((object) $it);
+                $normalized[] = Cohort::fromRecord((array) $it);
             }
         }
 
         return [
             'items' => $normalized,
-            'total' => Typing::toInt($total),
+            'total' => $total,
         ];
     }
 
@@ -112,7 +112,14 @@ final class CohortSupport
         }
         $options = [];
         foreach ($cohorts as $cohort) {
-            $options[Typing::toInt($cohort->id)] = Typing::toString($cohort->name);
+            $id = Typing::toInt($cohort->id);
+
+            // A record with no usable id would land on the '' key: skip it.
+            if ($id === null) {
+                continue;
+            }
+
+            $options[$id] = Typing::toString($cohort->name);
         }
 
         return $options;

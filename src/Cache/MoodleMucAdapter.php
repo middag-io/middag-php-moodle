@@ -241,6 +241,14 @@ final class MoodleMucAdapter extends AbstractAdapter
 
         try {
             $area = cache::make($this->component, $this->areaName);
+
+            // make() answers an application or session cache for a declared
+            // area; anything else does not satisfy the cache contract.
+            if (!$area instanceof cache) {
+                throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not a cache.', $this->component, $this->areaName));
+            }
+        } catch (MoodleConfigurationException $configurationException) {
+            throw $configurationException;
         } catch (Throwable $throwable) {
             throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not available: %s', $this->component, $this->areaName, $throwable->getMessage()), 0, $throwable);
         }

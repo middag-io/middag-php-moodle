@@ -17,3 +17,21 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+
+  # Library dependencies. Same cadence and cooldown as the actions above:
+  # majors come as separate pull requests, minors and patches are grouped.
+  - package-ecosystem: composer
+    directories:
+      - /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      composer:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope

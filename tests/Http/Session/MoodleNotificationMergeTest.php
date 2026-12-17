@@ -136,7 +136,7 @@ final class MoodleNotificationMergeTest extends SessionEntryTestCase
         self::assertInstanceOf(Closure::class, $flash);
 
         // The first page load embeds the props in Moodle's mount markup.
-        InertiaFactory::setHtmlBootstrap(static fn (array $page, string $json, string $attr): Response => new Response(MoodleInertiaBootstrap::mountMarkup('app', '', $json)));
+        InertiaFactory::setHtmlBootstrap(static fn (array $page, string $json, string $attr): Response => new Response(MoodleInertiaBootstrap::mountMarkup('app', '', $json, 'local_example')));
         $html = (string) InertiaFactory::render('Page', [], Request::create('/'))->toResponse()->getContent();
 
         self::assertSame(1, substr_count($html, '</script>'), 'the message cannot close the JSON block');

@@ -49,7 +49,8 @@ final readonly class UserDto
     public static function fromEntity(User $user): self
     {
         return new self(
-            id: $user->getId(),
+            // An entity that was never persisted has no id; the DTO carries 0.
+            id: $user->getId() ?? 0,
             username: $user->getUsername(),
             firstname: $user->getFirstname(),
             lastname: $user->getLastname(),

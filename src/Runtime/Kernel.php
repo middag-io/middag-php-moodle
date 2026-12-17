@@ -785,12 +785,13 @@ abstract class Kernel implements HostKernelInterface
             $this->assertOwnFacadeSlot(static::facadeBase());
 
             $this->router = new MoodleRouter(static::component()->componentName());
-            $this->container = $this->factory->build($this->router);
-            $this->assertFacadeBaseParameter($this->container, static::facadeBase());
+            $container = $this->factory->build($this->router);
+            $this->container = $container;
+            $this->assertFacadeBaseParameter($container, static::facadeBase());
 
-            $this->bindModelSlot($modelBase, $this->container);
-            $this->bootModules($this->container);
-            $this->checkLibraryVersions($this->container);
+            $this->bindModelSlot($modelBase, $container);
+            $this->bootModules($container);
+            $this->checkLibraryVersions($container);
         } catch (Throwable $throwable) {
             $this->factory->reset();
             $this->unbindModelSlot();

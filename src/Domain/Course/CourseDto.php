@@ -56,7 +56,8 @@ final readonly class CourseDto
     public static function fromEntity(Course $course): self
     {
         return new self(
-            id: $course->getId(),
+            // An entity that was never persisted has no id; the DTO carries 0.
+            id: $course->getId() ?? 0,
             fullname: $course->get_fullname(),
             shortname: $course->get_shortname(),
             category: $course->get_category(),

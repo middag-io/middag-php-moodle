@@ -69,7 +69,7 @@ jobs:
     name: ci
     permissions:
       contents: read
-    uses: middag-io/actions/.github/workflows/php-library-ci.yml@5fdbba3fd37371ebdd1e8bf86f285e84e049255e # php-library-check-v1.12.1, php-oss-purity-check-v1.1.0
+    uses: middag-io/actions/.github/workflows/php-library-ci.yml@2e3f901cb283c5cec1f7d4c5e8994b560a1a41ef # php-library-check-v1.13.0
     with:
       full-matrix: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
       php-versions: '["8.3","8.4"]'
@@ -91,6 +91,14 @@ jobs:
         symfony/routing:8.2
       purity: true
       purity-install: true
+      # Line coverage measured once with PCOV on the static-checks version and
+      # failed below the floor. The floor is the measured value rounded down,
+      # not a target: it only has to catch a drop.
+      coverage: true
+      # The value the coverage job measured on this branch (95.62%), rounded
+      # down at the precision it reports. It is a floor that catches a drop,
+      # not a target.
+      coverage-floor: 95.62
       source-directories: src
       allowed-packages: |
         doctrine/deprecations

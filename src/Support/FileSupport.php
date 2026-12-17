@@ -146,7 +146,7 @@ final class FileSupport
             $fs = self::getStorage();
             $file = $fs->get_file($contextid, $component, $filearea, $itemid, $filepath, $filename);
 
-            return $file ?: null;
+            return $file instanceof stored_file ? $file : null;
         } catch (Exception $exception) {
             Debug::traceException($exception);
 
@@ -167,7 +167,7 @@ final class FileSupport
             $fs = self::getStorage();
             $file = $fs->get_file_by_id($fileid);
 
-            return $file ?: null;
+            return $file instanceof stored_file ? $file : null;
         } catch (Exception $exception) {
             Debug::traceException($exception);
 

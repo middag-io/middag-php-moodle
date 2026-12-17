@@ -179,7 +179,7 @@ final readonly class MessageService implements MessageServiceInterface
             $subject = str_replace($key, (string) $value, $subject);
         }
 
-        $message = $this->prepare($from, $to, $subject, $text, $course?->getId());
+        $message = $this->prepare($from, $to, $subject, $text, $course?->getId() ?? $courseid);
         $message->userfrom = MessageSupport::getNoreplyUser();
         $message->notification = 1;
 
@@ -274,7 +274,7 @@ final readonly class MessageService implements MessageServiceInterface
             '[[courseurl]]' => UrlSupport::course((int) $course->id)->out(false),
             '[[sitename]]' => $site_info->fullname,
             '[[sitelink]]' => HtmlWriterSupport::link(UrlSupport::home(), $site_info->fullname),
-            '[[forgotpasswordlink]]' => HtmlWriterSupport::link($forgotpasswordurl, LangSupport::get('forgotpassword', $this->component)),
+            '[[forgotpasswordlink]]' => HtmlWriterSupport::link($forgotpasswordurl, (string) LangSupport::get('forgotpassword', $this->component)),
             '[[forgotpasswordurl]]' => $forgotpasswordurl instanceof moodle_url ? $forgotpasswordurl->out() : $forgotpasswordurl,
             '[[supportemail]]' => $supportemail,
             '[[supportemailmailto]]' => $mailto,

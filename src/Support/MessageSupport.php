@@ -187,8 +187,11 @@ final class MessageSupport
      *
      * @return false|int the conversation ID or false if not found
      */
-    public static function getConversationBetweenUsers(array $userids)
+    public static function getConversationBetweenUsers(array $userids): false|int
     {
-        return api::get_conversation_between_users($userids);
+        $conversationid = api::get_conversation_between_users($userids);
+
+        // The host answers the id or false; anything else means no conversation.
+        return \is_int($conversationid) ? $conversationid : false;
     }
 }
