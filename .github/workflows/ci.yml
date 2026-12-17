@@ -95,10 +95,9 @@ jobs:
       # failed below the floor. The floor is the measured value rounded down,
       # not a target: it only has to catch a drop.
       coverage: true
-      # The value the coverage job measured on this branch (95.62%), rounded
-      # down at the precision it reports. It is a floor that catches a drop,
-      # not a target.
-      coverage-floor: 95.62
+      # The value the coverage job prints, at the precision it prints it. It
+      # is a floor that catches a drop, not a target.
+      coverage-floor: 96.26
       source-directories: src
       allowed-packages: |
         doctrine/deprecations
