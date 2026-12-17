@@ -13,7 +13,6 @@
 
 ### Documentation
 
-* **api-stability:** give the host wrappers the full [@api](https://github.com/api) promise ([4ae3940](https://github.com/middag-io/middag-php-moodle/commit/4ae3940cfe41b11ca6651dceab894d7cb2e3937b))
 * **api-stability:** give the host wrappers the full [@api](https://github.com/api) promise ([112e74f](https://github.com/middag-io/middag-php-moodle/commit/112e74f2cb72f3065de20e52d60b872542a3c5dd))
 * **contributing:** state that the coverage floor is aggregate ([8f307cf](https://github.com/middag-io/middag-php-moodle/commit/8f307cf124357b77634fb3b0b26223cee3ac7058))
 
