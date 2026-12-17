@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Http\Controller;
 
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,7 +25,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @internal
  */
-#[CoversNothing]
 final class AbstractApiControllerIsolationTest extends TestCase
 {
     private const string SOURCE_PATH = __DIR__ . '/../../../src/Http/Controller/AbstractApiController.php';

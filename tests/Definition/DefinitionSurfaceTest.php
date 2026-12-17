@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Definition;
 
 use Middag\Moodle\Definition\Contract\DefinitionInterface;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -25,7 +24,6 @@ use ReflectionClass;
  *
  * @internal
  */
-#[CoversNothing]
 final class DefinitionSurfaceTest extends TestCase
 {
     private const string DEFINITION_DIR = __DIR__ . '/../../src/Definition';

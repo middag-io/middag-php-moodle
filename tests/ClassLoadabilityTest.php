@@ -22,7 +22,6 @@ use Middag\Moodle\Support\CalendarSupport;
 use Middag\Moodle\Support\CohortSupport;
 use Middag\Moodle\Support\GroupSupport;
 use Middag\Moodle\Support\UserFieldSupport;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +38,6 @@ use RecursiveIteratorIterator;
  *
  * @internal
  */
-#[CoversNothing]
 final class ClassLoadabilityTest extends TestCase
 {
     /**

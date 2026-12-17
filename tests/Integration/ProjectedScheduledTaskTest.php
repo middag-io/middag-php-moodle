@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration;
 
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -24,7 +23,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class ProjectedScheduledTaskTest extends MoodleSiteTestCase
 {
     #[Test]

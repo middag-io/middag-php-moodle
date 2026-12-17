@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Architecture;
 
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +22,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @internal
  */
-#[CoversNothing]
 final class NoExperimentalTagTest extends TestCase
 {
     use SourceFiles;

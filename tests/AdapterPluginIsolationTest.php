@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests;
 
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -30,7 +29,6 @@ use RecursiveIteratorIterator;
  *
  * @internal
  */
-#[CoversNothing]
 final class AdapterPluginIsolationTest extends TestCase
 {
     private const string SRC_DIR = __DIR__ . '/../src';

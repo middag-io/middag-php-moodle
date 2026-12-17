@@ -17,7 +17,6 @@ use Middag\Framework\Kernel\Facade\AbstractFacade as FrameworkFacade;
 use Middag\Moodle\Runtime\Facade\AbstractFacade;
 use Middag\Moodle\Tests\ClassLoadabilityTest;
 use PhpToken;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -38,7 +37,6 @@ use ReflectionClass;
  *
  * @internal
  */
-#[CoversNothing]
 final class PortabilityTest extends TestCase
 {
     private const string SRC = __DIR__ . '/../../src';

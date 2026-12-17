@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Architecture;
 use Middag\Framework\Http\Security\AccessOutcome;
 use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\Kernel;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -29,7 +28,6 @@ use ReflectionMethod;
  *
  * @internal
  */
-#[CoversNothing]
 final class HostCallbackTableTest extends TestCase
 {
     use SourceFiles;

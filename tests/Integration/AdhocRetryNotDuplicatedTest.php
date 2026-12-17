@@ -18,7 +18,6 @@ use Middag\Moodle\Tests\Integration\Fixture\FixtureCommand;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommandHandler;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\MessageBusInterface;
 use xmldb_table;
@@ -33,7 +32,6 @@ use xmldb_table;
  *
  * @internal
  */
-#[CoversNothing]
 final class AdhocRetryNotDuplicatedTest extends MoodleSiteTestCase
 {
     private const string FAILED = 'local_fixtureone_failed';

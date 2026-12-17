@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Integration;
 use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -27,7 +26,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class RouterBridgeMoodleRouterTest extends MoodleSiteTestCase
 {
     private const string ENTRY = '/local/fixtureone/index.php/api/hello';

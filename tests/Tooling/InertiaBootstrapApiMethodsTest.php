@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Tooling;
 
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -27,7 +26,6 @@ use ReflectionParameter;
  *
  * @internal
  */
-#[CoversNothing]
 final class InertiaBootstrapApiMethodsTest extends TestCase
 {
     private const array API_METHODS = ['configuration', 'htmlBootstrap'];

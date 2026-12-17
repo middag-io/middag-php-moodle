@@ -17,7 +17,6 @@ use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommand;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommandHandler;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -28,7 +27,6 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * @internal
  */
-#[CoversNothing]
 final class AdhocTaskRunsAsUserTest extends MoodleSiteTestCase
 {
     #[Test]

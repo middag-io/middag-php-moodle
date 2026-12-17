@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Tooling;
 
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -25,7 +24,6 @@ use ReflectionMethod;
  *
  * @internal
  */
-#[CoversNothing]
 final class SecurityGuaranteeIndexTest extends TestCase
 {
     #[Test]

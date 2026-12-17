@@ -17,7 +17,6 @@ use local_fixtureone\app\Kernel as FixtureOne;
 use local_fixturetwo\app\Kernel as FixtureTwo;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Cache\CacheItemPoolInterface;
 
@@ -27,7 +26,6 @@ use Psr\Cache\CacheItemPoolInterface;
  *
  * @internal
  */
-#[CoversNothing]
 final class MoodleMucCacheTest extends MoodleSiteTestCase
 {
     private const string KEY = 'integration_item';

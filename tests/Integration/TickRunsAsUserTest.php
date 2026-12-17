@@ -24,7 +24,6 @@ use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommand;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommandHandler;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionProperty;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -42,7 +41,6 @@ use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
  *
  * @internal
  */
-#[CoversNothing]
 final class TickRunsAsUserTest extends MoodleSiteTestCase
 {
     #[Test]

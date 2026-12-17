@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Integration;
 
 use admin_settingpage;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -25,7 +24,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class AdminSettingsPageTest extends MoodleSiteTestCase
 {
     private const string SECTION = 'fixtureone_core_general';

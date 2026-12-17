@@ -37,7 +37,6 @@ use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -48,7 +47,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class TwoPluginsOneProcessTest extends MoodleSiteTestCase
 {
     private const string ONE = '/local/fixtureone/index.php';

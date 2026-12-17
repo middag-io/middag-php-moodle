@@ -19,7 +19,6 @@ use Middag\Moodle\Tests\Bus\Fixture\NightlyReport;
 use Middag\Moodle\Tests\Bus\Fixture\PingTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -30,7 +29,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 #[RunTestsInSeparateProcesses]
 final class RecurringCatalogMatchesTasksFileTest extends QueueTestCase
 {

@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Integration;
 use core_component;
 use FilesystemIterator;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -31,7 +30,6 @@ use SplFileInfo;
  *
  * @internal
  */
-#[CoversNothing]
 final class BundledNamespaceOverlapTest extends MoodleSiteTestCase
 {
     #[Test]

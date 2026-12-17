@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Architecture;
 
 use Middag\Moodle\Runtime\Kernel;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -24,7 +23,6 @@ use ReflectionClass;
  *
  * @internal
  */
-#[CoversNothing]
 final class NoCompositionRootInLibraryTest extends TestCase
 {
     use SourceFiles;

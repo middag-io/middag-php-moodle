@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Integration;
 
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PhpToken;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -24,7 +23,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class DbFilesNeverBootTest extends MoodleSiteTestCase
 {
     /** @var null|array{db: array<string, list<string>>, lib: array<string, array{autoloader: bool, kernels: list<string>}>} */

@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Tooling;
 
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -27,7 +26,6 @@ use SplFileInfo;
  *
  * @internal
  */
-#[CoversNothing]
 final class ApiStabilityTagTest extends TestCase
 {
     private const array TAGS = ['api', 'internal'];
