@@ -85,26 +85,41 @@ The tests work on the site itself and remove the users, roles and cache
 items they write; use a throwaway site. On PHP 8.4, run with
 `-d opcache.jit=disable`, as CI does.
 
-### PHPStan baseline (accepted debt)
+### PHPStan level and baseline (accepted debt)
 
-`phpstan-baseline.neon` holds 89 entries. They are accepted debt: the number
-may only go down, and new code adds no entry. Most come from analysing one
-code base against the stubs of every supported Moodle version:
+PHPStan analyses `src/` at **level 8** (`.phpstan.neon`), and the ceiling pass
+(`composer check:stan:ceiling`) repeats it at `phpVersion` 8.6.
 
-- `core\message\message` exposes its fields through magic accessors over
-  private properties (`property.private`, `assign.propertyType`).
-- The stubs type contexts as `context` while the code passes the
-  `core\context\*` classes that alias it (`argument.type`).
-- Guards that keep the code safe on older Moodle versions read as always true
-  or always false on the newest stubs (`*.alwaysTrue`, `*.alwaysFalse`,
-  `nullCoalesce.property`, `isset.property`).
-- `@api` traits that the library ships for hosts but does not use itself
-  (`trait.unused`).
+`phpstan-baseline.neon` holds 182 entries, grouped in four sections, each
+headed by the reason the group exists. They are accepted debt: the number may
+only go down, and new code adds no entry. Nearly all of them come from
+analysing one code base against the stubs of every supported Moodle version:
+
+1. Moodle globals and host values that carry no static type (`$DB`, `$PAGE`,
+   `$USER`, and whatever `get_record()` answers), so a call or a property read
+   on one is reported although the runtime object has the member.
+2. Properties of host classes the stubs declare private or type differently
+   from what the host accepts, `core\message\message` above all, whose fields
+   are written through magic accessors.
+3. Host signatures the stubs type more loosely or more strictly than the
+   runtime: a legacy global alias (`context`, `moodle_url`, `admin_setting*`)
+   against the canonical `core\*` type, `lang_string|string`, and constants
+   the stubs define as null placeholders (`SITEID`, `PARAM_*`).
+4. Version branches that the stubs of one Moodle line fold to a constant: the
+   library supports 4.5 to 5.3 from one tree and asks before calling an API
+   that moved.
 
 When a change touches a file with baseline entries, fix the entries it makes
 easy to fix and regenerate the baseline with
 `vendor/bin/phpstan analyse --configuration=.phpstan.neon --generate-baseline phpstan-baseline.neon`,
-then update the number above.
+then put the groups and their comments back and update the number above.
+
+### Coverage floor
+
+The CI measures line coverage once, with PCOV, on the static-checks PHP
+version, and fails below the floor declared in
+[`ci.yml`](.github/workflows/ci.yml) (`coverage-floor`). The floor is the
+measured value rounded down: it exists to catch a drop, not to set a target.
 
 ## Commit and PR conventions
 
