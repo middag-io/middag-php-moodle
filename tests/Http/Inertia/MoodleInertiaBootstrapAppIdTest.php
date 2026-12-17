@@ -28,7 +28,7 @@ final class MoodleInertiaBootstrapAppIdTest extends TestCase
     #[Test]
     public function aHostileIdIsEscapedInBothAttributes(): void
     {
-        $html = MoodleInertiaBootstrap::mountMarkup('"><script>alert(1)</script>', '', '{}');
+        $html = MoodleInertiaBootstrap::mountMarkup('"><script>alert(1)</script>', '', '{}', 'local_example');
 
         self::assertSame(2, substr_count($html, '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'));
         self::assertStringContainsString('&quot;', $html);
@@ -39,9 +39,9 @@ final class MoodleInertiaBootstrapAppIdTest extends TestCase
     #[Test]
     public function aPlainIdIsUnchanged(): void
     {
-        $html = MoodleInertiaBootstrap::mountMarkup('middag-app', '', '{}');
+        $html = MoodleInertiaBootstrap::mountMarkup('middag-app', '', '{}', 'local_example');
 
-        self::assertStringContainsString('<div id="middag-app" class="middag-root"></div>', $html);
+        self::assertStringContainsString('<div id="middag-app" class="middag-root" data-middag-scope="local_example"></div>', $html);
         self::assertStringContainsString('data-page="middag-app"', $html);
     }
 }

@@ -192,8 +192,9 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
         // Blocking appearance script emitted first (flash-of-wrong-theme guard).
         self::assertStringContainsString('middag-appearance', $body);
-        // Mount div + JSON page-data script carry the configured app id ("app" default).
-        self::assertStringContainsString('<div id="app" class="middag-root"></div>', $body);
+        // Mount div + JSON page-data script carry the configured app id ("app" default),
+        // and the mount div the Frankenstyle scope of the component that owns the context.
+        self::assertStringContainsString('<div id="app" class="middag-root" data-middag-scope="local_example"></div>', $body);
         self::assertStringContainsString('<script type="application/json" data-page="app">' . $json . '</script>', $body);
         // Appearance script precedes the mount div.
         self::assertLessThan(strpos($body, 'middag-root'), strpos($body, 'middag-appearance'));
@@ -214,8 +215,18 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}', '');
         $body = $response->getContent();
 
-        self::assertStringContainsString('<div id="middag-app" class="middag-root"></div>', $body);
+        self::assertStringContainsString('<div id="middag-app" class="middag-root" data-middag-scope="local_example"></div>', $body);
         self::assertStringContainsString('data-page="middag-app"', $body);
+    }
+
+    #[Test]
+    public function testHtmlBootstrapScopesTheMountToTheComponentOfTheAmdModule(): void
+    {
+        $this->shipStylesheets('mod/unidade');
+
+        $response = MoodleInertiaBootstrap::htmlBootstrap('mod_unidade/inertia_app', [], '{}', '');
+
+        self::assertStringContainsString('data-middag-scope="mod_unidade"', (string) $response->getContent());
     }
 
     #[Test]
