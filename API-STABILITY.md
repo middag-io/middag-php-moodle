@@ -136,10 +136,20 @@ it is not runtime API of this adapter.
   `getTitle()`, `getContent()`, `setAttribute()`, `render()` and the protected
   `getAttributes()` are `final`: the lazy title, the once-per-instance content
   memoization and the widget rendering pipeline belong to the base class.
-- **The other host wrappers are a second tier.** The remaining `Support\*`
-  wrappers and the other classes that wrap a Moodle API are `final` and not
-  for extension. Their signatures may change in a MINOR when Moodle changes the
-  API they wrap.
+- **The other host wrappers carry the full promise.** The remaining
+  `Support\*` wrappers and the other classes that wrap a Moodle API are
+  `final` and not for extension, as before, and their signatures follow the
+  `@api` regime like any other: they change only in a MAJOR, with deprecation
+  before removal ([Deprecation](#deprecation)). The adapter holds and the
+  consumer absorbs: a consumer registers and calls them by name, and a MINOR
+  of this adapter never takes that call away.
+- **Moodle changed a wrapped API: addition in a MINOR, removal in the MAJOR.**
+  When the host changes an API the adapter wraps, the adapter adapts by
+  addition. The MINOR adds the new method or class and marks the one it
+  replaces `@deprecated`, naming the replacement; the removal waits for the
+  next MAJOR, under [Deprecation](#deprecation). Following the host is never a
+  reason to change a published signature in a MINOR. A consumer migrates to
+  the added API in a MINOR of its own.
 - **Concrete classes are `final`.** Every concrete `@api` class that is not a
   named extension point is `final`, the entities that extend
   `Domain\AbstractMoodleEntity` included.
@@ -238,6 +248,11 @@ What applies in this repository:
 - The next MAJOR (`3.0`) raises the Symfony floor to the next Symfony LTS line
   once it is released, and drops the PHP versions that no longer receive
   security support.
+- **A Moodle release can motivate a MAJOR.** The end of PHP security support is
+  not the only trigger: a Moodle release that changes an API this adapter wraps
+  can motivate the next MAJOR of the open-source family. It never forces a
+  MINOR to break: the MINOR adds the replacement and deprecates what the host
+  changed ([Extending](#extending)), and the MAJOR removes it.
 - The supported host versions belong to this adapter. Adding a host version is a
   MINOR. Dropping a Moodle version happens at the end of Moodle security
   support (the same rule as the [README](README.md#requirements)) and is not a
