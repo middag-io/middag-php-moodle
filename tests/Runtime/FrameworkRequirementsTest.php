@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Framework\Kernel\ServiceDiscovery;
 use Middag\Framework\Shared\Util\Environment;
 use Middag\Moodle\Tests\Runtime\Fixture\Discovery\classes\DiscoveredService;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +26,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  *
  * @internal
  */
-#[CoversNothing]
 #[RunTestsInSeparateProcesses]
 final class FrameworkRequirementsTest extends TestCase
 {

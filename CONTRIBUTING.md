@@ -128,6 +128,15 @@ version, and fails below the floor declared in
 [`ci.yml`](.github/workflows/ci.yml) (`coverage-floor`). The floor is the
 measured value rounded down: it exists to catch a drop, not to set a target.
 
+The floor is **aggregate line coverage**: `covers` markers are not used to
+narrow what counts. A test class carries a covers marker only when someone
+writes it by hand, with the reason; `php_unit_test_class_requires_covers` is
+off in [`.php-cs-fixer.dist.php`](.php-cs-fixer.dist.php) so that the
+formatter never injects `#[CoversNothing]` into a class that has none, which
+would drop that test's coverage and lower the floor without anyone deciding
+it. Whether a test proves a behaviour, rather than merely running it, is the
+job of the mutation check, not of line coverage.
+
 ## Commit and PR conventions
 
 - [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`.

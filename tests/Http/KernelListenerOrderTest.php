@@ -24,7 +24,6 @@ use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -45,7 +44,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * @internal
  */
-#[CoversNothing]
 #[RunTestsInSeparateProcesses]
 final class KernelListenerOrderTest extends EntryTestCase
 {

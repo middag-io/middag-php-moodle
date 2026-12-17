@@ -26,7 +26,6 @@ use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
@@ -42,7 +41,6 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @internal
  */
-#[CoversNothing]
 #[RunTestsInSeparateProcesses]
 final class ErrorListenerLoggerBindingTest extends EntryTestCase
 {

@@ -54,6 +54,14 @@ return (new Config())
             ],
         ],
 
+        // `@PhpCsFixer` turns this on, and it injects a covers marker, rendered
+        // as `#[CoversNothing]`, into every test class that carries none. That
+        // attribute makes PHPUnit drop the coverage of the test, so an injected
+        // marker silently lowers the line coverage the CI gate reads. A covers
+        // marker here is written by hand, with the reason it is there; the
+        // formatter writes none.
+        'php_unit_test_class_requires_covers' => false,
+
         'concat_space' => ['spacing' => 'one'],
         'global_namespace_import' => true,
 

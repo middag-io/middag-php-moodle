@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Http;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,7 +27,6 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @internal
  */
-#[CoversNothing]
 #[RunTestsInSeparateProcesses]
 final class KernelDebugErrorBodyTest extends EntryTestCase
 {

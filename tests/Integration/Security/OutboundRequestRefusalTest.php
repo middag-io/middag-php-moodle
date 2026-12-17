@@ -17,7 +17,6 @@ use local_fixtureone\app\Kernel as FixtureOne;
 use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Moodle\Exception\MoodleTransportException;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -29,7 +28,6 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *
  * @internal
  */
-#[CoversNothing]
 final class OutboundRequestRefusalTest extends MoodleSiteTestCase
 {
     #[Test]

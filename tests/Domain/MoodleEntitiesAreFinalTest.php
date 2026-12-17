@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Domain;
 
 use Middag\Moodle\Domain\AbstractMoodleEntity;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -28,7 +27,6 @@ use SplFileInfo;
  *
  * @internal
  */
-#[CoversNothing]
 final class MoodleEntitiesAreFinalTest extends TestCase
 {
     #[Test]

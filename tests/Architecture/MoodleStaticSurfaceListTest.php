@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Architecture;
 
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Support\DiBridgeSupport;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +25,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @internal
  */
-#[CoversNothing]
 final class MoodleStaticSurfaceListTest extends TestCase
 {
     use SourceFiles;

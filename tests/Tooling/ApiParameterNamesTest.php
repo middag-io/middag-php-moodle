@@ -19,7 +19,6 @@ use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -37,7 +36,6 @@ use SplFileInfo;
  *
  * @internal
  */
-#[CoversNothing]
 final class ApiParameterNamesTest extends TestCase
 {
     #[Test]

@@ -17,7 +17,6 @@ use context_system;
 use Middag\Moodle\Tests\Integration\Fixture\HttpAnswer;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use stdClass;
 
@@ -29,7 +28,6 @@ use stdClass;
  *
  * @internal
  */
-#[CoversNothing]
 final class LoginAsOutsideCourseTest extends MoodleSiteTestCase
 {
     private const string PAGE = '/local/fixtureone/index.php';

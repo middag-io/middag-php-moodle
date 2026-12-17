@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Integration;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureCommand;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
@@ -29,7 +28,6 @@ use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
  *
  * @internal
  */
-#[CoversNothing]
 final class FailureTransportAvailabilityTest extends MoodleSiteTestCase
 {
     #[Test]

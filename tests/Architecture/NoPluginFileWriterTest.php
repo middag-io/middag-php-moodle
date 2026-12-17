@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Architecture;
 
 use FilesystemIterator;
 use PhpToken;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -33,7 +32,6 @@ use RecursiveIteratorIterator;
  *
  * @internal
  */
-#[CoversNothing]
 final class NoPluginFileWriterTest extends TestCase
 {
     private const string SRC = __DIR__ . '/../../src';

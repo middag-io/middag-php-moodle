@@ -19,7 +19,6 @@ use core_privacy\manager;
 use core_privacy\manager_observer;
 use Middag\Moodle\Tests\Integration\Fixture\FixturePrivacyRepository;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use Throwable;
 
@@ -30,7 +29,6 @@ use Throwable;
  *
  * @internal
  */
-#[CoversNothing]
 final class PrivacyManagerSeesFailureTest extends MoodleSiteTestCase
 {
     private const string COMPONENT = 'local_fixtureone';

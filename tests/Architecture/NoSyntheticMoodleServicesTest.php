@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Architecture;
 
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Security\MoodleCapabilityMap;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -25,7 +24,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  *
  * @internal
  */
-#[CoversNothing]
 final class NoSyntheticMoodleServicesTest extends TestCase
 {
     use SourceFiles;

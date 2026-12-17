@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\Integration\Security;
 use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -29,7 +28,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class CrossSitePostRefusalTest extends MoodleSiteTestCase
 {
     private const string COMPONENT = 'local_fixtureone';

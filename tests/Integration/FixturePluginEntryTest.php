@@ -18,7 +18,6 @@ use Middag\Moodle\Runtime\MoodleLibraryVersionCheck;
 use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PhpToken;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -30,7 +29,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class FixturePluginEntryTest extends MoodleSiteTestCase
 {
     private const array ENTRIES = ['index.php', 'api.php', 'lib.php', 'classes/route/api/proxy.php', 'classes/task/queue_task.php'];

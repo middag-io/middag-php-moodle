@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Architecture;
 
 use Middag\Moodle\Http\Controller\AbstractController;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -27,7 +26,6 @@ use ReflectionMethod;
  *
  * @internal
  */
-#[CoversNothing]
 final class NoRequireLoginInRoutesTest extends TestCase
 {
     use SourceFiles;

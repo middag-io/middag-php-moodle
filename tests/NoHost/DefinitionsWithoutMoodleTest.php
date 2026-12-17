@@ -15,7 +15,6 @@ namespace Middag\Moodle\Tests\NoHost;
 use Closure;
 use Middag\Moodle\Definition\Contract\DefinitionInterface;
 use Middag\Moodle\Tests\Definition\DefinitionSamples;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -29,7 +28,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @internal
  */
-#[CoversNothing]
 final class DefinitionsWithoutMoodleTest extends TestCase
 {
     #[Test]

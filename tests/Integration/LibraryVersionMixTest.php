@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Integration;
 
 use Middag\Moodle\Runtime\PluginVendorDirectory;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -26,7 +25,6 @@ use PHPUnit\Framework\Attributes\Test;
  *
  * @internal
  */
-#[CoversNothing]
 final class LibraryVersionMixTest extends MoodleSiteTestCase
 {
     private const string REPORT = '/report/status/index.php';

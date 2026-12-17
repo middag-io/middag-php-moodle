@@ -14,7 +14,6 @@ namespace Middag\Moodle\Tests\Http\Contract;
 
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Routing\MoodleRouter;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -26,7 +25,6 @@ use ReflectionParameter;
  *
  * @internal
  */
-#[CoversNothing]
 final class RouterInterfaceContractTest extends TestCase
 {
     #[Test]
