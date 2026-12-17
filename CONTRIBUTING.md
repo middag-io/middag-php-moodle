@@ -90,8 +90,13 @@ items they write; use a throwaway site. On PHP 8.4, run with
 PHPStan analyses `src/` at **level 8** (`.phpstan.neon`), and the ceiling pass
 (`composer check:stan:ceiling`) repeats it at `phpVersion` 8.6.
 
-`phpstan-baseline.neon` holds 182 entries, grouped in four sections, each
-headed by the reason the group exists. They are accepted debt: the number may
+`phpstan-baseline.neon` holds 185 entries, grouped in four sections, each
+headed by the reason the group exists. The entries are the **union of the five
+`moodle-stubs` series** the `stan-matrix` job analyses (~4.5.0 to ~5.3.0),
+with the highest `count` each series reports; a baseline generated against one
+series leaves the other four jobs red, because each series writes the same
+host signature a little differently. The file's header carries the loop that
+regenerates it. They are accepted debt: the number may
 only go down, and new code adds no entry. Nearly all of them come from
 analysing one code base against the stubs of every supported Moodle version:
 
@@ -112,7 +117,9 @@ analysing one code base against the stubs of every supported Moodle version:
 When a change touches a file with baseline entries, fix the entries it makes
 easy to fix and regenerate the baseline with
 `vendor/bin/phpstan analyse --configuration=.phpstan.neon --generate-baseline phpstan-baseline.neon`,
-then put the groups and their comments back and update the number above.
+for each of the five series, merge them keeping the highest `count`, then put
+the groups and their comments back, restore the `composer.json` constraint and
+update the number above. The header of `phpstan-baseline.neon` has the loop.
 
 ### Coverage floor
 
