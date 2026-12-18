@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Http\Security;
 
+use core\session\manager;
+
 /**
  * The kind of Moodle entry the running script is.
  *
@@ -20,7 +22,8 @@ namespace Middag\Moodle\Http\Security;
  * a token entry of a plugin) has no session cookie, and `WS_SERVER` marks
  * Moodle's own web-service servers, which authenticated the caller already.
  * Moodle reads both constants by truth value (`lib/setup.php`), and so does
- * this class.
+ * this class. From Moodle 5.3, a native route declared with `cookies: false`
+ * is cookieless through the session manager instead of the constant.
  *
  * @internal
  */
@@ -28,10 +31,20 @@ final class MoodleEntry
 {
     private function __construct() {}
 
-    /** The entry runs without Moodle's session cookie. */
+    /**
+     * The entry runs without Moodle's session cookie: the script defines
+     * `NO_MOODLE_COOKIES`, or Moodle's session manager says the request takes
+     * no cookies. From Moodle 5.3, a native route declared with
+     * `cookies: false` turns cookies off through the session manager and no
+     * longer defines the constant; Moodle 4.5 to 5.2 define it.
+     */
     public static function isCookieless(): bool
     {
-        return (bool) (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false);
+        if ((bool) (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false)) {
+            return true;
+        }
+
+        return class_exists(manager::class) && method_exists(manager::class, 'supports_cookies') && !manager::supports_cookies();
     }
 
     /** One of Moodle's web-service servers runs the script. */
