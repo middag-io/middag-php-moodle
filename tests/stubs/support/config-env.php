@@ -113,7 +113,9 @@ if (!function_exists('get_admin')) {
 // the session state MoodleSessionStorage reads: is_session_active() answers
 // $GLOBALS['__middag_test_session_active'], true unless a test closes it;
 // write_close() closes it; login_user() regenerates the id; init_empty_session()
-// keeps $SESSION->notifications and replaces the rest of $_SESSION) ---
+// keeps $SESSION->notifications and replaces the rest of $_SESSION;
+// supports_cookies() answers $GLOBALS['__middag_test_cookies_supported'], true
+// unless a test plays a Moodle 5.3 route declared with cookies: false) ---
 
 if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
@@ -121,6 +123,7 @@ if (!class_exists('core\session\manager', false)) {
         public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
         public static function is_loggedinas() { return !empty($GLOBALS["USER"]->realuser); }
         public static function is_session_active() { return $GLOBALS["__middag_test_session_active"] ?? true; }
+        public static function supports_cookies() { return $GLOBALS["__middag_test_cookies_supported"] ?? (\defined("NO_MOODLE_COOKIES") ? !NO_MOODLE_COOKIES : true); }
         public static function write_close() { $GLOBALS["__middag_test_session_active"] = false; }
         public static function login_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_id"] = "regenerated-" . $user->id; }
         public static function init_empty_session() {

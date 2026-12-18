@@ -16,6 +16,7 @@ use Closure;
 use InvalidArgumentException;
 use Middag\Framework\Exception\ErrorCode;
 use Middag\Moodle\Http\RequestOrigin;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Runtime\MoodleHostContext;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -64,15 +65,17 @@ use Throwable;
  *   `BinaryFileResponse` with `Content-Range`, into memory. A route that must
  *   stream, send a ranged download or hold a connection open is served by the
  *   plugin entry (`Kernel::handle()` on the plugin's own class).
- * - From Moodle 5.3, core's `moodle_api_authentication_middleware` reads
- *   `Authorization: Bearer` and Moodle answers it on r.php. From 4.5 to 5.2
- *   the header reaches MIDDAG (5.0 to 5.2 ship the middleware, which only
- *   checks the cookie login): with a session it is ignored, and a session
- *   write belongs on the plugin entry (see above); without one (a
- *   `cookies: false` route) only tokens of the declared
- *   `acceptedTokenServices` are accepted, statelessly, as on the plugin
- *   endpoint. Token clients call the plugin's own endpoint
- *   (`<plugin>/index.php/api/...`).
+ * - A token authenticates on r.php only through a route declared with
+ *   `cookies: false`: such a request has no Moodle session, and only tokens
+ *   of the declared `acceptedTokenServices` are accepted, statelessly, as on
+ *   the plugin endpoint. With a session the token is ignored, and a session
+ *   write belongs on the plugin entry (see above). From Moodle 5.3, core's
+ *   `moodle_api_authentication_middleware` reads `Authorization: Bearer` for
+ *   Moodle's own API keys and OAuth2 before the route runs, so a client sends
+ *   the token in the `X-Middag-Token` header
+ *   ({@see MoodleAuthenticator::TOKEN_HEADER});
+ *   the `wstoken` query parameter also works, but leaves the token in access
+ *   logs.
  * - Moodle adds `Access-Control-Allow-Origin: *` itself, and the native route
  *   declares no OPTIONS method, so a CORS preflight never reaches MIDDAG and
  *   MIDDAG's CORS rules do not apply. Cross-origin clients that need them must

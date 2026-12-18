@@ -85,7 +85,8 @@ Moodle host references:
 - **middag-io/moodle consumers (plugins):**
   - a route of Moodle's native router goes to `RouterBridgeSupport::proxyRequest()` from Moodle 4.5 on (Moodle's router discovers the plugin's `route\api` classes), so the framework controller, its access decision and its middleware answer it, from the plugin's own kernel;
   - a route that streams, sends a ranged download or holds a connection open goes through the plugin entry script (`Kernel::handle()` on the plugin's own class, MDL-023), never through the native router;
-  - a token client (`Authorization: Bearer`) and a CORS preflight call the plugin's own endpoint, not `r.php`.
+  - a CORS preflight calls the plugin's own endpoint, not `r.php`;
+  - a token client reaches `r.php` only through a native route declared with `cookies: false`, and sends the token in the `X-Middag-Token` header (from 5.3 Moodle takes `Authorization: Bearer` for its own API keys; `wstoken` in the query leaves the token in access logs). Only tokens of the declared `acceptedTokenServices` authenticate there, as on the plugin's own endpoint.
   - a write that rides the Moodle session calls `<plugin>/index.php`, not `r.php` (Moodle 4.5.17 and 5.3.2 on require the `X-Moodle-Sesskey` header there).
 - **The Moodle boilerplate:**
   - ships one native route that calls `RouterBridgeSupport::proxyRequest()` and one test that reaches a framework controller through it;

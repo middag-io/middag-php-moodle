@@ -102,6 +102,20 @@ parameters:
             message: "#^Call to function method_exists\\(\\) with 'core\\\\\\\\user' and '(create|update)_user' will always evaluate to true\\.$#"
             identifier: function.alreadyNarrowedType
             path: src/Support/UserSupport.php
+        # MoodleEntry::isCookieless() asks \core\session\manager::supports_cookies()
+        # where it exists (Moodle 5.3+, where a cookies: false native route no
+        # longer defines NO_MOODLE_COOKIES); 4.5 to 5.2 have no such method and
+        # define the constant. On the 5.3 stubs the checks fold to true (and
+        # is_session_active() ships with supports_cookies()). Version-branch
+        # false positives, scoped to these two calls.
+        -
+            message: "#^Call to function method_exists\\(\\) with 'core\\\\\\\\session\\\\\\\\manager' and 'supports_cookies' will always evaluate to true\\.$#"
+            identifier: function.alreadyNarrowedType
+            path: src/Http/Security/MoodleEntry.php
+        -
+            message: "#^Call to function is_callable\\(\\) with array\\{'core\\\\\\\\session\\\\\\\\manager', 'is_session_active'\\} will always evaluate to true\\.$#"
+            identifier: function.alreadyNarrowedType
+            path: src/Http/Security/MoodleEntry.php
         -
             message: "#^Call to deprecated function user_(create|update)_user\\(\\):#"
             identifier: function.deprecated

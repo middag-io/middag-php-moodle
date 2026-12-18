@@ -16,6 +16,7 @@ use core\session\manager;
 use LogicException;
 use Middag\Framework\Http\Security\CsrfTokenShareListener;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
+use Middag\Moodle\Http\Security\MoodleEntry;
 use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
 use Middag\Moodle\Tests\Http\Security\Fixture\SecurityTestCase;
 use moodle_exception;
@@ -402,6 +403,105 @@ final class MoodleWebServiceEntryTest extends SecurityTestCase
     }
 
     #[Test]
+    public function aMoodle53RouteWithoutCookiesIsACookielessEntry(): void
+    {
+        // Moodle 5.3 turns cookies off through the session manager, with no
+        // constant, and starts no session.
+        self::moodleAcceptsTokensOf('shop_api');
+        $GLOBALS['__middag_test_cookies_supported'] = false;
+        $GLOBALS['__middag_test_session_active'] = false;
+        $request = $this->ownHeader('tok');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertTrue(MoodleEntry::isCookieless());
+        self::assertTrue($authenticator->check());
+        self::assertSame(42, $GLOBALS['USER']->id);
+        self::assertSame(['tok'], $GLOBALS['__middag_test_token_seen']);
+        self::assertTrue($authenticator->isStateless($request));
+    }
+
+    #[Test]
+    public function aSessionAlreadyRunningIsNeverCookieless(): void
+    {
+        // Cookies turned off after the session started: a token must not land in it.
+        self::moodleAcceptsTokensOf('shop_api');
+        $GLOBALS['__middag_test_cookies_supported'] = false;
+        $GLOBALS['__middag_test_session_active'] = true;
+        $request = $this->ownHeader('tok');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertFalse(MoodleEntry::isCookieless());
+        $authenticator->check();
+        self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS);
+        self::assertFalse($authenticator->isStateless($request));
+    }
+
+    #[Test]
+    public function aRefusedOwnTokenLeavesTheUserMoodleLoggedInByItsApiKeyUnauthenticated(): void
+    {
+        // Moodle 5.3 logged user 7 in from its own API key; MIDDAG's token is refused.
+        $GLOBALS['__middag_test_cookies_supported'] = false;
+        $GLOBALS['__middag_test_session_active'] = false;
+        $start = $GLOBALS['USER'];
+        self::moodleAcceptsTokensOf('moodle_mobile_app');
+        $request = $this->ownHeader('tok', 'POST');
+        $request->headers->set('Authorization', 'Bearer moodle-api-key');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertFalse($authenticator->check());
+        self::assertSame($start, $GLOBALS['USER']);
+        self::assertFalse($authenticator->isStateless($request));
+        self::assertFalse((new MoodleSesskeyVerifier($authenticator))->isRequestValid($request, 'middag'));
+    }
+
+    #[Test]
+    public function aRouteWithCookiesIsASessionEntry(): void
+    {
+        $GLOBALS['__middag_test_cookies_supported'] = true;
+
+        self::assertFalse(MoodleEntry::isCookieless());
+    }
+
+    #[Test]
+    public function theOwnTokenHeaderIsReadOnAnEntryWithoutCookies(): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = $this->ownHeader('tok');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertTrue($authenticator->check());
+        self::assertSame(['tok'], $GLOBALS['__middag_test_token_seen']);
+        self::assertTrue($authenticator->isStateless($request));
+    }
+
+    #[Test]
+    public function theOwnTokenHeaderWinsOverAnAuthorizationHeader(): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = $this->ownHeader('tok');
+        $request->headers->set('Authorization', 'Bearer moodle-api-key');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertTrue($authenticator->check());
+        self::assertSame(['tok'], $GLOBALS['__middag_test_token_seen']);
+    }
+
+    #[Test]
+    public function aSessionEntryIgnoresTheOwnTokenHeader(): void
+    {
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = $this->ownHeader('tok', 'POST');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertTrue($authenticator->check());
+        self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS);
+        self::assertFalse($authenticator->isStateless($request));
+        self::assertFalse((new MoodleSesskeyVerifier($authenticator))->isRequestValid($request, 'middag'));
+    }
+
+    #[Test]
     public function anEmptyRequestStackThrows(): void
     {
         $authenticator = new MoodleAuthenticator(new RequestStack(), ['shop_api']);
@@ -414,6 +514,14 @@ final class MoodleWebServiceEntryTest extends SecurityTestCase
     {
         $request = Request::create('/api/orders', $method);
         $request->headers->set('Authorization', 'Bearer ' . $token);
+
+        return $request;
+    }
+
+    private function ownHeader(string $token, string $method = 'GET'): Request
+    {
+        $request = Request::create('/api/orders', $method);
+        $request->headers->set(MoodleAuthenticator::TOKEN_HEADER, $token);
 
         return $request;
     }
