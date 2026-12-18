@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Support\Fixture;
 
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Attribute\Csrf;
+use Middag\Moodle\Support\RouterBridgeSupport;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -60,6 +61,7 @@ final class ProxyController
             'cookies' => $request->cookies->all(),
             'attribute' => $request->attributes->get('route_name'),
             'attributes' => array_keys($request->attributes->all()),
+            'native_router' => $request->attributes->get(RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE),
             'client_ip' => $request->getClientIp(),
             'origin' => $request->getSchemeAndHttpHost(),
             'host' => $request->getHost(),

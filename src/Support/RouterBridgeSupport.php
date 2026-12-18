@@ -91,6 +91,21 @@ use Throwable;
 final class RouterBridgeSupport
 {
     /**
+     * The request attribute that tells the kernel the request came in through
+     * Moodle's native router (`r.php`).
+     *
+     * The bridge empties the entry-script server parameters and drops the
+     * attributes whose names start with an underscore, so the converted
+     * request no longer says which script served it. The bridge sets this
+     * attribute to `true` on the request it hands the kernel, and on no other
+     * request: a host that serves a route audience only through its own
+     * entry scripts reads it to recognise `r.php` as the door of origin. An
+     * attribute of the same name on the incoming PSR-7 request is dropped
+     * with the other reserved names and never reaches the kernel.
+     */
+    public const string NATIVE_ROUTER_ATTRIBUTE = '_middag_native_router';
+
+    /**
      * Feature matrix for VersionSupport::supports().
      */
     private const array FEATURE_MATRIX = [
@@ -150,7 +165,9 @@ final class RouterBridgeSupport
      * An attribute whose name starts with an underscore is reserved by the
      * kernel and is not forwarded: no PSR-7 attribute marks the converted request
      * as a web-service-token request or steers the router, only the plugin's
-     * authenticator decides.
+     * authenticator decides. The converted request carries
+     * {@see self::NATIVE_ROUTER_ATTRIBUTE}, set by the bridge, so the host can
+     * tell that `r.php` was the door of origin.
      *
      * The converted request gets the scheme, host and port of `$CFG->wwwroot`,
      * whatever the `Host` header says. The kernel's response is converted with
@@ -184,6 +201,7 @@ final class RouterBridgeSupport
         try {
             $converted = (new HttpFoundationFactory())->createRequest(self::forwardedRequest($request, $path));
             RequestOrigin::apply($converted);
+            $converted->attributes->set(self::NATIVE_ROUTER_ATTRIBUTE, true);
 
             $kernel::claimNativeRoute(self::dispatchedComponent($request));
 

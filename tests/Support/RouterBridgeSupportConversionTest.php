@@ -132,6 +132,26 @@ final class RouterBridgeSupportConversionTest extends RouterBridgeTestCase
     }
 
     #[Test]
+    public function theForwardedRequestSaysItCameThroughTheNativeRouter(): void
+    {
+        $echo = $this->echo($this->proxy($this->slimRequest('GET', 'echo'), 'echo'));
+
+        self::assertContains(RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE, $echo['attributes']);
+        self::assertTrue($echo['native_router']);
+    }
+
+    #[Test]
+    public function theNativeRouterMarkIsTheBridgesOwnNotTheCallers(): void
+    {
+        $request = $this->slimRequest('GET', 'echo')
+            ->withAttribute(RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE, 'forged');
+
+        $echo = $this->echo($this->proxy($request, 'echo'));
+
+        self::assertTrue($echo['native_router'], 'The bridge sets the mark itself; a caller cannot choose its value.');
+    }
+
+    #[Test]
     public function streamedResponseIsBufferedOnTheNativePath(): void
     {
         $response = $this->proxy($this->slimRequest('GET', 'p-stream'), 'p-stream');
