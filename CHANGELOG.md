@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.0.0-rc.28](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.27...v2.0.0-rc.28) (2026-12-18)
+
+
+### Features
+
+* **security:** read the web-service token from the X-Middag-Token header ([1300b79](https://github.com/middag-io/middag-php-moodle/commit/1300b79959a490f553d75e0fd19101e4d2805e96))
+
+
+### Bug Fixes
+
+* **security:** ask for the running session only where Moodle has the method ([e80f888](https://github.com/middag-io/middag-php-moodle/commit/e80f88869fb37641605e1b8f98e6d9adfd751dae))
+* **security:** never treat a running session as cookieless ([29ac731](https://github.com/middag-io/middag-php-moodle/commit/29ac7311d2f682df28e566ba38a30842ea443a37))
+* **security:** treat a Moodle 5.3 route without cookies as a cookieless entry ([4fe3e5f](https://github.com/middag-io/middag-php-moodle/commit/4fe3e5f81deb46498f4404148eecb8e76b9fdf44))
+
+
+### Refactoring
+
+* **security:** read the 5.3 cookie state in its own method ([8c1f2da](https://github.com/middag-io/middag-php-moodle/commit/8c1f2da61f2fce735c4ef3ee4bdb7a59cb4e7db7))
+
 ## [2.0.0-rc.27](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.26...v2.0.0-rc.27) (2026-12-18)
 
 
