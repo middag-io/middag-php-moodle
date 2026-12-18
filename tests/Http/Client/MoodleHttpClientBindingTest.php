@@ -63,7 +63,7 @@ final class MoodleHttpClientBindingTest extends TestCase
     #[Test]
     public function theFactoryBuildsGuardedHttpClientAndCreatePsr18ReturnsPsr18Client(): void
     {
-        $client = MoodleBootstrap::httpClient(new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34']));
+        $client = MoodleBootstrap::httpClient(new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34']));
 
         self::assertInstanceOf(GuardedHttpClient::class, $client);
         self::assertInstanceOf(Psr18Client::class, HttpClientFactory::createPsr18($client));
