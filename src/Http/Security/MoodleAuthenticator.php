@@ -374,7 +374,8 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     }
 
     /**
-     * The token of a request: `Authorization: Bearer`, or `wstoken` in the query.
+     * The token of a request: the {@see self::TOKEN_HEADER} header, else
+     * `Authorization: Bearer`, else `wstoken` in the query.
      */
     private function tokenOf(Request $request): ?string
     {

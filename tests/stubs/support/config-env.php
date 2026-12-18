@@ -123,7 +123,7 @@ if (!class_exists('core\session\manager', false)) {
         public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
         public static function is_loggedinas() { return !empty($GLOBALS["USER"]->realuser); }
         public static function is_session_active() { return $GLOBALS["__middag_test_session_active"] ?? true; }
-        public static function supports_cookies() { return $GLOBALS["__middag_test_cookies_supported"] ?? true; }
+        public static function supports_cookies() { return $GLOBALS["__middag_test_cookies_supported"] ?? (\defined("NO_MOODLE_COOKIES") ? !NO_MOODLE_COOKIES : true); }
         public static function write_close() { $GLOBALS["__middag_test_session_active"] = false; }
         public static function login_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_id"] = "regenerated-" . $user->id; }
         public static function init_empty_session() {

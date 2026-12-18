@@ -34,9 +34,10 @@ final class MoodleEntry
     /**
      * The entry runs without Moodle's session cookie: the script defines
      * `NO_MOODLE_COOKIES`, or Moodle's session manager says the request takes
-     * no cookies. From Moodle 5.3, a native route declared with
-     * `cookies: false` turns cookies off through the session manager and no
-     * longer defines the constant; Moodle 4.5 to 5.2 define it.
+     * no cookies and no session is running. From Moodle 5.3, a native route
+     * declared with `cookies: false` turns cookies off through the session
+     * manager and no longer defines the constant; Moodle 4.5 to 5.2 define
+     * it.
      */
     public static function isCookieless(): bool
     {
@@ -44,7 +45,12 @@ final class MoodleEntry
             return true;
         }
 
-        return class_exists(manager::class) && method_exists(manager::class, 'supports_cookies') && !manager::supports_cookies();
+        // A session that is already running is never cookieless, whatever
+        // the flag says afterwards: a token must not land in a live session.
+        return class_exists(manager::class)
+            && method_exists(manager::class, 'supports_cookies')
+            && !manager::supports_cookies()
+            && !manager::is_session_active();
     }
 
     /** One of Moodle's web-service servers runs the script. */
