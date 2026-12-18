@@ -91,6 +91,27 @@ use Throwable;
 final class RouterBridgeSupport
 {
     /**
+     * The request attribute that tells the kernel the request came in through
+     * Moodle's native router (`r.php`).
+     *
+     * The bridge empties the entry-script server parameters and drops the
+     * attributes whose names start with an underscore, so the converted
+     * request no longer says which script served it. The bridge sets this
+     * attribute to `true` on the request it hands the kernel, after the
+     * request is converted, so a host can recognise `r.php` as the door of
+     * origin. No HTTP client can set it: query, body, cookies and headers
+     * never become attributes, and an attribute of the same name on the
+     * incoming PSR-7 request is dropped with the other reserved names.
+     *
+     * It is not proof of origin. Code in the same process can set it on a
+     * request it builds, and a request the kernel derives from this one (the
+     * error sub-request, for one) does not carry it. A host uses it only to
+     * apply stricter rules, and fails closed when the running script is
+     * `r.php` and the mark is missing.
+     */
+    public const string NATIVE_ROUTER_ATTRIBUTE = '_middag_native_router';
+
+    /**
      * Feature matrix for VersionSupport::supports().
      */
     private const array FEATURE_MATRIX = [
@@ -150,7 +171,9 @@ final class RouterBridgeSupport
      * An attribute whose name starts with an underscore is reserved by the
      * kernel and is not forwarded: no PSR-7 attribute marks the converted request
      * as a web-service-token request or steers the router, only the plugin's
-     * authenticator decides.
+     * authenticator decides. The converted request carries
+     * {@see self::NATIVE_ROUTER_ATTRIBUTE}, set by the bridge, so the host can
+     * tell that `r.php` was the door of origin.
      *
      * The converted request gets the scheme, host and port of `$CFG->wwwroot`,
      * whatever the `Host` header says. The kernel's response is converted with
@@ -184,6 +207,7 @@ final class RouterBridgeSupport
         try {
             $converted = (new HttpFoundationFactory())->createRequest(self::forwardedRequest($request, $path));
             RequestOrigin::apply($converted);
+            $converted->attributes->set(self::NATIVE_ROUTER_ATTRIBUTE, true);
 
             $kernel::claimNativeRoute(self::dispatchedComponent($request));
 
