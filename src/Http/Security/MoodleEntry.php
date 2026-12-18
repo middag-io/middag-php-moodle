@@ -45,12 +45,17 @@ final class MoodleEntry
             return true;
         }
 
+        if (!class_exists(manager::class) || !method_exists(manager::class, 'supports_cookies') || manager::supports_cookies()) {
+            return false;
+        }
+
         // A session that is already running is never cookieless, whatever
         // the flag says afterwards: a token must not land in a live session.
-        return class_exists(manager::class)
-            && method_exists(manager::class, 'supports_cookies')
-            && !manager::supports_cookies()
-            && !manager::is_session_active();
+        // Moodle 5.3 ships is_session_active() with supports_cookies(); a
+        // manager without it cannot say, and the entry is not cookieless.
+        $isActive = [manager::class, 'is_session_active'];
+
+        return \is_callable($isActive) && !$isActive();
     }
 
     /** One of Moodle's web-service servers runs the script. */
