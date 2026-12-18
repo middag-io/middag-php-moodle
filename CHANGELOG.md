@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-rc.27](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.26...v2.0.0-rc.27) (2026-12-18)
+
+
+### Bug Fixes
+
+* **routing:** tell the kernel a request came in through Moodle's native router ([eb2a5cf](https://github.com/middag-io/middag-php-moodle/commit/eb2a5cf58806b554ea0d089a94b0827aac6e20fa))
+
+
+### Documentation
+
+* **routing:** say the native router mark is not proof of origin ([7e87918](https://github.com/middag-io/middag-php-moodle/commit/7e879185a50da3a35d5e3d0da3aed6149e2f515b))
+
 ## [2.0.0-rc.26](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.25...v2.0.0-rc.26) (2026-12-17)
 
 
