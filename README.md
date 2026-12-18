@@ -173,11 +173,16 @@ install. Each plugin keeps its own kernel and container in both modes.
   page and a missing login redirects to the Moodle login page; an Inertia visit
   that needs the login gets `409` with `X-Inertia-Location`; a logged-in caller
   who is refused gets `403`. JSON callers get JSON errors (401, 403).
-- **Web service tokens.** The API accepts a token only on an entry point that
-  defines `NO_MOODLE_COOKIES` as true before Moodle's setup, and only for the
-  external services listed in `AbstractApiController::acceptedTokenServices()`.
-  The list is empty by default, so an API served to tokens overrides it with
-  the shortnames from its `db/services.php`.
+- **Web service tokens.** The API accepts a token only on an entry point
+  without Moodle cookies (one that defines `NO_MOODLE_COOKIES` as true before
+  Moodle's setup, or a native route declared with `cookies: false`), and only
+  for the external services listed in
+  `AbstractApiController::acceptedTokenServices()`. The list is empty by
+  default, so an API served to tokens overrides it with the shortnames from
+  its `db/services.php`. Send the token in the `X-Middag-Token` header:
+  `Authorization: Bearer` also works on the plugin's own endpoint, but Moodle
+  5.3 takes it for its own API keys on `r.php`, and the `wstoken` query
+  parameter leaves the token in access logs.
 - **Queue and schedule.** A queued transport is declared in `MessengerOptions` with
   the DSN `moodle-adhoc://<name>` and the option `task`, a subclass of
   `AbstractMessengerAdhocTask` that returns the plugin's kernel class from

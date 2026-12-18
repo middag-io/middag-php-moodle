@@ -44,7 +44,9 @@ use webservice_access_exception;
  * course-bound "login as" reaches no framework route. A "login as" whose
  * context is missing or unreadable is refused as well.
  *
- * On an entry without Moodle cookies, a token of the main request is handed
+ * On an entry without Moodle cookies, a token of the main request (the
+ * {@see self::TOKEN_HEADER} header, else `Authorization: Bearer`, else the
+ * `wstoken` query parameter) is handed
  * to Moodle's `webservice::authenticate_user()` and accepted only for one of
  * the plugin's declared external services; the request is then stateless.
  * Under `WS_SERVER` Moodle's server authenticated the caller already, and the
@@ -63,6 +65,17 @@ use webservice_access_exception;
  */
 final class MoodleAuthenticator implements AuthenticatorInterface
 {
+    /**
+     * The header that carries a web-service token to MIDDAG, read before
+     * `Authorization: Bearer` and the `wstoken` query parameter. Moodle's own
+     * router (5.3 and newer) consumes `Authorization: Bearer` for its API keys
+     * and OAuth2 before MIDDAG sees the request, and a token in the query
+     * string reaches access logs, proxies and the `Referer` header, so this
+     * header is the one to send. It counts only where a token does: on an
+     * entry without Moodle cookies, on the main request.
+     */
+    public const string TOKEN_HEADER = 'X-Middag-Token';
+
     /** The listener priority of {@see self::markEntry()} on `kernel.request`, after the router (32). */
     public const int ENTRY_PRIORITY = 8;
 
@@ -365,6 +378,12 @@ final class MoodleAuthenticator implements AuthenticatorInterface
      */
     private function tokenOf(Request $request): ?string
     {
+        $own = $request->headers->get(self::TOKEN_HEADER);
+
+        if (\is_string($own) && trim($own) !== '') {
+            return trim($own);
+        }
+
         $header = $request->headers->get('Authorization');
 
         if (\is_string($header) && preg_match('/^Bearer\s+(\S+)$/i', trim($header), $matches) === 1) {
