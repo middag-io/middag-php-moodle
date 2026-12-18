@@ -97,11 +97,17 @@ final class RouterBridgeSupport
      * The bridge empties the entry-script server parameters and drops the
      * attributes whose names start with an underscore, so the converted
      * request no longer says which script served it. The bridge sets this
-     * attribute to `true` on the request it hands the kernel, and on no other
-     * request: a host that serves a route audience only through its own
-     * entry scripts reads it to recognise `r.php` as the door of origin. An
-     * attribute of the same name on the incoming PSR-7 request is dropped
-     * with the other reserved names and never reaches the kernel.
+     * attribute to `true` on the request it hands the kernel, after the
+     * request is converted, so a host can recognise `r.php` as the door of
+     * origin. No HTTP client can set it: query, body, cookies and headers
+     * never become attributes, and an attribute of the same name on the
+     * incoming PSR-7 request is dropped with the other reserved names.
+     *
+     * It is not proof of origin. Code in the same process can set it on a
+     * request it builds, and a request the kernel derives from this one (the
+     * error sub-request, for one) does not carry it. A host uses it only to
+     * apply stricter rules, and fails closed when the running script is
+     * `r.php` and the mark is missing.
      */
     public const string NATIVE_ROUTER_ATTRIBUTE = '_middag_native_router';
 

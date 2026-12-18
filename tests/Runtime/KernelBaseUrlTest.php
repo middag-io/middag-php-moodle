@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Support\RouterBridgeSupport;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
@@ -63,6 +64,21 @@ final class KernelBaseUrlTest extends EntryTestCase
 
         self::assertSame('/echo', $echo['path'], 'The router matched the path under the base URL.');
         self::assertSame('/local/plugina/index.php', PluginAKernel::get('test.request_context')->getBaseUrl());
+    }
+
+    #[Test]
+    public function thePluginEntryNeverCarriesTheNativeRouterMark(): void
+    {
+        // Only the native router bridge sets the mark; a client cannot ask for it.
+        $this->globalsFor('/local/plugina/index.php', '/echo');
+        $_GET[RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE] = '1';
+        $_POST[RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE] = '1';
+        $_COOKIE[RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE] = '1';
+        $_SERVER['HTTP_' . strtoupper(RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE)] = '1';
+
+        $request = PluginAKernel::request();
+
+        self::assertFalse($request->attributes->has(RouterBridgeSupport::NATIVE_ROUTER_ATTRIBUTE));
     }
 
     #[Test]
