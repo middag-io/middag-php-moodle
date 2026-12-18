@@ -41,21 +41,7 @@ final class MoodleEntry
      */
     public static function isCookieless(): bool
     {
-        if ((bool) (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false)) {
-            return true;
-        }
-
-        if (!class_exists(manager::class) || !method_exists(manager::class, 'supports_cookies') || manager::supports_cookies()) {
-            return false;
-        }
-
-        // A session that is already running is never cookieless, whatever
-        // the flag says afterwards: a token must not land in a live session.
-        // Moodle 5.3 ships is_session_active() with supports_cookies(); a
-        // manager without it cannot say, and the entry is not cookieless.
-        $isActive = [manager::class, 'is_session_active'];
-
-        return \is_callable($isActive) && !$isActive();
+        return (bool) (get_defined_constants()['NO_MOODLE_COOKIES'] ?? false) || self::sessionManagerTakesNoCookies();
     }
 
     /** One of Moodle's web-service servers runs the script. */
@@ -68,5 +54,24 @@ final class MoodleEntry
     public static function hasSession(): bool
     {
         return !self::isCookieless() && !self::isWebServiceServer();
+    }
+
+    /**
+     * Moodle 5.3's session manager says the request takes no cookies, and no
+     * session runs.
+     */
+    private static function sessionManagerTakesNoCookies(): bool
+    {
+        if (!class_exists(manager::class) || !method_exists(manager::class, 'supports_cookies') || manager::supports_cookies()) {
+            return false;
+        }
+
+        // A session that is already running is never cookieless, whatever
+        // the flag says afterwards: a token must not land in a live session.
+        // Moodle 5.3 ships is_session_active() with supports_cookies(); a
+        // manager without it cannot say, and the entry is not cookieless.
+        $isActive = [manager::class, 'is_session_active'];
+
+        return \is_callable($isActive) && !$isActive();
     }
 }
