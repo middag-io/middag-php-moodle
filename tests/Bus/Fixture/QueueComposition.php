@@ -79,7 +79,7 @@ final class QueueComposition
             // A plugin has its own facade base: the default slot hands it no HookFacade.
             $facades = FrameworkDefaults::register($builder, [PluginAGreeterFacade::class], false);
             $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
-            (new MoodleBootstrap(self::COMPONENT, $failureTable ?? self::TABLE, facadeBase: PluginAFacade::class))->configure($builder);
+            (new MoodleBootstrap(self::COMPONENT, $failureTable, facadeBase: PluginAFacade::class))->configure($builder);
             $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
 
             if ($recordingLogger) {

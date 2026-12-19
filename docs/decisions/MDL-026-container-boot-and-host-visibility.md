@@ -317,7 +317,7 @@ A system callback that starts to read a request value (`$_GET`, `required_param(
 `MoodleBootstrap` is `@api`, `final`, and implements the framework's `BootstrapInterface` (FW-024, class A):
 
 ```php
-public function __construct(string $component, string $failureTable, string $flashBag = FlashBag::class, ?string $facadeBase = null); // null only for a container no Kernel boots
+public function __construct(string $component, ?string $failureTable = null, string $flashBag = FlashBag::class, ?string $facadeBase = null); // $failureTable: null without a failure table (MDL-027 item 32); $facadeBase: null only for a container no Kernel boots
 public function configure(ContainerBuilder $builder): void; // sets middag.facade_base when a facade base is given
 public function platform(): string;      // 'moodle'
 public function getProjectRoot(): string; // the component's basePath(): the plugin directory, or '' when the context has none

@@ -128,7 +128,9 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 {
     /**
      * @param string      $component    the plugin's component, such as `local_example`
-     * @param string      $failureTable the plugin's messenger failure table
+     * @param null|string $failureTable the plugin's messenger failure table, behind the DSN
+     *                                  `moodle-failed://default`; null for a plugin without one:
+     *                                  no adhoc transport, or another durable failure transport
      * @param string      $flashBag     `FlashBag::class` (a message lives until it is read) or
      *                                  `AutoExpireFlashBag::class` (a message lives exactly one request)
      * @param null|string $facadeBase   the plugin's facade base, a class that extends `AbstractFacade`
@@ -139,12 +141,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
      */
     public function __construct(
         private string $component,
-        private string $failureTable,
+        private ?string $failureTable = null,
         private string $flashBag = FlashBag::class,
         private ?string $facadeBase = null,
     ) {
         if ($failureTable === '') {
-            throw new LogicException(sprintf('The plugin %s declares no messenger failure table.', $component));
+            throw new LogicException(sprintf('The plugin %s passes an empty messenger failure table name; pass null for a plugin without a failure table.', $component));
         }
     }
 
@@ -235,7 +237,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
-     * @return array{component: string, failure_table: string}
+     * @return array{component: string, failure_table: null|string}
      */
     public function getOptions(): array
     {
@@ -247,7 +249,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         return $this->component;
     }
 
-    public function failureTable(): string
+    public function failureTable(): ?string
     {
         return $this->failureTable;
     }
@@ -408,9 +410,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
             ->setArguments([new Reference(AdhocServiceInterface::class), $logger])
             ->addTag('messenger.transport_factory');
-        $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
-            ->setArguments([$this->failureTable, $logger])
-            ->addTag('messenger.transport_factory');
+        if ($this->failureTable !== null) {
+            $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
+                ->setArguments([$this->failureTable, $logger])
+                ->addTag('messenger.transport_factory');
+        }
 
         $builder->register('messenger.middleware.' . MoodleUserContextMiddleware::ID, MoodleUserContextMiddleware::class);
     }

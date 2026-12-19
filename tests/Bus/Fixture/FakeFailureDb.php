@@ -97,6 +97,26 @@ final class FakeFailureDb
         return new FakeRecordset($rows);
     }
 
+    /**
+     * Understands the one count the transport sends: `availableat <= :now`.
+     *
+     * @param array<string, int> $params
+     */
+    public function count_records_select(string $table, string $select, array $params = []): int
+    {
+        $this->tables[] = $table;
+
+        if ($this->failSelect) {
+            throw new RuntimeException('Error reading from database');
+        }
+
+        if ($select !== 'availableat <= :now' || !\array_key_exists('now', $params)) {
+            throw new LogicException('Unexpected select: ' . $select);
+        }
+
+        return \count(array_filter($this->rows, static fn (stdClass $row): bool => (int) ($row->availableat ?? 0) <= $params['now']));
+    }
+
     public function get_record(string $table, array $conditions): false|stdClass
     {
         $this->tables[] = $table;

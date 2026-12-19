@@ -17,11 +17,10 @@ use DOMElement;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
+use Middag\Moodle\Tests\Bus\Fixture\FailureTopology;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Definition;
 
 /**
  * The table comes from the consumer's `db/install.xml` and `db/upgrade.php`.
@@ -78,9 +77,7 @@ final class MoodleFailureTableDefinitionTest extends TestCase
     #[Test]
     public function theCompileErrorPrintsTheSameDefinition(): void
     {
-        $container = new ContainerBuilder();
-        $container->setParameter('middag.moodle.failure_table', 'local_example_failed');
-        $container->setDefinition('messenger.transport.async', (new Definition('stdClass', ['moodle-adhoc://async']))->addTag('messenger.receiver', ['alias' => 'async']));
+        $container = FailureTopology::builder(['async' => FailureTopology::adhoc('async')], null, 'local_example_failed');
 
         try {
             (new MoodleHostEntryPass())->process($container);

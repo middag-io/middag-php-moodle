@@ -726,6 +726,13 @@ prefix, and an optional serializer (default `CommandSerializer`) and logger. It
 reads `$DB` at call time, so a consumer builds it outside the kernel, for
 example in `db/upgrade.php`, to move or list failed messages.
 
+`MoodleFailureTransportFactory`, which `MoodleBootstrap` registers when it is
+given a failure table, implements the framework's
+`DurableFailureTransportFactoryInterface` with the scheme `moodle-failed://`.
+The compile check accepts as the failure transport of a `moodle-adhoc://`
+transport any transport whose factory implements that contract, so a plugin
+may keep its failures elsewhere than in the table (MDL-027 item 32).
+
 ### Cache
 
 - `Middag\Moodle\Cache\MoodleMucAdapter`
