@@ -12,11 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use Middag\Framework\Bus\DependencyInjection\DurableFailureTransports;
+use Middag\Framework\Bus\Transport\DurableFailureTransportFactoryInterface;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
-use Symfony\Component\Messenger\Transport\TransportFactoryInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
 
 /**
@@ -25,11 +26,15 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  * The DSN carries no table: the factory uses the one table the consumer passed
  * to the `MoodleBootstrap` constructor.
  *
- * @implements TransportFactoryInterface<MoodleFailureTransport>
+ * It is a durable failure transport factory: the adapter's compile check, and
+ * any other, reads its scheme through the framework's
+ * {@see DurableFailureTransports}.
+ *
+ * @implements DurableFailureTransportFactoryInterface<MoodleFailureTransport>
  *
  * @internal registered by MoodleBootstrap::configure()
  */
-final readonly class MoodleFailureTransportFactory implements TransportFactoryInterface
+final readonly class MoodleFailureTransportFactory implements DurableFailureTransportFactoryInterface
 {
     public const string SCHEME = 'moodle-failed://';
 
@@ -39,6 +44,11 @@ final readonly class MoodleFailureTransportFactory implements TransportFactoryIn
         private string $table,
         private ?LoggerInterface $logger = null,
     ) {}
+
+    public static function durableScheme(): string
+    {
+        return self::SCHEME;
+    }
 
     public function createTransport(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options, SerializerInterface $serializer): TransportInterface
     {

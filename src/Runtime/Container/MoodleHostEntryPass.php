@@ -13,8 +13,11 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\DependencyInjection\DurableFailureTransports;
 use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
+use Middag\Framework\Bus\DependencyInjection\MessengerTopology;
+use Middag\Framework\Bus\Transport\DurableFailureTransportFactoryInterface;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
@@ -40,8 +43,8 @@ use Symfony\Component\DependencyInjection\Reference;
  *   `CommandSerializer::class` is a host entry under its own id and the
  *   messenger task bases never read it through an alias; the framework's
  *   `HostVisibilityPass` stays the one place that makes a service public;
- * - it fails the compile when an adhoc transport is declared and the failure
- *   table or the failure transport is missing;
+ * - it fails the compile when an adhoc transport has no durable failure
+ *   transport, or a `moodle-failed://` transport has no failure table;
  * - it wires the three `messenger:failed:*` commands to the failure transport
  *   and tags them as host entries;
  * - it inserts the middleware that sets up a received message's Moodle user
@@ -82,7 +85,7 @@ final class MoodleHostEntryPass implements CompilerPassInterface
             $this->tag($container, $id);
         }
 
-        $this->checkFailureTable($container);
+        $this->checkFailureTransports($container);
         $this->wireFailedMessageCommands($container);
         $this->insertUserContextMiddleware($container);
         $this->thresholdMessengerLoggers($container);
@@ -102,46 +105,77 @@ final class MoodleHostEntryPass implements CompilerPassInterface
     }
 
     /**
-     * A transport with the DSN `moodle-adhoc://` needs the consumer's failure table and a `moodle-failed://` transport.
+     * Each transport with the DSN `moodle-adhoc://` needs a durable failure
+     * transport: the consumer's table behind `moodle-failed://default`, or
+     * another one whose factory implements the framework's
+     * {@see DurableFailureTransportFactoryInterface}. A `moodle-failed://`
+     * transport needs the table name passed to `MoodleBootstrap`.
      */
-    private function checkFailureTable(ContainerBuilder $container): void
+    private function checkFailureTransports(ContainerBuilder $container): void
     {
+        $declarations = [];
+
+        foreach (MessengerTopology::fromContainer($container) as $declaration) {
+            $declarations[$declaration->name] = $declaration;
+        }
+
+        $table = $container->hasParameter('middag.moodle.failure_table') ? $container->getParameter('middag.moodle.failure_table') : null;
+        $table = is_string($table) && $table !== '' ? $table : null;
+
         $adhoc = [];
-        $failed = [];
+        $problems = [];
 
-        foreach ($container->findTaggedServiceIds('messenger.receiver') as $id => $tags) {
-            $dsn = $container->getDefinition($id)->getArguments()[0] ?? null;
+        foreach ($declarations as $name => $declaration) {
+            if ($table === null && str_starts_with($declaration->dsn, MoodleFailureTransportFactory::SCHEME)) {
+                throw new MoodleConfigurationException(sprintf(
+                    'The transport "%s" uses the DSN %s%s, and no failure table name was passed to MoodleBootstrap. Pass the name of the table the plugin creates in its db/install.xml, or declare another durable failure transport.',
+                    $name,
+                    MoodleFailureTransportFactory::SCHEME,
+                    MoodleFailureTransportFactory::HOST,
+                ));
+            }
 
-            if (!is_string($dsn)) {
+            if (!str_starts_with($declaration->dsn, MoodleAdhocTransportFactory::SCHEME)) {
                 continue;
             }
 
-            $name = (string) ($tags[0]['alias'] ?? $id);
+            $adhoc[] = $name;
+            $failure = $declaration->failureTransport;
 
-            if (str_starts_with($dsn, MoodleAdhocTransportFactory::SCHEME)) {
-                $adhoc[] = $name;
-            } elseif (str_starts_with($dsn, MoodleFailureTransportFactory::SCHEME)) {
-                $failed[] = $name;
+            if ($failure === null) {
+                $problems[] = sprintf('"%s" has no failure transport', $name);
+            } elseif (!isset($declarations[$failure])) {
+                $problems[] = sprintf('the failure transport "%s" of "%s" is not declared', $failure, $name);
+            } elseif (!DurableFailureTransports::isDurable($container, $declarations[$failure]->dsn)) {
+                $problems[] = sprintf('the failure transport "%s" of "%s" is %s, which is not durable', $failure, $name, $this->scheme($declarations[$failure]->dsn));
             }
         }
 
-        if ($adhoc === []) {
+        if ($problems === []) {
             return;
         }
 
-        $table = $container->hasParameter('middag.moodle.failure_table') ? (string) $container->getParameter('middag.moodle.failure_table') : '';
-
-        if ($table !== '' && $failed !== []) {
-            return;
-        }
+        $example = $table ?? 'local_example_failed';
 
         throw new MoodleConfigurationException(sprintf(
-            "The plugin declares the adhoc transports [%s] and has no place to keep failed messages: %s. Create the failure table in the plugin's db/install.xml, pass its name to the MoodleBootstrap constructor, and declare a transport with the DSN moodle-failed://default as the failure transport. The definition to copy, with %s as the table name:\n%s",
+            "The plugin declares the adhoc transports [%s] and has no durable place to keep failed messages: %s. Either create the failure table in the plugin's db/install.xml, pass its name to the MoodleBootstrap constructor and declare a transport with the DSN %s%s as the failure transport, or declare a failure transport whose factory implements %s (durable schemes here: %s). The table definition to copy, with %s as the table name:\n%s",
             implode(', ', $adhoc),
-            $table === '' ? 'no failure table name was passed to MoodleBootstrap' : 'no transport with the DSN moodle-failed://default is declared',
-            $table === '' ? 'local_example_failed' : $table,
-            $this->xmldbSnippet($table === '' ? 'local_example_failed' : $table),
+            implode('; ', $problems),
+            MoodleFailureTransportFactory::SCHEME,
+            MoodleFailureTransportFactory::HOST,
+            DurableFailureTransportFactoryInterface::class,
+            implode(', ', DurableFailureTransports::schemes($container)) ?: 'none',
+            $example,
+            $this->xmldbSnippet($example),
         ));
+    }
+
+    /**
+     * The scheme of a DSN, for a message; never the rest, which may hold a credential.
+     */
+    private function scheme(string $dsn): string
+    {
+        return preg_match('#^[a-z][a-z0-9+.-]*://#', $dsn, $match) === 1 ? $match[0] : 'a DSN whose scheme cannot be read';
     }
 
     private function xmldbSnippet(string $table): string

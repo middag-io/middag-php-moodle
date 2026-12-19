@@ -23,6 +23,7 @@ use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
 use Throwable;
@@ -39,7 +40,7 @@ use Throwable;
  * envelope's `DelayStamp`. `get()` and `all()` read only available rows and
  * `find()` reads any row, as Symfony's Doctrine transport does, so a message
  * that fails again under `messenger:failed:retry` waits for its retry delay
- * instead of coming back at once.
+ * instead of coming back at once. `getMessageCount()` counts the available rows.
  *
  * The class reads Moodle's `$DB` at call time and holds no connection, so a
  * consumer may build it outside the kernel with the table name alone, as a
@@ -50,7 +51,7 @@ use Throwable;
  *
  * @api
  */
-final readonly class MoodleFailureTransport implements TransportInterface, ListableReceiverInterface
+final readonly class MoodleFailureTransport implements TransportInterface, ListableReceiverInterface, MessageCountAwareInterface
 {
     /** The conventional name of the failure transport. */
     public const string NAME = 'failed';
@@ -141,6 +142,20 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
         $row = $DB->get_record($this->table, ['id' => (int) $id]);
 
         return $row instanceof stdClass ? $this->decode($row) : null;
+    }
+
+    /**
+     * The available rows, the ones `all()` reads, undecodable ones included.
+     */
+    public function getMessageCount(): int
+    {
+        global $DB;
+
+        try {
+            return (int) $DB->count_records_select($this->table, 'availableat <= :now', ['now' => MoodleClock::time()]);
+        } catch (Throwable $throwable) {
+            throw new TransportException(sprintf('The failure table "%s" could not be counted.', $this->table), 0, $throwable);
+        }
     }
 
     /**
