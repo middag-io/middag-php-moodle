@@ -734,13 +734,30 @@ jobs:
         if: always()
         run: tail -n 200 "$PHP_ERROR_LOG" || true
 
+  # MFM-154. Reads the tree and `.domain-allowlist` and nothing else: no PHP,
+  # no install, no credentials.
+  source-domains:
+    name: Source domains
+    runs-on: ${{ vars.RUNNER_LABEL_CTR || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: middag-io/actions/github-source-domain-check@github-source-domain-check-v1
+        with:
+          allowlist-file: .domain-allowlist
+
   # One stable check name for the branch rules: it fails unless every job
   # above succeeded, so the rules do not list each PHP or Moodle version of
   # the matrix.
   ci-required:
     name: CI required
     if: always()
-    needs: [ci, php-library-check-highest-81, stan-matrix, integration, root-mode]
+    needs: [ci, php-library-check-highest-81, stan-matrix, integration, root-mode, source-domains]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

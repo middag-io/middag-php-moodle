@@ -1,0 +1,31 @@
+# Domains this repository may name, for the source domain check of CI.
+#
+# The check reads every text file under the scanned paths — code, tests,
+# fixtures, documentation and comments alike — and fails on the host of a URL
+# or the domain of an e-mail address that this file does not hold. It exists
+# so that the address of a real installation never enters the repository.
+#
+# Not listed here, and never needed here: the namespaces reserved for
+# documentation and testing (example.com, example.net, example.org, and
+# anything under .example, .test, .invalid, .localhost, .local or .alt), a
+# host with no dot, and an IP literal that no public host answers on. The
+# check allows those by itself. Use them for a new example.
+#
+# To add a domain: one entry a line, lower case, with the reason after a `#`.
+# `*.suffix` covers the subdomains of a name, not the name itself. A domain
+# gets in because the product has to reach it or name it, never to let an
+# installation's own address through.
+
+# --- MIDDAG
+middag.io                       # the vendor's product domain
+*.middag.dev                    # the public documentation site
+
+# --- Development platform and standards
+github.com                      # repository and commit links, including the changelog
+img.shields.io                  # badges in the readme
+packagist.org                   # the public Composer registry
+www.apache.org                  # the licence notice
+opensource.org                  # the licence of the composer manifest
+www.conventionalcommits.org     # the commit convention
+www.w3.org                      # XML namespaces of the configurations
+packages.microsoft.com          # the Microsoft package feed of a container image

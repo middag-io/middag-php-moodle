@@ -100,7 +100,7 @@ final class MoodleHttpClientFailureRulesTest extends TestCase
 
     private function client(MockResponse ...$responses): GuardedHttpClient
     {
-        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34']);
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34']);
 
         return new GuardedHttpClient(new MockHttpClient($responses), $guard);
     }

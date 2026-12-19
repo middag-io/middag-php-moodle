@@ -160,7 +160,7 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         $this->reached = [];
         $this->expectException(TransportExceptionInterface::class);
-        $this->proxiedClient($guard, [], '93.184.216.34')->request('GET', 'http://far.example/')->getContent();
+        $this->proxiedClient($guard, [], '203.0.113.34')->request('GET', 'http://far.example/')->getContent();
     }
 
     #[Test]
@@ -170,7 +170,7 @@ final class MoodleDestinationGuardProxyTest extends TestCase
         $guard->pin('far.example', 'http://far.example/');
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('93.184.216.34', 'http://far.example/');
+        $guard->assertConnected('203.0.113.34', 'http://far.example/');
     }
 
     #[Test]
@@ -178,10 +178,10 @@ final class MoodleDestinationGuardProxyTest extends TestCase
     {
         $guard = $this->guard($this->cfg());
 
-        self::assertSame('93.184.216.34', $guard->pin('93.184.216.34', 'http://93.184.216.34/'));
+        self::assertSame('203.0.113.34', $guard->pin('203.0.113.34', 'http://203.0.113.34/'));
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('93.184.216.34', 'http://93.184.216.34/');
+        $guard->assertConnected('203.0.113.34', 'http://203.0.113.34/');
     }
 
     #[Test]
@@ -319,9 +319,9 @@ final class MoodleDestinationGuardProxyTest extends TestCase
 
         $guard = $this->guard($cfg);
 
-        $client = $this->proxiedClient($guard, [], '93.184.216.34');
+        $client = $this->proxiedClient($guard, [], '203.0.113.34');
         self::assertSame('ok', $client->request('GET', 'http://api.direct.example/')->getContent());
-        self::assertSame(['api.direct.example' => '93.184.216.34'], $this->reached[0][1]['resolve']);
+        self::assertSame(['api.direct.example' => '203.0.113.34'], $this->reached[0][1]['resolve']);
 
         $this->reached = [];
         $this->expectException(TransportExceptionInterface::class);
@@ -331,7 +331,7 @@ final class MoodleDestinationGuardProxyTest extends TestCase
     #[Test]
     public function aGuardThatProxiesAndAClientThatDoesNotRefuseTheRequest(): void
     {
-        $client = new GuardedHttpClient($this->inner([], '93.184.216.34'), $this->guard($this->cfg()));
+        $client = new GuardedHttpClient($this->inner([], '203.0.113.34'), $this->guard($this->cfg()));
 
         $this->expectException(TransportExceptionInterface::class);
         $client->request('GET', 'http://far.example/')->getContent();
@@ -350,13 +350,13 @@ final class MoodleDestinationGuardProxyTest extends TestCase
     #[Test]
     public function assertConnectedRunsOnEveryReportedPrimaryIp(): void
     {
-        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => ['one.example' => ['93.184.216.34'], 'two.example' => ['93.184.216.35']][$host] ?? []);
-        $client = new GuardedHttpClient($this->inner(['one.example' => 'http://two.example/'], null, ['one.example' => '93.184.216.34', 'two.example' => '93.184.216.35']), $guard);
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (string $host): array => ['one.example' => ['203.0.113.34'], 'two.example' => ['203.0.113.35']][$host] ?? []);
+        $client = new GuardedHttpClient($this->inner(['one.example' => 'http://two.example/'], null, ['one.example' => '203.0.113.34', 'two.example' => '203.0.113.35']), $guard);
 
         self::assertSame('ok', $client->request('GET', 'http://one.example/')->getContent());
 
         // The second hop reports an address that was not pinned for its host.
-        $client = new GuardedHttpClient($this->inner(['one.example' => 'http://two.example/'], null, ['one.example' => '93.184.216.34', 'two.example' => '93.184.216.99']), $guard);
+        $client = new GuardedHttpClient($this->inner(['one.example' => 'http://two.example/'], null, ['one.example' => '203.0.113.34', 'two.example' => '93.184.216.99']), $guard);
 
         $this->expectException(TransportExceptionInterface::class);
         $client->request('GET', 'http://one.example/')->getContent();
@@ -388,7 +388,7 @@ final class MoodleDestinationGuardProxyTest extends TestCase
      */
     private function guard(?object $cfg, array $blocked = []): MoodleDestinationGuard
     {
-        return new MoodleDestinationGuard(new FakeCurlSecurityHelper($blocked), static fn (): array => [], static fn (string $host): array => 'proxy.example' === $host ? [self::PROXY_IP] : ['93.184.216.34'], $cfg);
+        return new MoodleDestinationGuard(new FakeCurlSecurityHelper($blocked), static fn (): array => [], static fn (string $host): array => 'proxy.example' === $host ? [self::PROXY_IP] : ['203.0.113.34'], $cfg);
     }
 
     /**
