@@ -142,12 +142,14 @@ final class MoodleHostEntryPass implements CompilerPassInterface
             $adhoc[] = $name;
             $failure = $declaration->failureTransport;
 
+            // The framework's configurator refuses a failure transport that is
+            // not declared, so a missing one reads as an empty, unreadable DSN.
+            $failureDsn = $failure === null ? '' : ($declarations[$failure]->dsn ?? '');
+
             if ($failure === null) {
                 $problems[] = sprintf('"%s" has no failure transport', $name);
-            } elseif (!isset($declarations[$failure])) {
-                $problems[] = sprintf('the failure transport "%s" of "%s" is not declared', $failure, $name);
-            } elseif (!DurableFailureTransports::isDurable($container, $declarations[$failure]->dsn)) {
-                $problems[] = sprintf('the failure transport "%s" of "%s" is %s, which is not durable', $failure, $name, $this->scheme($declarations[$failure]->dsn));
+            } elseif (!DurableFailureTransports::isDurable($container, $failureDsn)) {
+                $problems[] = sprintf('the failure transport "%s" of "%s" is %s, which is not durable', $failure, $name, $this->scheme($failureDsn));
             }
         }
 

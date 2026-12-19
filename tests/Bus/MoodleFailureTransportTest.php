@@ -252,6 +252,27 @@ final class MoodleFailureTransportTest extends TestCase
         }
     }
 
+    #[Test]
+    public function aCountTheTableRefusesThrowsATransportException(): void
+    {
+        $this->db->failSelect = true;
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('The failure table "local_x_failed" could not be counted.');
+
+        (new MoodleFailureTransport('local_x_failed'))->getMessageCount();
+    }
+
+    #[Test]
+    public function theCountIsTheAvailableRows(): void
+    {
+        $transport = new MoodleFailureTransport('local_x_failed');
+        $transport->send(new Envelope(new QueuedCommand('now'), [new SentToFailureTransportStamp('async')]));
+        $transport->send(new Envelope(new QueuedCommand('later'), [new SentToFailureTransportStamp('async'), new DelayStamp(60_000)]));
+
+        self::assertSame(1, $transport->getMessageCount(), 'a row that waits for its delay is not counted, as all() does not list it');
+    }
+
     private function transport(): MoodleFailureTransport
     {
         $log = &$this->log;
