@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-rc.29](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.28...v2.0.0-rc.29) (2026-12-19)
+
+
+### Features
+
+* **bus:** accept any durable failure transport for an adhoc queue ([bf04052](https://github.com/middag-io/middag-php-moodle/commit/bf040529e50dac48c3301a1ff86dea75a8921ed6))
+
+
+### Bug Fixes
+
+* **deps:** require middag-io/framework ^2.0.0-rc.33 ([dcfca0d](https://github.com/middag-io/middag-php-moodle/commit/dcfca0d9bd70bc62a1f3d51d7824c0ecc4c7268d))
+
 ## [2.0.0-rc.28](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.27...v2.0.0-rc.28) (2026-12-18)
 
 
