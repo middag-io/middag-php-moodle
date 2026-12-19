@@ -18,28 +18,14 @@
 
 # --- MIDDAG
 middag.io                       # the vendor's product domain
-*.middag.io                     # documentation, licensing, CDN and worker endpoints
-middag.com.br                   # the vendor's site, in every file header
-*.middag.com.br                 # vendor subdomains, private Composer included
 *.middag.dev                    # the public documentation site
 
 # --- Development platform and standards
 github.com                      # repository and commit links, including the changelog
-npm.pkg.github.com              # the npm registry of the published packages
 img.shields.io                  # badges in the readme
 packagist.org                   # the public Composer registry
 www.apache.org                  # the licence notice
 opensource.org                  # the licence of the composer manifest
 www.conventionalcommits.org     # the commit convention
-www.contributor-covenant.org    # the code of conduct
-keepachangelog.com              # the changelog format
-semver.org                      # the versioning scheme
 www.w3.org                      # XML namespaces of the configurations
-json-schema.org                 # the JSON Schema dialect of the schemas
-www.php.net                     # the PHP manual
-phpstan.org                     # PHPStan rules cited by the configuration
-www.phpdoc.org                  # phpDocumentor, cited by the docblocks
-docs.phpdoc.org                 # phpDocumentor documentation
-laravel.com                     # routing and container documentation cited by the code
-inertiajs.com                   # Inertia documentation cited by the adapter
 packages.microsoft.com          # the Microsoft package feed of a container image
