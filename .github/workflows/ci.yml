@@ -772,3 +772,28 @@ jobs:
               exit 1
             fi
           done
+
+  # The aggregated gate, under the name the organization uses. It fails when a
+  # job above failed, was cancelled or was skipped. No job in its list has a
+  # condition of its own, so no skip is accepted.
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs: [ci, php-library-check-highest-81, stan-matrix, integration, root-mode, source-domains]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless every needed job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r '
+            to_entries[]
+            | select(.value.result != "success")
+            | "\(.key) ended as \(.value.result)"
+          ' <<< "$NEEDS")"
+          if [ -n "$failed" ]; then
+            while IFS= read -r line; do echo "::error::${line}"; done <<< "$failed"
+            exit 1
+          fi
