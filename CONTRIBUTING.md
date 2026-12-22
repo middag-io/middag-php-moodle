@@ -67,7 +67,7 @@ must remain consumable on its own.
 
 `composer test` never needs Moodle. The integration suite does: it runs in
 the "Integration" jobs of [`ci.yml`](.github/workflows/ci.yml), which are part
-of the required "CI required" check. To run it locally:
+of the required "ci-gate" check. To run it locally:
 
 1. Install a Moodle site (4.5 to 5.3) with the two fixture plugins copied in:
    `tests/Integration/fixtures/local_fixtureone` to `local/fixtureone` and
