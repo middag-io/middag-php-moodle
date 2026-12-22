@@ -150,7 +150,7 @@ jobs:
         tool_mfa
       purity-red-fixture: tests/fixtures/purity-outside-allowlist
       purity-red-fixture-violations: 2
-      # bc-report (a report, never in ci-required): the @api breaks against the
+      # bc-report (a report, never in ci-gate): the @api breaks against the
       # latest tag. The Moodle core classes the adapter extends (tasks,
       # renderers, checks, tables, external functions, events, messages) come
       # from the stubs, which have no autoload rules: the classmap lets the
@@ -750,28 +750,6 @@ jobs:
       - uses: middag-io/actions/github-source-domain-check@github-source-domain-check-v1
         with:
           allowlist-file: .domain-allowlist
-
-  # One stable check name for the branch rules: it fails unless every job
-  # above succeeded, so the rules do not list each PHP or Moodle version of
-  # the matrix.
-  ci-required:
-    name: CI required
-    if: always()
-    needs: [ci, php-library-check-highest-81, stan-matrix, integration, root-mode, source-domains]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Fail unless every CI job succeeded
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              echo "::error::a required CI job ended as ${result}"
-              exit 1
-            fi
-          done
 
   # The aggregated gate, under the name the organization uses. It fails when a
   # job above failed, was cancelled or was skipped. No job in its list has a
