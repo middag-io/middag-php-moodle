@@ -34,7 +34,7 @@ final class RecurringPingHandler
         self::$users[] = isset($GLOBALS['USER']->id) ? (int) $GLOBALS['USER']->id : null;
 
         if (self::$fail) {
-            throw new RuntimeException('ping failed');
+            throw new RuntimeException('ping failed, password=s3cr3t');
         }
     }
 

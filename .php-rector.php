@@ -10,6 +10,7 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use Rector\CodeQuality\Rector\Catch_\ThrowWithPreviousExceptionRector;
 use Rector\CodeQuality\Rector\ClassConstFetch\VariableConstFetchToClassConstFetchRector;
 use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
@@ -61,6 +62,9 @@ return RectorConfig::configure()
         PHPUnitSetList::COMPOSER_BASED,
     ])
     ->withSkip([
+        // The task throws a reference to the log in place of the exception: Moodle
+        // writes what it receives, so the exception must not travel along.
+        ThrowWithPreviousExceptionRector::class => [__DIR__ . '/src/Bus/AbstractRecurringCommandTask.php'],
         // PHPStan symbol stubs (scanFiles) are not real code — leave them as-is.
         __DIR__ . '/tests/phpstan',
         ArrayToFirstClassCallableRector::class,

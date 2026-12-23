@@ -19,10 +19,13 @@ use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
 use Middag\Moodle\Runtime\Kernel;
+use Psr\Log\LogLevel;
+use RuntimeException;
 use stdClass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Throwable;
 
 /**
  * Runs the one recurring command a Moodle scheduled task stands for.
@@ -40,9 +43,12 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * user is put back afterwards.
  *
  * A scheduled task has no Symfony retry in front of it, so an exception from an
- * inline handler fails the task and Moodle records the failure. When the bus
- * wraps exactly one exception in a `HandlerFailedException`, the task throws
- * the nested one, so Moodle's log names the real class.
+ * inline handler, or from the send of a queued command, fails the task and
+ * Moodle records the failure. Moodle writes the text of what a task throws in
+ * its own task log, so the task throws a fixed message with the class of the
+ * exception and a reference, and the detail is in the log at `error`. When the
+ * bus wraps exactly one exception in a `HandlerFailedException`, the class is
+ * the nested one.
  *
  * @api
  */
@@ -93,10 +99,17 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
 
         try {
             $bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));
-        } catch (HandlerFailedException $handlerFailedException) {
-            $wrapped = $handlerFailedException->getWrappedExceptions();
+        } catch (Throwable $throwable) {
+            $wrapped = $throwable instanceof HandlerFailedException ? $throwable->getWrappedExceptions() : [];
+            $cause = count($wrapped) === 1 ? reset($wrapped) : $throwable;
+            $reference = TaskFailure::record($kernel::errorLogger(), LogLevel::ERROR, sprintf('The recurring command %s failed (%s).', $command, $cause::class), $cause);
 
-            throw count($wrapped) === 1 ? reset($wrapped) : $handlerFailedException;
+            throw new RuntimeException(sprintf(
+                'The recurring command %s failed (%s). The detail is in the log, under the reference %s.',
+                $command,
+                get_debug_type($cause),
+                $reference,
+            ));
         } finally {
             manager::set_user($previous);
         }

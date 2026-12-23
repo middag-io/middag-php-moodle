@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use core\task\adhoc_task;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -21,17 +22,20 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Throwable;
 
 /**
  * The retry or the failure send failing propagates: nothing is acked, the task
  * base logs one `critical` line with the message class and the task id, and
- * rethrows the same exception so Moodle's fail delay redelivers the row.
+ * throws a reference to it, so Moodle's fail delay redelivers the row.
  * Outside that case the task never rethrows.
  *
  * @internal
  */
 #[CoversClass(AbstractMessengerAdhocTask::class)]
+#[CoversClass(TaskFailure::class)]
 #[RunTestsInSeparateProcesses]
 final class MoodleAdhocTaskRethrowTest extends QueueTestCase
 {
@@ -67,6 +71,35 @@ final class MoodleAdhocTaskRethrowTest extends QueueTestCase
 
         $this->assertLoggedOnceFor($task);
         self::assertSame([], $this->db->rows);
+    }
+
+    /**
+     * Moodle writes the text of the exception in the log of the task, and its
+     * debug information when debugging is on.
+     */
+    #[Test]
+    public function theHostReceivesAReferenceInPlaceOfTheText(): void
+    {
+        $task = $this->dispatch(new QueuedCommand('lost', QueuedCommand::RECOVERABLE));
+        LiveAdhocQueue::$failure = new class('No answer from https://robot:s3cr3t@queue.example.test') extends RuntimeException {
+            public string $debuginfo = 'INSERT INTO task_adhoc: the payload of the message';
+        };
+
+        try {
+            $task->execute();
+            self::fail('A failed retry send must be rethrown.');
+        } catch (TransportException $transportException) {
+            self::assertMatchesRegularExpression('/^The adhoc task \d+ could not hand its message to a retry or failure transport \(.+\)\. The detail is in the log, under the reference [0-9a-f]{12}\.$/Ds', $transportException->getMessage());
+            self::assertStringNotContainsString('example.test', $transportException->getMessage());
+            self::assertNotInstanceOf(Throwable::class, $transportException->getPrevious());
+        }
+
+        $critical = $this->loggedByTheTask('critical');
+        self::assertCount(1, $critical);
+        self::assertStringContainsString(substr($transportException->getMessage(), -13, 12), $critical[0]);
+        self::assertStringContainsString('@queue.example.test', $critical[0], 'the text is in the log');
+        self::assertStringNotContainsString('s3cr3t', $critical[0]);
+        self::assertStringNotContainsString('payload', $critical[0]);
     }
 
     #[Test]

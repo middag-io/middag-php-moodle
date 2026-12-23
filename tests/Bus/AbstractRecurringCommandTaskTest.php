@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use LogicException;
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
+use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\PingTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
@@ -25,6 +26,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Symfony\Component\Messenger\Exception\TransportException;
+use Throwable;
 
 /**
  * The recurring task dispatches the declared command, routing decides inline or
@@ -33,6 +36,7 @@ use RuntimeException;
  * @internal
  */
 #[CoversClass(AbstractRecurringCommandTask::class)]
+#[CoversClass(TaskFailure::class)]
 #[RunTestsInSeparateProcesses]
 final class AbstractRecurringCommandTaskTest extends QueueTestCase
 {
@@ -106,7 +110,7 @@ final class AbstractRecurringCommandTaskTest extends QueueTestCase
     }
 
     #[Test]
-    public function aHandlerFailureFailsTheTaskWithTheNestedException(): void
+    public function aHandlerFailureFailsTheTaskWithAReferenceInPlaceOfTheText(): void
     {
         RecurringPingHandler::$fail = true;
 
@@ -114,8 +118,34 @@ final class AbstractRecurringCommandTaskTest extends QueueTestCase
             (new PingTask())->execute();
             self::fail('The task must fail.');
         } catch (RuntimeException $runtimeException) {
-            self::assertSame('ping failed', $runtimeException->getMessage());
-            self::assertSame(RuntimeException::class, $runtimeException::class, 'the real class, not the Messenger wrapper');
+            // Moodle writes this message in the log of the task.
+            self::assertMatchesRegularExpression(
+                '/^The recurring command ' . preg_quote(RecurringPing::class, '/') . ' failed \(RuntimeException\)\. The detail is in the log, under the reference ([0-9a-f]{12})\.$/D',
+                $runtimeException->getMessage(),
+                'the real class, not the Messenger wrapper',
+            );
+            self::assertNotInstanceOf(Throwable::class, $runtimeException->getPrevious());
+        }
+
+        $logged = $this->logged('error');
+        self::assertCount(1, $logged);
+        self::assertStringContainsString('ping failed', $logged[0]);
+        self::assertStringContainsString(substr($runtimeException->getMessage(), -13, 12), $logged[0]);
+        self::assertStringNotContainsString('s3cr3t', $logged[0]);
+    }
+
+    #[Test]
+    public function aFailedSendOfAQueuedCommandFailsTheTaskTheSameWay(): void
+    {
+        QueueComposition::install(routing: [RecurringPing::class => ['async']]);
+        LiveAdhocQueue::$refuse = true;
+
+        try {
+            (new PingTask())->execute();
+            self::fail('The task must fail.');
+        } catch (RuntimeException $runtimeException) {
+            self::assertStringContainsString(TransportException::class, $runtimeException->getMessage());
+            self::assertStringContainsString('under the reference', $runtimeException->getMessage());
         }
     }
 

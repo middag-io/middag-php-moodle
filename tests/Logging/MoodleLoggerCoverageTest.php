@@ -12,8 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Logging;
 
+use Middag\Moodle\Logging\DebuggingWriter;
 use Middag\Moodle\Logging\MoodleLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -30,6 +32,7 @@ use Stringable;
  * @internal
  */
 #[CoversClass(MoodleLogger::class)]
+#[CoversClass(DebuggingWriter::class)]
 final class MoodleLoggerCoverageTest extends TestCase
 {
     private MoodleLogger $logger;
@@ -166,6 +169,40 @@ final class MoodleLoggerCoverageTest extends TestCase
         $this->logger->log('info', 'plain', ['obj' => new stdClass()]);
 
         $this->assertSame('[middag.info] plain', $this->lastDebugging()['message']);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    #[Test]
+    #[DataProvider('secrets')]
+    public function aSecretReachesNeitherDebuggingNorTheErrorLog(string $message, array $context, string $kept): void
+    {
+        $this->logger->log('error', $message, $context);
+
+        foreach ([$this->lastDebugging()['message'], $this->errorLogContents()] as $written) {
+            $this->assertStringNotContainsString('s3cr3t', $written);
+            $this->assertStringContainsString('[REDACTED]', $written);
+            $this->assertStringContainsString($kept, $written);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string}>
+     */
+    public static function secrets(): iterable
+    {
+        yield 'in the message' => ['login with password=s3cr3t failed', [], 'failed'];
+
+        yield 'under a secret key' => ['msg', ['api_key' => 's3cr3t', 'count' => 3], 'count=3'];
+
+        yield 'under a secret key, in a placeholder' => ['sent {token} to the service', ['token' => 's3cr3t'], 'to the service'];
+
+        yield 'in a nested array' => ['msg', ['request' => ['client_secret' => 's3cr3t', 'id' => 7]], '"id":7'];
+
+        yield 'in the text of an exception' => ['msg', ['exception' => new RuntimeException('no route to https://robot:s3cr3t@service.example.test/v1')], 'service.example.test/v1'];
+
+        yield 'in the text of an exception, in a placeholder' => ['failed: {exception}', ['exception' => new RuntimeException('Authorization: Bearer s3cr3tS3CR3T0 refused')], 'refused'];
     }
 
     /**
