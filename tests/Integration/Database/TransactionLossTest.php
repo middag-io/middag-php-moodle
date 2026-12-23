@@ -155,6 +155,30 @@ final class TransactionLossTest extends TestCase
      */
     #[Test]
     #[DataProvider('boundaries')]
+    public function aWriteThatReturnsItsRowIsKeptAfterACaughtFailure(Closure $boundary): void
+    {
+        $write = 'UPDATE {' . self::TABLE . '} SET v = 1 WHERE id = 1';
+        $returning = $this->db->get_dbfamily() === 'postgres';
+
+        $boundary($this->adapter, function (MoodleConnectionAdapter $c) use ($write, $returning): void {
+            // Only postgres has a write that is read back in one statement here.
+            $this->assertSame($returning ? ['id' => '1'] : 1, $returning ? $c->fetch($write . ' RETURNING id') : $c->execute($write));
+
+            try {
+                $c->execute('INSERT INTO {' . self::TABLE . '} (id, v) VALUES (1, 5)');
+                $this->fail('The key is repeated.');
+            } catch (MiddagPersistenceException) {
+            }
+        });
+
+        $this->assertSame([1, 0, 0], $this->values());
+    }
+
+    /**
+     * @param Closure(MoodleConnectionAdapter, callable): mixed $boundary
+     */
+    #[Test]
+    #[DataProvider('boundaries')]
     public function aChangeOfTableThatCommitsTheTransactionIsNotReportedAsDone(Closure $boundary): void
     {
         $returned = $this->returns(fn (): mixed => $boundary($this->adapter, function (MoodleConnectionAdapter $c): void {

@@ -49,7 +49,10 @@ been saved.
 - **A deadlock that your code catches (MySQL, MariaDB, SQL Server).** The
   server undoes the whole transaction, so the boundary throws
   `MiddagPersistenceException` (`executeGraceful()` returns it) and nothing is
-  saved. What to do: do not catch the failure of a statement to go on in the
+  saved. One exception, on MySQL and MariaDB: when the statement that lost the
+  deadlock ran through `$DB` or `DbSupport`, and not through the connection
+  adapter, what your code writes after it is saved alone. The boundary still
+  throws. What to do: do not catch the failure of a statement to go on in the
   same transaction. Catch it outside, and decide there whether to start again.
 - **A change of table inside the transaction (MySQL, MariaDB).** It commits
   what came before it, so the boundary throws at the end. What to do: change

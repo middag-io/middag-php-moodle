@@ -218,7 +218,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return null;
         }
 
-        $record = $this->statement(fn (): mixed => $this->db->get_record_sql($sql, $params === [] ? null : $params));
+        $record = $this->statement(fn (): mixed => $this->settled($sql, $this->db->get_record_sql($sql, $params === [] ? null : $params)));
 
         return $record === false ? null : (array) $record;
     }
@@ -233,7 +233,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return [];
         }
 
-        $recordset = $this->statement(fn (): moodle_recordset => $this->db->get_recordset_sql($sql, $params === [] ? null : $params));
+        $recordset = $this->statement(fn (): moodle_recordset => $this->settled($sql, $this->db->get_recordset_sql($sql, $params === [] ? null : $params)));
         $rows = [];
 
         try {
@@ -322,7 +322,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return;
         }
 
-        $recordset = $this->statement(fn (): moodle_recordset => $this->db->get_recordset_sql($sql, $params === [] ? null : $params));
+        $recordset = $this->statement(fn (): moodle_recordset => $this->settled($sql, $this->db->get_recordset_sql($sql, $params === [] ? null : $params)));
 
         try {
             foreach ($recordset as $row) {
@@ -343,6 +343,25 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     public static function slowLogged(float $logslow, float $elapsed): bool
     {
         return $logslow < $elapsed + self::LOGSLOW_MARGIN;
+    }
+
+    /**
+     * A read that also writes, such as `INSERT ... RETURNING`: on postgres
+     * Moodle's driver takes it for a read, so its savepoint has to be moved.
+     *
+     * @template T
+     *
+     * @param T $result
+     *
+     * @return T
+     */
+    private function settled(string $sql, mixed $result): mixed
+    {
+        if ($this->firstKeyword($sql) !== 'SELECT' && $this->db->get_dbfamily() === 'postgres' && $this->db->is_transaction_started()) {
+            $this->db->execute('SELECT 1');
+        }
+
+        return $result;
     }
 
     /**
