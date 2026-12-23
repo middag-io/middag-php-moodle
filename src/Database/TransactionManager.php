@@ -15,6 +15,7 @@ namespace Middag\Moodle\Database;
 use core\exception\moodle_exception;
 use Exception;
 use Middag\Framework\Database\Contract\TransactionManagerInterface;
+use Middag\Moodle\Database\Internal\TransactionMark;
 use Middag\Moodle\Support\DbSupport;
 use Throwable;
 
@@ -42,6 +43,11 @@ use Throwable;
  * a doomed commit or an inner transaction the operation leaked included.
  * A boundary inside a transaction the caller opened only rethrows.
  *
+ * Right before the commit it asks the database whether the transaction is
+ * still there ({@see TransactionMark}): when the server ended it, for a lost
+ * deadlock that the operation caught, the boundary fails instead of answering
+ * as if it had saved.
+ *
  * `executeGraceful()` returns the Throwable only at the outermost boundary,
  * once Moodle's transaction is fully unwound; nested, it rethrows. A doomed
  * outermost graceful boundary therefore returns the commit's
@@ -65,7 +71,9 @@ final class TransactionManager implements TransactionManagerInterface
         $transaction = DbSupport::startDelegatedTransaction();
 
         try {
+            $mark = TransactionMark::place($DB);
             $result = $operation();
+            $mark->assertStands();
             $transaction->allow_commit();
 
             return $result;
@@ -96,7 +104,9 @@ final class TransactionManager implements TransactionManagerInterface
         $transaction = DbSupport::startDelegatedTransaction();
 
         try {
+            $mark = TransactionMark::place($DB);
             $result = $operation();
+            $mark->assertStands();
             $transaction->allow_commit();
 
             return $result;

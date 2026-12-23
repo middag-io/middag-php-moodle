@@ -405,6 +405,7 @@ if (!class_exists('moodle_database', false)) {
         public function start_delegated_transaction() { return new \moodle_transaction(); }
         public function rollback_delegated_transaction($transaction, $e) {}
         public function is_transaction_started() { return false; }
+        public function force_transaction_rollback() {}
         public function export_dbconfig() { return new \stdClass(); }
     }');
 }

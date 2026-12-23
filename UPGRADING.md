@@ -37,6 +37,37 @@ root, where it has no `vendor/`.
 The 2.0 line is not stable yet, and a release candidate may change the
 `@api` surface without a deprecation first. Each change is listed here.
 
+### A transaction that the database ended (2.0.0-rc.32)
+
+Needs `middag-io/framework` 2.0.0-rc.37.
+
+`ConnectionAdapterInterface::transaction()`, and `executeAtomic()` and
+`executeGraceful()` of `TransactionManager`, now fail when the database ended
+the transaction before the commit. Before, they answered as if everything had
+been saved.
+
+- **A deadlock that your code catches (MySQL, MariaDB, SQL Server).** The
+  server undoes the whole transaction, so the boundary throws
+  `MiddagPersistenceException` (`executeGraceful()` returns it) and nothing is
+  saved. One exception, on MySQL and MariaDB: when the statement that lost the
+  deadlock ran through `$DB` or `DbSupport`, and not through the connection
+  adapter, what your code writes after it is saved alone. The boundary still
+  throws. What to do: do not catch the failure of a statement to go on in the
+  same transaction. Catch it outside, and decide there whether to start again.
+- **A change of table inside the transaction (MySQL, MariaDB).** It commits
+  what came before it, so the boundary throws at the end. What to do: change
+  the tables before or after the transaction, as `db/upgrade.php` does.
+- **PostgreSQL.** A statement that failed, and that your code caught, no longer
+  undoes the writes that `execute()` had made before it in the same
+  transaction. Nothing to do.
+
+A failure that undoes only its own statement, such as a repeated key, is as in
+Moodle: when your code catches it, the rest is saved.
+
+The boundary asks the server before each commit, which costs two short
+statements on MySQL, MariaDB and SQL Server. On PostgreSQL, each
+counted write inside a transaction costs one.
+
 ### The failure transport of a queue (2.0.0-rc.29)
 
 - `MoodleBootstrap::__construct()` takes `?string $failureTable = null`
