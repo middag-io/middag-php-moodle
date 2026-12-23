@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Logging;
 
+use Middag\Moodle\Logging\DebuggingWriter;
 use Middag\Moodle\Logging\MoodleLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,6 +32,7 @@ use Stringable;
  * @internal
  */
 #[CoversClass(MoodleLogger::class)]
+#[CoversClass(DebuggingWriter::class)]
 final class MoodleLoggerCoverageTest extends TestCase
 {
     private MoodleLogger $logger;

@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use LogicException;
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
+use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\PingTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
@@ -35,6 +36,7 @@ use Throwable;
  * @internal
  */
 #[CoversClass(AbstractRecurringCommandTask::class)]
+#[CoversClass(TaskFailure::class)]
 #[RunTestsInSeparateProcesses]
 final class AbstractRecurringCommandTaskTest extends QueueTestCase
 {

@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use core\task\adhoc_task;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -34,6 +35,7 @@ use Throwable;
  * @internal
  */
 #[CoversClass(AbstractMessengerAdhocTask::class)]
+#[CoversClass(TaskFailure::class)]
 #[RunTestsInSeparateProcesses]
 final class MoodleAdhocTaskRethrowTest extends QueueTestCase
 {
