@@ -12,8 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\RedactingLogger;
+use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
 use Psr\Log\AbstractLogger;
-use Psr\Log\LogLevel;
 use Stringable;
 use Throwable;
 
@@ -27,6 +28,9 @@ use Throwable;
  * Behavior by level:
  * - debug, info, notice, warning → debugging() only (respects $CFG->debug)
  * - error, critical, alert, emergency → debugging() + error_log() (always visible in production)
+ *
+ * The known secrets are removed from the context, the message and the text of
+ * an exception before either is called, by the framework's `RedactingLogger`.
  *
  * The error_log() fallback ensures that critical failures (boot errors,
  * infrastructure failures) are never silently lost in production where
@@ -44,44 +48,17 @@ use Throwable;
 final class MoodleLogger extends AbstractLogger
 {
     /**
-     * PSR-3 level → Moodle debugging level mapping.
-     */
-    private const array LEVEL_MAP = [
-        LogLevel::EMERGENCY => DEBUG_NORMAL,
-        LogLevel::ALERT => DEBUG_NORMAL,
-        LogLevel::CRITICAL => DEBUG_NORMAL,
-        LogLevel::ERROR => DEBUG_NORMAL,
-        LogLevel::WARNING => DEBUG_NORMAL,
-        LogLevel::NOTICE => DEBUG_NORMAL,
-        LogLevel::INFO => DEBUG_DEVELOPER,
-        LogLevel::DEBUG => DEBUG_DEVELOPER,
-    ];
-
-    /**
-     * PSR-3 levels that always write to PHP error_log(), regardless of Moodle debug config.
-     */
-    private const array CRITICAL_LEVELS = [
-        LogLevel::EMERGENCY => true,
-        LogLevel::ALERT => true,
-        LogLevel::CRITICAL => true,
-        LogLevel::ERROR => true,
-    ];
-
-    /**
      * @param string|Stringable $level
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
         $level_string = (string) $level;
-        $formatted = $this->format($level_string, (string) $message, $context);
-        $moodle_level = self::LEVEL_MAP[$level_string] ?? DEBUG_DEVELOPER;
+        $redactor = new DefaultSecretRedactor();
 
-        debugging($formatted, $moodle_level);
-
-        if (isset(self::CRITICAL_LEVELS[$level_string])) {
-            // phpcs:ignore -- error_log is intentional for critical/emergency: debugging() alone does not guarantee server-level visibility (syslog/stderr) for production incidents.
-            error_log($formatted);
-        }
+        // The context by its keys first, then the finished line, which also
+        // holds the text of an exception.
+        $line = $this->format($level_string, (string) $message, $redactor->redact($context));
+        (new RedactingLogger(new DebuggingWriter(), $redactor))->log($level_string, $line);
     }
 
     /**
