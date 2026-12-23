@@ -5,7 +5,6 @@
 
 ### Bug Fixes
 
-* **database:** fail a transaction that the database ended ([c4b2d70](https://github.com/middag-io/middag-php-moodle/commit/c4b2d70b6fc09e4188892cbc69871ac23e9b2d83))
 * **database:** fail a transaction that the database ended ([1c74ebb](https://github.com/middag-io/middag-php-moodle/commit/1c74ebb4847c5dab8ee559f23b49bc724dc972cf))
 * **database:** keep a write that fetch() reads back after a caught failure ([3e62642](https://github.com/middag-io/middag-php-moodle/commit/3e626427e8cd97f16141409ca84d76d3662b2eef))
 * **database:** tell a lost transaction on SQL Server by its number ([6419d42](https://github.com/middag-io/middag-php-moodle/commit/6419d426ad60e3dade90280b04dd67d2706d5692))
