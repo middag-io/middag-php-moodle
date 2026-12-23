@@ -694,6 +694,25 @@ final class AbstractControllerCoverageTest extends TestCase
         self::assertSame('https://moodle.test/gen', $url->out(false));
     }
 
+    /**
+     * Moodle puts `wwwroot` in front of a path, so a path that already carries
+     * the subdirectory of the site must not reach it with that subdirectory.
+     */
+    #[Test]
+    public function testUrlGeneratorGivesMoodleAPathBelowTheSite(): void
+    {
+        $previous = $GLOBALS['CFG'] ?? null;
+        $GLOBALS['CFG'] = (object) ['wwwroot' => 'https://moodle.example/moodle'];
+
+        try {
+            $controller = $this->makeController(new Request(), $this->routerContainer('/moodle/local/example/index.php/gen'));
+
+            self::assertSame('/local/example/index.php/gen', $controller->callUrlGenerator('route')->out(false));
+        } finally {
+            $GLOBALS['CFG'] = $previous;
+        }
+    }
+
     // =========================================================================
     // Response helpers: response / jsonResponse / isJson / isInertiaRequest
     // =========================================================================
