@@ -95,7 +95,7 @@ final class TransactionLossTest extends TestCase
         }
 
         $lost = false;
-        $work = function (MoodleConnectionAdapter $c) use (&$lost, $family): string {
+        $work = function (MoodleConnectionAdapter $c) use (&$lost): string {
             $this->set($c, 1);
             $this->startThePeer();
 
@@ -105,10 +105,7 @@ final class TransactionLossTest extends TestCase
                 $lost = true;
             }
 
-            // On mssql a write after the deadlock is saved alone: the limit the adapter documents.
-            if ($family !== 'mssql') {
-                $this->set($c, 3);
-            }
+            $this->set($c, 3);
 
             return 'done';
         };
@@ -186,17 +183,15 @@ final class TransactionLossTest extends TestCase
     }
 
     #[Test]
-    public function aNestedBoundaryThatTheServerEndedTakesTheOuterOneWithIt(): void
+    public function aNestedBoundaryThatFailedTakesTheOuterOneWithIt(): void
     {
-        if ($this->db->get_dbfamily() !== 'mysql') {
-            $this->markTestSkipped('Only the mysql family can be made to end a transaction with one statement.');
-        }
-
         $returned = $this->returns(fn (): mixed => $this->adapter->transaction(function (MoodleConnectionAdapter $c): void {
             $this->set($c, 1);
             $this->assertFalse($this->returns(fn (): mixed => $c->transaction(function (MoodleConnectionAdapter $c): void {
                 $this->set($c, 2);
-                $this->db->execute('ROLLBACK');
+
+                // The mysql family can be made to end the transaction in one statement.
+                $this->db->execute($this->db->get_dbfamily() === 'mysql' ? 'ROLLBACK' : 'INSERT INTO {' . self::TABLE . '} (id, v) VALUES (1, 5)');
             })));
         }));
 

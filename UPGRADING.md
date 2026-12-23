@@ -62,7 +62,7 @@ A failure that undoes only its own statement, such as a repeated key, is as in
 Moodle: when your code catches it, the rest is saved.
 
 The boundary asks the server before each commit, which costs two short
-statements on MySQL and MariaDB and one on SQL Server. On PostgreSQL, each
+statements on MySQL, MariaDB and SQL Server. On PostgreSQL, each
 counted write inside a transaction costs one.
 
 ### The failure transport of a queue (2.0.0-rc.29)

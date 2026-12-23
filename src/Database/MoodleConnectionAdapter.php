@@ -93,7 +93,7 @@ use Throwable;
  * transaction is still there ({@see TransactionMark}), and throws when the
  * server ended it. A failure that the work caught and that undid only its own
  * statement, such as a repeated key, changes nothing: the rest is saved, as in
- * Moodle. Limit: after a deadlock on mssql, or one in a statement that ran
+ * Moodle. Limit, on the mysql family: after a deadlock in a statement that ran
  * through `$DB` and not through this adapter, what the work writes next can be
  * saved alone; `transaction()` still throws.
  *

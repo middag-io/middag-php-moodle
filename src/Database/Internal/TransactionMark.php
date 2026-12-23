@@ -24,10 +24,11 @@ use Throwable;
  * and MySQL also commits it before a change of table. Moodle's commit then
  * succeeds on nothing, and the caller reads as saved what is gone.
  *
- * On the mysql family the mark is a savepoint: it is gone with its
- * transaction. On mssql the server counts the open transactions. On postgres
- * there is nothing to ask: Moodle puts a savepoint after each write, a failed
- * statement goes back to it, and the server refuses the commit of a
+ * On the mysql family the mark is a savepoint: it is gone with its transaction.
+ * On mssql it is the number of the transaction: Microsoft's driver opens
+ * another one after a deadlock, so the count of open ones does not change. On
+ * postgres there is nothing to ask: Moodle puts a savepoint after each write,
+ * a failed statement goes back to it, and the server refuses the commit of a
  * transaction it ended.
  *
  * It only looks: it repeats nothing and gives back nothing.
@@ -39,15 +40,25 @@ final readonly class TransactionMark
     /** The engines on which Moodle opens a transaction (`mysqli_native_moodle_database::transactions_supported()`). */
     private const array TRANSACTIONAL_ENGINES = ['InnoDB', 'INNOBASE', 'BDB', 'XtraDB', 'Aria', 'Falcon'];
 
-    private function __construct(private moodle_database $db, private ?string $savepoint) {}
+    /**
+     * @param null|string $savepoint the savepoint of the mysql family
+     * @param null|string $number    the number of the transaction on mssql
+     */
+    private function __construct(private moodle_database $db, private ?string $savepoint = null, private ?string $number = null) {}
 
     /**
      * Call it right after the transaction, or a nested one, starts.
      */
     public static function place(moodle_database $db): self
     {
-        if ($db->get_dbfamily() !== 'mysql') {
-            return new self($db, null);
+        $family = $db->get_dbfamily();
+
+        if ($family === 'mssql') {
+            return new self($db, number: self::number($db));
+        }
+
+        if ($family !== 'mysql') {
+            return new self($db);
         }
 
         $savepoint = 'middag_' . bin2hex(random_bytes(6));
@@ -68,7 +79,7 @@ final readonly class TransactionMark
         try {
             $stands = match (true) {
                 $this->savepoint !== null => $this->db->execute('RELEASE SAVEPOINT ' . $this->savepoint),
-                $this->db->get_dbfamily() === 'mssql' => (int) $this->db->get_field_sql('SELECT @@TRANCOUNT AS n') > 0,
+                $this->number !== null => self::number($this->db) === $this->number,
                 default => true,
             };
         } catch (Throwable $throwable) {
@@ -109,6 +120,11 @@ final readonly class TransactionMark
                 // The caller needs the first failure.
             }
         }
+    }
+
+    private static function number(moodle_database $db): string
+    {
+        return (string) $db->get_field_sql('SELECT CURRENT_TRANSACTION_ID() AS n');
     }
 
     private static function opensTransactions(moodle_database $db): bool

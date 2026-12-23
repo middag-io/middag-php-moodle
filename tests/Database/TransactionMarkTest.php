@@ -97,12 +97,12 @@ final class TransactionMarkTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('openTransactions')]
-    public function mssqlCountsItsOpenTransactions(int $open, bool $committed): void
+    #[DataProvider('transactionNumbers')]
+    public function mssqlComparesTheNumberOfItsTransaction(string $atTheCommit, bool $committed): void
     {
         $transaction = new moodle_transaction();
         $db = $this->db('mssql', $transaction);
-        $db->expects($this->once())->method('get_field_sql')->with('SELECT @@TRANCOUNT AS n')->willReturn($open);
+        $db->expects($this->exactly(2))->method('get_field_sql')->with('SELECT CURRENT_TRANSACTION_ID() AS n')->willReturnOnConsecutiveCalls('6746', $atTheCommit);
 
         try {
             (new MoodleConnectionAdapter($db, 'local_test'))->transaction(static fn (): string => 'done');
@@ -113,12 +113,12 @@ final class TransactionMarkTest extends TestCase
         $this->assertSame([], $this->statements);
     }
 
-    /** @return iterable<string, array{int, bool}> */
-    public static function openTransactions(): iterable
+    /** @return iterable<string, array{string, bool}> */
+    public static function transactionNumbers(): iterable
     {
-        yield 'still open' => [1, true];
+        yield 'the same' => ['6746', true];
 
-        yield 'ended by the server' => [0, false];
+        yield 'another one, opened by the driver' => ['6791', false];
     }
 
     #[Test]
