@@ -3,6 +3,16 @@
 ## [2.0.0-rc.32](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.31...v2.0.0-rc.32) (2026-12-23)
 
 
+### What to check when you update
+
+* **A transaction that the database ended now fails.** After a deadlock that your code caught, `transaction()` and `executeAtomic()` throw at the end and `executeGraceful()` returns the failure. Before, they answered as if everything had been saved. Catch the failure outside the transaction, and decide there whether to start again.
+* **A change of table inside the transaction also fails at the end in MySQL and MariaDB.** Run it before or after.
+* A caught failure that undoes only its own statement, such as a repeated key, stays as in Moodle: the rest is saved. On PostgreSQL this now includes what the adapter had written before it.
+* It needs `middag-io/framework` 2.0.0-rc.37.
+
+[`UPGRADING.md`](https://github.com/middag-io/middag-php-moodle/blob/main/UPGRADING.md) says what to do in each case.
+
+
 ### Bug Fixes
 
 * **database:** fail a transaction that the database ended ([1c74ebb](https://github.com/middag-io/middag-php-moodle/commit/1c74ebb4847c5dab8ee559f23b49bc724dc972cf))
