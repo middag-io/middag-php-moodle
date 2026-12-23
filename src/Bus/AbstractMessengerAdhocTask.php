@@ -20,9 +20,11 @@ use Middag\Framework\Bus\Worker\WorkerServices;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Runtime\Kernel;
+use Psr\Log\LogLevel;
 use RuntimeException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Throwable;
 
@@ -38,7 +40,9 @@ use Throwable;
  * Moodle's retry, with two exceptions: the boot of the kernel failed, or the
  * send to the retry or the failure transport failed. In both the message was
  * not delivered anywhere else, and Moodle's own fail delay redelivers the
- * untouched row (12 attempts by default).
+ * untouched row (12 attempts by default). Moodle writes the text of what a task
+ * throws in its own task log, so for the failed send the task throws a fixed
+ * message with a reference, and the detail is in the `critical` line.
  *
  * A row that cannot be decoded, or whose user stamp is not accepted or
  * differs from the user of a task queued with one, is logged without its
@@ -121,9 +125,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
                 new WorkerRunOptions(messageLimit: 1, stopWhenIdle: true, sleepMicroseconds: 0),
             );
         } catch (Throwable $throwable) {
-            $this->plumbingFailure($kernel, $envelope, $taskId, $throwable);
-
-            throw $throwable;
+            throw $this->plumbingFailure($kernel, $envelope, $taskId, $throwable);
         }
     }
 
@@ -153,13 +155,20 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
     /**
      * @param class-string<Kernel> $kernel
      */
-    private function plumbingFailure(string $kernel, Envelope $envelope, int $taskId, Throwable $throwable): void
+    private function plumbingFailure(string $kernel, Envelope $envelope, int $taskId, Throwable $throwable): TransportException
     {
-        $kernel::errorLogger()->critical(sprintf(
+        $reference = TaskFailure::record($kernel::errorLogger(), LogLevel::CRITICAL, sprintf(
             'The adhoc task %d could not hand the message %s to a retry or failure transport (%s); Moodle redelivers the row.',
             $taskId,
             $envelope->getMessage()::class,
             $throwable::class,
+        ), $throwable);
+
+        return new TransportException(sprintf(
+            'The adhoc task %d could not hand its message to a retry or failure transport (%s). The detail is in the log, under the reference %s.',
+            $taskId,
+            get_debug_type($throwable),
+            $reference,
         ));
     }
 }

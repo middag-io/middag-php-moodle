@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
 use core\task\adhoc_task;
+use Throwable;
 
 /**
  * An in-memory `task_adhoc` table behind the stub of Moodle's task manager.
@@ -30,6 +31,9 @@ final class LiveAdhocQueue
 
     /** Whether Moodle's queue refuses new tasks. */
     public static bool $refuse = false;
+
+    /** What Moodle's queue throws for a new task, as its database layer does. */
+    public static ?Throwable $failure = null;
 
     /** @var array<int, adhoc_task> */
     public static array $rows = [];
@@ -65,6 +69,7 @@ final class LiveAdhocQueue
         unset($GLOBALS['__middag_test_live_adhoc']);
         self::$now = 1_000_000;
         self::$refuse = false;
+        self::$failure = null;
         self::$rows = [];
         self::$locked = [];
         self::$failures = [];
@@ -75,6 +80,10 @@ final class LiveAdhocQueue
 
     public static function queue(adhoc_task $task): false|int
     {
+        if (self::$failure instanceof Throwable) {
+            throw self::$failure;
+        }
+
         if (self::$refuse) {
             return false;
         }
