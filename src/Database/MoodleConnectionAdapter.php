@@ -19,7 +19,9 @@ use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
 use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Moodle\Database\Internal\TransactionMark;
 use moodle_database;
+use moodle_recordset;
 use Throwable;
 
 /**
@@ -48,7 +50,9 @@ use Throwable;
  * - postgres: the statement runs as `WITH middag_affected AS (<sql> RETURNING 1)
  *   SELECT COUNT(*) FROM middag_affected` through `get_field_sql()`, after a
  *   trailing `;` and whitespace are trimmed (RETURNING goes on its own line, so
- *   a trailing `--` comment cannot swallow it). SQL that already starts with
+ *   a trailing `--` comment cannot swallow it). Inside a transaction a
+ *   `SELECT 1` through `execute()` follows, so that Moodle moves its savepoint
+ *   past the write. SQL that already starts with
  *   WITH or has a top-level RETURNING is refused; a table with a `DO INSTEAD` or
  *   `DO ALSO` rule is not supported (postgres refuses such a table in a
  *   data-modifying CTE). With a read replica configured (`dboptions`
@@ -84,6 +88,14 @@ use Throwable;
  * transaction a `logslow` refusal comes after the statement ran: the write
  * stays in that transaction until the caller rolls it back, which it must do
  * (or treat the count as unknown) when it catches the exception.
+ *
+ * `transaction()` asks the database, right before the commit, whether the
+ * transaction is still there ({@see TransactionMark}), and throws when the
+ * server ended it. A failure that the work caught and that undid only its own
+ * statement, such as a repeated key, changes nothing: the rest is saved, as in
+ * Moodle. Limit: after a deadlock on mssql, or one in a statement that ran
+ * through `$DB` and not through this adapter, what the work writes next can be
+ * saved alone; `transaction()` still throws.
  *
  * @internal
  */
@@ -192,7 +204,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     public function execute(string $sql, array $params = []): int
     {
         try {
-            return $this->run($sql, $params === [] ? null : $params);
+            return $this->statement(fn (): int => $this->run($sql, $params === [] ? null : $params));
         } catch (coding_exception|ddl_exception|dml_exception $exception) {
             throw new MiddagPersistenceException('SQL execute failed: ' . $exception->getMessage(), 0, $exception);
         }
@@ -206,7 +218,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return null;
         }
 
-        $record = $this->db->get_record_sql($sql, $params === [] ? null : $params);
+        $record = $this->statement(fn (): mixed => $this->db->get_record_sql($sql, $params === [] ? null : $params));
 
         return $record === false ? null : (array) $record;
     }
@@ -221,7 +233,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return [];
         }
 
-        $recordset = $this->db->get_recordset_sql($sql, $params === [] ? null : $params);
+        $recordset = $this->statement(fn (): moodle_recordset => $this->db->get_recordset_sql($sql, $params === [] ? null : $params));
         $rows = [];
 
         try {
@@ -237,15 +249,27 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function transaction(callable $work): mixed
     {
+        $outermost = !$this->db->is_transaction_started();
         $transaction = $this->db->start_delegated_transaction();
 
         try {
+            $mark = TransactionMark::place($this->db);
             $result = $work($this);
+            $mark->assertStands();
             $transaction->allow_commit();
 
             return $result;
         } catch (Throwable $throwable) {
-            $this->db->rollback_delegated_transaction($transaction, $throwable);
+            try {
+                $this->db->rollback_delegated_transaction($transaction, $throwable);
+            } catch (Throwable) {
+                // Moodle rethrows what it was given, or throws its own when the
+                // server has ended the transaction. The first failure is below.
+            }
+
+            if ($outermost && $this->db->is_transaction_started()) {
+                $this->db->force_transaction_rollback();
+            }
 
             throw $throwable;
         }
@@ -253,12 +277,14 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function insert(string $table, array $record): int
     {
-        return (int) $this->db->insert_record($this->physical($table), (object) $record);
+        return $this->statement(fn (): int => (int) $this->db->insert_record($this->physical($table), (object) $record));
     }
 
     public function update(string $table, array $record): void
     {
-        $this->db->update_record($this->physical($table), (object) $record);
+        $this->statement(function () use ($table, $record): void {
+            $this->db->update_record($this->physical($table), (object) $record);
+        });
     }
 
     public function delete(string $table, array $conditions): void
@@ -269,7 +295,9 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             throw new MiddagPersistenceException('SQL delete failed: refusing to delete all rows (empty conditions).');
         }
 
-        $this->db->delete_records($this->physical($table), $conditions);
+        $this->statement(function () use ($table, $conditions): void {
+            $this->db->delete_records($this->physical($table), $conditions);
+        });
     }
 
     public function find(string $table, array $conditions): ?array
@@ -294,7 +322,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return;
         }
 
-        $recordset = $this->db->get_recordset_sql($sql, $params === [] ? null : $params);
+        $recordset = $this->statement(fn (): moodle_recordset => $this->db->get_recordset_sql($sql, $params === [] ? null : $params));
 
         try {
             foreach ($recordset as $row) {
@@ -315,6 +343,27 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     public static function slowLogged(float $logslow, float $elapsed): bool
     {
         return $logslow < $elapsed + self::LOGSLOW_MARGIN;
+    }
+
+    /**
+     * One statement. When it fails, nothing that follows in the same
+     * transaction is saved alone ({@see TransactionMark::holdWhatFollows()}).
+     *
+     * @template T
+     *
+     * @param callable(): T $statement
+     *
+     * @return T
+     */
+    private function statement(callable $statement): mixed
+    {
+        try {
+            return $statement();
+        } catch (Throwable $throwable) {
+            TransactionMark::holdWhatFollows($this->db);
+
+            throw $throwable;
+        }
     }
 
     /**
@@ -665,10 +714,23 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
         $statement = rtrim($sql, " \t\n\r\0\x0B;");
 
-        return fn (): int => (int) $this->db->get_field_sql(
-            "WITH middag_affected AS ({$statement}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected",
-            $params,
-        );
+        $joins = $this->db->is_transaction_started();
+
+        return function () use ($statement, $params, $joins): int {
+            $count = (int) $this->db->get_field_sql(
+                "WITH middag_affected AS ({$statement}\n RETURNING 1) SELECT COUNT(*) FROM middag_affected",
+                $params,
+            );
+
+            // Moodle's driver moves its savepoint after a write, and it took
+            // this one for a read. Without the move, the next statement that
+            // fails in the transaction undoes this write too.
+            if ($joins) {
+                $this->db->execute('SELECT 1');
+            }
+
+            return $count;
+        };
     }
 
     /**
