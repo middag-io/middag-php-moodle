@@ -151,6 +151,74 @@ final class TransactionMarkTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('engines')]
+    public function theEngineSaysIfMoodleOpensTransactions(string $engine, bool $fails): void
+    {
+        $db = new class($engine) extends moodle_database {
+            public function __construct(private readonly string $engine) {}
+
+            public function get_dbfamily(): string
+            {
+                return 'mysql';
+            }
+
+            public function get_dbengine(): string
+            {
+                return $this->engine;
+            }
+
+            public function execute($sql, ?array $params = null): bool
+            {
+                return str_starts_with((string) $sql, 'RELEASE') ? throw new dml_write_exception('SAVEPOINT does not exist') : true;
+            }
+        };
+
+        if ($fails) {
+            $this->expectException(MiddagPersistenceException::class);
+        }
+
+        $this->assertSame('done', (new MoodleConnectionAdapter($db, 'local_test', null, []))->transaction(static fn (): string => 'done'));
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function engines(): iterable
+    {
+        yield 'InnoDB' => ['InnoDB', true];
+
+        yield 'MyISAM' => ['MyISAM', false];
+    }
+
+    #[Test]
+    #[DataProvider('refusedStatements')]
+    public function theFirstFailureReachesTheCallerWhenTheConnectionIsGone(string $refused): void
+    {
+        $db = $this->createMock(moodle_database::class);
+        $db->method('get_dbfamily')->willReturn('mysql');
+        $db->method('export_dbconfig')->willReturn(new stdClass());
+        $db->method('is_transaction_started')->willReturn(true);
+        $db->method('execute')->willReturnCallback(static fn (string $sql): bool => str_starts_with($sql, 'RELEASE') || str_starts_with($sql, $refused)
+            ? throw new dml_write_exception('gone away')
+            : true);
+        $failure = new dml_write_exception('the first one');
+        $db->method('delete_records')->willThrowException($failure);
+
+        try {
+            (new MoodleConnectionAdapter($db, 'local_test'))->delete('t', ['id' => 1]);
+            $this->fail('No exception.');
+        } catch (dml_write_exception $dmlwriteexception) {
+            $this->assertSame($failure, $dmlwriteexception);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function refusedStatements(): iterable
+    {
+        yield 'at the savepoint' => ['SAVEPOINT'];
+
+        yield 'at the new transaction' => ['START TRANSACTION'];
+    }
+
+    #[Test]
     public function aTransactionThatMoodleLeavesOpenIsRolledBack(): void
     {
         $db = $this->db('mysql', new moodle_transaction(), losesTheSavepoint: true);
