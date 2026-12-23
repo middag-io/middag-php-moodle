@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Http\Routing;
 
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Http\RequestOrigin;
 use Middag\Ui\Routing\Contract\UrlResolverInterface;
 use moodle_url;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -31,6 +32,11 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * absolute `http(s)` href as a link that leaves the app — it opens in a new
  * tab, and the SPA router never gets the click — so an absolute URL would
  * turn every in-app destination into an external one.
+ *
+ * Root-relative means from the root of the web server: on a site in a
+ * subdirectory (`https://host/moodle`) the URL starts with that subdirectory,
+ * once. Do not put `wwwroot` in front of it, nor pass it to `moodle_url`,
+ * which does.
  *
  * Nothing here special-cases a placeholder. A route whose parameter declares a
  * requirement refuses a literal `{id}`, which is why a row action of a table is
@@ -52,6 +58,15 @@ final readonly class MoodleUrlResolver implements UrlResolverInterface
     {
         $path = $this->router->generateUrl($route, $params, UrlGeneratorInterface::ABSOLUTE_PATH);
 
-        return (new moodle_url($path))->out_as_local_url(false);
+        $sitePath = RequestOrigin::sitePath();
+        $localPath = RequestOrigin::withoutSitePath($path);
+
+        if ($sitePath !== '' && $localPath === $path && str_starts_with($path, '/')) {
+            // Already a path of the web server, outside the site's directory.
+            return $path;
+        }
+
+        // Moodle answers relative to wwwroot, without the subdirectory.
+        return $sitePath . (new moodle_url($localPath))->out_as_local_url(false);
     }
 }

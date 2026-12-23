@@ -299,7 +299,8 @@ This library is part of the open-source `middag-php-*` version family
 (currently `2.0.0` release candidates). Only the MAJOR is shared across the
 family; the MINOR is per library, and the maintainers open and close each
 repository's `2.N` release window. A `feat:` commit needs that window open (or a
-MAJOR window); a minor never breaks. A consumer requires each package it imports
+MAJOR window); a minor does not break, apart from one
+[rare exception](API-STABILITY.md#extending). A consumer requires each package it imports
 with `^2.0`, or with the MINOR whose features it uses.
 See [API-STABILITY.md](API-STABILITY.md#versioning) and
 [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).

@@ -109,7 +109,8 @@ it is not runtime API of this adapter.
 ## Extending
 
 - **Using never breaks in a MINOR.** Calling, instantiating, type-hinting and
-  catching an `@api` type keep working across MINOR and PATCH releases.
+  catching an `@api` type keep working across MINOR and PATCH releases. Every
+  rule of this section has the same single exception, the rare one stated below.
 - **Implementing and extending bind both sides.** For an `@api` interface, or
   an `@api` class that is open to extension, a new method or a new parameter on
   an overridable method (even an optional one) is a **MAJOR** change. A new
@@ -144,12 +145,14 @@ it is not runtime API of this adapter.
   consumer absorbs: a consumer registers and calls them by name, and a MINOR
   of this adapter never takes that call away.
 - **Moodle changed a wrapped API: addition in a MINOR, removal in the MAJOR.**
-  When the host changes an API the adapter wraps, the adapter adapts by
-  addition. The MINOR adds the new method or class and marks the one it
-  replaces `@deprecated`, naming the replacement; the removal waits for the
-  next MAJOR, under [Deprecation](#deprecation). Following the host is never a
-  reason to change a published signature in a MINOR. A consumer migrates to
-  the added API in a MINOR of its own.
+  When the host changes that API, a MINOR adds the new form and marks the old
+  one `@deprecated`, naming the replacement; the old form stays until a MAJOR.
+  The removal follows [Deprecation](#deprecation). While the old form can be
+  kept, following the host is not a reason to change a published signature in a
+  MINOR. A consumer migrates to the added API in a MINOR of its own.
+- **One rare exception.** When the host itself breaks and there is no way to
+  keep the old form, the break may ship outside a MAJOR. It is always announced
+  in the official documentation, with what to change in the code.
 - **Concrete classes are `final`.** Every concrete `@api` class that is not a
   named extension point is `final`, the entities that extend
   `Domain\AbstractMoodleEntity` included.
@@ -237,7 +240,8 @@ What applies in this repository:
   Require each package you import with `^2.0`, or with the MINOR whose
   features you use. A PATCH carries fixes only. A MINOR carries additive `@api`
   changes. A MAJOR carries breaking `@api` changes, following
-  [Deprecation](#deprecation). The one normative copy of the family policy is
+  [Deprecation](#deprecation). The one rare exception is in
+  [Extending](#extending). The one normative copy of the family policy is
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
 - These rules restate the normative [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility) and [Platform](https://docs.middag.dev/libraries/reference/platform) pages; where they differ, the hub pages win.
 - **Support follows upstream.** Symfony support follows upstream: a Symfony line is supported while Symfony maintains it. The Symfony range does not narrow within `2.x`: a Symfony 8.x minor line that Symfony no longer maintains stays installable from the range, but it is unsupported and CI does not run it. The Moodle range follows the host rule below.
@@ -250,9 +254,10 @@ What applies in this repository:
   security support.
 - **A Moodle release can motivate a MAJOR.** The end of PHP security support is
   not the only trigger: a Moodle release that changes an API this adapter wraps
-  can motivate the next MAJOR of the open-source family. It never forces a
-  MINOR to break: the MINOR adds the replacement and deprecates what the host
-  changed ([Extending](#extending)), and the MAJOR removes it.
+  can motivate the next MAJOR of the open-source family. The MINOR adds the
+  replacement and deprecates what the host changed, and the MAJOR removes it. A
+  MINOR breaks only in the rare exception of [Extending](#extending), when there
+  is no way to keep the old form.
 - The supported host versions belong to this adapter. Adding a host version is a
   MINOR. Dropping a Moodle version happens at the end of Moodle security
   support (the same rule as the [README](README.md#requirements)) and is not a
@@ -304,6 +309,23 @@ express (`every:`, a time zone, a jitter, `transports`, six fields, macros) both
 when the container compiles and when the row is built. `MoodleHostEventBridge`
 lives in memory inside one process and does not reach Moodle's Hooks API or
 Events API; native code uses those directly.
+
+**Delivery is at least once.** A message can run more than once, so a handler
+that charges or notifies can do it twice. A message runs again when:
+
+- its handler throws and Symfony's retry sends it again, whatever the handler
+  did before it threw;
+- the process dies while the handler runs, or after it finished and before the
+  row left the queue: Moodle puts the row back once its `cleanup_metadata` task
+  finds it stale, an hour or more later;
+- the send to the retry or failure transport fails, and Moodle's fail delay
+  redelivers the row;
+- a person retries a failed message with `messenger:failed:retry`.
+
+A handler therefore needs an effect that can be repeated with the same result,
+or a unique key in the database, written in the same transaction as the effect,
+that refuses the second run. A call to another system needs an idempotency key
+that system accepts, or a check there before the call.
 
 **Routing.** `RouteLoader` decorates the framework's loader, which reads `#[Route]`
 through Symfony's own attribute loader, so every argument of the attribute
@@ -684,7 +706,8 @@ added, and listed here.
 
 ## Deprecation
 
-A removal or incompatible change of an `@api` element ships only in a MAJOR.
+A removal or incompatible change of an `@api` element ships only in a MAJOR,
+apart from the one rare exception of [Extending](#extending).
 Where possible it is announced first in a MINOR of the current MAJOR: the
 element carries `@deprecated` naming its replacement, the changelog lists it,
 and code that still runs emits an `E_USER_DEPRECATED` notice where PHP can raise
@@ -725,6 +748,17 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 prefix, and an optional serializer (default `CommandSerializer`) and logger. It
 reads `$DB` at call time, so a consumer builds it outside the kernel, for
 example in `db/upgrade.php`, to move or list failed messages.
+
+**The failure table is a store of data.** Each row keeps the whole content of the
+failed message until somebody retries or removes it. The library runs no
+retention, and the plugin's privacy provider does not reach the table by itself.
+The plugin has three duties:
+
+- **Ids only.** A message carries ids, never personal data or a secret.
+- **Retention.** The plugin decides how long a row stays, and removes older rows
+  in a scheduled task of its own, over `timecreated`.
+- **Privacy.** When a payload identifies a person, an id included, the plugin
+  includes the table in its privacy provider.
 
 `MoodleFailureTransportFactory`, which `MoodleBootstrap` registers when it is
 given a failure table, implements the framework's
@@ -1016,9 +1050,19 @@ merged into the `flash` prop. A response that used the session is `private`.
 The flash does not survive a Moodle session reset.
 
 **Transactions.** The connection adapter exposes Moodle's delegated transaction
-and nothing after it: there is no after-commit hook, so a side effect dispatched
-inside `transaction()` runs even when the outer transaction rolls back. Act after
-the outer `transaction()` returns.
+and nothing after it: there is no after-commit hook. Where to act depends on
+where the effect lands:
+
+- **A queued message goes inside the transaction that writes the fact.** The
+  adhoc queue is a table of the same database, so the fact and the message are
+  kept together or not at all: a rollback leaves no task. Dispatched after the
+  commit, the message is lost, with no trace, when the process dies in between.
+  This holds for a `moodle-adhoc://` transport, not for a queue kept elsewhere.
+- **The message carries ids.** The handler reads the fact by its id and ends
+  with no effect if the fact is not there.
+- **A mail or an HTTP call goes after the outer `transaction()` returns.** Inside
+  it, the effect happens even when the outer transaction rolls back. When it must
+  not be lost, queue a message inside the transaction and let the handler do it.
 
 **Privacy.** `Privacy\PrivacyProvider` is a `final`, stateless delegate. The
 plugin's `classes/privacy/provider.php` passes its own `Kernel` class first to

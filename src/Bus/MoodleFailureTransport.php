@@ -36,6 +36,10 @@ use Throwable;
  * library ships no `install.xml` and no retention. A row leaves the table when
  * its message is retried or removed: `ack()` and `reject()` delete it.
  *
+ * Until then the row keeps the whole content of the message. A message carries
+ * ids, never personal data or a secret; the plugin sets the retention, and
+ * includes the table in its privacy provider when a payload identifies a person.
+ *
  * A row is available from its `availableat` time on: the write time plus the
  * envelope's `DelayStamp`. `get()` and `all()` read only available rows and
  * `find()` reads any row, as Symfony's Doctrine transport does, so a message

@@ -26,6 +26,7 @@ use Middag\Framework\Http\Inertia\InertiaFactory;
 use Middag\Framework\Http\Inertia\InertiaResponse;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Moodle\Http\Contract\MoodleControllerInterface;
+use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Output\Widget;
 use Middag\Moodle\Support\ContextSupport;
 use Middag\Moodle\Support\LangSupport;
@@ -765,7 +766,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
      */
     protected function urlGenerator(string $route, array $parameters = [], int $referenceType = UrlGeneratorInterface::ABSOLUTE_URL): moodle_url
     {
-        return new moodle_url($this->generateUrl($route, $parameters, $referenceType));
+        return new moodle_url(RequestOrigin::withoutSitePath($this->generateUrl($route, $parameters, $referenceType)));
     }
 
     /**

@@ -82,6 +82,18 @@ final class RequestOrigin
     }
 
     /**
+     * A URL path without the {@see self::sitePath()} in front, the form
+     * `moodle_url` takes: it puts `wwwroot`, the subdirectory included, in
+     * front of a path. A URL that is not a path under the site is unchanged.
+     */
+    public static function withoutSitePath(string $url): string
+    {
+        $sitePath = self::sitePath();
+
+        return $sitePath !== '' && str_starts_with($url, $sitePath . '/') ? substr($url, \strlen($sitePath)) : $url;
+    }
+
+    /**
      * The routing context of the site: the scheme, host and port of
      * `$CFG->wwwroot` and the given base URL. Never the `Host` header and
      * never `$_SERVER['HTTPS']`.
