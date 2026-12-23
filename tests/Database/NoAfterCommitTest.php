@@ -29,8 +29,10 @@ use RuntimeException;
  * MDL-028 item 37: there is no after-commit hook. Moodle's delegated
  * transactions offer none, and the adapter adds none: a side effect run
  * inside `transaction()` happens at once and stays done even when the outer
- * transaction rolls back. A consumer that needs "only after commit" dispatches
- * after its own transaction returns.
+ * transaction rolls back. A consumer that needs "only after commit", for a mail
+ * or an HTTP call, acts after its own transaction returns. A queued message is
+ * a row of the same database and goes inside it
+ * (`tests/Integration/QueuedInsideTransactionTest.php`).
  *
  * @internal
  */
@@ -81,11 +83,11 @@ final class NoAfterCommitTest extends TestCase
         try {
             (new TransactionManager())->executeAtomic(static function () use ($connection, &$sideEffects, $failure): never {
                 $connection->transaction(static function () use (&$sideEffects): void {
-                    $sideEffects[] = 'message dispatched';
+                    $sideEffects[] = 'mail sent';
                 });
 
                 // The inner transaction returned: its side effect already ran.
-                self::assertSame(['message dispatched'], $sideEffects);
+                self::assertSame(['mail sent'], $sideEffects);
 
                 throw $failure;
             });
@@ -97,7 +99,7 @@ final class NoAfterCommitTest extends TestCase
         [$outer, $inner] = $db->started;
         self::assertTrue($inner->committed, 'the inner transaction allowed its commit');
         self::assertSame($failure, $outer->rolledback, 'the outer transaction rolled back');
-        self::assertSame(['message dispatched'], $sideEffects, 'the side effect is not deferred to, nor undone by, the outer commit');
+        self::assertSame(['mail sent'], $sideEffects, 'the side effect is not deferred to, nor undone by, the outer commit');
     }
 
     #[Test]
