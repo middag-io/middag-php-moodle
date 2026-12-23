@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.0.0-rc.30](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.29...v2.0.0-rc.30) (2026-12-23)
+
+
+### Bug Fixes
+
+* **http:** keep the subdirectory of the site in a resolved URL, once ([320336b](https://github.com/middag-io/middag-php-moodle/commit/320336b1544b88cc3517d85e7a8693c60586fc1c))
+* keep the site subdirectory in resolved URLs and state the 2.0.0 limits ([f7d64ee](https://github.com/middag-io/middag-php-moodle/commit/f7d64ee7706766ee033477e98a07214fe2c82848))
+
+
+### Documentation
+
+* state the wrapper exception, at least once delivery and the security limits ([d0185d8](https://github.com/middag-io/middag-php-moodle/commit/d0185d8fcbfae9e6109f10ca9e81de3d8229e859))
+
 ## [2.0.0-rc.29](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.28...v2.0.0-rc.29) (2026-12-19)
 
 
