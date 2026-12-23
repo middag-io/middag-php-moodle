@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0-rc.31](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.30...v2.0.0-rc.31) (2026-12-23)
+
+
+### Bug Fixes
+
+* **bus:** a failed task gives Moodle a reference to the log ([dbed7b1](https://github.com/middag-io/middag-php-moodle/commit/dbed7b1b21d445eec36d28b76705479987ad45f7))
+* **logging:** MoodleLogger goes through the framework's redactor ([f9cffac](https://github.com/middag-io/middag-php-moodle/commit/f9cffac3765004366b8dc517c55fd506d81392ee))
+
 ## [2.0.0-rc.30](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.29...v2.0.0-rc.30) (2026-12-23)
 
 
