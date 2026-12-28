@@ -31,9 +31,19 @@ final class TransactionManagerConformanceTest extends TransactionManagerConforma
 {
     private const string TABLE = 'middag_kit_after';
 
+    private string $log = '';
+
+    private string $previousLog = '';
+
     protected function tearDown(): void
     {
         global $DB;
+
+        if ($this->log !== '') {
+            ini_set('error_log', $this->previousLog);
+            unlink($this->log);
+            $this->log = '';
+        }
 
         if ($DB->is_transaction_started()) {
             $DB->force_transaction_rollback();
@@ -49,7 +59,15 @@ final class TransactionManagerConformanceTest extends TransactionManagerConforma
         $this->tearDown();
         $DB->execute('CREATE TABLE {' . self::TABLE . '} (id INTEGER NOT NULL PRIMARY KEY, name VARCHAR(50) NOT NULL)');
 
+        $this->log = (string) tempnam(sys_get_temp_dir(), 'after');
+        $this->previousLog = (string) ini_set('error_log', $this->log);
+
         return new TransactionManager();
+    }
+
+    protected function loggedFailures(): int
+    {
+        return substr_count((string) file_get_contents($this->log), 'A work that ran after the commit failed');
     }
 
     protected function save(string $name): void

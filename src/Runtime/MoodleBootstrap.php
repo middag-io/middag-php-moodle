@@ -21,6 +21,7 @@ use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Framework\Http\Client\RequestIdHttpClient;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
@@ -42,6 +43,8 @@ use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Logging\Contract\ActorResolverInterface;
+use Middag\Framework\Logging\LogTrace;
+use Middag\Framework\Observability\RequestId;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\TranslationProbeInterface;
@@ -54,6 +57,7 @@ use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
+use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
@@ -89,6 +93,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
@@ -209,7 +214,10 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $this->configureSession($builder);
         $this->configurePorts($builder);
 
+        $this->configureTrace($builder);
+
         $builder->register(LoggerInterface::class, MoodleLogger::class)
+            ->setArguments([new Reference(LogTrace::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         // The list of the transaction boundaries of $DB: with it the cache
@@ -319,6 +327,29 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
+     * What a log line says of the request and of the plugin: a parameter the
+     * composition set before stays.
+     */
+    private function configureTrace(ContainerBuilder $builder): void
+    {
+        if (!$builder->has(RequestId::class)) {
+            $builder->register(RequestId::class, RequestId::class);
+        }
+
+        if (!$builder->hasParameter(LogTrace::ENVIRONMENT_PARAMETER) && $builder->hasParameter('kernel.environment')) {
+            $builder->setParameter(LogTrace::ENVIRONMENT_PARAMETER, $builder->getParameter('kernel.environment'));
+        }
+
+        if (!$builder->hasParameter(LogTrace::VERSION_PARAMETER)) {
+            try {
+                $builder->setParameter(LogTrace::VERSION_PARAMETER, MoodleContainerCache::diskVersion($this->component));
+            } catch (MoodleConfigurationException) {
+                // No version.php to read: the line says `unknown`.
+            }
+        }
+    }
+
+    /**
      * The plugin's `Session`: a `HostSession` over its {@see MoodleSessionStorage},
      * with bag keys of the plugin, the framework's session listeners (no save
      * listener: Moodle writes and closes the session) and the merge of Moodle's
@@ -407,9 +438,18 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(MoodleDestinationGuard::class, MoodleDestinationGuard::class)
             ->setFactory([MoodleDestinationGuard::class, 'fromMoodle']);
         $builder->setAlias(DestinationGuardInterface::class, MoodleDestinationGuard::class);
-        $builder->register(HttpClientInterface::class, GuardedHttpClient::class)
-            ->setFactory([self::class, 'httpClient'])
-            ->setArguments([new Reference(MoodleDestinationGuard::class)]);
+        if (!$builder->has(RequestId::class)) {
+            $builder->register(RequestId::class, RequestId::class);
+        }
+
+        // The guarded client, sending the id of the request with each call.
+        $builder->register(HttpClientInterface::class, RequestIdHttpClient::class)
+            ->setArguments([
+                (new Definition(GuardedHttpClient::class))
+                    ->setFactory([self::class, 'httpClient'])
+                    ->setArguments([new Reference(MoodleDestinationGuard::class)]),
+                new Reference(RequestId::class),
+            ]);
         $builder->register(ClientInterface::class, Psr18Client::class)
             ->setFactory([HttpClientFactory::class, 'createPsr18'])
             ->setArguments([new Reference(HttpClientInterface::class)]);

@@ -15,7 +15,7 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
-use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Framework\Http\Client\RequestIdHttpClient;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
@@ -96,7 +96,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
         HostLoginPolicyInterface::class => MoodleLoginPolicy::class,
         LibraryVersionNoticeInterface::class => MoodleLibraryVersionNotice::class,
         DestinationGuardInterface::class => MoodleDestinationGuard::class,
-        HttpClientInterface::class => GuardedHttpClient::class,
+        HttpClientInterface::class => RequestIdHttpClient::class,
     ];
 
     #[Test]
@@ -122,7 +122,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertSame(MoodleDestinationGuard::class, $builder->findDefinition(DestinationGuardInterface::class)->getClass());
-        self::assertSame(GuardedHttpClient::class, $builder->findDefinition(HttpClientInterface::class)->getClass());
+        self::assertSame(RequestIdHttpClient::class, $builder->findDefinition(HttpClientInterface::class)->getClass());
         self::assertSame(MoodleMailTransport::class, $builder->findDefinition(TransportInterface::class)->getClass());
         self::assertSame(MoodleTranslator::class, $builder->findDefinition(TranslatorInterface::class)->getClass());
         self::assertSame(LibraryVersionGuard::class, $builder->findDefinition(LibraryVersionGuard::class)->getClass());

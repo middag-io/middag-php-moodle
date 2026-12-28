@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Http\Client;
 
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Framework\Http\Client\RequestIdHttpClient;
 use Middag\Framework\Http\HttpClientFactory;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Runtime\MoodleBootstrap;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use ReflectionClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\HttpClient\Psr18Client;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -45,10 +47,14 @@ final class MoodleHttpClientBindingTest extends TestCase
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         $client = $builder->findDefinition(HttpClientInterface::class);
-        self::assertSame(GuardedHttpClient::class, $client->getClass());
-        self::assertSame([MoodleBootstrap::class, 'httpClient'], $client->getFactory());
-        self::assertSame(MoodleDestinationGuard::class, (string) $client->getArgument(0));
+        self::assertSame(RequestIdHttpClient::class, $client->getClass());
         self::assertFalse($client->isPublic());
+
+        $guarded = $client->getArgument(0);
+        self::assertInstanceOf(Definition::class, $guarded);
+        self::assertSame(GuardedHttpClient::class, $guarded->getClass());
+        self::assertSame([MoodleBootstrap::class, 'httpClient'], $guarded->getFactory());
+        self::assertSame(MoodleDestinationGuard::class, (string) $guarded->getArgument(0));
 
         $psr = $builder->findDefinition(ClientInterface::class);
         self::assertSame(Psr18Client::class, $psr->getClass());

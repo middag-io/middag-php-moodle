@@ -28,7 +28,7 @@ final class MoodleConfigResolverConformanceTest extends ConfigResolverConformanc
 {
     protected function tearDown(): void
     {
-        unset($GLOBALS['__middag_test_config'], $GLOBALS['CFG']);
+        unset($GLOBALS['__middag_test_config'], $GLOBALS['CFG'], $GLOBALS['DB']);
     }
 
     #[Test]
@@ -54,6 +54,23 @@ final class MoodleConfigResolverConformanceTest extends ConfigResolverConformanc
         self::assertSame(['forced', 'saved'], [$value, $blank]);
         self::assertSame(ConfigSource::Environment, $origin->source);
         self::assertSame([ConfigSource::Screen], $origin->overridden);
+    }
+
+    protected function createResolverWithTwoSources(string $key, string $winner, string $loser): ConfigResolverInterface
+    {
+        $GLOBALS['CFG'] = new stdClass();
+        $GLOBALS['CFG']->forced_plugin_settings = ['local_example' => [$key => $winner]];
+        $GLOBALS['DB'] = new class($loser) {
+            public function __construct(private readonly string $value) {}
+
+            public function get_field(): string
+            {
+                return $this->value;
+            }
+        };
+        $this->seed($key, null, $winner);
+
+        return $this->createResolver();
     }
 
     protected function createResolver(): ConfigResolverInterface

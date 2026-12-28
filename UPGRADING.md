@@ -307,6 +307,14 @@ Inside a transaction of the library the cache the application reads is neither
 read nor written, and an entry is cleared after the commit. After a failure of
 the cache it is not asked for 30 seconds. Nothing to do.
 
+#### A log line and an outbound call carry the id of the request
+
+`MoodleLogger`, bound by `MoodleBootstrap`, ends each line with `_trace`: the
+request id, the plugin version, the environment and the event. The beginning of
+the line does not change. The HTTP client sends `X-Request-Id` in its calls.
+What to do: a parser of whole lines, or a remote system that refuses unknown
+headers, has to accept them.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

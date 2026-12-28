@@ -12,8 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Logging\RedactingLogger;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
+use Middag\Framework\Logging\TraceLogger;
 use Psr\Log\AbstractLogger;
 use Stringable;
 use Throwable;
@@ -37,7 +39,10 @@ use Throwable;
  * Moodle's debug mode is typically disabled. This is an interim solution
  * until a file-based logger is implemented.
  *
- * Can be instantiated without the container (no constructor dependencies),
+ * With a {@see LogTrace}, each line ends with what it says: the id of the
+ * request, the version and the environment of the plugin, and the event.
+ *
+ * Can be instantiated without the container (no required dependencies),
  * making it safe to use as a boot logger during kernel initialization.
  *
  * Public surface: consumers instantiate it as a boot logger before a container
@@ -47,6 +52,8 @@ use Throwable;
  */
 final class MoodleLogger extends AbstractLogger
 {
+    public function __construct(private readonly ?LogTrace $trace = null) {}
+
     /**
      * @param string|Stringable $level
      */
@@ -57,7 +64,14 @@ final class MoodleLogger extends AbstractLogger
 
         // The context by its keys first, then the finished line, which also
         // holds the text of an exception.
-        $line = $this->format($level_string, (string) $message, $redactor->redact($context));
+        $context = $redactor->redact($context);
+        unset($context[TraceLogger::FIELD]);
+
+        if ($this->trace instanceof LogTrace) {
+            $context[TraceLogger::FIELD] = $this->trace->of((string) $message, $context);
+        }
+
+        $line = $this->format($level_string, (string) $message, $context);
         (new RedactingLogger(new DebuggingWriter(), $redactor))->log($level_string, $line);
     }
 
