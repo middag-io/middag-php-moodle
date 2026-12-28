@@ -77,7 +77,7 @@ final class Grade extends AbstractMoodleEntity
 
     protected ?int $rawscaleid = null;
 
-    protected int $usermodified = 0;
+    protected ?int $usermodified = 0;
 
     protected ?float $finalgrade = null;
 

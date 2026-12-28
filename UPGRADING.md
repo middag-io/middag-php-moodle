@@ -118,6 +118,15 @@ failure of the resolver.
 `decimal`, `numeric`, `date`, `datetime` and `blob` are accepted. A date is kept
 as text. Nothing to do.
 
+#### A column that Moodle leaves empty is read as null
+
+Reading the total grade of a course, and some enrolments and files, failed with
+a `TypeError`. These properties are now nullable: `GradeItem` `courseid` and
+`categoryid`; `Grade` `usermodified`; `StoredFile` `userid` and `mimetype`;
+`Enrol` `enrolperiod`, `enrolstartdate`, `enrolenddate`, `expirynotify`,
+`expirythreshold`, `notifyall` and `roleid`. What to do: handle null where you
+counted on a number or a text.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

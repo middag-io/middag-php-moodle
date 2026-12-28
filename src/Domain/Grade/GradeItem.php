@@ -82,9 +82,9 @@ use Middag\Moodle\Domain\Grade\Enum\GradeType;
  */
 final class GradeItem extends AbstractMoodleEntity
 {
-    protected int $courseid = 0;
+    protected ?int $courseid = 0;
 
-    protected int $categoryid = 0;
+    protected ?int $categoryid = 0;
 
     protected ?string $itemname = null;
 

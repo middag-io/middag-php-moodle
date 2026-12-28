@@ -96,17 +96,17 @@ final class Enrol extends AbstractMoodleEntity
 
     protected ?string $name = null;
 
-    protected int $enrolperiod = 0;
+    protected ?int $enrolperiod = 0;
 
-    protected int $enrolstartdate = 0;
+    protected ?int $enrolstartdate = 0;
 
-    protected int $enrolenddate = 0;
+    protected ?int $enrolenddate = 0;
 
-    protected int $expirynotify = 0;
+    protected ?int $expirynotify = 0;
 
-    protected int $expirythreshold = 0;
+    protected ?int $expirythreshold = 0;
 
-    protected int $notifyall = 0;
+    protected ?int $notifyall = 0;
 
     protected ?string $password = null;
 
@@ -114,7 +114,7 @@ final class Enrol extends AbstractMoodleEntity
 
     protected ?string $currency = null;
 
-    protected int $roleid = 0;
+    protected ?int $roleid = 0;
 
     protected ?int $customint1 = null;
 

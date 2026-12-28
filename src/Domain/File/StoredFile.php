@@ -72,11 +72,11 @@ final class StoredFile extends AbstractMoodleEntity
 
     protected string $filename = '';
 
-    protected int $userid = 0;
+    protected ?int $userid = 0;
 
     protected int $filesize = 0;
 
-    protected string $mimetype = '';
+    protected ?string $mimetype = '';
 
     protected int $status = 0;
 
