@@ -224,6 +224,12 @@ in `config.php` lets the saved one answer. What to do: pass `allowEmpty: true`
 where blank is an answer; a class of yours that implements the interface adds
 both.
 
+#### One call ends every session of a person
+
+`AuthenticatorInterface::endAllSessions()` is new, and `MoodleAuthenticator`
+ends Moodle's sessions of that user. Web service tokens stay. What to do: a
+class of yours that implements the interface adds it.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

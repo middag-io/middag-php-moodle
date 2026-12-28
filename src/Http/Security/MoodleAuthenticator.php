@@ -206,6 +206,16 @@ final class MoodleAuthenticator implements AuthenticatorInterface
         throw new LogicException('The Moodle session belongs to require_logout(): the library never logs a user out.');
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * The sessions are Moodle's. A web service token is not a session and stays.
+     */
+    public function endAllSessions(int|string $userId, bool $keepCurrent = false): void
+    {
+        manager::destroy_user_sessions((int) $userId, $keepCurrent ? (session_id() ?: null) : null);
+    }
+
     private function mainRequest(): Request
     {
         return $this->requests->getMainRequest()
