@@ -14,12 +14,8 @@ namespace Middag\Moodle\Logging;
 
 use LogicException;
 use Middag\Framework\Logging\DebugSwitch;
-use Middag\Moodle\Bus\CliGuard;
+use Middag\Moodle\Bus\OneCommandCli;
 use Middag\Moodle\Runtime\Kernel;
-use Symfony\Component\Console\Application;
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\ArgvInput;
-use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -56,19 +52,6 @@ final class DebugLogCli
      */
     public static function run(string $kernelClass, array $argv, ?OutputInterface $output = null): int
     {
-        CliGuard::require('DebugLogCli::run()');
-
-        $command = $kernelClass::get(self::COMMAND);
-
-        if (!$command instanceof Command) {
-            throw new LogicException(sprintf('The service "%s" is not a console command.', self::COMMAND));
-        }
-
-        $application = new Application('detailed log');
-        $application->setAutoExit(false);
-        $application->addCommand($command);
-        $application->setDefaultCommand((string) $command->getName(), true);
-
-        return $application->run(new ArgvInput($argv), $output ?? new ConsoleOutput());
+        return OneCommandCli::run('DebugLogCli::run()', $kernelClass, self::COMMAND, $argv, $output);
     }
 }

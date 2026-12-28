@@ -316,10 +316,6 @@ refuses the write (`UnsafeStoreException`). What to do: pass `replace: true`
 where the code means to overwrite; the constructor takes the two declarations of
 `LocalFilesystem` for such a disk. `open()` is new, to read a file in pieces.
 
-#### A repeated key has an error of its own
-
-The connection throws `MiddagDuplicateRecordException`, which extends
-`MiddagPersistenceException`, when a unique key is repeated. A `catch` of the
 #### The address of a file downloads it
 
 `UrlSupport::pluginfile()`, `FileSupport::getFileUrl()` and
@@ -337,6 +333,10 @@ site. An image in an `<img>` still shows. What to do:
 `FileAreaHandlerInterface::serve()` has the same new default: a class of yours
 that implements it keeps the one that it writes.
 
+#### A repeated key has an error of its own
+
+The connection throws `MiddagDuplicateRecordException`, which extends
+`MiddagPersistenceException`, when a unique key is repeated. A `catch` of the
 parent still catches it. What to do: inside a transaction nothing is saved after
 it, also when it is caught. See "The first failure ends the transaction, also
 when caught".
@@ -419,14 +419,14 @@ that `db/caches.php` does not declare still throws. What to do:
 open the transaction with `TransactionManager::executeAtomic()`, or write to the
 cache after the commit.
 
-#### A log line and an outbound call carry the id of the request
-
 `CacheSupport` follows the transaction as well, also one opened directly on
 `$DB`. Inside it `get()`, `has()` and `getMany()` find nothing, `getOrSet()` does
 the work and keeps nothing, and what stores or deletes waits for the commit, and is
 dropped when the transaction is undone. In a transaction opened directly on `$DB`,
 storing a value deletes the entry instead. What to do: code that stores a value and
 reads it back from the cache in the same transaction keeps it in a variable.
+
+#### A log line and an outbound call carry the id of the request
 
 `MoodleLogger`, bound by `MoodleBootstrap`, ends each line with `_trace`: the
 request id, the plugin version, the environment and the event. The line of a
@@ -459,6 +459,17 @@ the script on each server, as the system user of the pages.
 `middag:recurring:run` takes the lock that cron takes on the scheduled task of
 the command. Over a run that did not end it does nothing and answers 3.
 What to do: a script that reads the exit code learns the 3.
+
+New: `RecurringCommandCli` runs it from a script of the plugin. Add
+`cli/run_recurring.php`, which defines `CLI_SCRIPT` and ends with
+`exit(\Middag\Moodle\Bus\RecurringCommandCli::run(\local_example\Kernel::class, $argv))`:
+
+```bash
+php cli/run_recurring.php CleanOrders --by="Ana, ticket 12"
+```
+
+It runs with no current user, as cron does, and the log says who asked. Moodle's
+own `admin/cli/scheduled_task.php` goes on working, and does not say it.
 
 #### The HTTP client only calls `https://`
 

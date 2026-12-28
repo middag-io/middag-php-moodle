@@ -60,7 +60,7 @@ final class DebugLogCliTest extends QueueTestCase
         \define('CLI_SCRIPT', true);
 
         [$code, $output] = $this->cli();
-        self::assertNotSame(0, $code);
+        self::assertSame(2, $code);
         self::assertStringContainsString('part', $output);
     }
 

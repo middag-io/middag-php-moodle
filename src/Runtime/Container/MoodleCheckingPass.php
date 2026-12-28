@@ -15,6 +15,7 @@ namespace Middag\Moodle\Runtime\Container;
 use Middag\Framework\Bus\DependencyInjection\RecurringCommandPass;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\StartErrors;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Kernel\Version\NullLibraryVersionNotice;
@@ -46,6 +47,12 @@ final class MoodleCheckingPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
+        // The framework defines it at 10, after the pass that tags the others;
+        // RecurringCommandCli reads it from a script.
+        if ($container->hasDefinition(RecurringCommandPass::RUN_COMMAND_ID)) {
+            $container->getDefinition(RecurringCommandPass::RUN_COMMAND_ID)->clearTag(HostVisibilityPass::HOST_ENTRY_TAG)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+        }
+
         // With the passes of the framework every error is told at once, at the
         // end of the compile, and not the first one only.
         $errors = StartErrors::of($container);

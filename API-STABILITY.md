@@ -64,7 +64,7 @@ instantiates at boot, so those are `@api` — `Runtime\MoodleBootstrap`, `Runtim
 `Exception\KernelBootException`,
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
-`Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`,
+`Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`, `Bus\RecurringCommandCli`,
 `Logging\MoodleLogger`, `Logging\DebugLogCli`, `Http\MoodleInputTimeZoneProvider`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
@@ -186,8 +186,8 @@ tasks, the privacy provider, `db/tasks.php`, CLI scripts):
   static methods of the `Support\*` wrappers ([MDL-003](docs/decisions/MDL-003-support-layer-pattern.md));
 - the helpers a host file calls before or without a kernel:
   `Bus\ScheduledTaskProjection::row()` (from `db/tasks.php`),
-  `Bus\FailedMessagesCli::run()` and `Logging\DebugLogCli::run()` (from a CLI
-  script), the
+  `Bus\FailedMessagesCli::run()`, `Bus\RecurringCommandCli::run()` and
+  `Logging\DebugLogCli::run()` (from a CLI script), the
   `Runtime\HostCallback` wrappers, the `Privacy\PrivacyProvider` delegate and
   the static constructors of value objects.
 
@@ -742,6 +742,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Bus\MoodleFailureTransport`
 - `Middag\Moodle\Bus\MoodleHostEventBridge`
 - `Middag\Moodle\Bus\MoodleUserContext`
+- `Middag\Moodle\Bus\RecurringCommandCli`
 - `Middag\Moodle\Bus\ScheduledTaskProjection`
 
 `MoodleFailureTransport` is `@api` with its constructor, as a Symfony transport is:

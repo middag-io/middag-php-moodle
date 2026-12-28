@@ -194,13 +194,15 @@ install. Each plugin keeps its own kernel and container in both modes.
   kept in a table the plugin declares in its own `db/install.xml` and passes to
   `MoodleBootstrap`; the container does not compile without it.
   `cli/failed_messages.php` calls `FailedMessagesCli::run()` to list, retry and
-  remove them, and `cli/debug_log.php` calls `DebugLogCli::run()` to turn on the
-  detailed log of one part for up to 60 minutes. A `#[RecurringCommand]` reaches Moodle's cron through a hand-written
+  remove them, `cli/run_recurring.php` calls `RecurringCommandCli::run()` to run
+  a recurring command by hand, and `cli/debug_log.php` calls
+  `DebugLogCli::run()` to turn on the detailed log of one part for up to 60
+  minutes. A `#[RecurringCommand]` reaches Moodle's cron through a hand-written
   `db/tasks.php` that calls `ScheduledTaskProjection::row()` once per
-  `AbstractRecurringCommandTask` subclass and boots nothing. Moodle's cron has five
-  clock fields, one time zone and one schedule per task class, so `every:`,
-  `timezone`, `jitter`, `transports`, a seconds field and macros such as `@daily`
-  are refused when the container compiles and when the row is built.
+  `AbstractRecurringCommandTask` subclass and boots nothing. Moodle's cron has
+  five clock fields, one time zone and one schedule per task class, so `every:`,
+  `timezone`, `jitter`, `transports`, a seconds field and macros such as
+  `@daily` are refused when the container compiles and when the row is built.
 - **Input time zone.** A date-time a person types without an offset
   (`2026-12-11T10:00`), and a calendar date, are read in the user's Moodle time
   zone: `$CFG->forcetimezone` first, then the user's own setting, then the
