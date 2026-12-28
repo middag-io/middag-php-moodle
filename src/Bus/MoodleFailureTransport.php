@@ -46,6 +46,11 @@ use Throwable;
  * that fails again under `messenger:failed:retry` waits for its retry delay
  * instead of coming back at once. `getMessageCount()` counts the available rows.
  *
+ * Work that Moodle gave up on, a row of `task_adhoc` with no attempt left,
+ * moves into the table when the failures are listed or counted, if the
+ * component is named. Moodle deletes such a row by itself after its retention,
+ * four weeks by default.
+ *
  * The class reads Moodle's `$DB` at call time and holds no connection, so a
  * consumer may build it outside the kernel with the table name alone, as a
  * Symfony transport is built: in its `db/upgrade.php`, or on a site where the
@@ -61,12 +66,14 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     public const string NAME = 'failed';
 
     /**
-     * @param string $table the table name without the Moodle prefix
+     * @param string      $table     the table name without the Moodle prefix
+     * @param null|string $component the plugin whose given up tasks are listed too
      */
     public function __construct(
         private string $table,
         private SerializerInterface $serializer = new CommandSerializer(),
         private ?LoggerInterface $logger = null,
+        private ?string $component = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -103,6 +110,8 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
      */
     public function get(): iterable
     {
+        $this->takeGivenUp();
+
         foreach ($this->rows(1, 'availableat ASC, id ASC') as $envelope) {
             return [$envelope];
         }
@@ -127,6 +136,8 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
      */
     public function all(?int $limit = null): iterable
     {
+        $this->takeGivenUp();
+
         return $this->rows($limit, 'id ASC');
     }
 
@@ -155,10 +166,19 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     {
         global $DB;
 
+        $this->takeGivenUp();
+
         try {
             return (int) $DB->count_records_select($this->table, 'availableat <= :now', ['now' => MoodleClock::time()]);
         } catch (Throwable $throwable) {
             throw new TransportException(sprintf('The failure table "%s" could not be counted.', $this->table), 0, $throwable);
+        }
+    }
+
+    private function takeGivenUp(): void
+    {
+        if ($this->component !== null) {
+            (new GivenUpTasks($this->component, $this->serializer, $this->logger ?? new ErrorLogLogger()))->moveInto($this);
         }
     }
 

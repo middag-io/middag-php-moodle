@@ -176,6 +176,13 @@ body, not its HTML. The values that `MessageService::prepareText()` gives for
 the names of the person, the course and the site are escaped for HTML. What to
 do: if you put one of them in a subject yourself, decode it.
 
+#### Work that Moodle gave up on appears among the failures
+
+A message whose task spent the 12 attempts of Moodle stayed out of every list
+and was deleted after four weeks. Listing or counting the failures now moves it
+into the failure table. What to do: look at the failures within that time. A
+failure transport built by hand takes the component as its fourth argument.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

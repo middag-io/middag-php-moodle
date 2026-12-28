@@ -17,6 +17,7 @@ use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Tests\Bus\Fixture\FakeFailureDb;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
+use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -79,6 +80,26 @@ final class MoodleFailureTransportTest extends TestCase
         self::assertSame('outside', $message->value);
         self::assertSame('async', $found->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName());
         self::assertSame(['local_x_failed'], array_values(array_unique($this->db->tables)));
+    }
+
+    #[Test]
+    public function aTaskWithNoAttemptLeftMovesIntoTheList(): void
+    {
+        $encoded = (new CommandSerializer())->encode(new Envelope(new QueuedCommand('given up')));
+        $task = static fn (int $id, int $left): stdClass => (object) [
+            'id' => $id,
+            'component' => 'local_x',
+            'classname' => '\\' . QueueTask::class,
+            'attemptsavailable' => $left,
+            'customdata' => json_encode($encoded + ['transport' => 'async']),
+        ];
+        $this->db->tasks = [7 => $task(7, 0), 8 => $task(8, 3)];
+
+        $found = [...(new MoodleFailureTransport('local_x_failed', component: 'local_x'))->all()];
+
+        self::assertCount(1, $found);
+        self::assertSame('async', $found[0]->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName());
+        self::assertSame([8], array_keys($this->db->tasks));
     }
 
     #[Test]

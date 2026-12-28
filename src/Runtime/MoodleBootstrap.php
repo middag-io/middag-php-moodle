@@ -412,7 +412,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->addTag('messenger.transport_factory');
         if ($this->failureTable !== null) {
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
-                ->setArguments([$this->failureTable, $logger])
+                ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');
         }
 
