@@ -53,6 +53,10 @@ final class MformPageTest extends MoodleSiteTestCase
         $page = $browser->get('/local/fixtureone/index.php/form/choice');
         self::assertSame(200, $page->status, substr($page->body, 0, 600));
 
+        self::assertStringContainsString('Title of the record', $page->body, 'the label is the text of the language');
+        self::assertMatchesRegularExpression('/<label[^>]*>\s*' . preg_quote(get_string('course'), '/') . '\s*</', $page->body);
+        self::assertStringNotContainsString('form.title', $page->body);
+
         $sent = self::whatABrowserSends($page->body);
         self::assertSame(['old', ['x', 'gone'], 'xl', '11'], [$sent['kind'] ?? null, $sent['tags'] ?? null, $sent['size'] ?? null, $sent['student'] ?? null], $page->body);
 

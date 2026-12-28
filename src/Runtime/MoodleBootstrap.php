@@ -22,6 +22,7 @@ use Middag\Framework\Cache\CacheBindings;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\TransactionManagerInterface;
+use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Framework\Http\Client\RequestIdHttpClient;
@@ -52,6 +53,7 @@ use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
+use Middag\Framework\Translation\ScreenText;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
@@ -66,6 +68,7 @@ use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Exception\MoodleConfigurationException;
+use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
@@ -514,6 +517,17 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->setArguments([new Reference(HostComponentContextInterface::class)]);
         $builder->setAlias(TranslatorInterface::class, MoodleTranslator::class);
         $builder->setAlias(TranslationProbeInterface::class, MoodleTranslator::class);
+        // The mapper of a Moodle form: autowiring gives the plugin one that
+        // knows its pickers and says in the log which label has no translation.
+        // The renderer stays out: its file loads Moodle's form library.
+        if (!$builder->has(MformFieldMapper::class)) {
+            $builder->register(MformFieldMapper::class, MformFieldMapper::class)
+                ->setArguments([
+                    new Reference(EntitySourceRegistry::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+                    new Reference(ScreenText::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+                ]);
+        }
+
         // The violation key map is a private service under its class id; a
         // plugin swaps it by redefining that id in its composition root.
         $builder->register(ViolationKeyMap::class, ViolationKeyMap::class);

@@ -16,9 +16,13 @@ use BackedEnum;
 use Closure;
 use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Form\Schema\ChoiceDeclaration;
+use Middag\Framework\Translation\ScreenText;
+use Middag\Moodle\Runtime\MoodleHostContext;
+use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Shared\Enum\FieldType;
 use Middag\Ui\Shared\ValueObject\Translatable;
+use Stringable;
 
 /**
  * Maps a FieldDefinition to a MformElementSpec ready for MformRenderer.
@@ -60,15 +64,15 @@ final class MformFieldMapper
 
     /**
      * @param null|EntitySourceRegistry $sources gives the name of a record that a picker holds; without it the picker shows its id
+     * @param null|ScreenText           $texts   translates the label and says in the log, once, a text that has no translation; without it the label is translated and the log says nothing
      */
-    public function __construct(private readonly ?EntitySourceRegistry $sources = null) {}
+    public function __construct(private readonly ?EntitySourceRegistry $sources = null, private readonly ?ScreenText $texts = null) {}
 
     /**
      * Produce a MformElementSpec for the given field definition.
      *
-     * Label: passes the raw label key (or a fallback derived from name) as
-     * label_html. The MformRenderer is responsible for lang string resolution
-     * inside a live Moodle request context.
+     * Label: a string is written as it is, a translatable label is translated
+     * for the person, and a field with none shows a text made from its name.
      *
      * @param mixed $current what the form shows in the field
      * @param bool  $given   whether the form says it: a null is then the empty choice of the person, and otherwise the field shows what the record holds, or the default
@@ -365,11 +369,17 @@ final class MformFieldMapper
         return $options;
     }
 
-    /** Derive a display label from FieldDefinition, passing the key through. */
+    /**
+     * The label as Moodle writes it, which is HTML. The strings of a language
+     * come from who wrote the plugin; a value inside them can come from a person.
+     */
     private function resolveLabel(FieldDefinition $def): string
     {
         if ($def->label instanceof Translatable) {
-            return $def->label->key;
+            $safe = array_map(static fn (mixed $value): mixed => is_string($value) || $value instanceof Stringable ? s((string) $value) : $value, $def->label->params);
+
+            // A mapper built by hand has no component of its own, and a label names its own.
+            return ($this->texts ?? new ScreenText(new MoodleTranslator(new MoodleHostContext('core_form'))))->of(new Translatable($def->label->key, $def->label->domain, $safe));
         }
 
         if (is_string($def->label) && $def->label !== '') {

@@ -438,6 +438,12 @@ sends the page only what Moodle's autocomplete reads: `source`, `scope` and
 `new MformFieldMapper($entitySources)` so that a picker shows the name and not
 the id.
 
+The label of a field, `->label('form.title', 'local_example')`, now shows the
+text of the language of the person. It showed the code. A text with no
+translation still shows its code. What to do: nothing; to have the log name such
+a text, take the mapper from the container, by its class, in place of building
+it.
+
 A list that the person emptied is now read as empty. Moodle's form sends a text
 of its own for it, `_qf__force_multiselect_submission`, and the form was refused.
 

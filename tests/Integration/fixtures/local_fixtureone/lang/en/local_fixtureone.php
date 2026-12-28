@@ -22,3 +22,4 @@ $string['settings_page_general'] = 'Fixture one settings';
 $string['setting_greeting'] = 'Greeting';
 $string['setting_greeting_desc'] = 'A text setting declared with the typed classes.';
 $string['setting_enabled'] = 'Enabled';
+$string['form.title'] = 'Title of the record';

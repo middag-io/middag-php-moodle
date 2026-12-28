@@ -16,7 +16,11 @@ use Middag\Framework\Form\ChoiceContext;
 use Middag\Framework\Form\Contract\EntitySourceInterface;
 use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Form\FieldFactory;
+use Middag\Framework\Translation\ScreenText;
 use Middag\Moodle\Form\MformFieldMapper;
+use Middag\Moodle\Runtime\MoodleHostContext;
+use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
+use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Form\FieldConstraints;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Shared\Enum\FieldType;
@@ -280,7 +284,35 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
 
-        $this->assertSame('field.title', $spec->label_html);
+        $this->assertSame('field.title', $spec->label_html, 'with no translation the code shows');
+    }
+
+    #[Test]
+    public function labelIsTheTextOfTheLanguageAndAValueInItIsNoHtml(): void
+    {
+        $GLOBALS['__middag_test_strings']['en']['local_example']['field.title'] = 'Title of {who}';
+        $GLOBALS['__middag_test_get_string'] = static fn (string $id, string $component, mixed $a): string => 'Title of ' . $a->who . ' ' . $a->count;
+
+        try {
+            $spec = $this->mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example', ['who' => 'Ana <i>', 'count' => 2])));
+        } finally {
+            unset($GLOBALS['__middag_test_strings'], $GLOBALS['__middag_test_get_string']);
+        }
+
+        $this->assertSame('Title of Ana &lt;i&gt; 2', $spec->label_html);
+    }
+
+    #[Test]
+    public function theLogSaysOnceWhichLabelHasNoTranslation(): void
+    {
+        $logger = new RecordingLogger();
+        RecordingLogger::$records = [];
+        $mapper = new MformFieldMapper(null, new ScreenText(new MoodleTranslator(new MoodleHostContext('local_example')), null, $logger));
+
+        $mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
+        $mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
+
+        $this->assertCount(1, RecordingLogger::$records);
     }
 
     #[Test]
