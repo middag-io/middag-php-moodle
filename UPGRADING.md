@@ -334,6 +334,14 @@ and `onBehalfOfId` under login-as. They are ids, never a name. What to do: a
 line with the id of a person is data of that person; check how long the log is
 kept.
 
+#### Moodle's privacy tool reaches the places of personal data
+
+`PrivacyProvider` calls the places of personal data of the framework
+(`PersonalDataPlaceInterface`) for the user context of the person, after the
+repository and the providers. A place that fails does not stop the others, and
+Moodle then reports the component as failed. What to do, for a plugin that
+declares a place: list its tables in the metadata.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

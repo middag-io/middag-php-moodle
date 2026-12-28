@@ -47,6 +47,10 @@ if (!defined('SITEID')) {
     define('SITEID', 1);
 }
 
+if (!defined('CONTEXT_USER')) {
+    define('CONTEXT_USER', 30);
+}
+
 // Stub: get_config() — reads from $GLOBALS['__middag_test_config']
 if (!function_exists('get_config')) {
     function get_config(string $plugin, ?string $name = null): mixed
@@ -426,17 +430,21 @@ if (!class_exists('core_privacy\local\metadata\collection', false)) {
 if (!interface_exists('core_privacy\local\metadata\provider', false)) {
     eval('namespace core_privacy\local\metadata; interface provider {}');
 }
+if (!class_exists('core_privacy\local\request\writer', false)) {
+    eval('namespace core_privacy\local\request; class writer { public function __construct(private int $id) {} public static function with_context($context): self { return new self((int) ($context->instanceid ?? 0)); } public function export_data(array $subcontext, object $data): self { $GLOBALS["__middag_test_privacy_data"][$this->id . "/" . implode("/", $subcontext)] = $data->items; return $this; } public function export_custom_file(array $subcontext, $name, $content): self { $GLOBALS["__middag_test_privacy_files"][$this->id . "/" . implode("/", $subcontext) . "/" . $name] = $content; return $this; } }');
+}
+
 if (!class_exists('core_privacy\local\request\contextlist', false)) {
-    eval('namespace core_privacy\local\request; class contextlist {}');
+    eval('namespace core_privacy\local\request; class contextlist { public array $userContexts = []; public function add_user_context(int $userid) { $this->userContexts[] = $userid; return $this; } }');
 }
 if (!class_exists('core_privacy\local\request\approved_contextlist', false)) {
-    eval('namespace core_privacy\local\request; class approved_contextlist {}');
+    eval('namespace core_privacy\local\request; class approved_contextlist { public function __construct(public array $contexts = [], public int $userid = 0) {} public function get_contexts(): array { return $this->contexts; } public function get_user(): object { return (object) ["id" => $this->userid]; } }');
 }
 if (!class_exists('core_privacy\local\request\userlist', false)) {
-    eval('namespace core_privacy\local\request; class userlist {}');
+    eval('namespace core_privacy\local\request; class userlist { public array $added = []; public ?object $context = null; public function get_context(): object { return $this->context ?? (object) []; } public function add_user(int $userid): void { $this->added[] = $userid; } }');
 }
 if (!class_exists('core_privacy\local\request\approved_userlist', false)) {
-    eval('namespace core_privacy\local\request; class approved_userlist {}');
+    eval('namespace core_privacy\local\request; class approved_userlist { public array $userids = []; public ?object $context = null; public function get_context(): object { return $this->context ?? (object) []; } public function get_userids(): array { return $this->userids; } }');
 }
 if (!interface_exists('core_privacy\local\request\plugin\provider', false)) {
     eval('namespace core_privacy\local\request\plugin; interface provider {}');

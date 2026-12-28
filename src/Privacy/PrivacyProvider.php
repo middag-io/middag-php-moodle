@@ -19,6 +19,7 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use LogicException;
+use Middag\Framework\Privacy\PersonalData;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
@@ -35,8 +36,9 @@ use Traversable;
  * and the `core_userlist_provider` methods), so every plugin reads its
  * own container and no other. The delegate builds no kernel, holds no query
  * and no business rule: it calls the one {@see PrivacyRepositoryInterface}
- * first and then every {@see PrivacyProviderInterface} the tagged iterator
- * yields, in its order.
+ * first, then every {@see PrivacyProviderInterface} the tagged iterator
+ * yields, in its order, and then the places of personal data of the framework
+ * ({@see PersonalData}), for the user context of the person.
  *
  * A throwable from the repository or from a provider is logged without
  * personal data and rethrown unchanged, so Moodle's privacy manager reports
@@ -86,6 +88,12 @@ final class PrivacyProvider
             },
         );
 
+        $places = self::places($kernelClass);
+
+        if ($places->any()) {
+            $contextlist->add_user_context($userid);
+        }
+
         return $contextlist;
     }
 
@@ -101,6 +109,20 @@ final class PrivacyProvider
                 $target->exportUserData($contextlist);
             },
         );
+
+        $places = self::places($kernelClass);
+
+        if (!$places->any()) {
+            return;
+        }
+
+        $userid = (int) $contextlist->get_user()->id;
+
+        foreach ($contextlist->get_contexts() as $context) {
+            if (PersonalPlaces::personOf($context) === $userid) {
+                $places->export($userid, $context);
+            }
+        }
     }
 
     /**
@@ -119,6 +141,12 @@ final class PrivacyProvider
                 $target->deleteDataForAllUsersInContext($context);
             },
         );
+
+        $person = PersonalPlaces::personOf($context);
+
+        if ($person !== null) {
+            self::places($kernelClass)->erase($person);
+        }
     }
 
     /**
@@ -133,6 +161,20 @@ final class PrivacyProvider
                 $target->deleteDataForUser($contextlist);
             },
         );
+
+        $places = self::places($kernelClass);
+
+        if (!$places->any()) {
+            return;
+        }
+
+        $userid = (int) $contextlist->get_user()->id;
+
+        foreach ($contextlist->get_contexts() as $context) {
+            if (PersonalPlaces::personOf($context) === $userid) {
+                $places->erase($userid);
+            }
+        }
     }
 
     /**
@@ -147,6 +189,14 @@ final class PrivacyProvider
                 $target->addUsersInContext($userlist);
             },
         );
+
+        if (self::places($kernelClass)->any()) {
+            $person = PersonalPlaces::personOf($userlist->get_context());
+
+            if ($person !== null) {
+                $userlist->add_user($person);
+            }
+        }
     }
 
     /**
@@ -161,6 +211,26 @@ final class PrivacyProvider
                 $target->deleteDataForUsers($userlist);
             },
         );
+
+        $places = self::places($kernelClass);
+
+        if (!$places->any()) {
+            return;
+        }
+
+        $person = PersonalPlaces::personOf($userlist->get_context());
+
+        if ($person !== null && in_array($person, array_map('intval', $userlist->get_userids()), true)) {
+            $places->erase($person);
+        }
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     */
+    private static function places(string $kernelClass): PersonalPlaces
+    {
+        return new PersonalPlaces($kernelClass::get(PersonalData::class));
     }
 
     /**
