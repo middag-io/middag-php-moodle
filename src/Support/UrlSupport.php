@@ -91,14 +91,15 @@ final class UrlSupport
      * Retrieves a course module (activity) URL.
      *
      * @param int         $cmid   Course Module ID (cmid)
+     * @param string      $type   the activity type, such as `quiz`: each has its own page
      * @param array       $params Additional query parameters
      * @param null|string $anchor optional anchor fragment
      *
      * @return moodle_url Module URL
      */
-    public static function module(int $cmid, array $params = [], ?string $anchor = null): moodle_url
+    public static function module(int $cmid, string $type, array $params = [], ?string $anchor = null): moodle_url
     {
-        $path = '/mod/view.php';
+        $path = '/mod/' . preg_replace('/[^a-z0-9_]/', '', $type) . '/view.php';
         $urlparams = $params + ['id' => $cmid];
 
         return self::get($path, $urlparams, $anchor);

@@ -130,7 +130,14 @@ final class TaskSupport
         /** @var null|false|scheduled_task $task */
         $task = core_task_manager::get_next_scheduled_task($timestamp);
 
-        return $task ? $this->mapScheduled($task) : null;
+        if (!$task) {
+            return null;
+        }
+
+        // Moodle hands the task locked, for whoever runs it. This only looks.
+        $task->get_lock()->release();
+
+        return $this->mapScheduled($task);
     }
 
     /**
@@ -146,7 +153,13 @@ final class TaskSupport
     {
         $task = core_task_manager::get_next_adhoc_task($timestamp, $checkLimits, $classname);
 
-        return $task ? $this->mapAdhoc($task) : null;
+        if (!$task) {
+            return null;
+        }
+
+        $task->get_lock()->release();
+
+        return $this->mapAdhoc($task);
     }
 
     /* ============================================================================
@@ -162,7 +175,16 @@ final class TaskSupport
      */
     public function runScheduledFromCli(scheduled_task $task): bool
     {
-        return core_task_manager::run_from_cli($task);
+        if (!core_task_manager::run_from_cli($task)) {
+            return false;
+        }
+
+        // Moodle 4.5 answers true whatever happened. The record says it: a
+        // failed run leaves a fail delay, and a successful one clears it.
+        /** @var null|false|scheduled_task $after */
+        $after = core_task_manager::get_scheduled_task('\\' . $task::class);
+
+        return !$after || (int) $after->get_fail_delay() === 0;
     }
 
     /**

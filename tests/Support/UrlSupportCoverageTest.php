@@ -110,9 +110,9 @@ final class UrlSupportCoverageTest extends TestCase
     #[Test]
     public function testModuleBuildsTheModuleViewUrl(): void
     {
-        $url = UrlSupport::module(9);
+        $url = UrlSupport::module(9, 'quiz');
 
-        self::assertSame('/mod/view.php', $url->out());
+        self::assertSame('/mod/quiz/view.php', $url->out());
         self::assertSame(9, $url->params['id']);
     }
 

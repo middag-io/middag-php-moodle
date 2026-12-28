@@ -511,6 +511,7 @@ if (!class_exists('core\task\scheduled_task', false)) {
         public function get_day_of_week() { return $this->data["dayofweek"] ?? "*"; }
         public function is_customised() { return $this->data["customised"] ?? false; }
         public function get_fail_delay() { return $this->data["faildelay"] ?? 0; }
+        public function get_lock() { return $this->data["lock"] ?? new class { public function release() { $GLOBALS["__middag_test_task_released"] = true; return true; } }; }
         public function set_minute($minute, $expandr = true) { $this->data["minute"] = $minute; }
     }');
 }

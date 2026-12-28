@@ -189,6 +189,16 @@ New `LockSupport::attempt()`, which returns a `LockAttempt`: whether the work
 ran, and its value. `execute()` does not change: it still answers null for a
 busy resource. Nothing to do.
 
+#### Smaller behaviour of the adapter
+
+- `UrlSupport::module()` takes the activity type as its second argument,
+  `module($cmid, 'quiz')`: the address it gave, `/mod/view.php`, does not exist.
+- A controller that names only the course, by id or by record, opens the page.
+- `Debug` writes on the screen only in a CLI script.
+- Reading the next task (`TaskSupport::nextScheduled()`, `nextAdhoc()`) no
+  longer leaves it locked.
+- Running a scheduled task answers false when the run failed.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
