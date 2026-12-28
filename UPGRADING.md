@@ -514,7 +514,7 @@ it.
 A list that the person emptied is now read as empty. Moodle's form sends a text
 of its own for it, `_qf__force_multiselect_submission`, and the form was refused.
 
-### `createUser()` can tell other plugins about the new account
+#### `createUser()` can tell other plugins about the new account
 
 `UserService::createUser()` takes `notify:`, off by default. With `true`, Moodle
 fires `\core\event\user_created`, after the profile fields are saved.
