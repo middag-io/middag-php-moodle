@@ -294,6 +294,13 @@ whole transaction of the library: the outermost call saves nothing and gives
 that first failure back. What to do: catch outside the outermost call, and use
 `upsert` where a repeated key is expected.
 
+#### A route with a capability key that nobody mapped stops the start in development
+
+`MoodleCapabilityChecker` now says which keys the `MoodleCapabilityMap` has. In
+`dev` and `test` the kernel does not start with a route whose key is not mapped,
+and the error names both; in production that page is refused and the log warns.
+What to do: map every key a route asks for.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

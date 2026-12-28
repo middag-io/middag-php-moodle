@@ -37,6 +37,15 @@ use Throwable;
 final class MoodleCapabilityCheckerTest extends SecurityTestCase
 {
     #[Test]
+    public function aKeyIsDeclaredWhenTheMapHasIt(): void
+    {
+        $checker = new MoodleCapabilityChecker(new MoodleCapabilityMap(['orders.manage' => 'local/shop:manageorders']));
+
+        self::assertTrue($checker->declares('orders.manage'));
+        self::assertFalse($checker->declares('orders.delete'));
+    }
+
+    #[Test]
     public function aMappedKeyIsCheckedAtTheResolvedScope(): void
     {
         $checker = $this->checker();

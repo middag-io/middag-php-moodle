@@ -23,6 +23,7 @@ use Middag\Framework\Http\Auth\CapabilityRequirement;
 use Middag\Framework\Http\Auth\RequirementScope;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\CapabilityDefinitionInterface;
+use Middag\Framework\Http\Contract\DeclaresCapabilitiesInterface;
 use Middag\Moodle\Domain\Context\Enum\ContextLevel;
 use Middag\Moodle\Support\CapabilitySupport;
 use moodle_exception;
@@ -48,12 +49,21 @@ use stdClass;
  *
  * @api
  */
-final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterface
+final readonly class MoodleCapabilityChecker implements CapabilityCheckerInterface, DeclaresCapabilitiesInterface
 {
     public function __construct(
         private MoodleCapabilityMap $map,
         private ?LoggerInterface $logger = null,
     ) {}
+
+    /**
+     * A key is declared when the plugin's map has it. Whether the site has the
+     * mapped capability yet is not asked: an installation may still be running.
+     */
+    public function declares(string $capability): bool
+    {
+        return $this->map->capabilityFor($capability) !== null;
+    }
 
     public function isGranted(CapabilityRequirement $requirement): bool
     {
