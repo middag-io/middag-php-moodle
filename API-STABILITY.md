@@ -1118,6 +1118,7 @@ reports the component as failed and an admin can repeat the request.
 
 - `Middag\Moodle\Shared\Enum\TextFormat`
 - `Middag\Moodle\Shared\Util\Debug`
+- `Middag\Moodle\Shared\ValueObject\LockAttempt`
 
 ### Support
 

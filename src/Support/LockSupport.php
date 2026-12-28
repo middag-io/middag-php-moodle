@@ -15,6 +15,7 @@ namespace Middag\Moodle\Support;
 use core\lock\lock;
 use core\lock\lock_config;
 use Middag\Moodle\Shared\Util\Debug;
+use Middag\Moodle\Shared\ValueObject\LockAttempt;
 use Throwable;
 
 /**
@@ -67,6 +68,38 @@ final class LockSupport
 
         try {
             return $callback();
+        } finally {
+            self::release($lock);
+        }
+    }
+
+    /**
+     * Like {@see self::execute()}, with an answer that says whether the work ran.
+     *
+     * A busy resource is a normal answer. What the work throws reaches the
+     * caller and the lock is released, and so does a failure of the lock
+     * factory: neither reads as busy.
+     *
+     * `$maxlifetime` counts where Moodle's lock factory reads it. The default
+     * factory of PostgreSQL ignores it, and releases the lock when the
+     * connection drops.
+     *
+     * @template T
+     *
+     * @param callable(): T $callback
+     *
+     * @return LockAttempt<T>
+     */
+    public static function attempt(string $component, string $resource, callable $callback, int $timeout = 0, int $maxlifetime = 86400): LockAttempt
+    {
+        $lock = lock_config::get_lock_factory($component)->get_lock($resource, $timeout, $maxlifetime);
+
+        if (!$lock instanceof lock) {
+            return LockAttempt::busy();
+        }
+
+        try {
+            return LockAttempt::ran($callback());
         } finally {
             self::release($lock);
         }

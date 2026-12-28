@@ -183,6 +183,12 @@ and was deleted after four weeks. Listing or counting the failures now moves it
 into the failure table. What to do: look at the failures within that time. A
 failure transport built by hand takes the component as its fourth argument.
 
+#### A busy lock has its own answer
+
+New `LockSupport::attempt()`, which returns a `LockAttempt`: whether the work
+ran, and its value. `execute()` does not change: it still answers null for a
+busy resource. Nothing to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
