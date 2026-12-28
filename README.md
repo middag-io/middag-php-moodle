@@ -199,16 +199,14 @@ install. Each plugin keeps its own kernel and container in both modes.
   `timezone`, `jitter`, `transports`, a seconds field and macros such as `@daily`
   are refused when the container compiles and when the row is built.
 - **Input time zone.** A date-time a person types without an offset
-  (`2026-12-11T10:00`), and a calendar date, are read in the framework's input
-  time zone, UTC by default. The adapter does not change it. To read them in
-  the user's Moodle time zone (`$CFG->forcetimezone` first, then the user's own
-  setting, then the site's), bind `MoodleInputTimeZoneProvider` in the
-  composition root, before or after `FrameworkDefaults::register()`:
+  (`2026-12-11T10:00`), and a calendar date, are read in the user's Moodle time
+  zone: `$CFG->forcetimezone` first, then the user's own setting, then the
+  site's. To read them in UTC, register it in the composition root:
 
   ```php
   $builder->register(
       \Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface::class,
-      \Middag\Moodle\Http\MoodleInputTimeZoneProvider::class,
+      \Middag\Framework\Shared\Date\UtcInputTimeZoneProvider::class,
   );
   ```
   (MDL-028, item 47).

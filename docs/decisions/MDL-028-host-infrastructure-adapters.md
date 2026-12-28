@@ -232,7 +232,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
 | Item 39: nothing under `src/` uses DBAL or reflects into the DML driver | tests/Architecture/NoDbalNoDriverReflectionTest | coded |
 | Item 45: an inner atomic or graceful failure rethrows the same Throwable, the outer commit then throws `dml_transaction_exception`, and no write of either boundary is kept; the outermost boundary leaves no transaction open and does nothing to a transaction it did not open (a caller's own transaction stays open and undisposed, a leaked inner transaction fails the commit and is rolled back); a doomed outermost graceful boundary returns the `dml_transaction_exception` | tests/Integration/Database/TransactionManagerNestingTest | coded |
 | Item 48: a caught deadlock and a change of table that commits are never reported as saved, a caught repeated key undoes only its own statement, on the connection adapter and on both boundaries of `TransactionManager`; what each family is asked | tests/Integration/Database/TransactionLossTest, tests/Database/TransactionMarkTest | coded |
-| Item 47: the input time zone is the current user's, `forcetimezone` (other than `99`) wins, the default `99` and no user are the server time zone, it is asked on every read; `2026-12-11T10:00` for a user in `America/Sao_Paulo` is `13:00Z`; `configure()` leaves the UTC default and a binding by the interface id replaces it before or after `FrameworkDefaults::register()` | tests/Http/MoodleInputTimeZoneProviderTest | coded |
+| Item 47: the input time zone is the current user's, `forcetimezone` (other than `99`) wins, the default `99` and no user are the server time zone, it is asked on every read; `2026-12-11T10:00` for a user in `America/Sao_Paulo` is `13:00Z`; `configure()` binds it, before or after `FrameworkDefaults::register()`, and a binding of the plugin by the interface id stays | tests/Http/MoodleInputTimeZoneProviderTest, tests/Runtime/Composition/BothOrdersTest | coded |
 
 ## Consumer impact
 
@@ -247,7 +247,7 @@ All tests live under `tests/` of `middag-io/moodle`. The kit classes are the one
   - a plugin that sends a mail or calls another system does it in `afterCommit()` or after the outer `transaction()` returns, and dispatches a queued message inside the transaction that writes the fact;
   - treat a failure inside a nested `TransactionManager` boundary as fatal to the enclosing transaction: there is no savepoint, and the outer commit throws `dml_transaction_exception`; never return a Throwable from an operation;
   - read server errors from the PHP error log once per failure, with a trace that has no argument values;
-  - bind `InputTimeZoneProviderInterface` to `MoodleInputTimeZoneProvider` in the composition root to read a date-time typed without an offset, and a calendar date, in the user's time zone (item 47); without that binding the input time zone is UTC.
+  - bind nothing to read a date-time typed without an offset, and a calendar date, in the user's time zone (item 47); a plugin that wants another zone registers its provider under `InputTimeZoneProviderInterface`.
 - **Moodle boilerplate:**
   - ships the `db/caches.php` area that `MoodleMucAdapter` uses and the cache area binding in its composition root; the guard, the mail transport and the translator come from `MoodleBootstrap::configure()`;
   - ships the conformance subclasses of items 9, 15, 21 and 30.

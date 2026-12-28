@@ -17,8 +17,8 @@ use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
 use Middag\Framework\Bus\Contract\RecurringTurnInterface;
-use Middag\Framework\Bus\Contract\UserContextResolverInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
+use Middag\Framework\Cache\CacheBindings;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
@@ -42,6 +42,7 @@ use Middag\Framework\Kernel\Contract\ConfigResolverInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
+use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Logging\Contract\ActorResolverInterface;
@@ -86,6 +87,7 @@ use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
 use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Container\MoodleListenerPass;
+use Middag\Moodle\Runtime\Container\MoodleLogTracePass;
 use Middag\Moodle\Security\MoodleCapabilityChecker;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Support\TaskSupport;
@@ -94,11 +96,11 @@ use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\Psr18Client;
@@ -205,13 +207,17 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
         $builder->register(ViewAdapterInterface::class, MoodleView::class);
 
+        // What the framework would bind by itself is no choice of the plugin.
+        $defaults = new ContainerBuilder(new ParameterBag($builder->getParameterBag()->all()));
+        FrameworkDefaults::register($defaults);
+
         // A log line says who acted: the framework's default answers `system`.
-        if (!$builder->has(ActorResolverInterface::class)) {
+        if (self::isFree($builder, $defaults, ActorResolverInterface::class)) {
             $builder->register(ActorResolverInterface::class, MoodleActorResolver::class);
         }
 
         // A time typed without an offset is read in the user's zone.
-        if (!$builder->has(InputTimeZoneProviderInterface::class)) {
+        if (self::isFree($builder, $defaults, InputTimeZoneProviderInterface::class)) {
             $builder->register(InputTimeZoneProviderInterface::class, MoodleInputTimeZoneProvider::class);
         }
 
@@ -219,7 +225,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $this->configureSession($builder);
         $this->configurePorts($builder);
 
-        $this->configureTrace($builder);
+        $this->configureTrace($builder, $defaults);
 
         $builder->register(RecurringTurnInterface::class, MoodleRecurringTurn::class)
             ->setArguments([$this->component]);
@@ -233,6 +239,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(AfterCommitQueue::class, AfterCommitQueue::class)
             ->setFactory([AfterCommit::class, 'queue'])
             ->setArguments([new Reference(moodle_database::class)]);
+        $this->bindDefaultCacheAgain($builder, $defaults);
 
         // The host emitter: the first value of a header replaces what Moodle
         // queued. It logs through the kernel's error logger, never MoodleLogger.
@@ -264,6 +271,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
         $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
+        $builder->addCompilerPass(new MoodleLogTracePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
     }
 
     public function platform(): string
@@ -335,13 +343,61 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
+     * Whether Moodle's own binding may take the id: nobody bound it, or it is
+     * what `FrameworkDefaults` binds by itself. So the plugin may call the two in
+     * either order, and what the plugin bound stays.
+     */
+    private static function isFree(ContainerBuilder $builder, ContainerBuilder $defaults, string $id): bool
+    {
+        if ($builder->hasAlias($id)) {
+            return $defaults->hasAlias($id) && (string) $builder->getAlias($id) === (string) $defaults->getAlias($id);
+        }
+
+        // By value: the two were built one after the other.
+        return !$builder->hasDefinition($id) || ($defaults->hasDefinition($id) && $builder->getDefinition($id) == $defaults->getDefinition($id));
+    }
+
+    /**
+     * Whether somebody gave the parameter a value: the framework's default is
+     * that it is not known.
+     */
+    private static function says(ContainerBuilder $builder, string $parameter): bool
+    {
+        return $builder->hasParameter($parameter) && $builder->getParameter($parameter) !== LogTrace::UNKNOWN;
+    }
+
+    /**
+     * The cache that the framework bound before this bootstrap knows neither the
+     * transactions of `$DB` nor the component. It is bound again, now that both
+     * are here. A pool of the plugin stays.
+     */
+    private function bindDefaultCacheAgain(ContainerBuilder $builder, ContainerBuilder $defaults): void
+    {
+        $again = false;
+
+        foreach ([CacheBindings::SERVICE_ID, CacheBindings::PROXY_SERVICE_ID] as $id) {
+            if ($builder->hasDefinition($id) && self::isFree($builder, $defaults, $id)) {
+                $builder->removeDefinition($id);
+                $again = true;
+            }
+        }
+
+        if ($again) {
+            $directory = $builder->hasParameter('kernel.cache_dir') ? $builder->getParameter('kernel.cache_dir') : null;
+            $environment = $builder->hasParameter('kernel.environment') ? $builder->getParameter('kernel.environment') : 'prod';
+            CacheBindings::register($builder, is_string($directory) ? $directory : null, is_string($environment) ? $environment : 'prod');
+        }
+    }
+
+    /**
      * The trace of a log line, which says who acted. It asks Moodle's user
      * context without binding it as the port: binding it would change the user
-     * that queued work runs as.
+     * that queued work runs as. {@see MoodleLogTracePass} gives it the plugin's own,
+     * when the plugin binds one.
      */
-    private function registerLogTrace(ContainerBuilder $builder): void
+    private function registerLogTrace(ContainerBuilder $builder, ContainerBuilder $defaults): void
     {
-        if ($builder->has(LogTrace::class)) {
+        if (!self::isFree($builder, $defaults, LogTrace::class)) {
             return;
         }
 
@@ -356,9 +412,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 new Reference(RequestId::class),
                 '%' . LogTrace::VERSION_PARAMETER . '%',
                 '%' . LogTrace::ENVIRONMENT_PARAMETER . '%',
-                $builder->has(UserContextResolverInterface::class)
-                    ? new ServiceClosureArgument(new Reference(UserContextResolverInterface::class))
-                    : new Definition(MoodleUserContext::class),
+                new Definition(MoodleUserContext::class),
             ]);
     }
 
@@ -366,17 +420,17 @@ final readonly class MoodleBootstrap implements BootstrapInterface
      * What a log line says of the request and of the plugin: a parameter the
      * composition set before stays.
      */
-    private function configureTrace(ContainerBuilder $builder): void
+    private function configureTrace(ContainerBuilder $builder, ContainerBuilder $defaults): void
     {
         if (!$builder->has(RequestId::class)) {
             $builder->register(RequestId::class, RequestId::class);
         }
 
-        if (!$builder->hasParameter(LogTrace::ENVIRONMENT_PARAMETER) && $builder->hasParameter('kernel.environment')) {
+        if (!self::says($builder, LogTrace::ENVIRONMENT_PARAMETER) && $builder->hasParameter('kernel.environment')) {
             $builder->setParameter(LogTrace::ENVIRONMENT_PARAMETER, $builder->getParameter('kernel.environment'));
         }
 
-        if (!$builder->hasParameter(LogTrace::VERSION_PARAMETER)) {
+        if (!self::says($builder, LogTrace::VERSION_PARAMETER)) {
             try {
                 $builder->setParameter(LogTrace::VERSION_PARAMETER, MoodleContainerCache::diskVersion($this->component));
             } catch (MoodleConfigurationException) {
@@ -384,7 +438,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             }
         }
 
-        $this->registerLogTrace($builder);
+        $this->registerLogTrace($builder, $defaults);
     }
 
     /**

@@ -234,16 +234,17 @@ class of yours that implements the interface adds it.
 
 `MoodleBootstrap` binds `MoodleInputTimeZoneProvider`; the zone was UTC unless
 the plugin bound it. `$CFG->forcetimezone` wins. What to do: check times that a
-screen or a program sends without an offset. A binding of the plugin, made
-before `configure()`, stays.
+screen or a program sends without an offset. A binding of the plugin stays. To
+keep UTC, register `UtcInputTimeZoneProvider` under
+`InputTimeZoneProviderInterface`.
 
 #### A log line says who acted
 
 `MoodleBootstrap` binds `MoodleActorResolver`: `user:{id}`, `cli` or `system`,
-where every line said `system`. A binding of the plugin, made before
-`configure()`, stays. It also gives the trace of each line Moodle's user
-context: `actorId`, and `onBehalfOfId` under login-as. They are ids, never a
-name. What to do: a line with the id of a person is data of that person; check
+where every line said `system`. A binding of the plugin stays. It also gives
+the trace of each line Moodle's user context: `actorId`, and `onBehalfOfId`
+under login-as. A plugin that binds `UserContextResolverInterface` has its own
+asked, and in queued work the person of the message. They are ids, never a name. What to do: a line with the id of a person is data of that person; check
 how long the log is kept.
 
 #### Work that runs after the commit
@@ -303,6 +304,13 @@ that first failure back. What to do: catch outside the outermost call, and use
 `dev` and `test` the kernel does not start with a route whose key is not mapped,
 and the error names both; in production that page is refused and the log warns.
 What to do: map every key a route asks for.
+
+#### The order of the composition root
+
+`MoodleBootstrap::configure()` comes before `FrameworkDefaults::register()`. The
+documentation said the opposite. The two orders give the same services: what the
+framework binds by itself is no longer taken for a choice of the plugin. What to
+do: nothing, or change the order of the two calls.
 
 #### The cache stays out of a transaction, and rests after a failure
 

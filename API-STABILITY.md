@@ -1241,7 +1241,7 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
 | `HostKernelInterface` | E | `Middag\Moodle\Runtime\Kernel` | `@api`, abstract |
 | `ActorResolverInterface` | C | `Middag\Moodle\Logging\MoodleActorResolver` | `@api`, `final` |
 | `OriginResolverInterface` | C | `Middag\Moodle\Logging\MoodleOriginResolver` | `@api`, `final` |
-| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (not bound by `configure()`: the plugin binds it, MDL-028 item 47) | `@api`, `final` |
+| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (bound by `configure()` unless the plugin binds its own, MDL-028 item 47) | `@api`, `final` |
 | Symfony Messenger `TransportInterface` | C | `Middag\Moodle\Bus\MoodleAdhocTransport`, `Middag\Moodle\Bus\MoodleFailureTransport` | `@api`, `final` |
 
 Each A and B row runs the framework's conformance kit in this repository's
