@@ -105,6 +105,13 @@ What to do: catch `MiddagPersistenceException` where you caught
 `dml_exception` around the connection, a query builder or a repository.
 `DbSupport` does not change: it still throws Moodle's exception.
 
+#### `CacheSupport::getOrSet()` always does the work
+
+With the cache off or failing, it calls the resolver and returns its value,
+where it returned `false`. An exception of the resolver reaches the caller,
+where it became `false`. What to do: catch it where `false` was read as a
+failure of the resolver.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

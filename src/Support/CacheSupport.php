@@ -68,34 +68,39 @@ final class CacheSupport
      * @param callable $resolver  callback that returns the value when not cached
      * @param string   $area      cache area
      *
-     * @return mixed value from cache or resolved via callback; false on error
+     * @return mixed value from cache or resolved via callback; a cache that is off
+     *               or failing only means that the callback runs
      */
     public static function getOrSet(string $component, string $key, callable $resolver, string $area = self::DEFAULT_CACHE): mixed
     {
+        $cache = null;
+
         try {
             $cache = self::make($component, $area);
-            if (!$cache instanceof moodle_cache) {
-                return false;
-            }
 
             // core_cache\cache::get() returns false for BOTH a miss and a
             // genuinely stored false, so a `!== false` hit test would re-run
             // the resolver forever for any falsy result (e.g. a feature flag).
             // Use has() to tell a real miss from a stored falsy value.
-            if ($cache->has($key)) {
+            if ($cache instanceof moodle_cache && $cache->has($key)) {
                 return $cache->get($key);
             }
-
-            // Resolve and store the value
-            $value = $resolver();
-            $cache->set($key, $value);
-
-            return $value;
         } catch (Exception $exception) {
             Debug::traceException($exception);
-
-            return false;
+            $cache = null;
         }
+
+        // Outside the try: the error of the work is of whoever asked, and a
+        // cache that is off does not stop the work (CAC-10, CAC-12).
+        $value = $resolver();
+
+        try {
+            $cache?->set($key, $value);
+        } catch (Exception $exception) {
+            Debug::traceException($exception);
+        }
+
+        return $value;
     }
 
     /**

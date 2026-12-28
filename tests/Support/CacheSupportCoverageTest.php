@@ -17,6 +17,7 @@ use Middag\Moodle\Support\CacheSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * CacheSupport wraps Moodle's core_cache\cache. The cache loader is a recording
@@ -90,11 +91,11 @@ final class CacheSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testGetOrSetReturnsFalseWhenTheCacheCannotBeMade(): void
+    public function testGetOrSetDoesTheWorkWhenTheCacheCannotBeMade(): void
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
+        self::assertSame('x', CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
     }
 
     #[Test]
@@ -116,13 +117,21 @@ final class CacheSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testGetOrSetReturnsFalseWhenACacheOperationThrows(): void
+    public function testGetOrSetDoesTheWorkWhenAReadOfTheCacheThrows(): void
     {
-        // On a hit the value is read via get(); a throw there degrades to false.
         $GLOBALS['__middag_test_cache_store']['k'] = 'v';
         $GLOBALS['__middag_test_cache_get_throws'] = true;
 
-        self::assertFalse(CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
+        self::assertSame('x', CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
+    }
+
+    #[Test]
+    public function testGetOrSetGivesTheCallerTheErrorOfTheWork(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('the work failed');
+
+        CacheSupport::getOrSet('local_example', 'k', static fn (): string => throw new RuntimeException('the work failed'));
     }
 
     #[Test]
