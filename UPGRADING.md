@@ -215,6 +215,15 @@ do not encode them before. `PluginSupport::isEnabled()` answers true for an
 installed plugin of a type that Moodle cannot disable. What to do: check code
 that counted on false for a `local` plugin.
 
+#### A blank setting goes back to the default, and each value says its source
+
+`ConfigResolverInterface::get()` takes `$allowEmpty`, and `origin()` is new:
+`config.php` (`$CFG->forced_plugin_settings`), the screen, or the default. A
+blank value is no value: `has()` answers false for it, and a blank value forced
+in `config.php` lets the saved one answer. What to do: pass `allowEmpty: true`
+where blank is an answer; a class of yours that implements the interface adds
+both.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
