@@ -22,6 +22,7 @@ use Middag\Framework\Bus\Transport\DurableFailureTransportFactoryInterface;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\Contract\BootFailurePolicyInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
@@ -86,6 +87,16 @@ final class MoodleHostEntryPass implements CompilerPassInterface
             $this->tag($container, $id);
         }
 
+        // Kernel::bootModules() reads the plugin's choice. An alias carries no tag.
+        $policy = BootFailurePolicyInterface::class;
+        if ($container->hasAlias($policy) && $container->has($policy)) {
+            $container->setDefinition($policy, clone $container->findDefinition($policy));
+        }
+
+        $this->tag($container, $policy);
+
+        // It stops the compile at once: the framework's own pass over the queues
+        // would stop it next, with a message that names no table of Moodle.
         $this->checkFailureTransports($container);
         $this->wireFailedMessageCommands($container);
         $this->insertUserContextMiddleware($container);

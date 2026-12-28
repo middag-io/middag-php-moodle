@@ -334,6 +334,24 @@ not by `MoodleLogger`, by the line of a failure or by the detail of a failed
 task. They read it now. What to do: nothing; to hide one more field, bind
 `DefaultSecretRedactor` with its name in the first argument.
 
+#### A module of another plugin that fails no longer stops yours
+
+`Kernel::modules()` runs under the framework's `BootIsolateFailurePolicy`. A
+module of your plugin that fails in `register()` or `boot()` still stops it. One
+whose class is of another plugin of the site is left out, with the ones that
+need it, and a `critical` line names it. What to do: nothing, or register a
+`BootFailurePolicyInterface` to choose another rule: `BootIsolateFailurePolicy`
+with a logger and `isolateOurs: true` keeps the plugin up in every case.
+
+#### The start tells every error at once
+
+A container with more than one problem names all of them, the ones of this
+adapter included, in one `InvalidArgumentException`; a single one is thrown as
+before. The boot that compiles writes one line with the classes that production
+leaves out by `#[When]` or `#[WhenNot]`. What to do: a test that expects
+`MoodleConfigurationException` for a container with two problems reads the
+previous exception.
+
 #### The order of the composition root
 
 `MoodleBootstrap::configure()` comes before `FrameworkDefaults::register()`. The

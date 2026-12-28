@@ -89,6 +89,7 @@ use Middag\Moodle\Privacy\PrivacyProviders;
 use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
 use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
+use Middag\Moodle\Runtime\Container\MoodleLeftOutPass;
 use Middag\Moodle\Runtime\Container\MoodleListenerPass;
 use Middag\Moodle\Runtime\Container\MoodleLogTracePass;
 use Middag\Moodle\Security\MoodleCapabilityChecker;
@@ -282,6 +283,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
         $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
+        $builder->addCompilerPass(new MoodleLeftOutPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleLeftOutPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
         $builder->addCompilerPass(new MoodleLogTracePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
     }

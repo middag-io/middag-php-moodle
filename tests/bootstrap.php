@@ -238,7 +238,7 @@ if (!class_exists('core\task\adhoc_task', false)) {
 // registers plugin fixtures. moodle-stubs provide these for PHPStan only; they
 // are not autoloadable at runtime, so tests need a behavioral stand-in.
 if (!class_exists('core\component', false)) {
-    eval('namespace core; class component { public static function get_component_directory($component) { return $GLOBALS["__middag_test_component_dir"] ?? null; } public static function get_plugin_types() { return $GLOBALS["__middag_test_plugin_types"] ?? []; } public static function get_plugin_list($type) { return $GLOBALS["__middag_test_plugin_list"][$type] ?? []; } }');
+    eval('namespace core; class component { public static function get_component_directory($component) { return $GLOBALS["__middag_test_component_dirs"][$component] ?? $GLOBALS["__middag_test_component_dir"] ?? null; } public static function get_plugin_types() { return $GLOBALS["__middag_test_plugin_types"] ?? []; } public static function get_plugin_list($type) { return $GLOBALS["__middag_test_plugin_list"][$type] ?? []; } }');
 }
 
 // Stub: core_table\sql_table — parent of Table\UsersTable. Real class extends
