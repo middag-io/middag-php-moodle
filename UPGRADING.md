@@ -243,6 +243,13 @@ before `configure()`, stays.
 where every line said `system`. A binding of the plugin, made before
 `configure()`, stays. Nothing to do.
 
+#### Work that runs after the commit
+
+`TransactionManagerInterface::afterCommit()` is new. The work runs after the
+outermost commit of a boundary of the library, and never after a rollback. In a
+transaction opened directly on `$DB` it does not run, and the log says it. What
+to do: a class of yours that implements the interface adds it.
+
 #### Work sent while logged in as another user goes on, within the limit
 
 It was refused. `MoodleUserContext` now names the other user and, in the new

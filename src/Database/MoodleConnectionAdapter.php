@@ -248,16 +248,18 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     public function transaction(callable $work): mixed
     {
         $outermost = !$this->db->is_transaction_started();
+        $queue = AfterCommit::track($this->db, $outermost);
         $transaction = $this->db->start_delegated_transaction();
+        $queue?->open();
 
         try {
             $mark = TransactionMark::place($this->db);
             $result = $work($this);
             $mark->assertStands();
             $transaction->allow_commit();
-
-            return $result;
         } catch (Throwable $throwable) {
+            $queue?->rollback();
+
             try {
                 $this->db->rollback_delegated_transaction($transaction, $throwable);
             } catch (Throwable) {
@@ -271,6 +273,10 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
             throw $throwable;
         }
+
+        $queue?->commit();
+
+        return $result;
     }
 
     public function insert(string $table, array $record): int

@@ -279,7 +279,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Refusal responses | Yes | This adapter, with the framework's refusal table |
 | Kernel entries, host emitter and native router bridge | Yes; the bridge does not stream | This adapter |
 | Session and flash | Yes | This adapter, over the framework's host session contract |
-| Transactions | No after-commit hook | Moodle's delegated transaction |
+| Transactions | `afterCommit()` only for the library's boundaries | Moodle's delegated transaction |
 | Privacy | Delegated | This adapter's delegate, with the plugin's providers |
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
@@ -1051,9 +1051,10 @@ The flash is Symfony's `FlashBag`; the messages of `\core\notification` are
 merged into the `flash` prop. A response that used the session is `private`.
 The flash does not survive a Moodle session reset.
 
-**Transactions.** The connection adapter exposes Moodle's delegated transaction
-and nothing after it: there is no after-commit hook. Where to act depends on
-where the effect lands:
+**Transactions.** The connection adapter exposes Moodle's delegated transaction.
+`TransactionManager::afterCommit()` runs a work after the outermost commit of a
+boundary of this library; in a transaction opened directly on `$DB` it does not
+run. Where to act depends on where the effect lands:
 
 - **A queued message goes inside the transaction that writes the fact.** The
   adhoc queue is a table of the same database, so the fact and the message are
@@ -1062,7 +1063,7 @@ where the effect lands:
   This holds for a `moodle-adhoc://` transport, not for a queue kept elsewhere.
 - **The message carries ids.** The handler reads the fact by its id and ends
   with no effect if the fact is not there.
-- **A mail or an HTTP call goes after the outer `transaction()` returns.** Inside
+- **A mail or an HTTP call goes in `afterCommit()`, or after the outer `transaction()` returns.** Inside
   it, the effect happens even when the outer transaction rolls back. When it must
   not be lost, queue a message inside the transaction and let the handler do it.
 

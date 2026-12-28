@@ -68,16 +68,18 @@ final class TransactionManager implements TransactionManagerInterface
         global $DB;
 
         $outermost = !$DB->is_transaction_started();
+        $queue = AfterCommit::track($DB, $outermost);
         $transaction = DbSupport::startDelegatedTransaction();
+        $queue?->open();
 
         try {
             $mark = TransactionMark::place($DB);
             $result = $operation();
             $mark->assertStands();
             $transaction->allow_commit();
-
-            return $result;
         } catch (Throwable $throwable) {
+            $queue?->rollback();
+
             // Cast strictly to moodle_exception logic because moodle_transaction->rollback() fails on generic non-Exception Throwables
             $cast_e = $throwable instanceof Exception ? $throwable : new moodle_exception('dmltransactionexception', 'error', '', null, $throwable->getMessage());
 
@@ -91,6 +93,10 @@ final class TransactionManager implements TransactionManagerInterface
 
             throw $throwable; // Re-throw original for strict stack traces
         }
+
+        $queue?->commit();
+
+        return $result;
     }
 
     /**
@@ -101,16 +107,18 @@ final class TransactionManager implements TransactionManagerInterface
         global $DB;
 
         $outermost = !$DB->is_transaction_started();
+        $queue = AfterCommit::track($DB, $outermost);
         $transaction = DbSupport::startDelegatedTransaction();
+        $queue?->open();
 
         try {
             $mark = TransactionMark::place($DB);
             $result = $operation();
             $mark->assertStands();
             $transaction->allow_commit();
-
-            return $result;
         } catch (Throwable $throwable) {
+            $queue?->rollback();
+
             $cast_e = $throwable instanceof Exception ? $throwable : new moodle_exception('dmltransactionexception', 'error', '', null, $throwable->getMessage());
 
             try {
@@ -133,6 +141,23 @@ final class TransactionManager implements TransactionManagerInterface
             // Returns the graceful failure bypassing the fatal framework halt
             return $throwable;
         }
+
+        $queue?->commit();
+
+        return $result;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * In a transaction opened on `$DB` without this library the work does not
+     * run, and the log says it: Moodle does not tell how that one ends.
+     */
+    public function afterCommit(callable $work): void
+    {
+        global $DB;
+
+        AfterCommit::add($DB, $work);
     }
 
     /**

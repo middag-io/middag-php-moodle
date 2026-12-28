@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Database;
 
+use Closure;
 use Error;
 use Middag\Framework\Database\Contract\TransactionManagerInterface;
 use Middag\Moodle\Database\TransactionManager;
@@ -53,6 +54,60 @@ final class TransactionManagerCoverageTest extends TestCase
     protected function tearDown(): void
     {
         $GLOBALS['DB'] = $this->prevDb;
+    }
+
+    // --- afterCommit ----------------------------------------------------
+
+    #[Test]
+    public function theWorkRunsAfterTheCommitAndNeverAfterARollback(): void
+    {
+        $this->db->method('start_delegated_transaction')->willReturnCallback(static fn (): moodle_transaction => new moodle_transaction());
+        $steps = [];
+        $step = static function (string $name) use (&$steps): Closure {
+            return static function () use (&$steps, $name): void {
+                $steps[] = $name;
+            };
+        };
+
+        $this->manager->executeAtomic(function () use ($step, &$steps): void {
+            $this->manager->afterCommit($step('after'));
+            $steps[] = 'inside';
+        });
+
+        try {
+            $this->manager->executeAtomic(function () use ($step): never {
+                $this->manager->afterCommit($step('lost'));
+
+                throw new RuntimeException('undone');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->manager->afterCommit($step('now'));
+
+        self::assertSame(['inside', 'after', 'now'], $steps);
+    }
+
+    #[Test]
+    public function inATransactionOfSomeoneElseTheWorkDoesNotRun(): void
+    {
+        $this->db->method('is_transaction_started')->willReturn(true);
+        $this->db->method('start_delegated_transaction')->willReturnCallback(static fn (): moodle_transaction => new moodle_transaction());
+        $log = tempnam(sys_get_temp_dir(), 'log');
+        $previous = ini_set('error_log', (string) $log);
+        $ran = false;
+        $work = static function () use (&$ran): void {
+            $ran = true;
+        };
+
+        $this->manager->afterCommit($work);
+        $this->manager->executeAtomic(function () use ($work): void {
+            $this->manager->afterCommit($work);
+        });
+
+        ini_set('error_log', (string) $previous);
+        unlink((string) $log);
+        self::assertFalse($ran);
     }
 
     // --- executeAtomic --------------------------------------------------
