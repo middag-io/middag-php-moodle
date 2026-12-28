@@ -301,6 +301,12 @@ that first failure back. What to do: catch outside the outermost call, and use
 and the error names both; in production that page is refused and the log warns.
 What to do: map every key a route asks for.
 
+#### The cache stays out of a transaction, and rests after a failure
+
+Inside a transaction of the library the cache the application reads is neither
+read nor written, and an entry is cleared after the commit. After a failure of
+the cache it is not asked for 30 seconds. Nothing to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

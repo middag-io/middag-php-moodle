@@ -16,6 +16,7 @@ use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
+use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
@@ -48,6 +49,7 @@ use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Config\MoodleConfigResolver;
+use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
@@ -208,6 +210,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
+        // The list of the transaction boundaries of $DB: with it the cache
+        // stays out of an open transaction.
+        $builder->register(AfterCommitQueue::class, AfterCommitQueue::class)
+            ->setFactory([AfterCommit::class, 'queue'])
+            ->setArguments([new Reference(moodle_database::class)]);
 
         // The host emitter: the first value of a header replaces what Moodle
         // queued. It logs through the kernel's error logger, never MoodleLogger.

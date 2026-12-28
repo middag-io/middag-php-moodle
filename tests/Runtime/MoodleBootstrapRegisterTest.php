@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime;
 
+use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
@@ -34,6 +35,7 @@ use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Config\MoodleConfigResolver;
+use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
@@ -156,6 +158,15 @@ final class MoodleBootstrapRegisterTest extends TestCase
         $builder->register(ActorResolverInterface::class, stdClass::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
         self::assertSame(stdClass::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
+    }
+
+    #[Test]
+    public function bindsTheQueueOfTheTransactionSoTheCacheStaysOutOfIt(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+
+        self::assertSame([AfterCommit::class, 'queue'], $builder->getDefinition(AfterCommitQueue::class)->getFactory());
     }
 
     #[Test]

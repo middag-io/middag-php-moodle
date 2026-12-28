@@ -75,6 +75,10 @@ if (!class_exists('core_cache\cache', false)) {
             // outside [a-zA-Z0-9_], as a Moodle area with simpleKeys does.
             private static function assertSimpleKey($key): void
             {
+                if (!empty($GLOBALS['__middag_test_cache_down'])) {
+                    throw new \Exception('the cache is down');
+                }
+
                 if (!empty($GLOBALS['__middag_test_cache_simple_keys']) && 1 !== \preg_match('/^[a-zA-Z0-9_]+$/', (string) $key)) {
                     throw new \InvalidArgumentException('Invalid simpleKeys key: ' . $key);
                 }
