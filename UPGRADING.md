@@ -237,6 +237,12 @@ the plugin bound it. `$CFG->forcetimezone` wins. What to do: check times that a
 screen or a program sends without an offset. A binding of the plugin, made
 before `configure()`, stays.
 
+#### A log line says who acted
+
+`MoodleBootstrap` binds `MoodleActorResolver`: `user:{id}`, `cli` or `system`,
+where every line said `system`. A binding of the plugin, made before
+`configure()`, stays. Nothing to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

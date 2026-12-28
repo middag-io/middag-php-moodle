@@ -39,6 +39,7 @@ use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Logging\Contract\ActorResolverInterface;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\TranslationProbeInterface;
@@ -62,6 +63,7 @@ use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
 use Middag\Moodle\Http\Security\MoodleXsrfCookieListener;
 use Middag\Moodle\Http\Session\MoodleFlashShareListener;
 use Middag\Moodle\Http\Session\MoodleSessionStorage;
+use Middag\Moodle\Logging\MoodleActorResolver;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
@@ -188,6 +190,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
         $builder->register(ViewAdapterInterface::class, MoodleView::class);
+
+        // A log line says who acted: the framework's default answers `system`.
+        if (!$builder->has(ActorResolverInterface::class)) {
+            $builder->register(ActorResolverInterface::class, MoodleActorResolver::class);
+        }
 
         // A time typed without an offset is read in the user's zone.
         if (!$builder->has(InputTimeZoneProviderInterface::class)) {

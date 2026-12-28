@@ -29,6 +29,7 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Logging\Contract\ActorResolverInterface;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
@@ -41,6 +42,7 @@ use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
+use Middag\Moodle\Logging\MoodleActorResolver;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
@@ -141,6 +143,19 @@ final class MoodleBootstrapRegisterTest extends TestCase
         $builder->register(InputTimeZoneProviderInterface::class, stdClass::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
         self::assertSame(stdClass::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
+    }
+
+    #[Test]
+    public function bindsMoodleActorResolverUnlessThePluginBoundIt(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(MoodleActorResolver::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
+
+        $builder = new ContainerBuilder();
+        $builder->register(ActorResolverInterface::class, stdClass::class);
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(stdClass::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
     }
 
     #[Test]
