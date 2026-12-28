@@ -549,7 +549,9 @@ of these.
 It writes every enrolment of the person in the course, through the plugin of each
 enrolment method, so Moodle's event fires. It
 answers `true` only when every one was changed. `reactivate()` goes through the
-plugin too, and reopens one enrolment, the oldest, as before. What to do: review
+plugin too, and reopens one enrolment, the oldest, as before. So a person with
+more than one does not get back what they had, and stays out when the oldest one
+has ended. What to do: review
 listeners of `user_enrolment_updated`, which now run.
 
 #### Each temporary attachment has a folder of its own
