@@ -74,7 +74,7 @@ part of 2.0.0.
 |------|-------|
 | PHP | `^8.3`: 8.3 to 8.6, within the PHP versions the Moodle version supports; `ext-json` |
 | Symfony | `^7.4 \|\| ^8.1` for every Symfony component it requires (the contracts keep their own ranges): the library runs on Symfony 7.4 and 8.x; a consumer on PHP 8.3 resolves 7.4 |
-| Sibling libraries | `middag-io/framework` `^2.0` and `middag-io/ui` `^2.0`; while `2.0` is a release candidate, `composer.json` requires the lowest candidate of each that this release needs |
+| Sibling libraries | `middag-io/framework` `dev-feat/2.0.0-contracts as 2.0.0` and `middag-io/ui` `^2.0`; while `2.0` is a release candidate, `composer.json` requires the lowest candidate of each that this release needs |
 | Moodle | 4.5 from 4.5.17, 5.1, 5.2 and 5.3, on the PHP versions of the table below; 4.5.17 is the lowest 4.5 release the integration job installs, and 4.5.0 to 4.5.16 are not tested |
 | Database engines | PostgreSQL, MySQL and MariaDB, as supported by the Moodle version; SQL Server and Oracle are outside the range |
 
