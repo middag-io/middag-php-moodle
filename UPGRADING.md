@@ -267,6 +267,12 @@ refuses the write (`UnsafeStoreException`). What to do: pass `replace: true`
 where the code means to overwrite; the constructor takes the two declarations of
 `LocalFilesystem` for such a disk. `open()` is new, to read a file in pieces.
 
+#### A repeated key has an error of its own
+
+The connection throws `MiddagDuplicateRecordException`, which extends
+`MiddagPersistenceException`, when a unique key is repeated. Nothing to do: a
+`catch` of the parent still catches it.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

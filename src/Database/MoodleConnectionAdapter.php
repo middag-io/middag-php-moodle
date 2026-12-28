@@ -18,6 +18,7 @@ use dml_exception;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
+use Middag\Framework\Exception\MiddagDuplicateRecordException;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\Internal\TransactionMark;
 use moodle_database;
@@ -405,8 +406,24 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         try {
             return $call();
         } catch (coding_exception|ddl_exception|dml_exception $exception) {
+            if ($this->isRepeatedKey($exception)) {
+                throw new MiddagDuplicateRecordException('A record with that key already exists.', 0, $exception);
+            }
+
             throw new MiddagPersistenceException('The database refused the statement.', 0, $exception);
         }
+    }
+
+    /**
+     * Moodle hands over the server's text and no error code, so a repeated key
+     * is told by that text: MySQL and MariaDB, PostgreSQL, SQL Server. A
+     * server that answers in another language gives the general error.
+     */
+    private function isRepeatedKey(Throwable $exception): bool
+    {
+        $text = $exception instanceof dml_exception ? (get_object_vars($exception)['error'] ?? null) : null;
+
+        return is_string($text) && preg_match('/^Duplicate entry |duplicate key value violates unique constraint|Cannot insert duplicate key/', $text) === 1;
     }
 
     /**

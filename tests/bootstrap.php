@@ -467,7 +467,7 @@ if (!class_exists('dml_exception')) {
     eval('class dml_exception extends \moodle_exception {}');
 }
 if (!class_exists('dml_write_exception')) {
-    eval('class dml_write_exception extends \dml_exception {}');
+    eval('class dml_write_exception extends \dml_exception { public $error = null; }');
 }
 if (!class_exists('ddl_exception')) {
     eval('class ddl_exception extends \moodle_exception {}');
