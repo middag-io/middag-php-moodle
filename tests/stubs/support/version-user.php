@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 use core\event\user_created;
 
-/**
+/*
  * middag-io/moodle — MIDDAG Moodle adapter.
  *
  * @author      MIDDAG <opensource@middag.io>
