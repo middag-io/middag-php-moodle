@@ -43,13 +43,16 @@ final class UserService implements UserServiceInterface
      * @param stdClass $userobj        Object containing user properties (username, email, etc)
      * @param bool     $updatepassword Force password change on first login
      * @param bool     $nologin        If true, user cannot login
+     * @param bool     $notify         Fire `\core\event\user_created`, so that other plugins react to the new account
      *
      * @return int New User ID
      */
-    public function createUser(stdClass $userobj, bool $updatepassword = false, bool $nologin = false): int
+    public function createUser(stdClass $userobj, bool $updatepassword = false, bool $nologin = false, bool $notify = false): int
     {
         // Delegate to Moodle Support (Wrapper) which now handles defaults.
-        return UserSupport::createUser($userobj, $updatepassword, $nologin);
+        // The third argument of the Support layer says whether to fire the
+        // event: `$nologin` goes on firing it, as before.
+        return UserSupport::createUser($userobj, $updatepassword, $notify || $nologin);
     }
 
     /**
