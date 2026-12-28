@@ -77,7 +77,8 @@ final class MoodleHookfileLoader extends HookfileLoader
     /**
      * Check a discovered file and run it with the variables of `$scope`, every
      * time it is called: for a file that answers to whoever includes it, such
-     * as one of routes. What it throws reaches the caller.
+     * as one of routes. A file below the data folder runs only when it is
+     * approved. What it throws reaches the caller.
      *
      * @param array<string, mixed> $scope
      *
@@ -96,7 +97,7 @@ final class MoodleHookfileLoader extends HookfileLoader
         };
 
         if (!$this->inDataroot($path)) {
-            if (!is_file($path) || !is_readable($path)) {
+            if (!$this->isReadableFile($path)) {
                 return false;
             }
 
@@ -118,14 +119,14 @@ final class MoodleHookfileLoader extends HookfileLoader
 
     protected function includeHookfile(string $path): void
     {
-        if (!$this->inDataroot($path)) {
+        if ($this->isReadableFile($path) && !$this->inDataroot($path)) {
             parent::includeHookfile($path);
 
             return;
         }
 
         if (!$this->run($path)) {
-            throw new MiddagInfrastructureException('The file in the data folder may not run.');
+            throw new MiddagInfrastructureException('The file is not readable, or is in the data folder and not approved.');
         }
     }
 
@@ -236,11 +237,42 @@ final class MoodleHookfileLoader extends HookfileLoader
         $paths[] = $candidate;
     }
 
+    /**
+     * Whether the file is anywhere below the data folder, however the path is
+     * written: a second slash, `..`, or a link in either direction.
+     */
     private function inDataroot(string $path): bool
     {
         global $CFG;
 
-        return isset($CFG->dataroot) && is_string($CFG->dataroot) && $path === $CFG->dataroot . '/' . $this->hookfileName;
+        $folder = isset($CFG->dataroot) && is_string($CFG->dataroot) && $CFG->dataroot !== '' ? realpath($CFG->dataroot) : false;
+
+        if ($folder === false) {
+            return false;
+        }
+
+        // The file as it is, then each folder of the path, for a link that leaves the data folder.
+        for ($place = $path;; $place = $parent) {
+            $real = realpath($place);
+
+            if ($real !== false && ($real === $folder || str_starts_with($real, $folder . '/'))) {
+                return true;
+            }
+
+            $parent = dirname($place);
+
+            if ($parent === $place) {
+                return false;
+            }
+        }
+    }
+
+    /**
+     * A path that the disk cannot resolve, as one of a stream wrapper, is no file of code.
+     */
+    private function isReadableFile(string $path): bool
+    {
+        return $path !== '' && realpath($path) !== false && is_file($path) && is_readable($path);
     }
 
     /**
@@ -270,7 +302,13 @@ final class MoodleHookfileLoader extends HookfileLoader
      */
     private function maybeAdd(array &$paths, string $candidate): void
     {
-        if ($candidate === '' || !is_file($candidate) || !is_readable($candidate)) {
+        if (!$this->isReadableFile($candidate)) {
+            return;
+        }
+
+        if ($this->inDataroot($candidate)) {
+            $this->addApproved($paths, $candidate);
+
             return;
         }
 

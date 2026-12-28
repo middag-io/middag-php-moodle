@@ -155,7 +155,8 @@ on the screen of the plugin or in `$CFG->forced_plugin_settings`. A file with
 another hash does not run; with no hash it runs and the check warns. A file
 that it includes is not checked. Never put a folder that receives uploads
 among the places of hookfiles. A file that answers to whoever includes it, such
-as one of routes, goes through `MoodleHookfileLoader::run()`.
+as one of routes, goes through `MoodleHookfileLoader::run()`. The rule holds for
+any file below `$CFG->dataroot`, also one that another plugin contributes.
 
 #### One and many have their own text
 

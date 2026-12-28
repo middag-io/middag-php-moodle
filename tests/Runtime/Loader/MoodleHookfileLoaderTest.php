@@ -19,6 +19,7 @@ use Middag\Moodle\Runtime\Loader\MoodleDatarootCode;
 use Middag\Moodle\Runtime\Loader\MoodleHookfileLoader;
 use Middag\Moodle\Runtime\MoodleDatarootCodeCheck;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -60,7 +61,8 @@ final class MoodleHookfileLoaderTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['__middag_test_config'], $GLOBALS['CFG'], $GLOBALS['__middag_test_plugin_functions'], $GLOBALS['__middag_test_plugin_function_requests']);
+        unset($GLOBALS['__middag_test_config'], $GLOBALS['CFG'], $GLOBALS['__middag_test_plugin_functions'], $GLOBALS['__middag_test_plugin_function_requests'], $GLOBALS['ran']);
+
         $this->deleteDir($this->tmpRoot);
     }
 
@@ -213,6 +215,51 @@ final class MoodleHookfileLoaderTest extends TestCase
         self::assertSame([], (new MoodleHookfileLoader('local_example'))->discover());
     }
 
+    /**
+     * @param string $path `{data}` is the data folder and `{code}` a folder of code
+     */
+    #[TestWith(['{data}/middaglib_hooks.php'])]
+    #[TestWith(['{data}//middaglib_hooks.php'])]
+    #[TestWith(['{data}/./middaglib_hooks.php'])]
+    #[TestWith(['{data}/../dataroot/middaglib_hooks.php'])]
+    #[TestWith(['{data}/routes.php'])]
+    #[TestWith(['{data}/deep/routes.php'])]
+    #[TestWith(['{code}/link_to_data.php'])]
+    #[TestWith(['{code}/data_folder/routes.php'])]
+    #[TestWith(['{data}/link_to_code.php'])]
+    #[TestWith(['{data}/code_folder/plain.php'])]
+    #[TestWith(['file://{data}/routes.php'])]
+    public function testNoSpellingOfThePathAvoidsTheSwitch(string $path): void
+    {
+        [$data, $code] = $this->dataAndCode();
+        $path = strtr($path, ['{data}' => $data, '{code}' => $code]);
+        $GLOBALS['ran'] = 0;
+        $loader = new MoodleHookfileLoader('local_x');
+
+        self::assertFalse($loader->run($path));
+        self::assertFalse($loader->load($path));
+        self::assertSame(0, $GLOBALS['ran']);
+    }
+
+    public function testCodeOutsideTheDataFolderRuns(): void
+    {
+        [, $code] = $this->dataAndCode();
+        $GLOBALS['ran'] = 0;
+
+        self::assertTrue((new MoodleHookfileLoader('local_x'))->run($code . '/plain.php'));
+        self::assertSame(1, $GLOBALS['ran']);
+    }
+
+    public function testAFileOfTheDataFolderThatAPluginContributesNeedsTheSwitch(): void
+    {
+        [$data, $code] = $this->dataAndCode();
+        $GLOBALS['__middag_test_plugin_functions']['extend_local_x_hookfiles'] = [
+            'local' => ['other' => static fn (): array => [$data . '/deep/routes.php', $code . '/plain.php']],
+        ];
+
+        self::assertSame([$code . '/plain.php'], (new MoodleHookfileLoader('local_x'))->discover());
+    }
+
     public function testTheCheckWarnsAboutAFileThatRunsWithNoHashOrDoesNotRun(): void
     {
         $check = new MoodleDatarootCodeCheck('local_example');
@@ -229,6 +276,30 @@ final class MoodleHookfileLoaderTest extends TestCase
             'dataroot_hash_middaglib_hooks' => hash_file('sha256', $this->dataroot . '/middaglib_hooks.php'),
         ];
         self::assertSame(result::OK, $check->get_result()->get_status());
+    }
+
+    /**
+     * Files that count their runs, in the data folder and in a folder of code,
+     * with links between the two; the switch is off.
+     *
+     * @return array{string, string}
+     */
+    private function dataAndCode(): array
+    {
+        $GLOBALS['__middag_test_config'] = [];
+        $code = $this->dirroot . '/local';
+        mkdir($this->dataroot . '/deep');
+
+        foreach ([$this->dataroot . '/middaglib_hooks.php', $this->dataroot . '/routes.php', $this->dataroot . '/deep/routes.php', $code . '/plain.php'] as $file) {
+            file_put_contents($file, '<?php ++$GLOBALS["ran"];');
+        }
+
+        symlink($this->dataroot . '/routes.php', $code . '/link_to_data.php');
+        symlink($this->dataroot . '/deep', $code . '/data_folder');
+        symlink($code . '/plain.php', $this->dataroot . '/link_to_code.php');
+        symlink($code, $this->dataroot . '/code_folder');
+
+        return [$this->dataroot, $code];
     }
 
     private function writeHook(string $path): string
@@ -252,7 +323,7 @@ final class MoodleHookfileLoaderTest extends TestCase
             RecursiveIteratorIterator::CHILD_FIRST,
         );
         foreach ($iter as $entry) {
-            if ($entry->isDir()) {
+            if ($entry->isDir() && !$entry->isLink()) {
                 rmdir($entry->getPathname());
             } else {
                 unlink($entry->getPathname());

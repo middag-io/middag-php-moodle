@@ -15,8 +15,8 @@ namespace Middag\Moodle\Runtime\Loader;
 use Middag\Moodle\Support\ConfigSupport;
 
 /**
- * Whether a file of code in the root of `moodledata` may run, and the bytes
- * that were checked.
+ * Whether a file of code in `moodledata` may run, and the bytes that were
+ * checked.
  *
  * The site's own process writes in that folder, so a file there runs only when
  * whoever administers turned it on. Both settings are read on every call, with
