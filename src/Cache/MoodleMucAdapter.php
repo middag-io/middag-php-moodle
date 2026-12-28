@@ -12,7 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Cache;
 
+use coding_exception;
 use core_cache\cache;
+use core_cache\config;
+use Middag\Framework\Exception\MiddagInfrastructureException;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Psr\Cache\CacheItemInterface;
 use Psr\Clock\ClockInterface;
@@ -27,7 +30,8 @@ use Throwable;
  * component and area; a library cannot declare a `db/caches.php` definition
  * for the area. There is no fallback to memory: an empty component or area,
  * or an area missing from the site's cache configuration, throws
- * {@see MoodleConfigurationException}.
+ * {@see MoodleConfigurationException}. A cache that Moodle cannot open is a
+ * failure like any other: nothing is found, nothing is kept, the log says it.
  *
  * - TTL is per item: the expiry is stored next to the value and the entry is
  *   discarded on read once it has passed. A lifetime of zero never expires.
@@ -48,6 +52,9 @@ final class MoodleMucAdapter extends AbstractAdapter
      * @var null|cache
      */
     private ?object $area = null;
+
+    /** Why Moodle could not open the area in this call of the pool. */
+    private ?MiddagInfrastructureException $failure = null;
 
     /**
      * @param string              $component       Moodle frankenstyle component owning the area
@@ -76,69 +83,70 @@ final class MoodleMucAdapter extends AbstractAdapter
         }
     }
 
-    // Symfony's pool methods catch and log what the do*() hooks throw. The
-    // entry points below resolve the area first, so a missing area surfaces as
-    // a configuration error on first use instead of a silent miss.
+    // Symfony's pool methods catch and log what the do*() hooks throw, and count
+    // the entry as absent. The entry points below look at the area first, so a
+    // missing one surfaces as a configuration error instead of a silent miss. A
+    // cache that Moodle cannot open is a failure of the hooks: the page goes on.
 
     public function hasItem(mixed $key): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::hasItem($key);
     }
 
     public function getItem(mixed $key): CacheItem
     {
-        $this->area();
+        $this->open();
 
         return parent::getItem($key);
     }
 
     public function getItems(array $keys = []): iterable
     {
-        $this->area();
+        $this->open();
 
         return parent::getItems($keys);
     }
 
     public function save(CacheItemInterface $item): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::save($item);
     }
 
     public function saveDeferred(CacheItemInterface $item): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::saveDeferred($item);
     }
 
     public function deleteItem(mixed $key): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::deleteItem($key);
     }
 
     public function deleteItems(array $keys): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::deleteItems($keys);
     }
 
     public function clear(string $prefix = ''): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::clear($prefix);
     }
 
     public function commit(): bool
     {
-        $this->area();
+        $this->open();
 
         return parent::commit();
     }
@@ -233,10 +241,37 @@ final class MoodleMucAdapter extends AbstractAdapter
         return $this->clock instanceof ClockInterface ? $this->clock->now()->getTimestamp() : time();
     }
 
+    /**
+     * Opens the area for one call of the pool, and keeps a failure of Moodle for
+     * the hooks, so the call does not wait for the same failure twice.
+     *
+     * @throws MoodleConfigurationException when the site does not declare the area
+     */
+    private function open(): void
+    {
+        $this->failure = null;
+
+        try {
+            $this->area();
+        } catch (MoodleConfigurationException $configurationException) {
+            throw $configurationException;
+        } catch (MiddagInfrastructureException $failure) {
+            $this->failure = $failure;
+        }
+    }
+
+    /**
+     * @throws MiddagInfrastructureException when Moodle cannot open the cache
+     * @throws MoodleConfigurationException  when the site does not declare the area
+     */
     private function area(): object
     {
         if (null !== $this->area) {
             return $this->area;
+        }
+
+        if ($this->failure instanceof MiddagInfrastructureException) {
+            throw $this->failure;
         }
 
         try {
@@ -250,9 +285,27 @@ final class MoodleMucAdapter extends AbstractAdapter
         } catch (MoodleConfigurationException $configurationException) {
             throw $configurationException;
         } catch (Throwable $throwable) {
-            throw new MoodleConfigurationException(sprintf('MUC area "%s/%s" is not available: %s', $this->component, $this->areaName, $throwable->getMessage()), 0, $throwable);
+            $message = sprintf('MUC area "%s/%s" is not available: %s', $this->component, $this->areaName, $throwable->getMessage());
+
+            // Moodle says a missing area with a coding exception, and some failures of a store too.
+            throw $throwable instanceof coding_exception && !$this->isDeclared()
+                ? new MoodleConfigurationException($message, 0, $throwable)
+                : new MiddagInfrastructureException($message, 0, $throwable);
         }
 
         return $this->area = $area;
+    }
+
+    /**
+     * Whether the site declares the area. One that cannot say it has a cache that
+     * is broken, and not a plugin that is wrong.
+     */
+    private function isDeclared(): bool
+    {
+        try {
+            return config::instance()->get_definition_by_id($this->component . '/' . $this->areaName) !== false;
+        } catch (Throwable) {
+            return true;
+        }
     }
 }

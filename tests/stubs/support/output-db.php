@@ -58,7 +58,7 @@ if (!class_exists('core_cache\cache', false)) {
             public static function make($component, $area)
             {
                 if (!empty($GLOBALS['__middag_test_cache_make_throws'])) {
-                    throw new \Exception('cache make failed');
+                    throw $GLOBALS['__middag_test_cache_make_throws'] instanceof \Throwable ? $GLOBALS['__middag_test_cache_make_throws'] : new \Exception('cache make failed');
                 }
 
                 return new self();
@@ -172,6 +172,12 @@ if (!class_exists('core_cache\cache', false)) {
             }
         }
         PHP);
+}
+
+// core_cache\config says whether the site declares an area: only when
+// $GLOBALS['__middag_test_cache_declared'] is true.
+if (!class_exists('core_cache\config', false)) {
+    eval('namespace core_cache; class config { public static function instance(): self { return new self(); } public function get_definition_by_id($id) { return ($GLOBALS["__middag_test_cache_declared"] ?? false) ? ["component" => $id] : false; } }');
 }
 
 if (!class_exists('core_cache\store', false)) {

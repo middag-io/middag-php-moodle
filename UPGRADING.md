@@ -413,7 +413,9 @@ do: nothing, or change the order of the two calls.
 Inside a transaction of the library the cache the application reads is neither
 read nor written, and an entry is cleared after the commit. A transaction opened
 directly on `$DB` is not seen: what is cached inside it stays, also when it is
-undone. After a failure of the cache it is not asked for 30 seconds. What to do:
+undone. After a failure of the cache it is not asked for 30 seconds. A cache
+that Moodle cannot open counts as a failure too, and the page goes on; an area
+that `db/caches.php` does not declare still throws. What to do:
 open the transaction with `TransactionManager::executeAtomic()`, or write to the
 cache after the commit.
 
