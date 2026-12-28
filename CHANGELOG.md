@@ -1,5 +1,121 @@
 # Changelog
 
+## [2.0.0-rc.33](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.32...v2.0.0-rc.33) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mail:** a failed e-mail says who did not get it
+* **http:** follow the framework's https-only client and its exceptions
+* **database:** the first failure ends the transaction, also when caught
+* **filesystem:** write refuses a taken path, and a file opens to be read in pieces
+* **bus:** work sent under login-as goes on with both names, within its limit
+* **http:** read a typed time in the user's time zone without the plugin binding it
+* **config:** a blank setting goes back to the default, and each value says its source
+* **support:** correct the activity link, the course page, the task reads and the run answer
+* **runtime:** run a file of code in the data folder only when turned on
+* **definition:** a new permission enters only the roles that the code names
+* **database:** a database error from the connection is ours, with no text of the database
+* **support:** remove RouterBridgeSupport::register(), which did nothing
+
+### Features
+
+* **bus:** a run by hand takes the turn of the scheduled task ([cc7040f](https://github.com/middag-io/middag-php-moodle/commit/cc7040fb0302f133740d3c1ae70e2b05d27177ed))
+* **bus:** hold a lost delivery of a type that waits for a person ([8f8fadd](https://github.com/middag-io/middag-php-moodle/commit/8f8faddc15a0ac2f51526353c46a35840caef56e))
+* **bus:** keep a queued message that cannot be read ([515e243](https://github.com/middag-io/middag-php-moodle/commit/515e243fdf5b4a7f5a87dc7fd312dad13c8db9c4))
+* **bus:** run a recurring command by hand from a script ([031e0ae](https://github.com/middag-io/middag-php-moodle/commit/031e0aefe07834a1f800c07ae6375817ade8d8c5))
+* **bus:** say which table holds the messages that cannot be read ([f29e775](https://github.com/middag-io/middag-php-moodle/commit/f29e7759e2ddd13534fb9965758e41c454f6f2ee))
+* **bus:** work sent under login-as goes on with both names, within its limit ([76b04e7](https://github.com/middag-io/middag-php-moodle/commit/76b04e7ffb606fc611778274ba8ac2ee020e4a95))
+* **cache:** keep the cache out of an open transaction ([96df9f2](https://github.com/middag-io/middag-php-moodle/commit/96df9f2bde29ddf41f4bdef0033862683c024a7b))
+* **config:** a blank setting goes back to the default, and each value says its source ([329de54](https://github.com/middag-io/middag-php-moodle/commit/329de54befbe558d1eca06354a1cdf056be5f4dc))
+* **database:** a repeated key has its own error ([4e4224d](https://github.com/middag-io/middag-php-moodle/commit/4e4224d880cfd7ca2b2808a85578dcffa6bda98a))
+* **database:** run a work after the commit ([7687d85](https://github.com/middag-io/middag-php-moodle/commit/7687d85394400b16feed2c9183edda5bd341dc12))
+* **database:** the first failure ends the transaction, also when caught ([c5029c6](https://github.com/middag-io/middag-php-moodle/commit/c5029c632dca959e0879ddd300d71f537ca3b2cb))
+* **filesystem:** write refuses a taken path, and a file opens to be read in pieces ([4d5150c](https://github.com/middag-io/middag-php-moodle/commit/4d5150cfe0a25784b03dcd5bd893f0f56c146d5c))
+* **http:** read a typed time in the user's time zone without the plugin binding it ([26f7f08](https://github.com/middag-io/middag-php-moodle/commit/26f7f084a1a6d7838e4bb18c8b87e2df1efdc40d))
+* **http:** refuse a web service token in the address ([063abd1](https://github.com/middag-io/middag-php-moodle/commit/063abd15ded93d1f0d87416fe316d19250b26eb5))
+* **logging:** say who acted in each line without the plugin binding it ([dfe411b](https://github.com/middag-io/middag-php-moodle/commit/dfe411b2b116454524198f1332a94723f923b732))
+* **logging:** say who acted without the plugin binding it ([3b2b309](https://github.com/middag-io/middag-php-moodle/commit/3b2b30914fc8a5988af1bdabb07d869b57ef7b5a))
+* **logging:** the id of the request in the log line and in outbound calls ([add9408](https://github.com/middag-io/middag-php-moodle/commit/add94088a39d484aae4159c89295bfa21a3cd120))
+* **logging:** turn on the detailed log of one part from a script ([2d9bc8b](https://github.com/middag-io/middag-php-moodle/commit/2d9bc8bb887a7178ea2c4be17449c36bf06913b4))
+* **mail:** a failed e-mail says who did not get it ([05b3f5e](https://github.com/middag-io/middag-php-moodle/commit/05b3f5e9b06f3389b16360fd046ea66d02c2c097))
+* **privacy:** Moodle's privacy tool drives the places of personal data ([bfdd4c9](https://github.com/middag-io/middag-php-moodle/commit/bfdd4c93c1ef268ff92dda44d8a93f3138f42680))
+* **runtime:** leave out a module of another plugin that fails ([207483a](https://github.com/middag-io/middag-php-moodle/commit/207483a709c435f1991f9ae9c142d5aea767961d))
+* **runtime:** say on the status page that a plugin does not start ([ff25725](https://github.com/middag-io/middag-php-moodle/commit/ff25725b4a9b7f8f9b3a40003c8396515dcf92c1))
+* **security:** end every session of a user in one call ([c365e24](https://github.com/middag-io/middag-php-moodle/commit/c365e243afa0c1280ebc47bc71fefa8979dda091))
+* **security:** say which capability keys the plugin declares ([53b8319](https://github.com/middag-io/middag-php-moodle/commit/53b8319a14cc444d33cb4a63b621772a4966a947))
+* **support:** give an address that downloads the file ([24bcf0f](https://github.com/middag-io/middag-php-moodle/commit/24bcf0fe4d2cdae2cbe1fbd19006e8464c73a9ac))
+* **support:** remove RouterBridgeSupport::register(), which did nothing ([e269b64](https://github.com/middag-io/middag-php-moodle/commit/e269b64cadcf28d747b2873dbc97c9c92d81cdf1))
+* **support:** say whether locked work ran or the resource was busy ([eafe32d](https://github.com/middag-io/middag-php-moodle/commit/eafe32df07c270b5c59bf9de7e88260adc273830))
+* **user:** let createUser() tell other plugins about the new account ([462a67d](https://github.com/middag-io/middag-php-moodle/commit/462a67d5f46e808865d7763134ef3a7eb9529fc0))
+
+
+### Bug Fixes
+
+* **bus:** hold what was lost even when the process died; keep a sync dispatch under login-as ([4e067bd](https://github.com/middag-io/middag-php-moodle/commit/4e067bd110ce5c5db8f1c94c93b7aac1fc4e1038))
+* **bus:** keep the limit of a login-as in work sent from cron ([af50682](https://github.com/middag-io/middag-php-moodle/commit/af50682bd73a3fd31291ac9576f85ef10bbac157))
+* **bus:** let a person repeat work that was held ([9b9240f](https://github.com/middag-io/middag-php-moodle/commit/9b9240f8600ff33e0a74cd8fd4ebd33d31e78091))
+* **bus:** list the work that Moodle gave up on among the failures ([ecfde86](https://github.com/middag-io/middag-php-moodle/commit/ecfde868ebd6f38b4d744b05fd653d43814c3a95))
+* **cache:** do the work when the cache fails, and let its error reach the caller ([b84da5a](https://github.com/middag-io/middag-php-moodle/commit/b84da5ab52c6b0177783dd9c4c39533ca6c8310e))
+* **cache:** go on when Moodle cannot open the cache ([fdc6f05](https://github.com/middag-io/middag-php-moodle/commit/fdc6f05f3ed0724ad13b2751df5cc539308d2add))
+* **cache:** keep nothing of a transaction that may be undone in CacheSupport ([ac6a10e](https://github.com/middag-io/middag-php-moodle/commit/ac6a10ed295c2bd837d4d4bd7f8a1b1ac1bec3d1))
+* correct what the review of this branch found ([1c1c157](https://github.com/middag-io/middag-php-moodle/commit/1c1c1575452ddb6838a6c063209287055b85a676))
+* **database:** a database error from the connection is ours, with no text of the database ([dacf661](https://github.com/middag-io/middag-php-moodle/commit/dacf661ffabb772f96f39251e0b1dc70ef678899))
+* **definition:** a new permission enters only the roles that the code names ([db0f8d6](https://github.com/middag-io/middag-php-moodle/commit/db0f8d66e255c197459957c52d837e6ea7626fa4))
+* **domain:** keep an empty time empty, and a local plugin on in every place ([c8ce4ed](https://github.com/middag-io/middag-php-moodle/commit/c8ce4edc3c580b8b54aa37a0d826dde5d933e418))
+* **domain:** read a column that Moodle leaves empty ([2057d1e](https://github.com/middag-io/middag-php-moodle/commit/2057d1e20d509958bfbac0e0d517912c979f5340))
+* **enrolment:** entity serialisation ([b68b8e7](https://github.com/middag-io/middag-php-moodle/commit/b68b8e7f1233962b558d57b5108de0db175211c5))
+* **enrolment:** keep the days of an enrolment, and take a last day ([4e870c4](https://github.com/middag-io/middag-php-moodle/commit/4e870c4e82b6d4ce435a69948ab308636c2da77e))
+* **enrolment:** reopening of an enrolment ([0ef6d02](https://github.com/middag-io/middag-php-moodle/commit/0ef6d029ce8695943e231b064d9c489e70e88e35))
+* **enrolment:** status change of a course ([70763c8](https://github.com/middag-io/middag-php-moodle/commit/70763c86dc27903bc2592157e6f3db78aefbbd29))
+* **entity:** entity serialisation ([9e7c600](https://github.com/middag-io/middag-php-moodle/commit/9e7c600f4b1e8cb367871d8c85e039ee1ee51d36))
+* **form:** keep empty in a Moodle form what the person emptied ([39c5280](https://github.com/middag-io/middag-php-moodle/commit/39c52803480de4814e0bf9401536dd6bd92372b8))
+* **form:** name of the form ([e0525b0](https://github.com/middag-io/middag-php-moodle/commit/e0525b032a914999a2b856efac6c659f32f82e61))
+* **form:** show in a Moodle form the choice that is not offered any more ([f35e53e](https://github.com/middag-io/middag-php-moodle/commit/f35e53ed82e85e5573bde055113418e8aabbce6d))
+* **form:** show the text of a label in a Moodle form ([20568cc](https://github.com/middag-io/middag-php-moodle/commit/20568cc0db7a931d6a01fb0f2e98e0064969c63a))
+* **http:** follow the framework's https-only client and its exceptions ([430342f](https://github.com/middag-io/middag-php-moodle/commit/430342fd6c51c37aa714c8cc508a7ac8d564395e))
+* **http:** keep the error page in its response, name what failed and clean the Markdown page ([a60bc6c](https://github.com/middag-io/middag-php-moodle/commit/a60bc6c74fe116e36eaca3c9254f88d00b177461))
+* **http:** keep the format of a public page with a token in its address ([d909b85](https://github.com/middag-io/middag-php-moodle/commit/d909b85f3e696722f13c089269e075f09e4617b4))
+* **logging:** hide in every log what the application asks to hide ([ccc0611](https://github.com/middag-io/middag-php-moodle/commit/ccc0611c1b230cf7c7f45d8420cecc992e66ad7f))
+* **logging:** hide secrets also where there is no container to ask ([c063ed8](https://github.com/middag-io/middag-php-moodle/commit/c063ed8d706daebab849f3d5f0af181ba9fc1c2c))
+* **logging:** let a discarded container go when somebody keeps the logger ([72e746e](https://github.com/middag-io/middag-php-moodle/commit/72e746e04da539741d083fc08ce6ce6288ce719b))
+* **message:** every message has plain text, and names arrive as written ([1f0da25](https://github.com/middag-io/middag-php-moodle/commit/1f0da25deb9c07faec318716d28f32cadc70005c))
+* **message:** temporary attachment folder ([43bf732](https://github.com/middag-io/middag-php-moodle/commit/43bf7323c537c82ce4a34fa0be894930a6d683fd))
+* **platform:** take a plugin name with _, encode file names and read a plugin with no switch as on ([26911c6](https://github.com/middag-io/middag-php-moodle/commit/26911c6f2037a1c8399c2d89d89300408cdad02d))
+* **privacy:** ask every provider also after one that fails ([d1cb66d](https://github.com/middag-io/middag-php-moodle/commit/d1cb66d77e64aab11f5a164620b364a4c6113e25))
+* **runtime:** approve code of the data folder by its resolved path ([451a103](https://github.com/middag-io/middag-php-moodle/commit/451a103cbdd60cb15e671a57889130ec1d8b0bff))
+* **runtime:** bind the transaction manager ([24cd7bf](https://github.com/middag-io/middag-php-moodle/commit/24cd7bf57eeb7ea80f9f20a1fac8b7b32a66e135))
+* **runtime:** give the same services in either order of the composition root ([bc31f83](https://github.com/middag-io/middag-php-moodle/commit/bc31f83116636bed379534670d57cb26fe7e1200))
+* **runtime:** run a file of code in the data folder only when turned on ([cabb4a8](https://github.com/middag-io/middag-php-moodle/commit/cabb4a8825063b745c9ac473c3ef2ff4509badd4))
+* **schema:** accept the column types that the other hosts accept ([4b2e704](https://github.com/middag-io/middag-php-moodle/commit/4b2e70454cb05b44c90d9ce023fc2adce27b34a1))
+* **support:** correct the activity link, the course page, the task reads and the run answer ([5adcb47](https://github.com/middag-io/middag-php-moodle/commit/5adcb47414a7bf35654f23d996d8216546547cfc))
+* **translation:** choose the form of a text by its number ([5ac9be4](https://github.com/middag-io/middag-php-moodle/commit/5ac9be40134bdbcf0045355897c14665d5545c7f))
+* **url:** address classification ([a202e46](https://github.com/middag-io/middag-php-moodle/commit/a202e46e89f36e119e78de1c391d219c918ab62c))
+* **url:** site address ([50e6ed4](https://github.com/middag-io/middag-php-moodle/commit/50e6ed49a1fba1ec5ba93167de286e64325e5e2d))
+* **user:** entity serialisation ([185f807](https://github.com/middag-io/middag-php-moodle/commit/185f8072e5a5baf8281909b733191a7d240af9b5))
+* **user:** password handling on account writes ([34cec53](https://github.com/middag-io/middag-php-moodle/commit/34cec531775fd65080ba50f63d7a3bce6ed612ba))
+* **user:** sign-in method of a new account ([2925b67](https://github.com/middag-io/middag-php-moodle/commit/2925b670a2d5f4b6a221d95f68ee15d17ed3616a))
+* **user:** tell other plugins about a new account after its profile fields are saved ([8401d1c](https://github.com/middag-io/middag-php-moodle/commit/8401d1c40bcf6f17eaae14d121cd45e29a57cf6e))
+
+
+### Refactoring
+
+* **http:** keep the listeners of the controller event in one pass ([ed82477](https://github.com/middag-io/middag-php-moodle/commit/ed82477f9d04892e8f2fc17e21d3bfdbb137eda8))
+
+
+### Documentation
+
+* **logging:** say that the detailed log needs a factory of the plugin ([8c3fb33](https://github.com/middag-io/middag-php-moodle/commit/8c3fb33b1453b199210cc66ed8ff55371ae2f477))
+* one entry for who acted in a log line ([c26b667](https://github.com/middag-io/middag-php-moodle/commit/c26b667876045b939f48beeaab68bf57b2775f0a))
+* reopening of an enrolment ([10adb39](https://github.com/middag-io/middag-php-moodle/commit/10adb39b594fb6f57d7c7b9b164915e42adbc79e))
+* say what the four extension points do today ([9201d13](https://github.com/middag-io/middag-php-moodle/commit/9201d13d8404e6fb39c4324dd6268b7332941061))
+* **upgrade:** keep the entry of createUser() under its version ([38cb08b](https://github.com/middag-io/middag-php-moodle/commit/38cb08baf30e5f7b532d3ec58cc694d93e3fc114))
+* **upgrade:** say that another page may put an old value back in the cache ([5407703](https://github.com/middag-io/middag-php-moodle/commit/54077034e96e9b2ce0a3cf935ab4e8c5758d4f1b))
+* **upgrading:** correct the entries that contradicted each other ([1dd1186](https://github.com/middag-io/middag-php-moodle/commit/1dd11869325ba650e47c9ec89a4f04fa8617a3bf))
+* **upgrading:** say that a route of r.php is open to other sites ([9fdb3e9](https://github.com/middag-io/middag-php-moodle/commit/9fdb3e9577a42cf8dfc3f97406e6e20f56b38a3a))
+* **upgrading:** say what the cache does in a transaction opened on the database ([5208864](https://github.com/middag-io/middag-php-moodle/commit/5208864ac61d3f57ee0255a6a5168da468b5310e))
+* **upgrading:** say when a caught failure is saved ([65246dd](https://github.com/middag-io/middag-php-moodle/commit/65246dd089dbbdc5bb4fdbd859fbbb0468b461cc))
+
 ## [2.0.0-rc.32](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.31...v2.0.0-rc.32) (2026-12-23)
 
 
