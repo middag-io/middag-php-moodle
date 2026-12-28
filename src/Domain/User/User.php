@@ -1101,12 +1101,4 @@ final class User extends AbstractMoodleEntity
 
         return $this;
     }
-
-    /**
-     * {@inheritDoc}
-     */
-    protected function withheld(): array
-    {
-        return ['password', 'secret'];
-    }
 }

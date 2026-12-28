@@ -270,7 +270,10 @@ abstract class AbstractMoodleEntity implements EntityInterface
      */
     protected function withheld(): array
     {
-        return [];
+        // One list for every entity, by the name of the column: the password
+        // of an account or of an enrolment, the secret of an account and the
+        // enrolment key of a group.
+        return ['password', 'secret', 'enrolmentkey'];
     }
 
     /**

@@ -557,11 +557,11 @@ listeners of `user_enrolment_updated`, which now run.
 `MessageSupport::createTempAttachment()` copies into a request directory, where
 it used one shared folder under the file name. Nothing to do.
 
-#### The JSON of a user has no credential
+#### The JSON of an entity has no credential
 
-`toArray()` and the JSON of `User` leave out `password` and `secret`.
-`toRecord()` keeps them. The same for `password`, the enrolment key, of
-`Enrol`. What to do: code that read one of them from the array uses the
+`toArray()` and the JSON of an entity leave out `password` (of `User` and of
+`Enrol`), `secret` (of `User`) and `enrolmentkey` (of `Group`). `toRecord()`
+keeps them. What to do: code that read one of them from the array uses the
 getter.
 
 #### `createUser()` takes the password of the object as plain

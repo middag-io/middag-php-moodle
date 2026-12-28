@@ -157,13 +157,4 @@ final class Enrol extends AbstractMoodleEntity
     {
         return 'enrol';
     }
-
-    /**
-     * {@inheritDoc}
-     */
-    protected function withheld(): array
-    {
-        // The enrolment key of the course.
-        return ['password'];
-    }
 }
