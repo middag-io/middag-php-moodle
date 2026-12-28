@@ -44,12 +44,11 @@ final class MoodleMailTransportRecipientsTest extends MailTransportTestCase
     #[Test]
     public function aCcIsRefusedWithTheAddressNamed(): void
     {
-        $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('copy@example.org');
-
         try {
             $this->transport()->send($this->email()->cc('copy@example.org'));
-        } finally {
+            self::fail('The recipient must be refused.');
+        } catch (RefusedRecipientsException $refusedRecipientsException) {
+            self::assertSame(['copy@example.org'], $this->addresses($refusedRecipientsException->refused));
             self::assertSame([], $this->sent());
         }
     }
@@ -57,12 +56,11 @@ final class MoodleMailTransportRecipientsTest extends MailTransportTestCase
     #[Test]
     public function aBccIsRefusedWithTheAddressNamed(): void
     {
-        $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('hidden@example.org');
-
         try {
             $this->transport()->send($this->email()->bcc('hidden@example.org'));
-        } finally {
+            self::fail('The recipient must be refused.');
+        } catch (RefusedRecipientsException $refusedRecipientsException) {
+            self::assertSame(['hidden@example.org'], $this->addresses($refusedRecipientsException->refused));
             self::assertSame([], $this->sent());
         }
     }
@@ -76,8 +74,8 @@ final class MoodleMailTransportRecipientsTest extends MailTransportTestCase
         try {
             $this->transport()->send($email, $envelope);
             self::fail('A Cc header must be refused, not dropped.');
-        } catch (TransportException $transportException) {
-            self::assertStringContainsString('copy@example.org', $transportException->getMessage());
+        } catch (RefusedRecipientsException $refusedRecipientsException) {
+            self::assertSame(['copy@example.org'], $this->addresses($refusedRecipientsException->refused));
             self::assertSame([], $this->sent());
         }
     }
@@ -91,8 +89,18 @@ final class MoodleMailTransportRecipientsTest extends MailTransportTestCase
             $this->transport()->send($this->email(), $envelope);
             self::fail('A recipient that is not a To address must be refused.');
         } catch (RefusedRecipientsException $refusedRecipientsException) {
-            self::assertSame(['outsider@example.org'], array_values(array_map(static fn (Address|string $address): string => $address instanceof Address ? $address->getAddress() : $address, $refusedRecipientsException->refused)));
+            self::assertSame(['outsider@example.org'], $this->addresses($refusedRecipientsException->refused));
             self::assertSame([], $this->sent(), 'Nothing may be sent, not even to the To address.');
         }
+    }
+
+    /**
+     * @param list<Address> $addresses
+     *
+     * @return list<string>
+     */
+    private function addresses(array $addresses): array
+    {
+        return array_values(array_map(static fn (Address $address): string => $address->getAddress(), $addresses));
     }
 }

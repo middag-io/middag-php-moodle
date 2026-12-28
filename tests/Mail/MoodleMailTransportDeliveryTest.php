@@ -12,11 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Mail;
 
+use Middag\Framework\Mail\RefusedRecipientsException;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 
 /**
@@ -70,7 +71,7 @@ final class MoodleMailTransportDeliveryTest extends MailTransportTestCase
         try {
             $this->transport()->send($this->email()->attach('bytes', 'report.txt', 'text/plain'));
             self::fail('A false result of email_to_user() throws.');
-        } catch (TransportException) {
+        } catch (RefusedRecipientsException) {
             $path = (string) ($GLOBALS['__middag_test_emails'][0]['attachment'] ?? '');
             self::assertNotSame('', $path);
             self::assertFileDoesNotExist($path);
@@ -141,7 +142,7 @@ final class MoodleMailTransportDeliveryTest extends MailTransportTestCase
     }
 
     #[Test]
-    public function aFalseResultThrowsNamingTheRecipientAndTheCountAlreadyDelivered(): void
+    public function aFalseResultThrowsSayingWhoWasDeliveredAndWhoIsNotKnown(): void
     {
         $email = $this->email('first@example.org')->addTo('second@example.org')->addTo('third@example.org');
         // The stub answers true for the first call and false for the second.
@@ -150,9 +151,12 @@ final class MoodleMailTransportDeliveryTest extends MailTransportTestCase
         try {
             $this->transport()->send($email);
             self::fail('A false result must throw.');
-        } catch (TransportException $transportException) {
-            self::assertStringContainsString('second@example.org', $transportException->getMessage());
-            self::assertStringContainsString('1 message(s) were already delivered', $transportException->getMessage());
+        } catch (RefusedRecipientsException $refusedRecipientsException) {
+            $address = static fn (Address $address): string => $address->getAddress();
+            self::assertSame(['first@example.org'], array_map($address, $refusedRecipientsException->delivered));
+            self::assertSame(['second@example.org', 'third@example.org'], array_map($address, $refusedRecipientsException->unknown));
+            self::assertSame([], $refusedRecipientsException->refused);
+            self::assertStringNotContainsString('@', $refusedRecipientsException->getMessage());
             self::assertCount(2, $this->sent(), 'the third recipient gets nothing');
         } finally {
             unset($GLOBALS['__middag_test_email_results']);

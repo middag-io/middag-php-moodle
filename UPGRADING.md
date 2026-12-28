@@ -342,6 +342,14 @@ repository and the providers. A place that fails does not stop the others, and
 Moodle then reports the component as failed. What to do, for a plugin that
 declares a place: list its tables in the metadata.
 
+#### A failed e-mail says who did not get it
+
+`MoodleMailTransport` throws `RefusedRecipientsException`, with `refused`,
+`delivered` and `unknown`. Its text has no address and no subject. It has
+Symfony's `TransportExceptionInterface`, and is not Symfony's
+`TransportException`. What to do: catch the interface, and read the lists in
+place of the text.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
