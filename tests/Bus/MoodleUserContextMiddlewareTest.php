@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use Middag\Framework\Bus\Context\Impersonation;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
@@ -293,6 +294,40 @@ final class MoodleUserContextMiddlewareTest extends TestCase
             self::assertFalse($ran);
             self::assertSame(0, $GLOBALS['USER']->id);
         }
+    }
+
+    #[Test]
+    public function aMessageSentUnderLoginAsRunsWithBothNamesAndTheLimit(): void
+    {
+        $seen = [];
+        $envelope = new Envelope(new QueuedCommand(), [new UserContextStamp(5, new Impersonation(2, ['context' => 30])), new ReceivedStamp('async')]);
+
+        $this->handle($envelope, static function () use (&$seen): void {
+            $user = $GLOBALS['USER'];
+            $seen = [$user->id, $user->realuser, $user->loginascontext->id, isset($_SESSION['REALUSER'])];
+        });
+
+        self::assertSame([5, 2, 30, true], $seen);
+        self::assertSame(0, $GLOBALS['USER']->id);
+        self::assertArrayNotHasKey('REALUSER', $_SESSION);
+    }
+
+    /** @param array<string, mixed> $limit */
+    #[Test]
+    #[DataProvider('limitsThatCannotBeRebuilt')]
+    public function aLimitThatCannotBeRebuiltIsUnrecoverable(array $limit): void
+    {
+        $this->expectException(UnrecoverableMessageHandlingException::class);
+
+        $this->handle(new Envelope(new QueuedCommand(), [new UserContextStamp(5, new Impersonation(2, $limit)), new ReceivedStamp('async')]), static function (): void {});
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function limitsThatCannotBeRebuilt(): iterable
+    {
+        yield 'no context' => [[]];
+
+        yield 'not an id' => [['context' => 'abc']];
     }
 
     private function received(int|string $user): Envelope

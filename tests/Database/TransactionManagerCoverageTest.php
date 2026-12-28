@@ -15,6 +15,8 @@ namespace Middag\Moodle\Tests\Database;
 use Closure;
 use Error;
 use Middag\Framework\Database\Contract\TransactionManagerInterface;
+use Middag\Moodle\Database\AfterCommit;
+use Middag\Moodle\Database\Internal\FirstFailure;
 use Middag\Moodle\Database\TransactionManager;
 use moodle_database;
 use moodle_exception;
@@ -35,6 +37,8 @@ use RuntimeException;
  * @internal
  */
 #[CoversClass(TransactionManager::class)]
+#[CoversClass(AfterCommit::class)]
+#[CoversClass(FirstFailure::class)]
 final class TransactionManagerCoverageTest extends TestCase
 {
     private MockObject&moodle_database $db;

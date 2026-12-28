@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Bus\LostDelivery;
 use Middag\Moodle\Tests\Bus\Fixture\HeldCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
@@ -33,6 +34,7 @@ use Symfony\Component\Messenger\Envelope;
  */
 #[CoversClass(AbstractMessengerAdhocTask::class)]
 #[RunTestsInSeparateProcesses]
+#[CoversClass(LostDelivery::class)]
 final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
 {
     #[Test]

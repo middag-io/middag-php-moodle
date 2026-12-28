@@ -16,7 +16,9 @@ use LogicException;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
 use Middag\Moodle\Bus\FailedMessagesCli;
+use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleFailureTransport;
+use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -39,6 +41,8 @@ use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
  */
 #[CoversClass(FailedMessagesCli::class)]
 #[RunTestsInSeparateProcesses]
+#[CoversClass(GivenUpTasks::class)]
+#[CoversClass(UnreadableRows::class)]
 final class FailedMessagesCliTest extends QueueTestCase
 {
     protected function setUp(): void

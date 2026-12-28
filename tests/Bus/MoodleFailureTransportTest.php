@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Tests\Bus\Fixture\FakeFailureDb;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
@@ -43,6 +44,7 @@ use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
  * @internal
  */
 #[CoversClass(MoodleFailureTransport::class)]
+#[CoversClass(GivenUpTasks::class)]
 final class MoodleFailureTransportTest extends TestCase
 {
     private FakeFailureDb $db;

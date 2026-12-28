@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Support;
 use core\lock\lock;
 use Exception;
 use LogicException;
+use Middag\Moodle\Shared\ValueObject\LockAttempt;
 use Middag\Moodle\Support\LockSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -29,6 +30,7 @@ use RuntimeException;
  * @internal
  */
 #[CoversClass(LockSupport::class)]
+#[CoversClass(LockAttempt::class)]
 final class LockSupportCoverageTest extends TestCase
 {
     protected function setUp(): void

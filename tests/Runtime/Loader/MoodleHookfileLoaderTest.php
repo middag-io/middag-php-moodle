@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Runtime\Loader;
 use ArrayObject;
 use core\check\result;
 use FilesystemIterator;
+use Middag\Moodle\Runtime\Loader\MoodleDatarootCode;
 use Middag\Moodle\Runtime\Loader\MoodleHookfileLoader;
 use Middag\Moodle\Runtime\MoodleDatarootCodeCheck;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -28,6 +29,8 @@ use stdClass;
  * @internal
  */
 #[CoversClass(MoodleHookfileLoader::class)]
+#[CoversClass(MoodleDatarootCodeCheck::class)]
+#[CoversClass(MoodleDatarootCode::class)]
 final class MoodleHookfileLoaderTest extends TestCase
 {
     private string $tmpRoot;

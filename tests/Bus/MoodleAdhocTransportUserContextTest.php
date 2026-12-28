@@ -40,6 +40,7 @@ use Symfony\Component\Messenger\Exception\InvalidArgumentException;
  * @internal
  */
 #[CoversClass(MoodleAdhocTransport::class)]
+#[CoversClass(AdhocUserId::class)]
 final class MoodleAdhocTransportUserContextTest extends TransportTestCase
 {
     #[Test]
