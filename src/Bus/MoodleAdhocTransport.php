@@ -83,6 +83,7 @@ final class MoodleAdhocTransport implements TransportInterface
         private readonly string $name,
         private readonly SerializerInterface $serializer = new CommandSerializer(),
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?UnreadableRows $unreadable = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -263,6 +264,20 @@ final class MoodleAdhocTransport implements TransportInterface
     /**
      * The envelope of a row, or null for a row the transport refuses (logged, no payload).
      */
+    /**
+     * A row the table does not accept goes back to Moodle, to be tried again.
+     */
+    private function keepUnreadable(adhoc_task $task): void
+    {
+        try {
+            $this->unreadable?->keep($task->get_custom_data_as_string(), $this->name);
+        } catch (TransportException $transportException) {
+            manager::adhoc_task_failed($task);
+
+            throw $transportException;
+        }
+    }
+
     private function decode(adhoc_task $task, int $id): ?Envelope
     {
         $data = json_decode($task->get_custom_data_as_string(), true);
@@ -277,7 +292,19 @@ final class MoodleAdhocTransport implements TransportInterface
             if ($envelope->getMessage() instanceof MessageDecodingFailedException) {
                 throw new InvalidArgumentException('The row could not be decoded.');
             }
+        } catch (Throwable $throwable) {
+            $this->keepUnreadable($task);
+            $this->logger()->error(sprintf(
+                'The transport "%s" rejected the adhoc row %d: %s.',
+                $this->name,
+                $id,
+                $throwable::class,
+            ));
 
+            return null;
+        }
+
+        try {
             $stamped = AdhocUserId::ofEnvelope($envelope);
         } catch (Throwable $throwable) {
             $this->logger()->error(sprintf(

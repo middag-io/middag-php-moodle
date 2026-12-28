@@ -44,6 +44,7 @@ final class MoodleAdhocTransportFactory implements TransportFactoryInterface
     public function __construct(
         private readonly AdhocServiceInterface $adhocService,
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?UnreadableRows $unreadable = null,
     ) {}
 
     public function createTransport(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options, SerializerInterface $serializer): TransportInterface
@@ -81,7 +82,7 @@ final class MoodleAdhocTransportFactory implements TransportFactoryInterface
 
         $this->owners[$task] = $name;
 
-        return new MoodleAdhocTransport($this->adhocService, $task, $name, $serializer, $this->logger);
+        return new MoodleAdhocTransport($this->adhocService, $task, $name, $serializer, $this->logger, $this->unreadable);
     }
 
     public function supports(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options): bool

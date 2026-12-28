@@ -46,6 +46,7 @@ use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
+use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Domain\Task\AdhocService;
@@ -425,6 +426,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->setArguments([new Reference(AdhocServiceInterface::class), $logger])
             ->addTag('messenger.transport_factory');
         if ($this->failureTable !== null) {
+            $builder->register(UnreadableRows::class, UnreadableRows::class)
+                ->setArguments([$this->failureTable])
+                ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+            $builder->getDefinition(MoodleAdhocTransportFactory::class)
+                ->setArgument(2, new Reference(UnreadableRows::class));
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');

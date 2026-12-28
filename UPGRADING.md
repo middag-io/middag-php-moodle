@@ -273,6 +273,13 @@ The connection throws `MiddagDuplicateRecordException`, which extends
 `MiddagPersistenceException`, when a unique key is repeated. Nothing to do: a
 `catch` of the parent still catches it.
 
+#### A queued message that cannot be read is kept
+
+It was logged and dropped. It now goes, as read, to the plugin's failure table,
+and is counted there; `messenger:failed:show` does not list it. What to do: look
+at the table when the count is larger than the list, and include the table in
+the privacy provider when a payload identifies a person.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

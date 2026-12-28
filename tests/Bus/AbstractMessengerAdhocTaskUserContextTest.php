@@ -67,6 +67,22 @@ final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
     }
 
     #[Test]
+    public function aRowThatCannotBeDecodedIsKeptAsReadAndTheTaskCompletes(): void
+    {
+        $task = $this->craft(new Envelope(new QueuedCommand('x')));
+        $task->set_custom_data(['body' => 'not json', 'headers' => ['type' => 'Nothing'], 'transport' => 'async']);
+
+        $task->execute();
+
+        self::assertSame([], QueuedCommandHandler::$handled);
+        self::assertCount(1, $this->db->rows);
+        $row = (array) reset($this->db->rows);
+        self::assertSame('not json', $row['body']);
+        self::assertSame('{"type":"Nothing"}', $row['headers']);
+        self::assertSame('async', $row['transport']);
+    }
+
+    #[Test]
     public function aStampedMessageOnATaskWithNoUserRunsTheMessage(): void
     {
         // The adapter queues tasks without a user: the user is in the envelope.
