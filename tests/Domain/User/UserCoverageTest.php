@@ -229,4 +229,14 @@ final class UserCoverageTest extends TestCase
         self::assertNull($user->getAlternatename());
         self::assertNull($user->getMoodlenetprofile());
     }
+
+    #[Test]
+    public function theJsonOfAUserHasNoCredential(): void
+    {
+        $user = User::fromRecord(['id' => 3, 'username' => 'a', 'password' => 'hash', 'secret' => 'code']);
+
+        self::assertStringNotContainsString('hash', (string) json_encode($user));
+        self::assertArrayNotHasKey('secret', $user->toArray());
+        self::assertSame('hash', $user->toRecord()->password);
+    }
 }

@@ -14,6 +14,8 @@ namespace Middag\Moodle\Bus;
 
 use core\task\adhoc_task;
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\DeliveryPolicies;
+use Middag\Framework\Bus\Enum\OnLost;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Framework\Bus\Worker\WorkerServices;
@@ -22,6 +24,7 @@ use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Runtime\Kernel;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
@@ -44,9 +47,10 @@ use Throwable;
  * throws in its own task log, so for the failed send the task throws a fixed
  * message with a reference, and the detail is in the `critical` line.
  *
- * A row that cannot be decoded, or whose user stamp is not accepted or
- * differs from the user of a task queued with one, is logged without its
- * payload and completed. The task carries no user: the user travels in the
+ * A row that cannot be decoded is logged without its payload, kept in the
+ * plugin's failure table when it has one, and completed. A row whose user stamp
+ * is not accepted, or differs from the user of a task queued with one, is
+ * logged and completed. The task carries no user: the user travels in the
  * envelope, and the Worker's `MoodleUserContextMiddleware` applies it while
  * the message is handled; with no stamp, or a null one, the message runs with
  * no user, never as the cron user (MDL-027, item 5).
@@ -66,7 +70,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         } catch (KernelBootException $kernelBootException) {
             if (!$kernelBootException->isRepeat()) {
                 // Built without the container: the boot is what failed.
-                (new ErrorLogLogger())->critical(sprintf(
+                ErrorLogLogger::filtered()->critical(sprintf(
                     'The kernel of %s failed to boot for the adhoc task %d (%s, caused by %s).',
                     $kernelBootException->kernelClass(),
                     $taskId,
@@ -86,6 +90,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         $transport = is_array($data) ? ($data[MoodleAdhocTransport::TRANSPORT_KEY] ?? null) : null;
 
         if (!is_string($transport) || $transport === '') {
+            $this->keepUnreadable($kernel, '');
             $this->rowProblem($kernel, $taskId, 'the custom data names no transport');
 
             return;
@@ -98,6 +103,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
                 throw new RuntimeException('The row could not be decoded.');
             }
         } catch (Throwable $throwable) {
+            $this->keepUnreadable($kernel, $transport);
             $this->rowProblem($kernel, $taskId, sprintf('the row could not be decoded (%s)', $throwable::class), $transport);
 
             return;
@@ -113,6 +119,13 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
 
         if (!AdhocUserId::agrees($stamped, $this)) {
             $this->rowProblem($kernel, $taskId, 'the user of the envelope differs from the user of the task', $transport);
+
+            return;
+        }
+
+        if ($this->waitsForAPerson($kernel, $envelope)) {
+            $kernel::get(UnreadableRows::class)->hold($envelope, $transport);
+            $this->rowProblem($kernel, $taskId, 'an earlier delivery was lost, and its type waits for a person', $transport);
 
             return;
         }
@@ -138,6 +151,41 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
      * @api
      */
     abstract protected static function kernelClass(): string;
+
+    /**
+     * An earlier run of this row died, or could not hand the message on. A plugin with no failure table of this library
+     * has nowhere to hold it, so it runs.
+     *
+     * @param class-string<Kernel> $kernel
+     */
+    private function waitsForAPerson(string $kernel, Envelope $envelope): bool
+    {
+        try {
+            $kernel::get(UnreadableRows::class);
+        } catch (ServiceNotFoundException) {
+            return false;
+        }
+
+        return $kernel::get(DeliveryPolicies::class)->of($envelope->getMessage())->onLost === OnLost::Hold
+            && LostDelivery::of((int) $this->get_id());
+    }
+
+    /**
+     * A plugin with no failure table of this library has only the log line.
+     * A table that does not accept the row fails the task, and Moodle retries.
+     *
+     * @param class-string<Kernel> $kernel
+     */
+    private function keepUnreadable(string $kernel, string $transport): void
+    {
+        try {
+            $rows = $kernel::get(UnreadableRows::class);
+        } catch (ServiceNotFoundException) {
+            return;
+        }
+
+        $rows->keep($this->get_custom_data_as_string(), $transport);
+    }
 
     /**
      * @param class-string<Kernel> $kernel

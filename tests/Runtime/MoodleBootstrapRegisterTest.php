@@ -12,9 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime;
 
+use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Database\Contract\TransactionManagerInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
-use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Framework\Http\Client\RequestIdHttpClient;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
@@ -29,16 +31,22 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Logging\Contract\ActorResolverInterface;
+use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Config\MoodleConfigResolver;
+use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleInputTimeZoneProvider;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
+use Middag\Moodle\Logging\MoodleActorResolver;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use Middag\Moodle\Output\Contract\ViewAdapterInterface;
@@ -55,6 +63,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use stdClass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -79,6 +88,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
         ComponentNameResolverInterface::class => MoodleComponentNameResolver::class,
         ConfigResolverInterface::class => MoodleConfigResolver::class,
         ConnectionAdapterInterface::class => MoodleConnectionAdapter::class,
+        TransactionManagerInterface::class => TransactionManager::class,
         MaintenanceGateInterface::class => MoodleMaintenanceGate::class,
         ViewAdapterInterface::class => MoodleView::class,
         LoggerInterface::class => MoodleLogger::class,
@@ -89,7 +99,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
         HostLoginPolicyInterface::class => MoodleLoginPolicy::class,
         LibraryVersionNoticeInterface::class => MoodleLibraryVersionNotice::class,
         DestinationGuardInterface::class => MoodleDestinationGuard::class,
-        HttpClientInterface::class => GuardedHttpClient::class,
+        HttpClientInterface::class => RequestIdHttpClient::class,
     ];
 
     #[Test]
@@ -115,7 +125,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertSame(MoodleDestinationGuard::class, $builder->findDefinition(DestinationGuardInterface::class)->getClass());
-        self::assertSame(GuardedHttpClient::class, $builder->findDefinition(HttpClientInterface::class)->getClass());
+        self::assertSame(RequestIdHttpClient::class, $builder->findDefinition(HttpClientInterface::class)->getClass());
         self::assertSame(MoodleMailTransport::class, $builder->findDefinition(TransportInterface::class)->getClass());
         self::assertSame(MoodleTranslator::class, $builder->findDefinition(TranslatorInterface::class)->getClass());
         self::assertSame(LibraryVersionGuard::class, $builder->findDefinition(LibraryVersionGuard::class)->getClass());
@@ -125,6 +135,41 @@ final class MoodleBootstrapRegisterTest extends TestCase
         self::assertSame(ViolationKeyMap::class, $keyMap->getClass());
         self::assertFalse($keyMap->isPublic(), 'the key map is private');
         self::assertFalse($builder->hasAlias(ViolationKeyMap::class), 'a definition, swappable by id');
+    }
+
+    #[Test]
+    public function bindsMoodleInputTimeZoneProviderUnlessThePluginBoundIt(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(MoodleInputTimeZoneProvider::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
+
+        $builder = new ContainerBuilder();
+        $builder->register(InputTimeZoneProviderInterface::class, stdClass::class);
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(stdClass::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
+    }
+
+    #[Test]
+    public function bindsMoodleActorResolverUnlessThePluginBoundIt(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(MoodleActorResolver::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
+
+        $builder = new ContainerBuilder();
+        $builder->register(ActorResolverInterface::class, stdClass::class);
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(stdClass::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
+    }
+
+    #[Test]
+    public function bindsTheQueueOfTheTransactionSoTheCacheStaysOutOfIt(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+
+        self::assertSame([AfterCommit::class, 'queue'], $builder->getDefinition(AfterCommitQueue::class)->getFactory());
     }
 
     #[Test]

@@ -28,7 +28,10 @@ use xmldb_table;
  * executed via the database_manager.
  *
  * Descriptor type strings → XMLDB_TYPE_* constants:
- *   int → INTEGER, char → CHAR, text → TEXT, float → FLOAT, number → NUMBER, binary → BINARY
+ *   int, integer, bigint, smallint, boolean, bool → INTEGER
+ *   char, varchar, date, datetime → CHAR
+ *   text, longtext → TEXT; float → FLOAT; binary, blob → BINARY
+ *   number, decimal, numeric → NUMBER (decimal and numeric with their places)
  *
  * Public surface: install/migration flows above this lib instantiate it with the
  * host {@see database_manager}; a `SchemaBuilderAdapterInterface` cannot be
@@ -60,7 +63,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
                 $table->add_field(
                     $column['name'],
                     $this->mapType($column['type']),
-                    $column['length'] ?? null,
+                    $this->precision($column),
                     null,
                     ($column['notnull'] ?? false) ? XMLDB_NOTNULL : null,
                     ($column['sequence'] ?? false) ? XMLDB_SEQUENCE : null,
@@ -113,7 +116,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             $field = new xmldb_field(
                 $column['name'],
                 $this->mapType($column['type']),
-                $column['length'] ?? null,
+                $this->precision($column),
                 null,
                 ($column['notnull'] ?? false) ? XMLDB_NOTNULL : null,
                 ($column['sequence'] ?? false) ? XMLDB_SEQUENCE : null,
@@ -292,15 +295,44 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
      */
     private function mapType(string $type): int
     {
-        return match ($type) {
-            'int' => XMLDB_TYPE_INTEGER,
-            'char' => XMLDB_TYPE_CHAR,
-            'text' => XMLDB_TYPE_TEXT,
+        return match (strtolower($type)) {
+            'int', 'integer', 'bigint', 'smallint', 'boolean', 'bool' => XMLDB_TYPE_INTEGER,
+            // Moodle has no type for a date: the text that the other hosts
+            // store is kept as it is.
+            'char', 'varchar', 'date', 'datetime' => XMLDB_TYPE_CHAR,
+            'text', 'longtext' => XMLDB_TYPE_TEXT,
             'float' => XMLDB_TYPE_FLOAT,
-            'number' => XMLDB_TYPE_NUMBER,
-            'binary' => XMLDB_TYPE_BINARY,
+            'number', 'decimal', 'numeric' => XMLDB_TYPE_NUMBER,
+            'binary', 'blob' => XMLDB_TYPE_BINARY,
             default => throw new MiddagPersistenceException('Unknown column type: ' . $type),
         };
+    }
+
+    /**
+     * The XMLDB precision of a column: what the descriptor says, or what a type
+     * that carries none needs.
+     *
+     * @param array<string, mixed> $column
+     */
+    private function precision(array $column): ?string
+    {
+        $type = strtolower((string) $column['type']);
+        $length = $column['length'] ?? null;
+
+        $precision = match ($type) {
+            // As the other hosts make it: the length, then the decimal places.
+            'decimal', 'numeric' => ($length ?? 10) . ',' . ($column['decimals'] ?? 2),
+            'boolean', 'bool' => $length ?? 1,
+            'smallint' => $length ?? 4,
+            'integer' => $length ?? 10,
+            'bigint' => $length ?? 18,
+            'varchar' => $length ?? 255,
+            'date' => $length ?? 10,
+            'datetime' => $length ?? 19,
+            default => $length,
+        };
+
+        return $precision === null ? null : (string) $precision;
     }
 
     /**

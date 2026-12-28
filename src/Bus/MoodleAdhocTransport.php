@@ -17,7 +17,11 @@ use core\task\adhoc_task;
 use core\task\manager;
 use LogicException;
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\Context\Impersonation;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Contract\CommandInterface;
+use Middag\Framework\Bus\DeliveryPolicies;
+use Middag\Framework\Bus\Enum\OnLost;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
@@ -81,6 +85,8 @@ final class MoodleAdhocTransport implements TransportInterface
         private readonly string $name,
         private readonly SerializerInterface $serializer = new CommandSerializer(),
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?UnreadableRows $unreadable = null,
+        private readonly ?DeliveryPolicies $policies = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -104,11 +110,13 @@ final class MoodleAdhocTransport implements TransportInterface
         $userId = AdhocUserId::ofEnvelope($envelope);
 
         // An explicit stamp wins over the user context, so code under login-as
-        // could name the user logged in as and have the message run later as
-        // that user, without the limit of the login-as (MDL-027, item 5b).
-        if ($userId !== null && !CliGuard::isCli() && SessionManager::is_loggedinas()) {
+        // could name a user and have the message run later as that user, with
+        // no limit: only the entry itself, with its two names and its limit,
+        // is queued, also from the work that cron runs for that entry (MDL-027,
+        // item 5b).
+        if ($userId !== null && SessionManager::is_loggedinas() && !$this->carriesTheEntry($envelope, $userId)) {
             throw new LoginAsDispatchException(sprintf(
-                'The transport "%s" does not queue work for a user while an administrator is logged in as another user.',
+                'The transport "%s" does not queue work for a user while an administrator is logged in as another user, without the limit of that entry.',
                 $this->name,
             ));
         }
@@ -231,6 +239,18 @@ final class MoodleAdhocTransport implements TransportInterface
         }
     }
 
+    private function carriesTheEntry(Envelope $envelope, int $userId): bool
+    {
+        global $USER;
+
+        $entry = $envelope->last(UserContextStamp::class)?->getImpersonation();
+
+        return $entry instanceof Impersonation
+            && $userId === (int) $USER->id
+            && (string) $entry->actorId === (string) $USER->realuser
+            && (string) ($entry->limit['context'] ?? '') === (string) ($USER->loginascontext->id ?? '');
+    }
+
     private function finish(Envelope $envelope): void
     {
         $stamp = $envelope->last(TransportMessageIdStamp::class);
@@ -243,6 +263,24 @@ final class MoodleAdhocTransport implements TransportInterface
 
         unset($this->claimed[$id]);
         manager::adhoc_task_complete($task);
+    }
+
+    /**
+     * A row the table does not accept goes back to Moodle, to be tried again.
+     *
+     * @param null|Envelope $held the message of a row that waits for a person; null for a row that cannot be read
+     */
+    private function keep(adhoc_task $task, ?Envelope $held = null): void
+    {
+        try {
+            $held instanceof Envelope
+                ? $this->unreadable?->hold($held, $this->name)
+                : $this->unreadable?->keep($task->get_custom_data_as_string(), $this->name);
+        } catch (TransportException $transportException) {
+            manager::adhoc_task_failed($task);
+
+            throw $transportException;
+        }
     }
 
     /**
@@ -262,7 +300,19 @@ final class MoodleAdhocTransport implements TransportInterface
             if ($envelope->getMessage() instanceof MessageDecodingFailedException) {
                 throw new InvalidArgumentException('The row could not be decoded.');
             }
+        } catch (Throwable $throwable) {
+            $this->keep($task);
+            $this->logger()->error(sprintf(
+                'The transport "%s" rejected the adhoc row %d: %s.',
+                $this->name,
+                $id,
+                $throwable::class,
+            ));
 
+            return null;
+        }
+
+        try {
             $stamped = AdhocUserId::ofEnvelope($envelope);
         } catch (Throwable $throwable) {
             $this->logger()->error(sprintf(
@@ -295,11 +345,25 @@ final class MoodleAdhocTransport implements TransportInterface
             return null;
         }
 
+        if ($this->unreadable instanceof UnreadableRows
+            && $this->policies?->of($envelope->getMessage())->onLost === OnLost::Hold
+            && LostDelivery::of($id)
+        ) {
+            $this->keep($task, $envelope);
+            $this->logger()->error(sprintf(
+                'The transport "%s" held the adhoc row %d: an earlier delivery was lost, and its type waits for a person.',
+                $this->name,
+                $id,
+            ));
+
+            return null;
+        }
+
         return $envelope;
     }
 
     private function logger(): LoggerInterface
     {
-        return $this->logger ?? new ErrorLogLogger();
+        return $this->logger ?? ErrorLogLogger::filtered();
     }
 }

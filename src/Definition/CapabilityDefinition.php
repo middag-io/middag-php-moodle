@@ -20,6 +20,12 @@ use Middag\Moodle\Security\Enum\CapabilityType;
 /**
  * Capability definition for db/access.php.
  *
+ * A new permission enters only the roles that `$archetypes` names. `$cloneFrom`
+ * says which permission this one came from, and is not written to the file:
+ * Moodle's `clonepermissionsfrom` would give the new permission to every role
+ * that has the other one, the roles that the school made included, and would
+ * ignore the archetypes.
+ *
  * @api
  */
 final readonly class CapabilityDefinition implements DefinitionInterface
@@ -53,10 +59,6 @@ final readonly class CapabilityDefinition implements DefinitionInterface
 
         foreach ($this->archetypes as $role) {
             $entry['archetypes'][$role] = self::CAP_ALLOW;
-        }
-
-        if ($this->cloneFrom !== null) {
-            $entry['clonepermissionsfrom'] = $this->cloneFrom;
         }
 
         return $entry;

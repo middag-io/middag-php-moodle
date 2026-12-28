@@ -10,6 +10,16 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use core\event\user_created;
+
+/*
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
 /*
  * Moodle function/class stubs for the version / plugin / check / user / role
  * Support wrappers. Guarded with !function_exists / !class_exists / !defined so
@@ -192,5 +202,13 @@ if (!class_exists('context_course', false)) {
 
             return new self((int) $id);
         }
+    }');
+}
+
+if (!class_exists(user_created::class)) {
+    eval('namespace core\event; final class user_created {
+        private function __construct(private int $userid) {}
+        public static function create_from_userid($userid): self { return new self((int) $userid); }
+        public function trigger(): void { $GLOBALS["__middag_test_created_events"][] = $this->userid; }
     }');
 }

@@ -285,6 +285,25 @@ final class PluginSupportCoverageTest extends TestCase
     }
 
     #[Test]
+    public function aPluginOfATypeThatMoodleCannotDisableIsOnInEveryPlace(): void
+    {
+        $GLOBALS['__middag_test_plugin_types'] = ['local' => '/plugins/local'];
+        $GLOBALS['__middag_test_plugin_list']['local'] = ['example' => '/plugins/local/example'];
+        $support = $this->makeSupport(new PluginSupportManagerDouble(['local_example' => new class {
+            public $rootdir = false;
+
+            public function is_enabled(): ?bool
+            {
+                return null;
+            }
+        }]));
+
+        self::assertTrue($support->isEnabled('local', 'example'));
+        self::assertTrue($support->getPluginInfo('local', 'example')->enabled);
+        self::assertCount(1, $support->getEnabledPlugins());
+    }
+
+    #[Test]
     public function testPluginExistsByComponentDelegates(): void
     {
         $GLOBALS['__middag_test_plugin_list']['local'] = ['example' => '/plugins/local/example'];

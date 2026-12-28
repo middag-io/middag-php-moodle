@@ -21,6 +21,7 @@ use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
 use Middag\Moodle\Tests\Http\Security\Fixture\SecurityTestCase;
 use moodle_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -400,6 +401,66 @@ final class MoodleWebServiceEntryTest extends SecurityTestCase
             self::assertTrue($authenticator->check());
             self::assertFalse($authenticator->isStateless($request), $method);
         }
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[Test]
+    #[DataProvider('tokensInTheAddress')]
+    public function aTokenInTheAddressIsRefused(mixed $inAddress, array $headers): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = Request::create('/api/orders');
+        $request->query->set('wstoken', $inAddress);
+        $request->headers->add($headers);
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertFalse($authenticator->check(), 'not even the user Moodle set is taken');
+        self::assertNull($authenticator->id());
+        self::assertFalse($authenticator->isStateless($request));
+        self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS, 'Moodle never receives it');
+        self::assertSame(7, $GLOBALS['USER']->id);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, array<string, string>}>
+     */
+    public static function tokensInTheAddress(): iterable
+    {
+        yield 'alone' => ['tok', []];
+
+        yield 'as a list' => [['tok'], []];
+
+        yield 'with one in our header' => ['tok', [MoodleAuthenticator::TOKEN_HEADER => 'tok']];
+
+        yield 'with one in Authorization' => ['tok', ['Authorization' => 'Bearer tok']];
+    }
+
+    #[Test]
+    public function anEmptyParameterIsNoToken(): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = $this->ownHeader('tok');
+        $request->query->set('wstoken', '');
+
+        self::assertTrue($this->authenticator($request, ['shop_api'])->check());
+    }
+
+    #[Test]
+    public function aSessionIgnoresATokenInTheAddress(): void
+    {
+        self::moodleAcceptsTokensOf('shop_api');
+        $request = Request::create('/api/orders', 'POST');
+        $request->query->set('wstoken', 'tok');
+        $authenticator = $this->authenticator($request, ['shop_api']);
+
+        self::assertTrue($authenticator->check());
+        self::assertSame(7, $GLOBALS['USER']->id);
+        self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS);
+        self::assertFalse((new MoodleSesskeyVerifier($authenticator))->isRequestValid($request, 'middag'));
     }
 
     #[Test]

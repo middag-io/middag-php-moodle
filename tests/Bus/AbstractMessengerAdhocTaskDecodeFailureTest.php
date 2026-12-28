@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\Attributes\Test;
  */
 #[CoversClass(AbstractMessengerAdhocTask::class)]
 #[RunTestsInSeparateProcesses]
+#[CoversClass(UnreadableRows::class)]
 final class AbstractMessengerAdhocTaskDecodeFailureTest extends QueueTestCase
 {
     #[Test]

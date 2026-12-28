@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http;
 
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Http\Routing\Fixture\RoutedKernelTestCase;
 use Middag\Moodle\Tests\Http\Routing\Fixture\SemanticsController;
@@ -32,6 +33,7 @@ use PHPUnit\Framework\Attributes\Test;
  */
 #[CoversClass(Kernel::class)]
 #[RunTestsInSeparateProcesses]
+#[CoversClass(RequestOrigin::class)]
 final class KernelHttpSemanticsTest extends RoutedKernelTestCase
 {
     protected function setUp(): void

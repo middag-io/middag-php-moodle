@@ -28,6 +28,24 @@ use PHPUnit\Framework\Attributes\Test;
 final class MoodleTranslatorTransTest extends TranslatorTestCase
 {
     #[Test]
+    public function aLanguageWithMoreFormsThanTheTextTakesTheLastForm(): void
+    {
+        $GLOBALS['__middag_test_get_string'] = static fn (): string => '1 file|many files';
+
+        foreach (['pl', 'ru'] as $language) {
+            $GLOBALS['__middag_test_current_language'] = $language;
+            $GLOBALS['__middag_test_strings'][$language]['local_example']['files'] = 'x';
+
+            self::assertSame('many files', $this->translator()->trans('files', ['%count%' => 5]));
+        }
+
+        $GLOBALS['__middag_test_current_language'] = 'en_us_k12';
+        $GLOBALS['__middag_test_strings']['en_us_k12']['local_example']['files'] = 'x';
+
+        self::assertSame('many files', $this->translator()->trans('files', ['%count%' => 2]));
+    }
+
+    #[Test]
     #[DataProvider('ownComponentDomains')]
     public function aNullMessagesOrValidatorsDomainIsThePluginsOwnComponent(?string $domain): void
     {
@@ -79,6 +97,18 @@ final class MoodleTranslatorTransTest extends TranslatorTestCase
 
         self::assertSame('Ola', $translator->trans('greeting', [], null, 'pt_br'));
         self::assertSame('Hello', $translator->trans('greeting'));
+    }
+
+    #[Test]
+    public function aNumberChoosesTheFormOfTheLanguageAndAValueKeepsItsBar(): void
+    {
+        $GLOBALS['__middag_test_strings']['en']['local_example']['files'] = 'x';
+        $GLOBALS['__middag_test_strings']['pt_br']['local_example']['files'] = 'x';
+        $GLOBALS['__middag_test_get_string'] = static fn (string $id, string $component, object $a): string => sprintf('1 file of %s|%s files of %s', $a->who, $a->count, $a->who);
+        $translator = $this->translator();
+
+        self::assertSame('1 file of a|b %count%', $translator->trans('files', ['%count%' => 1, 'who' => 'a|b %count%']));
+        self::assertSame('0 files of Ana', $translator->trans('files', ['%count%' => 0, 'who' => 'Ana']));
     }
 
     #[Test]

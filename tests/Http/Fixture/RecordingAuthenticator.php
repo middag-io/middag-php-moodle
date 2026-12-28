@@ -49,4 +49,6 @@ final class RecordingAuthenticator implements AuthenticatorInterface
     {
         return '/login';
     }
+
+    public function endAllSessions(int|string $userId, bool $keepCurrent = false): void {}
 }

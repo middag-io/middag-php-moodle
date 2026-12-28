@@ -161,7 +161,7 @@ final class PluginSupport
             versiondb: $versiondb,
             versionrequires: $versionrequires,
             dependencies: $dependencies,
-            enabled: $info->is_enabled(),
+            enabled: self::isOn($info->is_enabled()),
             release: $release,
             supported: $supported,
             incompatible: $incompatible,
@@ -223,7 +223,7 @@ final class PluginSupport
     {
         $info = $this->manager->get_plugin_info(sprintf('%s_%s', $type, $plugin));
 
-        return $info && $info->is_enabled();
+        return $info && self::isOn($info->is_enabled());
     }
 
     /**
@@ -248,5 +248,14 @@ final class PluginSupport
     public function isEnabledByComponent(Frankenstyle $component): bool
     {
         return $this->isEnabled($component->type, $component->name);
+    }
+
+    /**
+     * Moodle answers null for a type that it cannot disable, such as local: an
+     * installed one of them is on.
+     */
+    private static function isOn(mixed $answer): bool
+    {
+        return $answer !== false;
     }
 }

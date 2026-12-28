@@ -21,10 +21,10 @@ use Middag\Moodle\Domain\Grade\Enum\GradeType;
  *
  * Represents a row of `mdl_grade_items`.
  *
- * @method int         get_courseid()
- * @method self        with_courseid(int $courseid)
- * @method int         get_categoryid()
- * @method self        with_categoryid(int $categoryid)
+ * @method null|int    get_courseid()
+ * @method self        with_courseid(?int $courseid)
+ * @method null|int    get_categoryid()
+ * @method self        with_categoryid(?int $categoryid)
  * @method null|string get_itemname()
  * @method self        with_itemname(?string $itemname)
  * @method string      get_itemtype()
@@ -82,9 +82,9 @@ use Middag\Moodle\Domain\Grade\Enum\GradeType;
  */
 final class GradeItem extends AbstractMoodleEntity
 {
-    protected int $courseid = 0;
+    protected ?int $courseid = 0;
 
-    protected int $categoryid = 0;
+    protected ?int $categoryid = 0;
 
     protected ?string $itemname = null;
 

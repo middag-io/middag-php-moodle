@@ -196,6 +196,23 @@ final class EnrolSupportCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testANewRoleKeepsTheDaysOfTheEnrolment(): void
+    {
+        $this->db->recordExistsMap = ['course' => true, 'user' => true, 'user_enrolments' => true];
+        $this->db->getRecord = (object) ['timestart' => 100, 'timeend' => 900];
+        $plugin = $this->makePlugin();
+        $GLOBALS['__middag_test_enrol_plugin'] = $plugin;
+        $GLOBALS['__middag_test_enrol_instances'] = [(object) ['id' => 77, 'enrol' => 'manual']];
+        $GLOBALS['__middag_test_user_has_role'] = false;
+
+        EnrolSupport::enrolUser(3, 50, 5);
+        EnrolSupport::enrolUser(3, 50, 5, 2000);
+
+        self::assertSame([100, 900], \array_slice($plugin->enrolCalls[0], 3, 2));
+        self::assertSame([100, 2000], \array_slice($plugin->enrolCalls[1], 3, 2));
+    }
+
+    #[Test]
     public function testEnrolUserReenablesADisabledManualInstanceInsteadOfDuplicating(): void
     {
         // A manual instance the admin merely disabled must be re-enabled, not
@@ -249,7 +266,7 @@ final class EnrolSupportCoverageTest extends TestCase
 
             public function enrol_user($instance, $userid, $roleid = null, $timestart = 0, $timeend = 0, $status = null, $recovergrades = null): void
             {
-                $this->enrolCalls[] = [$instance, $userid, $roleid, $timestart];
+                $this->enrolCalls[] = [$instance, $userid, $roleid, $timestart, $timeend];
             }
 
             public function update_status($instance, $newstatus): void

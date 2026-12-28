@@ -58,7 +58,7 @@ if (!class_exists('core_cache\cache', false)) {
             public static function make($component, $area)
             {
                 if (!empty($GLOBALS['__middag_test_cache_make_throws'])) {
-                    throw new \Exception('cache make failed');
+                    throw $GLOBALS['__middag_test_cache_make_throws'] instanceof \Throwable ? $GLOBALS['__middag_test_cache_make_throws'] : new \Exception('cache make failed');
                 }
 
                 return new self();
@@ -75,6 +75,10 @@ if (!class_exists('core_cache\cache', false)) {
             // outside [a-zA-Z0-9_], as a Moodle area with simpleKeys does.
             private static function assertSimpleKey($key): void
             {
+                if (!empty($GLOBALS['__middag_test_cache_down'])) {
+                    throw new \Exception('the cache is down');
+                }
+
                 if (!empty($GLOBALS['__middag_test_cache_simple_keys']) && 1 !== \preg_match('/^[a-zA-Z0-9_]+$/', (string) $key)) {
                     throw new \InvalidArgumentException('Invalid simpleKeys key: ' . $key);
                 }
@@ -170,6 +174,12 @@ if (!class_exists('core_cache\cache', false)) {
         PHP);
 }
 
+// core_cache\config says whether the site declares an area: only when
+// $GLOBALS['__middag_test_cache_declared'] is true.
+if (!class_exists('core_cache\config', false)) {
+    eval('namespace core_cache; class config { public static function instance(): self { return new self(); } public function get_definition_by_id($id) { return ($GLOBALS["__middag_test_cache_declared"] ?? false) ? ["component" => $id] : false; } }');
+}
+
 if (!class_exists('core_cache\store', false)) {
     eval('namespace core_cache; class store { public const MODE_APPLICATION = 1; public const MODE_SESSION = 2; public const MODE_REQUEST = 4; }');
 }
@@ -225,7 +235,7 @@ if (!class_exists('core\lock\lock_config', false)) {
 
                         $GLOBALS['__middag_test_lock_maxlifetime'] = $maxlifetime;
 
-                        if (!empty($GLOBALS['__middag_test_lock_unavailable'])) {
+                        if (!empty($GLOBALS['__middag_test_lock_unavailable']) || in_array($resource, $GLOBALS['__middag_test_locks_held'] ?? [], true)) {
                             return false;
                         }
 

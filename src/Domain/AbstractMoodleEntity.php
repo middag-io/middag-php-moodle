@@ -36,9 +36,11 @@ abstract class AbstractMoodleEntity implements EntityInterface
 {
     protected int $id = 0;
 
-    protected int $timecreated = 0;
+    /** Null when the row that Moodle wrote has no time; 0 in a new entity. */
+    protected ?int $timecreated = 0;
 
-    protected int $timemodified = 0;
+    /** Null when the row that Moodle wrote has no time; 0 in a new entity. */
+    protected ?int $timemodified = 0;
 
     /**
      * Magic getter to allow reading protected properties.
@@ -209,9 +211,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Get entity creation timestamp.
      *
-     * @return int
+     * @return null|int null when the row has none
      */
-    public function getTimecreated(): int
+    public function getTimecreated(): ?int
     {
         return $this->timecreated;
     }
@@ -219,9 +221,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Set entity creation timestamp.
      *
-     * @param int $timecreated
+     * @param null|int $timecreated
      */
-    public function withTimecreated(int $timecreated): self
+    public function withTimecreated(?int $timecreated): self
     {
         $this->timecreated = $timecreated;
 
@@ -231,9 +233,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Get entity modification timestamp.
      *
-     * @return int
+     * @return null|int null when the row has none
      */
-    public function getTimemodified(): int
+    public function getTimemodified(): ?int
     {
         return $this->timemodified;
     }
@@ -241,9 +243,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Set entity modification timestamp.
      *
-     * @param int $timemodified
+     * @param null|int $timemodified
      */
-    public function withTimemodified(int $timemodified): self
+    public function withTimemodified(?int $timemodified): self
     {
         $this->timemodified = $timemodified;
 
@@ -257,7 +259,21 @@ abstract class AbstractMoodleEntity implements EntityInterface
      */
     public function toArray(): array
     {
-        return (array) $this->toRecord();
+        return array_diff_key((array) $this->toRecord(), array_flip($this->withheld()));
+    }
+
+    /**
+     * The properties that never leave in `toArray()` or in the JSON of the
+     * entity. `toRecord()` keeps them: it is what goes back to the database.
+     *
+     * @return list<string>
+     */
+    protected function withheld(): array
+    {
+        // One list for every entity, by the name of the column: the password
+        // of an account or of an enrolment, the secret of an account and the
+        // enrolment key of a group.
+        return ['password', 'secret', 'enrolmentkey'];
     }
 
     /**

@@ -14,6 +14,8 @@ namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Bus\LostDelivery;
+use Middag\Moodle\Tests\Bus\Fixture\HeldCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -32,6 +34,7 @@ use Symfony\Component\Messenger\Envelope;
  */
 #[CoversClass(AbstractMessengerAdhocTask::class)]
 #[RunTestsInSeparateProcesses]
+#[CoversClass(LostDelivery::class)]
 final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
 {
     #[Test]
@@ -64,6 +67,45 @@ final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
         yield 'a padded string' => [' 5', 5];
 
         yield 'another user, on a task queued with a user by an earlier release' => [6, 5];
+    }
+
+    #[Test]
+    public function aRowThatCannotBeDecodedIsKeptAsReadAndTheTaskCompletes(): void
+    {
+        $task = $this->craft(new Envelope(new QueuedCommand('x')));
+        $task->set_custom_data(['body' => 'not json', 'headers' => ['type' => 'Nothing'], 'transport' => 'async']);
+
+        $task->execute();
+
+        self::assertSame([], QueuedCommandHandler::$handled);
+        self::assertCount(1, $this->db->rows);
+        $row = (array) reset($this->db->rows);
+        self::assertSame('not json', $row['body']);
+        self::assertSame('{"type":"Nothing"}', $row['headers']);
+        self::assertSame('async', $row['transport']);
+    }
+
+    #[Test]
+    public function aTypeThatRepeatsRunsAgainAfterALostDelivery(): void
+    {
+        $task = $this->craft(new Envelope(new QueuedCommand('again')));
+        $this->db->tasks[(int) $task->get_id()] = (object) ['firststartingtime' => 100, 'timestarted' => 200];
+
+        $task->execute();
+
+        self::assertSame(['again'], QueuedCommandHandler::$handled);
+        self::assertSame([], $this->db->rows);
+    }
+
+    #[Test]
+    public function aTypeThatWaitsForAPersonIsHeldAfterALostDelivery(): void
+    {
+        $task = $this->craft(new Envelope(new HeldCommand()));
+        $this->db->tasks[(int) $task->get_id()] = (object) ['firststartingtime' => 100, 'timestarted' => 200];
+
+        $task->execute();
+
+        self::assertCount(1, $this->db->rows);
     }
 
     #[Test]

@@ -12,7 +12,13 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\FailSafeLogger;
+use Middag\Framework\Logging\LogTrace;
+use Middag\Framework\Logging\RedactingLogger;
+use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
+use Middag\Framework\Logging\TraceLogger;
 use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 use Stringable;
 use Throwable;
 
@@ -27,7 +33,9 @@ use Throwable;
  * Each `{key}` placeholder of the message is replaced by the context value of
  * that key when it is a scalar, null or a `Stringable` that is not a
  * `Throwable` (PSR-3); a placeholder without such a value stays as written,
- * and context entries without a placeholder are not written.
+ * and context entries without a placeholder are not written. With a
+ * {@see LogTrace}, the line also says the id of the request, the version, the
+ * environment and who acted, as `MoodleLogger` writes them.
  *
  * An `exception` context entry is recorded as class, message, file and line,
  * plus a trace in `getTraceAsString()` layout without argument values: a
@@ -39,12 +47,28 @@ use Throwable;
  */
 final class ErrorLogLogger extends AbstractLogger
 {
+    public function __construct(private readonly ?LogTrace $trace = null) {}
+
+    /**
+     * For where there is no container to ask, such as the failure of a start:
+     * it hides what the framework hides by itself. With a container, the logger
+     * of `Kernel::errorLogger()` also hides what the application asks to.
+     */
+    public static function filtered(): LoggerInterface
+    {
+        return new FailSafeLogger(new RedactingLogger(new self(), new DefaultSecretRedactor()));
+    }
+
     /**
      * @param string|Stringable $level
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
         $line = sprintf('[middag.%s] %s', (string) $level, $this->interpolate((string) $message, $context));
+
+        if ($this->trace instanceof LogTrace) {
+            $line .= sprintf(' [%s=%s]', TraceLogger::FIELD, json_encode($this->trace->of((string) $message, $context), JSON_UNESCAPED_SLASHES));
+        }
 
         $exception = $context['exception'] ?? null;
 

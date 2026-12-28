@@ -143,8 +143,8 @@ final class TransactionMarkTest extends TestCase
         try {
             (new MoodleConnectionAdapter($db, 'local_test'))->insert('t', ['v' => 1]);
             $this->fail('No exception.');
-        } catch (dml_write_exception $dmlwriteexception) {
-            $this->assertSame($failure, $dmlwriteexception);
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($failure, $middagPersistenceException->getPrevious());
         }
 
         $this->assertSame('START TRANSACTION', end($this->statements));
@@ -205,8 +205,8 @@ final class TransactionMarkTest extends TestCase
         try {
             (new MoodleConnectionAdapter($db, 'local_test'))->delete('t', ['id' => 1]);
             $this->fail('No exception.');
-        } catch (dml_write_exception $dmlwriteexception) {
-            $this->assertSame($failure, $dmlwriteexception);
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($failure, $middagPersistenceException->getPrevious());
         }
     }
 

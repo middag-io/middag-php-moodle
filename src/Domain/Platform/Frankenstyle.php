@@ -53,9 +53,13 @@ final readonly class Frankenstyle implements Stringable
         $type = substr($component, 0, $pos);
         $name = substr($component, $pos + 1);
 
-        if (!preg_match('/^[a-z][a-z0-9]*$/', $name)) {
+        // Moodle allows `_` inside a name, never doubled or last, except for an
+        // activity module: block_course_list is a plugin.
+        $pattern = $type === 'mod' ? '/^[a-z][a-z0-9]*$/' : '/^[a-z](?:[a-z0-9]|_(?=[a-z0-9]))*$/';
+
+        if (!preg_match($pattern, $name)) {
             throw new MiddagValidationException(
-                sprintf("Invalid Frankenstyle name: '%s'. Must match /^[a-z][a-z0-9]*$/.", $name),
+                sprintf("Invalid Frankenstyle name: '%s'. Must match %s.", $name, $pattern),
             );
         }
 

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Moodle\Http\EventListener\MoodlePreHandleListener;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -45,5 +46,14 @@ final class MoodleListenerPass implements CompilerPassInterface
                 'method' => '__invoke',
                 'priority' => MoodlePreHandleListener::PRIORITY,
             ]);
+
+        if ($container->hasDefinition(MoodleAuthenticator::class)) {
+            // It only writes down that the gate has let the request in.
+            $container->getDefinition(MoodleAuthenticator::class)->addTag('kernel.event_listener', [
+                'event' => KernelEvents::CONTROLLER,
+                'method' => 'markGranted',
+                'priority' => MoodleAuthenticator::GRANTED_PRIORITY,
+            ]);
+        }
     }
 }

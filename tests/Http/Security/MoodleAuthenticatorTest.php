@@ -22,6 +22,7 @@ use moodle_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -35,6 +36,14 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[CoversClass(MoodleAuthenticator::class)]
 final class MoodleAuthenticatorTest extends SecurityTestCase
 {
+    #[Test]
+    public function endAllSessionsEndsMoodlesSessionsOfThatUser(): void
+    {
+        (new ReflectionClass(MoodleAuthenticator::class))->newInstanceWithoutConstructor()->endAllSessions('7');
+
+        self::assertSame([7, null], $GLOBALS['__middag_test_destroyed_sessions']);
+    }
+
     #[Test]
     public function theGuestUserIsNotAuthenticated(): void
     {

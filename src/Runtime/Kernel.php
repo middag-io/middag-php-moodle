@@ -27,8 +27,11 @@ use Middag\Framework\Http\Security\AccessRequirementReader;
 use Middag\Framework\Http\Security\AccessRequirements;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Session\SessionCacheControlListener;
+use Middag\Framework\Kernel\Bootstrap\BootIsolateFailurePolicy;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\ContainerFactory as FrameworkContainerFactory;
+use Middag\Framework\Kernel\Contract\BootFailurePolicyInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\HostKernelInterface;
 use Middag\Framework\Kernel\Contract\ModuleInterface;
@@ -46,9 +49,11 @@ use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Runtime\Container\MoodleLeftOutPass;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
@@ -94,6 +99,9 @@ use Throwable;
 abstract class Kernel implements HostKernelInterface
 {
     /** @var array<class-string<self>, self> the booted kernel of each plugin */
+    /** The value of the hidden input that `MoodleQuickForm_select` puts before a list of many. */
+    private const string EMPTY_LIST = '_qf__force_multiselect_submission';
+
     private static array $instances = [];
 
     /** @var array<class-string<self>, MoodleHostContext> the component context of each plugin, built without a boot */
@@ -257,6 +265,9 @@ abstract class Kernel implements HostKernelInterface
      * `SCRIPT_FILENAME` and `PHP_SELF`: the router's `RequestContext` copies the
      * request's base URL on every request, so a value kept only on the context
      * would be overwritten. A null base URL leaves it to the request.
+     *
+     * A list that a person emptied in a Moodle form comes as an empty list, and
+     * not as the text that Moodle's own forms use for it.
      */
     public static function request(?string $baseUrl = null): Request
     {
@@ -272,7 +283,16 @@ abstract class Kernel implements HostKernelInterface
             unset($server['ORIG_SCRIPT_NAME']);
         }
 
-        return $request->duplicate(server: $server);
+        $request = $request->duplicate(server: $server);
+
+        // What a Moodle form sends for a list with nothing chosen.
+        foreach ($request->request->all() as $name => $value) {
+            if ($value === self::EMPTY_LIST) {
+                $request->request->set($name, []);
+            }
+        }
+
+        return $request;
     }
 
     /**
@@ -442,17 +462,8 @@ abstract class Kernel implements HostKernelInterface
     public static function errorLogger(): LoggerInterface
     {
         $kernel = self::$instances[self::pluginClass()] ?? null;
-        $container = $kernel?->container;
 
-        if ($container instanceof ContainerInterface && $container->has(LoggerInterface::class)) {
-            $logger = $container->get(LoggerInterface::class);
-
-            if ($logger instanceof LoggerInterface && !$logger instanceof MoodleLogger) {
-                return $logger;
-            }
-        }
-
-        return new ErrorLogLogger();
+        return self::errorLoggerOf($kernel?->container);
     }
 
     /** The plugin's frankenstyle component, such as `local_example`. */
@@ -491,11 +502,31 @@ abstract class Kernel implements HostKernelInterface
      * The plugin's modules, read from its compiled container. Each runs
      * `register()` and then `boot()` after the slots are bound.
      *
+     * One that fails stops the plugin when its class is of the plugin, and is
+     * left out, with a `critical` line, when it is of another plugin of the
+     * site. A plugin that prefers another rule registers a
+     * {@see BootFailurePolicyInterface}, such as {@see BootIsolateFailurePolicy}
+     * with its own list.
+     *
      * @return list<ModuleInterface>
      */
     protected static function modules(ContainerInterface $container): array
     {
         return [];
+    }
+
+    private static function errorLoggerOf(?ContainerInterface $container): LoggerInterface
+    {
+        // The ids of the framework's logger and, in a container of another composition, of PSR-3.
+        foreach ([HttpKernelFactory::ERROR_LOGGER_ID, LoggerInterface::class] as $id) {
+            $logger = $container instanceof ContainerInterface && $container->has($id) ? $container->get($id) : null;
+
+            if ($logger instanceof LoggerInterface && !$logger instanceof MoodleLogger) {
+                return $logger;
+            }
+        }
+
+        return ErrorLogLogger::filtered();
     }
 
     /**
@@ -788,6 +819,7 @@ abstract class Kernel implements HostKernelInterface
             $container = $this->factory->build($this->router);
             $this->container = $container;
             $this->assertFacadeBaseParameter($container, static::facadeBase());
+            self::logLeftOut($container);
 
             $this->bindModelSlot($modelBase, $container);
             $this->bootModules($container);
@@ -798,6 +830,23 @@ abstract class Kernel implements HostKernelInterface
             $this->container = null;
 
             throw $throwable;
+        }
+    }
+
+    /**
+     * One line that names what production left out, written by the boot that
+     * compiled: a later boot from the dump repeats nothing.
+     */
+    private static function logLeftOut(ContainerInterface $container): void
+    {
+        if (!$container instanceof ContainerBuilder || !$container->hasParameter(MoodleLeftOutPass::PARAMETER)) {
+            return;
+        }
+
+        $classes = $container->getParameter(MoodleLeftOutPass::PARAMETER);
+
+        if (\is_array($classes) && $classes !== []) {
+            self::errorLoggerOf($container)->warning('[boot] Left out in production, by #[When] or #[WhenNot]: {classes}', ['classes' => implode(', ', $classes)]);
         }
     }
 
@@ -872,13 +921,43 @@ abstract class Kernel implements HostKernelInterface
     {
         $modules = static::modules($container);
 
-        foreach ($modules as $module) {
-            $module->register($container);
+        if ($modules === []) {
+            return;
         }
 
-        foreach ($modules as $module) {
-            $module->boot();
+        $policy = $container->has(BootFailurePolicyInterface::class) ? $container->get(BootFailurePolicyInterface::class) : null;
+
+        if (!$policy instanceof BootFailurePolicyInterface) {
+            $policy = new BootIsolateFailurePolicy(self::errorLoggerOf($container), self::modulesOfOthers($modules));
         }
+
+        $runner = new FrameworkContainerFactory($policy);
+        $runner->bootModules($runner->registerModules($modules, $container));
+    }
+
+    /**
+     * The modules whose class is of another plugin of the site: Moodle finds a
+     * class by its first namespace, the component. The plugin's own classes
+     * and those of its libraries are of the application.
+     *
+     * @param list<ModuleInterface> $modules
+     *
+     * @return list<class-string<ModuleInterface>>
+     */
+    private static function modulesOfOthers(array $modules): array
+    {
+        $own = static::component()->componentName();
+        $others = [];
+
+        foreach ($modules as $module) {
+            $component = explode('\\', $module::class, 2)[0];
+
+            if ($component !== $own && !\in_array(core_component::get_component_directory($component), [null, ''], true)) {
+                $others[] = $module::class;
+            }
+        }
+
+        return $others;
     }
 
     private function callbackRequest(): Request

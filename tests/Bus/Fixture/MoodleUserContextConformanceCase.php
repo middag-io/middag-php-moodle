@@ -55,6 +55,18 @@ abstract class MoodleUserContextConformanceCase extends UserContextResolverConfo
         $GLOBALS['USER'] = (object) ['id' => (int) $id];
     }
 
+    protected function supportsImpersonation(): bool
+    {
+        return true;
+    }
+
+    protected function actAsAnother(int|string $actorId, int|string $userId): array
+    {
+        $GLOBALS['USER'] = (object) ['id' => (int) $userId, 'realuser' => (int) $actorId, 'loginascontext' => (object) ['id' => 5]];
+
+        return ['context' => 5];
+    }
+
     protected function supportsStringIds(): bool
     {
         return false;

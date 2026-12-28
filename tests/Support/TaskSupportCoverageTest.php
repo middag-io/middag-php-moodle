@@ -165,7 +165,11 @@ final class TaskSupportCoverageTest extends TestCase
     {
         $GLOBALS['__middag_test_next_scheduled'] = $this->scheduledTask(['component' => 'x', 'nextruntime' => 50]);
 
+        unset($GLOBALS['__middag_test_task_released']);
+
         $dto = $this->support->nextScheduled(10);
+
+        self::assertTrue($GLOBALS['__middag_test_task_released'] ?? false, 'looking at a task does not keep its lock');
 
         self::assertInstanceOf(ScheduledTaskDto::class, $dto);
         self::assertSame(50, $dto->nextruntime);
@@ -184,7 +188,11 @@ final class TaskSupportCoverageTest extends TestCase
         $adhoc->nextrun = 60;
         $GLOBALS['__middag_test_next_adhoc'] = $adhoc;
 
+        unset($GLOBALS['__middag_test_concurrency_released']);
+
         $dto = $this->support->nextAdhoc(10, true, '\some\adhoc');
+
+        self::assertTrue($GLOBALS['__middag_test_concurrency_released'] ?? false);
 
         self::assertInstanceOf(AdhocTaskDto::class, $dto);
         self::assertSame(60, $dto->nextruntime);

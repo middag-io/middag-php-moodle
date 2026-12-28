@@ -48,7 +48,7 @@ final class MoodleDestinationGuardPinTest extends TestCase
             return ['10.0.0.1'];
         });
 
-        $this->client($guard, ['one.example' => 'https://two.example/b'])->request('GET', 'http://one.example/a')->getContent();
+        $this->client($guard, ['one.example' => 'https://two.example/b'])->request('GET', 'https://one.example/a')->getContent();
 
         self::assertCount(2, $this->reached);
         self::assertSame(['one.example' => '203.0.113.34'], $this->reached[0][1]['resolve']);
@@ -85,7 +85,7 @@ final class MoodleDestinationGuardPinTest extends TestCase
         }
 
         self::assertCount(1, $this->reached);
-        self::assertNotContains('http://203.0.113.34:80/plain', $helper->asked);
+        self::assertNotContains('https://203.0.113.34:443/plain', $helper->asked);
     }
 
     #[Test]
@@ -97,7 +97,7 @@ final class MoodleDestinationGuardPinTest extends TestCase
         });
 
         try {
-            $this->client($guard, ['rebind.example' => 'http://rebind.example/again'])->request('GET', 'http://rebind.example/')->getContent();
+            $this->client($guard, ['rebind.example' => 'https://rebind.example/again'])->request('GET', 'https://rebind.example/')->getContent();
             self::fail('The rebinding answer was used.');
         } catch (TransportExceptionInterface) {
             self::assertCount(1, $this->reached);
@@ -110,10 +110,10 @@ final class MoodleDestinationGuardPinTest extends TestCase
     {
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['10.0.0.1']);
 
-        self::assertSame('203.0.113.34', $guard->pin('203.0.113.34', 'http://203.0.113.34/'));
-        self::assertSame('2001:db8:220:1::1', $guard->pin('[2001:db8:220:1::1]', 'http://[2001:db8:220:1::1]/'));
+        self::assertSame('203.0.113.34', $guard->pin('203.0.113.34', 'https://203.0.113.34/'));
+        self::assertSame('2001:db8:220:1::1', $guard->pin('[2001:db8:220:1::1]', 'https://[2001:db8:220:1::1]/'));
 
-        $this->client($guard, [])->request('GET', 'http://203.0.113.34/')->getContent();
+        $this->client($guard, [])->request('GET', 'https://203.0.113.34/')->getContent();
         self::assertSame([], $this->reached[0][1]['resolve'] ?? []);
     }
 
@@ -122,7 +122,7 @@ final class MoodleDestinationGuardPinTest extends TestCase
     {
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34']);
 
-        $this->client($guard, [])->request('GET', 'http://first.example/', ['resolve' => ['first.example' => '127.0.0.1']])->getContent();
+        $this->client($guard, [])->request('GET', 'https://first.example/', ['resolve' => ['first.example' => '127.0.0.1']])->getContent();
 
         self::assertSame(['first.example' => '203.0.113.34'], $this->reached[0][1]['resolve']);
     }
@@ -131,14 +131,14 @@ final class MoodleDestinationGuardPinTest extends TestCase
     public function theConnectedAddressMustBeTheOnePinnedForTheHost(): void
     {
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34']);
-        $guard->pin('pinned.example', 'http://pinned.example/');
+        $guard->pin('pinned.example', 'https://pinned.example/');
 
-        $guard->assertConnected('203.0.113.34', 'http://pinned.example/');
-        $guard->assertConnected('203.0.113.34', 'http://PINNED.example./other');
+        $guard->assertConnected('203.0.113.34', 'https://pinned.example/');
+        $guard->assertConnected('203.0.113.34', 'https://PINNED.example./other');
 
         foreach (['203.0.113.35', '10.0.0.1', 'not-an-ip'] as $ip) {
             try {
-                $guard->assertConnected($ip, 'http://pinned.example/');
+                $guard->assertConnected($ip, 'https://pinned.example/');
                 self::fail($ip . ' was accepted.');
             } catch (MoodleTransportException) {
                 $this->addToAssertionCount(1);
@@ -146,7 +146,7 @@ final class MoodleDestinationGuardPinTest extends TestCase
         }
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('203.0.113.34', 'http://never-pinned.example/');
+        $guard->assertConnected('203.0.113.34', 'https://never-pinned.example/');
     }
 
     #[Test]
@@ -154,12 +154,12 @@ final class MoodleDestinationGuardPinTest extends TestCase
     {
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => []);
 
-        self::assertSame('2001:db8:220:1::1', $guard->pin('[2001:0db8:0220:0001:0:0:0:1]', 'http://[2001:0db8:0220:0001:0:0:0:1]/'));
-        $guard->assertConnected('2001:db8:220:1:0::1', 'http://[2001:db8:220:1::1]/');
-        $guard->assertConnected('[2001:db8:220:1::1]', 'http://[2001:0db8:0220:0001::1]/');
+        self::assertSame('2001:db8:220:1::1', $guard->pin('[2001:0db8:0220:0001:0:0:0:1]', 'https://[2001:0db8:0220:0001:0:0:0:1]/'));
+        $guard->assertConnected('2001:db8:220:1:0::1', 'https://[2001:db8:220:1::1]/');
+        $guard->assertConnected('[2001:db8:220:1::1]', 'https://[2001:0db8:0220:0001::1]/');
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('2001:db8:220:1::2', 'http://[2001:db8:220:1::1]/');
+        $guard->assertConnected('2001:db8:220:1::2', 'https://[2001:db8:220:1::1]/');
     }
 
     #[Test]
@@ -170,14 +170,14 @@ final class MoodleDestinationGuardPinTest extends TestCase
             return array_shift($answers) ?? [];
         });
 
-        self::assertSame('203.0.113.34', $guard->pin('rr.example', 'http://rr.example/a'));
-        self::assertSame('203.0.113.35', $guard->pin('rr.example', 'http://rr.example/b'));
+        self::assertSame('203.0.113.34', $guard->pin('rr.example', 'https://rr.example/a'));
+        self::assertSame('203.0.113.35', $guard->pin('rr.example', 'https://rr.example/b'));
 
-        $guard->assertConnected('203.0.113.34', 'http://rr.example/a');
-        $guard->assertConnected('203.0.113.35', 'http://rr.example/b');
+        $guard->assertConnected('203.0.113.34', 'https://rr.example/a');
+        $guard->assertConnected('203.0.113.35', 'https://rr.example/b');
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('203.0.113.36', 'http://rr.example/a');
+        $guard->assertConnected('203.0.113.36', 'https://rr.example/a');
     }
 
     #[Test]
@@ -189,16 +189,16 @@ final class MoodleDestinationGuardPinTest extends TestCase
         });
 
         for ($i = 0; $i <= 8; ++$i) {
-            $guard->pin('many.example', 'http://many.example/');
+            $guard->pin('many.example', 'https://many.example/');
         }
 
         $pinned = (new ReflectionProperty(MoodleDestinationGuard::class, 'pinned'))->getValue($guard);
         self::assertCount(8, $pinned['many.example']);
-        $guard->assertConnected('93.184.216.18', 'http://many.example/');
-        $guard->assertConnected('93.184.216.11', 'http://many.example/');
+        $guard->assertConnected('93.184.216.18', 'https://many.example/');
+        $guard->assertConnected('93.184.216.11', 'https://many.example/');
 
         $this->expectException(MoodleTransportException::class);
-        $guard->assertConnected('93.184.216.10', 'http://many.example/');
+        $guard->assertConnected('93.184.216.10', 'https://many.example/');
     }
 
     #[Test]
@@ -213,7 +213,7 @@ final class MoodleDestinationGuardPinTest extends TestCase
         self::assertSame('https://user@FINE.example:8443/a.b?x=fine.example.', $plugin->asked[0]);
 
         $this->expectException(MoodleTransportException::class);
-        $guard->pin('blocked.example.', 'http://blocked.example./');
+        $guard->pin('blocked.example.', 'https://blocked.example./');
     }
 
     /**

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Architecture;
 
 use Middag\Moodle\Http\EventListener\MoodlePreHandleListener;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -66,8 +67,10 @@ final class NoAccessDecisionOutsideTheGateTest extends TestCase
 
         self::assertSame([], $hits);
 
-        // The only adapter listener on kernel.controller is the pre-handle one,
-        // below the gate (128) and the reserved range (64 and above).
+        // The adapter listeners on kernel.controller are the pre-handle one and
+        // the one that writes down what the gate decided, both below the gate
+        // (128) and the reserved range (64 and above).
         self::assertLessThan(64, MoodlePreHandleListener::PRIORITY);
+        self::assertLessThan(64, MoodleAuthenticator::GRANTED_PRIORITY);
     }
 }

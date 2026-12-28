@@ -32,13 +32,13 @@ use Throwable;
 final class Debug extends BaseDebug
 {
     /**
-     * Emit via Moodle `mtrace()` so cron tasks surface the message in
-     * the task log. Falls back to the parent PSR-3 sink only if `mtrace`
-     * is somehow unavailable (e.g. tests outside the Moodle bootstrap).
+     * In a CLI script, emit via Moodle `mtrace()` so cron tasks surface the
+     * message in the task log. In a web request `mtrace()` writes into the
+     * page, so the message goes to the parent PSR-3 sink.
      */
     protected static function emit(string $message): void
     {
-        if (function_exists('mtrace')) {
+        if (function_exists('mtrace') && PHP_SAPI === 'cli') {
             mtrace($message);
 
             return;

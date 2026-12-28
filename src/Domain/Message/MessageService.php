@@ -136,14 +136,9 @@ final readonly class MessageService implements MessageServiceInterface
 
         $course = CourseSupport::getCourse($courseid);
 
-        $data = $this->prepareText($course, $to);
+        [$text, $heading, $subject] = $this->substitute($this->prepareText($course, $to), $text, $subject);
 
-        foreach ($data as $key => $value) {
-            $text = str_replace($key, (string) $value, $text);
-            $subject = str_replace($key, (string) $value, $subject);
-        }
-
-        $message = $this->prepare($from, $to, $subject, HtmlWriterSupport::tag('h5', $subject) . $text);
+        $message = $this->prepare($from, $to, $subject, HtmlWriterSupport::tag('h5', $heading) . $text);
         $message->notification = 0;
 
         return MessageSupport::send($message);
@@ -172,14 +167,10 @@ final readonly class MessageService implements MessageServiceInterface
 
         $course = CourseSupport::getCourse($courseid);
 
-        $data = $this->prepareText($course?->asStdClass(), $to);
+        [$text, , $subject] = $this->substitute($this->prepareText($course?->asStdClass(), $to), $text, $subject);
 
-        foreach ($data as $key => $value) {
-            $text = str_replace($key, (string) $value, $text);
-            $subject = str_replace($key, (string) $value, $subject);
-        }
-
-        $message = $this->prepare($from, $to, $subject, $text, $course?->getId() ?? $courseid);
+        // Moodle shows the small text of a notification as plain text.
+        $message = $this->build($from, $to, $subject, $text, HtmlWriterSupport::htmlToText($text), $course?->getId() ?? $courseid);
         $message->userfrom = MessageSupport::getNoreplyUser();
         $message->notification = 1;
 
@@ -209,25 +200,7 @@ final readonly class MessageService implements MessageServiceInterface
      */
     public function prepare(mixed $from, mixed $to, string $subject, string $text, int $courseid = 0): message
     {
-        if ($courseid === 0) {
-            $courseid = ConfigSupport::getSiteId();
-        }
-
-        $message = MessageSupport::createMessage();
-        $message->component = $this->component;
-        $message->name = $this->providerName;
-        $message->userfrom = $from;
-        $message->userto = $to;
-        $message->subject = $subject;
-        $message->smallmessage = $text;
-        $message->fullmessage = $text;
-        $message->fullmessagehtml = $text;
-        $message->fullmessageformat = FORMAT_HTML;
-        $message->courseid = $courseid;
-
-        $message->convid = MessageSupport::getConversationId($message);
-
-        return $message;
+        return $this->build($from, $to, $subject, $text, $text, $courseid);
     }
 
     /**
@@ -240,6 +213,10 @@ final readonly class MessageService implements MessageServiceInterface
 
     /**
      * Build placeholder replacements for user/course context.
+     *
+     * The names come as they are stored: whoever puts one in HTML escapes it.
+     * The links are ready for HTML. {@see self::message()} and
+     * {@see self::notification()} do the escaping of their bodies themselves.
      *
      * @param mixed $course Course reference
      * @param mixed $user   User reference
@@ -263,6 +240,8 @@ final readonly class MessageService implements MessageServiceInterface
 
         $supportemail = ConfigSupport::getGlobal('supportemail');
         $mailto = 'mailto:' . $supportemail;
+        $coursename = format_string($course->fullname);
+        $sitename = format_string($site_info->fullname);
 
         return [
             '[[username]]' => $user->username,
@@ -270,14 +249,70 @@ final readonly class MessageService implements MessageServiceInterface
             '[[lastname]]' => $user->lastname,
             '[[fullname]]' => UserSupport::fullname($user),
             '[[coursename]]' => $course->fullname,
-            '[[courselink]]' => HtmlWriterSupport::link(UrlSupport::course((int) $course->id), $course->fullname),
+            '[[courselink]]' => HtmlWriterSupport::link(UrlSupport::course((int) $course->id), $coursename),
             '[[courseurl]]' => UrlSupport::course((int) $course->id)->out(false),
             '[[sitename]]' => $site_info->fullname,
-            '[[sitelink]]' => HtmlWriterSupport::link(UrlSupport::home(), $site_info->fullname),
+            '[[sitelink]]' => HtmlWriterSupport::link(UrlSupport::home(), $sitename),
             '[[forgotpasswordlink]]' => HtmlWriterSupport::link($forgotpasswordurl, (string) LangSupport::get('forgotpassword', $this->component)),
             '[[forgotpasswordurl]]' => $forgotpasswordurl instanceof moodle_url ? $forgotpasswordurl->out() : $forgotpasswordurl,
             '[[supportemail]]' => $supportemail,
             '[[supportemailmailto]]' => $mailto,
         ];
+    }
+
+    /**
+     * {@see self::prepare()}, with the small text apart.
+     */
+    private function build(mixed $from, mixed $to, string $subject, string $text, string $small, int $courseid): message
+    {
+        if ($courseid === 0) {
+            $courseid = ConfigSupport::getSiteId();
+        }
+
+        $message = MessageSupport::createMessage();
+        $message->component = $this->component;
+        $message->name = $this->providerName;
+        $message->userfrom = $from;
+        $message->userto = $to;
+        $message->subject = $subject;
+        $message->smallmessage = $small;
+        $message->fullmessage = HtmlWriterSupport::htmlToText($text);
+        $message->fullmessagehtml = $text;
+        $message->fullmessageformat = FORMAT_HTML;
+        $message->courseid = $courseid;
+
+        $message->convid = MessageSupport::getConversationId($message);
+
+        return $message;
+    }
+
+    /**
+     * The body, the heading and the subject. In HTML a name of a person is
+     * escaped, and one of a course or of the site goes through Moodle's
+     * filters, which choose its language; the subject line takes them as they
+     * are.
+     *
+     * @param array<string, mixed> $data what {@see self::prepareText()} gives
+     *
+     * @return array{string, string, string} body, heading, subject
+     */
+    private function substitute(array $data, string $text, string $subject): array
+    {
+        $plain = array_map(strval(...), $data);
+        $html = $plain;
+
+        foreach (['[[username]]', '[[firstname]]', '[[lastname]]', '[[fullname]]'] as $key) {
+            if (isset($html[$key])) {
+                $html[$key] = s($html[$key]);
+            }
+        }
+
+        foreach (['[[coursename]]', '[[sitename]]'] as $key) {
+            if (isset($html[$key])) {
+                $html[$key] = format_string($html[$key]);
+            }
+        }
+
+        return [strtr($text, $html), strtr($subject, $html), strtr($subject, $plain)];
     }
 }

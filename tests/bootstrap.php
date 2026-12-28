@@ -47,6 +47,14 @@ if (!defined('SITEID')) {
     define('SITEID', 1);
 }
 
+if (!defined('CONTEXT_USER')) {
+    define('CONTEXT_USER', 30);
+}
+
+if (!defined('AUTH_PASSWORD_NOT_CACHED')) {
+    define('AUTH_PASSWORD_NOT_CACHED', 'not cached');
+}
+
 // Stub: get_config() — reads from $GLOBALS['__middag_test_config']
 if (!function_exists('get_config')) {
     function get_config(string $plugin, ?string $name = null): mixed
@@ -222,7 +230,7 @@ if (!class_exists('moodle_url', false)) {
 // raw custom data string like Moodle does, and the id and next run time the queue
 // transport reads and sets.
 if (!class_exists('core\task\adhoc_task', false)) {
-    eval('namespace core\task; abstract class adhoc_task { private $customdata = null; private $userid = null; private $component = null; private $id = null; private $nextruntime = null; public function set_custom_data($customdata): void { $this->customdata = json_encode($customdata); } public function get_custom_data() { return $this->customdata === null ? null : json_decode($this->customdata); } public function set_custom_data_as_string($customdata): void { $this->customdata = $customdata; } public function get_custom_data_as_string() { return $this->customdata; } public function set_userid($userid): void { $this->userid = $userid; } public function get_userid() { return $this->userid; } public function set_component($component): void { $this->component = $component; } public function get_component() { return $this->component; } public function set_id($id): void { $this->id = $id; } public function get_id() { return $this->id; } public function set_next_run_time($nextruntime): void { $this->nextruntime = $nextruntime; } public function get_next_run_time() { return $this->nextruntime; } }');
+    eval('namespace core\task; abstract class adhoc_task { private $faildelay = 0; public function set_fail_delay($delay) { $this->faildelay = (int) $delay; } public function get_fail_delay() { return $this->faildelay; }  private $customdata = null; private $userid = null; private $component = null; private $id = null; private $nextruntime = null; public function set_custom_data($customdata): void { $this->customdata = json_encode($customdata); } public function get_custom_data() { return $this->customdata === null ? null : json_decode($this->customdata); } public function set_custom_data_as_string($customdata): void { $this->customdata = $customdata; } public function get_custom_data_as_string() { return $this->customdata; } public function set_userid($userid): void { $this->userid = $userid; } public function get_userid() { return $this->userid; } public function set_component($component): void { $this->component = $component; } public function get_component() { return $this->component; } public function set_id($id): void { $this->id = $id; } public function get_id() { return $this->id; } public function set_next_run_time($nextruntime): void { $this->nextruntime = $nextruntime; } public function get_next_run_time() { return $this->nextruntime; } public function get_lock() { return $this->lock ?? new class { public function release() { $GLOBALS[\'__middag_test_task_released\'] = true; return true; } }; } public $lock = null; public function release_concurrency_lock() { $GLOBALS[\'__middag_test_concurrency_released\'] = true; } }');
 }
 
 // Stub: core\component — get_component_directory() returns the path from
@@ -234,7 +242,7 @@ if (!class_exists('core\task\adhoc_task', false)) {
 // registers plugin fixtures. moodle-stubs provide these for PHPStan only; they
 // are not autoloadable at runtime, so tests need a behavioral stand-in.
 if (!class_exists('core\component', false)) {
-    eval('namespace core; class component { public static function get_component_directory($component) { return $GLOBALS["__middag_test_component_dir"] ?? null; } public static function get_plugin_types() { return $GLOBALS["__middag_test_plugin_types"] ?? []; } public static function get_plugin_list($type) { return $GLOBALS["__middag_test_plugin_list"][$type] ?? []; } }');
+    eval('namespace core; class component { public static function get_component_directory($component) { return $GLOBALS["__middag_test_component_dirs"][$component] ?? $GLOBALS["__middag_test_component_dir"] ?? null; } public static function get_plugin_types() { return $GLOBALS["__middag_test_plugin_types"] ?? []; } public static function get_plugin_list($type) { return $GLOBALS["__middag_test_plugin_list"][$type] ?? []; } }');
 }
 
 // Stub: core_table\sql_table — parent of Table\UsersTable. Real class extends
@@ -426,17 +434,21 @@ if (!class_exists('core_privacy\local\metadata\collection', false)) {
 if (!interface_exists('core_privacy\local\metadata\provider', false)) {
     eval('namespace core_privacy\local\metadata; interface provider {}');
 }
+if (!class_exists('core_privacy\local\request\writer', false)) {
+    eval('namespace core_privacy\local\request; class writer { public function __construct(private int $id) {} public static function with_context($context): self { return new self((int) ($context->instanceid ?? 0)); } public function export_data(array $subcontext, object $data): self { $GLOBALS["__middag_test_privacy_data"][$this->id . "/" . implode("/", $subcontext)] = $data->items; return $this; } public function export_custom_file(array $subcontext, $name, $content): self { $GLOBALS["__middag_test_privacy_files"][$this->id . "/" . implode("/", $subcontext) . "/" . $name] = $content; return $this; } }');
+}
+
 if (!class_exists('core_privacy\local\request\contextlist', false)) {
-    eval('namespace core_privacy\local\request; class contextlist {}');
+    eval('namespace core_privacy\local\request; class contextlist { public array $userContexts = []; public function add_user_context(int $userid) { $this->userContexts[] = $userid; return $this; } }');
 }
 if (!class_exists('core_privacy\local\request\approved_contextlist', false)) {
-    eval('namespace core_privacy\local\request; class approved_contextlist {}');
+    eval('namespace core_privacy\local\request; class approved_contextlist { public function __construct(public array $contexts = [], public int $userid = 0) {} public function get_contexts(): array { return $this->contexts; } public function get_user(): object { return (object) ["id" => $this->userid]; } }');
 }
 if (!class_exists('core_privacy\local\request\userlist', false)) {
-    eval('namespace core_privacy\local\request; class userlist {}');
+    eval('namespace core_privacy\local\request; class userlist { public array $added = []; public ?object $context = null; public function get_context(): object { return $this->context ?? (object) []; } public function add_user(int $userid): void { $this->added[] = $userid; } }');
 }
 if (!class_exists('core_privacy\local\request\approved_userlist', false)) {
-    eval('namespace core_privacy\local\request; class approved_userlist {}');
+    eval('namespace core_privacy\local\request; class approved_userlist { public array $userids = []; public ?object $context = null; public function get_context(): object { return $this->context ?? (object) []; } public function get_userids(): array { return $this->userids; } }');
 }
 if (!interface_exists('core_privacy\local\request\plugin\provider', false)) {
     eval('namespace core_privacy\local\request\plugin; interface provider {}');
@@ -467,7 +479,7 @@ if (!class_exists('dml_exception')) {
     eval('class dml_exception extends \moodle_exception {}');
 }
 if (!class_exists('dml_write_exception')) {
-    eval('class dml_write_exception extends \dml_exception {}');
+    eval('class dml_write_exception extends \dml_exception { public $error = null; }');
 }
 if (!class_exists('ddl_exception')) {
     eval('class ddl_exception extends \moodle_exception {}');
@@ -592,7 +604,7 @@ foreach ([
 // XmldbSchemaAdapter. Constructors accept the same positional args; builder
 // methods are no-ops (the adapter only assembles them for database_manager).
 if (!class_exists('xmldb_table', false)) {
-    eval('class xmldb_table { public function __construct(public string $name = "") {} public function setComment($comment) {} public function add_field(...$args) {} public function add_key(...$args) {} public function add_index(...$args) {} }');
+    eval('class xmldb_table { public array $fields = []; public function __construct(public string $name = "") {} public function setComment($comment) {} public function add_field(...$args) { $this->fields[$args[0]] = [$args[1] ?? null, $args[2] ?? null]; } public function add_key(...$args) {} public function add_index(...$args) {} }');
 }
 if (!class_exists('xmldb_field', false)) {
     eval('class xmldb_field { public function __construct(public string $name = "", ...$args) {} }');

@@ -60,12 +60,12 @@ no composition root: each plugin declares its own `Kernel` over the base
 A consumer therefore *has* to name the host-bridge concretes it registers or
 instantiates at boot, so those are `@api` — `Runtime\MoodleBootstrap`, `Runtime\MoodleContainerCache`,
 `Runtime\HostCallback`, `Runtime\MoodleEnvironmentHint`,
-`Runtime\MoodleLibraryVersionCheck`,
+`Runtime\MoodleLibraryVersionCheck`, `Runtime\MoodleDatarootCodeCheck`, `Runtime\MoodleStartCheck`,
 `Exception\KernelBootException`,
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
-`Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`,
-`Logging\MoodleLogger`, `Http\MoodleInputTimeZoneProvider`,
+`Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`, `Bus\RecurringCommandCli`,
+`Logging\MoodleLogger`, `Logging\DebugLogCli`, `Http\MoodleInputTimeZoneProvider`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
 `Domain\File\FileService`, `Domain\Platform\PlatformService`,
@@ -186,7 +186,8 @@ tasks, the privacy provider, `db/tasks.php`, CLI scripts):
   static methods of the `Support\*` wrappers ([MDL-003](docs/decisions/MDL-003-support-layer-pattern.md));
 - the helpers a host file calls before or without a kernel:
   `Bus\ScheduledTaskProjection::row()` (from `db/tasks.php`),
-  `Bus\FailedMessagesCli::run()` (from a CLI script), the
+  `Bus\FailedMessagesCli::run()`, `Bus\RecurringCommandCli::run()` and
+  `Logging\DebugLogCli::run()` (from a CLI script), the
   `Runtime\HostCallback` wrappers, the `Privacy\PrivacyProvider` delegate and
   the static constructors of value objects.
 
@@ -279,7 +280,7 @@ supported and who guarantees it. A change to a supported behaviour follows
 | Refusal responses | Yes | This adapter, with the framework's refusal table |
 | Kernel entries, host emitter and native router bridge | Yes; the bridge does not stream | This adapter |
 | Session and flash | Yes | This adapter, over the framework's host session contract |
-| Transactions | No after-commit hook | Moodle's delegated transaction |
+| Transactions | `afterCommit()` only for the library's boundaries | Moodle's delegated transaction |
 | Privacy | Delegated | This adapter's delegate, with the plugin's providers |
 | Shared props | Shape only | `middag-io/ui`, which publishes the schema |
 | API envelope | Yes | This adapter |
@@ -741,6 +742,7 @@ Every type tagged `@api` in `src/`, by namespace. `tests/Tooling/ApiStabilityLis
 - `Middag\Moodle\Bus\MoodleFailureTransport`
 - `Middag\Moodle\Bus\MoodleHostEventBridge`
 - `Middag\Moodle\Bus\MoodleUserContext`
+- `Middag\Moodle\Bus\RecurringCommandCli`
 - `Middag\Moodle\Bus\ScheduledTaskProjection`
 
 `MoodleFailureTransport` is `@api` with its constructor, as a Symfony transport is:
@@ -943,6 +945,7 @@ the tag.
 
 ### Logging
 
+- `Middag\Moodle\Logging\DebugLogCli`
 - `Middag\Moodle\Logging\MoodleActorResolver`
 - `Middag\Moodle\Logging\MoodleLogger`
 - `Middag\Moodle\Logging\MoodleOriginResolver`
@@ -995,8 +998,10 @@ attachment name drops any directory part. A `false` result of
 - `Middag\Moodle\Runtime\MoodleComponentNameResolver`
 - `Middag\Moodle\Runtime\MoodleBootstrap`
 - `Middag\Moodle\Runtime\MoodleContainerCache`
+- `Middag\Moodle\Runtime\MoodleDatarootCodeCheck`
 - `Middag\Moodle\Runtime\MoodleEnvironmentHint`
 - `Middag\Moodle\Runtime\MoodleLibraryVersionCheck`
+- `Middag\Moodle\Runtime\MoodleStartCheck`
 - `Middag\Moodle\Runtime\MoodleHostContext`
 
 The base `Kernel` is abstract and keeps one instance per plugin class; its
@@ -1049,9 +1054,10 @@ The flash is Symfony's `FlashBag`; the messages of `\core\notification` are
 merged into the `flash` prop. A response that used the session is `private`.
 The flash does not survive a Moodle session reset.
 
-**Transactions.** The connection adapter exposes Moodle's delegated transaction
-and nothing after it: there is no after-commit hook. Where to act depends on
-where the effect lands:
+**Transactions.** The connection adapter exposes Moodle's delegated transaction.
+`TransactionManager::afterCommit()` runs a work after the outermost commit of a
+boundary of this library; in a transaction opened directly on `$DB` it does not
+run. Where to act depends on where the effect lands:
 
 - **A queued message goes inside the transaction that writes the fact.** The
   adhoc queue is a table of the same database, so the fact and the message are
@@ -1060,7 +1066,7 @@ where the effect lands:
   This holds for a `moodle-adhoc://` transport, not for a queue kept elsewhere.
 - **The message carries ids.** The handler reads the fact by its id and ends
   with no effect if the fact is not there.
-- **A mail or an HTTP call goes after the outer `transaction()` returns.** Inside
+- **A mail or an HTTP call goes in `afterCommit()`, or after the outer `transaction()` returns.** Inside
   it, the effect happens even when the outer transaction rolls back. When it must
   not be lost, queue a message inside the transaction and let the handler do it.
 
@@ -1116,6 +1122,7 @@ reports the component as failed and an admin can repeat the request.
 
 - `Middag\Moodle\Shared\Enum\TextFormat`
 - `Middag\Moodle\Shared\Util\Debug`
+- `Middag\Moodle\Shared\ValueObject\LockAttempt`
 
 ### Support
 
@@ -1237,7 +1244,7 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
 | `HostKernelInterface` | E | `Middag\Moodle\Runtime\Kernel` | `@api`, abstract |
 | `ActorResolverInterface` | C | `Middag\Moodle\Logging\MoodleActorResolver` | `@api`, `final` |
 | `OriginResolverInterface` | C | `Middag\Moodle\Logging\MoodleOriginResolver` | `@api`, `final` |
-| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (not bound by `configure()`: the plugin binds it, MDL-028 item 47) | `@api`, `final` |
+| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (bound by `configure()` unless the plugin binds its own, MDL-028 item 47) | `@api`, `final` |
 | Symfony Messenger `TransportInterface` | C | `Middag\Moodle\Bus\MoodleAdhocTransport`, `Middag\Moodle\Bus\MoodleFailureTransport` | `@api`, `final` |
 
 Each A and B row runs the framework's conformance kit in this repository's

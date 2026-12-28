@@ -39,6 +39,9 @@ final class FakeFailureDb
     /** @var list<string> */
     public array $tables = [];
 
+    /** @var array<int, stdClass> the rows of `task_adhoc` */
+    public array $tasks = [];
+
     private int $sequence = 0;
 
     public function insert_record(string $table, stdClass $record): false|int
@@ -98,6 +101,20 @@ final class FakeFailureDb
     }
 
     /**
+     * @param array<string, string> $params
+     *
+     * @return array<int, stdClass>
+     */
+    public function get_records_select(string $table, string $select, array $params = []): array
+    {
+        if ($table !== 'task_adhoc' || $select !== 'component = :component AND attemptsavailable = 0') {
+            throw new LogicException('Unexpected select: ' . $table . ' ' . $select);
+        }
+
+        return array_filter($this->tasks, static fn (stdClass $task): bool => $task->component === $params['component'] && (int) $task->attemptsavailable === 0);
+    }
+
+    /**
      * Understands the one count the transport sends: `availableat <= :now`.
      *
      * @param array<string, int> $params
@@ -119,6 +136,10 @@ final class FakeFailureDb
 
     public function get_record(string $table, array $conditions): false|stdClass
     {
+        if ($table === 'task_adhoc') {
+            return $this->tasks[$conditions['id']] ?? false;
+        }
+
         $this->tables[] = $table;
 
         return $this->rows[$conditions['id']] ?? false;
@@ -126,6 +147,12 @@ final class FakeFailureDb
 
     public function delete_records(string $table, array $conditions): bool
     {
+        if ($table === 'task_adhoc') {
+            unset($this->tasks[$conditions['id']]);
+
+            return true;
+        }
+
         $this->tables[] = $table;
         unset($this->rows[$conditions['id']]);
 

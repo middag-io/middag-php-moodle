@@ -49,7 +49,7 @@ final class KernelListenerOrderTest extends EntryTestCase
 {
     /** The adapter listeners outside kernel.controller, none of which decides access. */
     private const array EVENTS = [
-        MoodleAuthenticator::class => KernelEvents::REQUEST,
+        MoodleAuthenticator::class => [KernelEvents::REQUEST, KernelEvents::CONTROLLER, KernelEvents::EXCEPTION],
         MoodleApiFormatListener::class => KernelEvents::REQUEST,
         MoodleFlashShareListener::class => KernelEvents::REQUEST,
         MoodleXsrfCookieListener::class => KernelEvents::RESPONSE,
@@ -95,7 +95,7 @@ final class KernelListenerOrderTest extends EntryTestCase
                 $object = $listener[0] ?? null;
 
                 if (\is_object($object) && str_starts_with($object::class, 'Middag\Moodle\\')) {
-                    self::assertSame(self::EVENTS[$object::class] ?? KernelEvents::CONTROLLER, $event, $object::class . ' listens to ' . $event);
+                    self::assertContains($event, (array) (self::EVENTS[$object::class] ?? KernelEvents::CONTROLLER), $object::class . ' listens to ' . $event);
                     self::assertLessThan(64, $dispatcher->getListenerPriority((string) $event, $listener), $object::class);
                 }
             }
@@ -122,7 +122,7 @@ final class KernelListenerOrderTest extends EntryTestCase
             [],
             array_filter(
                 array_map(static fn (array $listener): mixed => \is_object($listener[0] ?? null) ? $listener[0]::class : null, $dispatcher->getListeners(KernelEvents::REQUEST)),
-                static fn (mixed $class): bool => \is_string($class) && str_starts_with($class, 'Middag\Moodle\\') && (self::EVENTS[$class] ?? null) !== KernelEvents::REQUEST,
+                static fn (mixed $class): bool => \is_string($class) && str_starts_with($class, 'Middag\Moodle\\') && !\in_array(KernelEvents::REQUEST, (array) (self::EVENTS[$class] ?? []), true),
             ),
             'The adapter decides nothing on kernel.request: the token step is inside the authenticator.',
         );

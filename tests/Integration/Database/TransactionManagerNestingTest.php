@@ -23,8 +23,8 @@ use RuntimeException;
 /**
  * Pins Moodle's nested boundary on the site's `$DB`: there is no savepoint.
  * An inner failure rethrows the same Throwable and dooms the enclosing
- * delegated transaction, so a later commit of the outer boundary throws
- * `dml_transaction_exception` and nothing either boundary wrote is kept.
+ * delegated transaction: the outer boundary gives that first failure back and
+ * nothing either boundary wrote is kept.
  *
  * @internal
  */
@@ -72,8 +72,8 @@ final class TransactionManagerNestingTest extends TestCase
                     $caught = $runtimeException;
                 }
             });
-        } catch (dml_transaction_exception) {
-            // The doomed outer commit; pinned by the next test.
+        } catch (RuntimeException) {
+            // The first failure, at the end of the outer boundary; pinned by the next test.
         }
 
         $this->assertSame($boom, $caught);
@@ -99,9 +99,8 @@ final class TransactionManagerNestingTest extends TestCase
                 $this->insert(3, 'after');
             });
             $this->fail('The outer boundary committed after an inner rollback.');
-        } catch (dml_transaction_exception $dmltransactionexception) {
-            // Moodle's message is the generic string; the reason is in debuginfo.
-            $this->assertStringContainsString('lower level rollback', (string) $dmltransactionexception->debuginfo);
+        } catch (RuntimeException $first) {
+            $this->assertSame('inner', $first->getMessage(), 'The first failure is what the caller gets.');
         }
 
         $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open after a doomed commit.');
@@ -128,8 +127,9 @@ final class TransactionManagerNestingTest extends TestCase
                 }
             });
             $this->fail('The outer boundary committed after an inner rollback.');
-        } catch (dml_transaction_exception) {
+        } catch (RuntimeException $first) {
             // Doomed, as with an atomic inner boundary.
+            $this->assertSame($boom, $first);
         }
 
         $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open after a doomed commit.');
@@ -155,8 +155,8 @@ final class TransactionManagerNestingTest extends TestCase
             return 'unreached';
         });
 
-        $this->assertInstanceOf(dml_transaction_exception::class, $result);
-        $this->assertStringContainsString('lower level rollback', (string) $result->debuginfo);
+        $this->assertInstanceOf(RuntimeException::class, $result);
+        $this->assertSame('inner', $result->getMessage());
         $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open.');
         $this->assertSame(0, $this->db->count_records(self::TABLE));
     }

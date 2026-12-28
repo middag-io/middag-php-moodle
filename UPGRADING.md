@@ -59,10 +59,11 @@ been saved.
   the tables before or after the transaction, as `db/upgrade.php` does.
 - **PostgreSQL.** A statement that failed, and that your code caught, no longer
   undoes the writes that `execute()` had made before it in the same
-  transaction. Nothing to do.
+  transaction. This ended in 2.0.0-rc.33.
 
-A failure that undoes only its own statement, such as a repeated key, is as in
-Moodle: when your code catches it, the rest is saved.
+A failure that undoes only its own statement, such as a repeated key, was as in
+Moodle: when your code caught it, the rest was saved. This ended in 2.0.0-rc.33:
+see "The first failure ends the transaction, also when caught".
 
 The boundary asks the server before each commit, which costs two short
 statements on MySQL, MariaDB and SQL Server. On PostgreSQL, each
@@ -87,6 +88,494 @@ counted write inside a transaction costs one.
 - `MoodleFailureTransport` implements `MessageCountAwareInterface`.
 - Requires `middag-io/framework` with the durable failure transport
   contract.
+
+### 2.0.0-rc.33
+
+Needs `middag-io/framework` 2.0.0-rc.41. Read
+[its guide](https://github.com/middag-io/middag-php-framework/blob/main/UPGRADING.md)
+first, from the version that you have to this one: some entries ask for an
+action before the update, and they are not repeated here.
+
+#### `UrlSupport::module()` needs the type of the activity
+
+The second argument is new, and a call with one ends in a fatal error:
+`UrlSupport::module($cmid)` is now `UrlSupport::module($cmid, 'quiz')`. The
+address that it gave, `/mod/view.php`, does not exist. What to do: look for
+`UrlSupport::module(` and add the type.
+
+#### `RouterBridgeSupport::register()` was removed
+
+It did nothing: Moodle finds the `route\api` classes of a plugin by their
+namespace. What to do: delete the call. `isAvailable()` and `proxyRequest()`
+stay as they are.
+
+#### A database error from the connection is a MIDDAG exception
+
+`ConnectionAdapterInterface` of this adapter now throws
+`MiddagPersistenceException` for every failure, of reads and of writes, and the
+message has no text of the database. Moodle's exception is in `getPrevious()`.
+What to do: catch `MiddagPersistenceException` where you caught
+`dml_exception` around the connection, a query builder or a repository.
+`DbSupport` does not change: it still throws Moodle's exception.
+
+#### `CacheSupport::getOrSet()` always does the work
+
+With the cache off or failing, it calls the resolver and returns its value,
+where it returned `false`. An exception of the resolver reaches the caller,
+where it became `false`. What to do: catch it where `false` was read as a
+failure of the resolver.
+
+#### The schema adapter takes the column types of the other hosts
+
+`integer`, `bigint`, `smallint`, `boolean`, `bool`, `varchar`, `longtext`,
+`decimal`, `numeric`, `date`, `datetime` and `blob` are accepted. A date is kept
+as text. Nothing to do.
+
+#### A column that Moodle leaves empty is read as null
+
+Reading the total grade of a course, and some enrolments and files, failed with
+a `TypeError`. These properties are now nullable: `GradeItem` `courseid` and
+`categoryid`; `Grade` `usermodified`; `StoredFile` `userid` and `mimetype`;
+`Enrol` `enrolperiod`, `enrolstartdate`, `enrolenddate`, `expirynotify`,
+`expirythreshold`, `notifyall` and `roleid`. In every entity, `getTimecreated()`
+and `getTimemodified()` answer null when the row has no time; a new entity still
+has 0. What to do: handle null where you counted on a number or a text, and
+in an entity of yours that declares `$timecreated` or `$timemodified` again, or
+overrides their methods, change the type to `?int`.
+
+#### A new permission enters only the roles that the code names
+
+`CapabilityDefinition` no longer writes `clonepermissionsfrom`, so `$cloneFrom`
+copies nothing. A role that has the other permission, such as one that the
+school made, does not receive the new one. A role named in `$archetypes`
+receives it, which the copy had ignored. What to do: name in `$archetypes`
+every role that has to receive each permission that declares `$cloneFrom`,
+before a new installation or the upgrade that adds it. A permission that a
+site already has does not change.
+
+#### A new role keeps the days of the enrolment, and a last day may be given
+
+Giving another role to a person who was enrolled removed the last day of the
+enrolment and moved the first one to now. Both stay. `EnrolSupport::enrolUser()`
+and `EnrolmentServiceInterface::enrol()` take `?int $timeend`. What to do: a
+class of yours that implements the interface adds the parameter.
+
+#### A file of code in the root of `moodledata` runs only when turned on
+
+`MoodleHookfileLoader` no longer loads a file from the root of
+`$CFG->dataroot` unless the setting `dataroot_hookfiles` of the plugin is `1`.
+A site that uses such a file stops loading it until then, and
+`MoodleDatarootCodeCheck` says so on the status page. What to do: turn it on,
+and say the SHA-256 of the file in `dataroot_hash_{file name without .php}`,
+on the screen of the plugin or in `$CFG->forced_plugin_settings`. A file with
+another hash does not run; with no hash it runs and the check warns. A file
+that it includes is not checked. Never put a folder that receives uploads
+among the places of hookfiles. A file that answers to whoever includes it, such
+as one of routes, goes through `MoodleHookfileLoader::run()`. The rule holds for
+any file below `$CFG->dataroot`, also one that another plugin contributes.
+
+#### One and many have their own text
+
+With a number in `%count%`, `MoodleTranslator` chooses the form of a text whose
+forms are split by `|`, by the plural rules of the language. The two forms came
+out together before. With no number the bar stays in the text. What to do: look
+in your language files for texts with both `|` and `%count%`. Where the bar does
+not split one from many, write the text without it.
+
+#### The status page says that a plugin does not start
+
+New `MoodleStartCheck`. What to do: return
+`new MoodleStartCheck(Kernel::class)` from the plugin's
+`<component>_status_checks()` callback, beside the library version check.
+
+#### A message carries plain text, and names arrive as written
+
+`fullmessage`, and the small text of a notification, are the plain text of the
+body, not its HTML. `message()` and `notification()` escape the names that they
+put in a body; a name in a subject line stays as written. The values of
+`MessageService::prepareText()` stay as stored, and its links are ready for
+HTML. Nothing to do.
+
+#### Work that Moodle gave up on appears among the failures
+
+A message whose task spent the 12 attempts of Moodle stayed out of every list
+and was deleted after four weeks. Listing or counting the failures now moves it
+into the failure table. What to do: look at the failures within that time. A
+failure transport built by hand takes the component as its fourth argument.
+
+#### A busy lock has its own answer
+
+New `LockSupport::attempt()`, which returns a `LockAttempt`: whether the work
+ran, and its value. `execute()` does not change: it still answers null for a
+busy resource. Nothing to do.
+
+#### Smaller behaviour of the adapter
+
+- A controller that names only the course, by id or by record, opens the page.
+- `Debug` writes on the screen only in a CLI script.
+- Reading the next task (`TaskSupport::nextScheduled()`, `nextAdhoc()`) no
+  longer leaves it locked.
+- Running a scheduled task answers false when the run failed.
+
+#### The error page, the privacy log and the Markdown page
+
+`errorPage()` puts the whole page in its response. The log line of a failed
+privacy operation names the operation and the provider.
+`PageSupport::pageMarkdown()` cleans the Markdown as Moodle does by default, so
+markup that Moodle removes no longer shows. Nothing else to do.
+
+#### Plugin names, file addresses and the enabled answer
+
+A name with `_`, such as `block_course_list`, is a valid `Frankenstyle`
+component. `UrlSupport::pluginfile()` encodes the path and the name of the file:
+do not encode them before. `PluginSupport::isEnabled()`, `getPluginInfo()` and
+`getEnabledPlugins()` say that an installed plugin of a type that Moodle cannot
+disable is on. What to do: check code that counted on false for a `local` plugin,
+or on a list without them.
+
+#### The API refuses a token in the address
+
+A call with `?wstoken=` is answered with 401, and the text names the header to
+use. It is refused also when a header has a token, and there is no option to
+accept it again: the address is written in access logs, proxies and the history
+of the browser. A page with a session does not change, nor do Moodle's own
+web-service addresses (`webservice/rest/server.php`).
+
+What to do: change each system that calls the API of your plugin to send the
+token in the `X-Middag-Token` header, before the update. Look for `wstoken=` in
+the access log of the site to find who still sends it there, and change a token
+that was sent that way.
+
+#### A route of `r.php` is open to other sites
+
+Not new, and not said before: Moodle itself adds `Access-Control-Allow-Origin: *`
+to every route that it serves through `r.php`, over what `#[Cors]` of the route
+says. What to do: serve a route that only some sites may read through the plugin's
+own entry, where `#[Cors]` holds.
+
+#### A blank setting goes back to the default, and each value says its source
+
+`ConfigResolverInterface::get()` takes `$allowEmpty`, and `origin()` is new:
+`config.php` (`$CFG->forced_plugin_settings`), the screen, or the default. A
+blank value is no value: `has()` answers false for it, and a blank value forced
+in `config.php` lets the saved one answer. What to do: pass `allowEmpty: true`
+where blank is an answer; a class of yours that implements the interface adds
+both.
+
+#### One call ends every session of a person
+
+`AuthenticatorInterface::endAllSessions()` is new, and `MoodleAuthenticator`
+ends Moodle's sessions of that user. Web service tokens stay. What to do: a
+class of yours that implements the interface adds it.
+
+#### A time typed without an offset is read in the user's time zone
+
+`MoodleBootstrap` binds `MoodleInputTimeZoneProvider`; the zone was UTC unless
+the plugin bound it. `$CFG->forcetimezone` wins. What to do: check times that a
+screen or a program sends without an offset. A binding of the plugin stays. To
+keep UTC, register `UtcInputTimeZoneProvider` under
+`InputTimeZoneProviderInterface`.
+
+#### A log line says who acted
+
+`MoodleBootstrap` binds `MoodleActorResolver`: `user:{id}`, `cli` or `system`,
+where every line said `system`. In the file of a channel, who acted is in the
+beginning of the line (`[date] [origin] [who] LEVEL: ...`), so that part changes. A
+binding of the plugin stays. It also gives
+the trace of each line Moodle's user context: `actorId`, and `onBehalfOfId`
+under login-as. A plugin that binds `UserContextResolverInterface` has its own
+asked, and in queued work the person of the message. They are ids, never a name. What to do: a program that reads the file accepts the new
+values. A line with the id of a person is data of that person: check how long
+the log is kept.
+
+#### Work that runs after the commit
+
+`TransactionManagerInterface::afterCommit()` is new. The work runs after the
+outermost commit of a boundary of the library, and never after a rollback. In a
+transaction opened directly on `$DB` it does not run, and the log says it. What
+to do: a class of yours that implements the interface adds it.
+`MoodleBootstrap` now binds the interface to `TransactionManager`; a binding of
+the plugin stays and can go.
+
+#### Work sent while logged in as another user goes on, within the limit
+
+It was refused. `MoodleUserContext` now names the other user and, in the new
+`getImpersonation()`, the administrator and the context of the login-as; the
+message runs as the other user with that limit. More work that this message
+sends keeps the limit; a `UserContextStamp` written by hand without it is
+refused, on the web and in cron. What to do: a resolver of your own adds the
+method, and a handler sends its messages without a stamp of its own. Code that
+counted on the refusal (`LoginAsDispatchException`) no longer gets it.
+
+#### `write()` no longer writes over a file
+
+`MoodledataFilesystem::write()` refuses a path that has a file
+(`MiddagConflictException`) unless the call passes `replace: true`, and a
+dataroot that cannot keep a file whole, or refuse a taken path in one step,
+refuses the write (`UnsafeStoreException`). What to do: pass `replace: true`
+where the code means to overwrite; the constructor takes the two declarations of
+`LocalFilesystem` for such a disk. `open()` is new, to read a file in pieces.
+
+#### The address of a file downloads it
+
+`UrlSupport::pluginfile()`, `FileSupport::getFileUrl()` and
+`FileService::getUrl()` now give an address that downloads the file. It showed
+the file in the page, and what a person sent could then run in the address of the
+site. An image in an `<img>` still shows. What to do:
+
+- where a link or an `<iframe>` opens a PDF or an image in the browser, pass
+  `forcedownload: false`, only for files that people did not send or that you
+  checked;
+- the parameter in the address can be taken out by whoever has it, so the
+  `{component}_pluginfile()` callback decides: for files that people sent, it calls
+  `send_stored_file()` with `true` in place of `$forcedownload`.
+
+`FileAreaHandlerInterface::serve()` has the same new default: a class of yours
+that implements it keeps the one that it writes.
+
+#### A repeated key has an error of its own
+
+The connection throws `MiddagDuplicateRecordException`, which extends
+`MiddagPersistenceException`, when a unique key is repeated. A `catch` of the
+parent still catches it. What to do: inside a transaction nothing is saved after
+it, also when it is caught. See "The first failure ends the transaction, also
+when caught".
+
+#### A queued message that cannot be read is kept
+
+It was logged and dropped. It now goes, as read, to the plugin's failure table,
+and is counted there; `messenger:failed:show` does not list it. What to do: look
+at the table when the count is larger than the list, and include the table in
+the privacy provider when a payload identifies a person.
+
+#### A lost delivery of a type that waits for a person is not repeated
+
+A queued row that Moodle gives back after a run that died goes to the failure
+table when its type is declared `#[Delivery(onLost: OnLost::Hold)]`, or the
+application declares it so. It is listed with the failures, and
+`messenger:failed:retry` runs it also after the deadline of its type. What to
+do: declare the types that must not run twice; the others repeat as before.
+
+#### The first failure ends the transaction, also when caught
+
+A nested boundary that threw, or a statement the database refused, ends the
+whole transaction of the library: the outermost call saves nothing and gives
+that first failure back. When the outer transaction was opened directly on
+`$DB`, the library does not see its end: a failure that the code caught there
+does not undo the rest, and the call answers as saved. What to do: catch outside
+the outermost call, use `upsert` where a repeated key is expected, and open the
+outer transaction with `TransactionManager::executeAtomic()`.
+
+#### A route with a capability key that nobody mapped stops the start in development
+
+`MoodleCapabilityChecker` now says which keys the `MoodleCapabilityMap` has. In
+`dev` and `test` the kernel does not start with a route whose key is not mapped,
+and the error names both; in production that page is refused and the log warns.
+What to do: map every key a route asks for.
+
+#### Every log hides what the application asks to hide
+
+A redactor bound under `SecretRedactorInterface` was read by the framework and
+not by `MoodleLogger`, by the line of a failure or by the detail of a failed
+task. They read it now. Where there is no container to ask, such as a plugin that
+does not start, or work after the commit that fails, the line hides what the
+framework hides by itself. What to do: nothing; to hide one more field, bind
+`DefaultSecretRedactor` with its name in the first argument.
+
+#### A module of another plugin that fails no longer stops yours
+
+`Kernel::modules()` runs under the framework's `BootIsolateFailurePolicy`. A
+module of your plugin that fails in `register()` or `boot()` still stops it. One
+whose class is of another plugin of the site is left out, with the ones that
+need it, and a `critical` line names it. What to do: nothing, or register a
+`BootFailurePolicyInterface` to choose another rule: `BootIsolateFailurePolicy`
+with a logger and `isolateOurs: true` keeps the plugin up in every case.
+
+#### The start tells every error at once
+
+A container with more than one problem names all of them, the ones of this
+adapter included, in one `InvalidArgumentException`; a single one is thrown as
+before. One case is still told alone, before the others: a queue with no durable
+place for its failures. The boot that compiles writes one line with the classes that production
+leaves out by `#[When]` or `#[WhenNot]`. What to do: a test that expects
+`MoodleConfigurationException` for a container with two problems reads the
+previous exception.
+
+#### The order of the composition root
+
+`MoodleBootstrap::configure()` comes before `FrameworkDefaults::register()`. The
+documentation said the opposite. The two orders give the same services: what the
+framework binds by itself is no longer taken for a choice of the plugin. What to
+do: nothing, or change the order of the two calls.
+
+#### The cache stays out of a transaction, and rests after a failure
+
+Inside a transaction of the library the cache the application reads is neither
+read nor written, and an entry is cleared after the commit. A transaction opened
+directly on `$DB` is not seen: what is cached inside it stays, also when it is
+undone. After a failure of the cache it is not asked for 30 seconds. A cache
+that Moodle cannot open counts as a failure too, and the page goes on; an area
+that `db/caches.php` does not declare still throws. What to do:
+open the transaction with `TransactionManager::executeAtomic()`, or write to the
+cache after the commit.
+
+`CacheSupport` follows the transaction as well, also one opened directly on
+`$DB`. Inside it `get()`, `has()` and `getMany()` find nothing, `getOrSet()` does
+the work and keeps nothing, and what stores or deletes waits for the commit, and is
+dropped when the transaction is undone. In a transaction opened directly on `$DB`,
+storing a value deletes the entry instead. It is deleted at once, and not at the
+end: another page that reads before the commit may put the old value back, and it
+stays until it expires. What to do: open the transaction with `executeAtomic()`,
+where the entry is cleared after the commit; and code that stores a value and reads
+it back from the cache in the same transaction keeps it in a variable.
+
+#### A log line and an outbound call carry the id of the request
+
+`MoodleLogger`, bound by `MoodleBootstrap`, ends each line with `_trace`: the
+request id, the plugin version, the environment and the event. The line of a
+failed request, in the PHP error log, ends its first line the same way. The
+beginning of the lines of these two does not change. The HTTP client sends `X-Request-Id` in its calls.
+What to do: a parser of whole lines, or a remote system that refuses unknown
+headers, has to accept them.
+
+#### A script turns on the detailed log of one part
+
+The `debug` lines of one part of the plugin can be turned on for up to 60
+minutes, without a change in the code. A part is the module of a channel of the
+framework's `LoggerFactory` that has the plugin's `DebugSwitch`; the default
+logger still follows the debugging level of the site. What to do, to offer it:
+add `cli/debug_log.php` to the plugin, which defines `CLI_SCRIPT` and ends with
+`exit(\Middag\Moodle\Logging\DebugLogCli::run(\local_example\Kernel::class, $argv))`.
+Then:
+
+```bash
+php cli/debug_log.php orders --minutes=30
+php cli/debug_log.php orders --off
+```
+
+Register the factory in the composition root too: the default one of the container
+is disabled and writes nothing (the script says so). Autowiring gives it the
+`DebugSwitch`, as `$debug`, and the plugin's `SecretRedactorInterface`, as
+`$redactor`:
+
+```php
+$builder->register(LoggerFactory::class, LoggerFactory::class)
+    ->setAutowired(true)
+    ->setArgument('$basePath', $CFG->dataroot . '/local_example/log');
+```
+
+The state is in the plugin's `cache.app`. Bind it to a cache that every server
+shares (`MoodleMucAdapter`); with the default one, a directory of the server, run
+the script on each server, as the system user of the pages.
+
+#### A recurring command run by hand does not run over cron
+
+`middag:recurring:run` takes the lock that cron takes on the scheduled task of
+the command. Over a run that did not end it does nothing and answers 3.
+What to do: a script that reads the exit code learns the 3.
+
+New: `RecurringCommandCli` runs it from a script of the plugin. Add
+`cli/run_recurring.php`, which defines `CLI_SCRIPT` and ends with
+`exit(\Middag\Moodle\Bus\RecurringCommandCli::run(\local_example\Kernel::class, $argv))`:
+
+```bash
+php cli/run_recurring.php CleanOrders --by="Ana, ticket 12"
+```
+
+It runs with no current user, as cron does, and the log says who asked. Moodle's
+own `admin/cli/scheduled_task.php` goes on working, and does not say it.
+
+#### The HTTP client only calls `https://`
+
+`HttpClientInterface`, bound by `MoodleBootstrap`, follows the framework: an
+`http://` destination is refused, also in development and behind a proxy that
+speaks `http`. What to do: change the configured addresses to `https://`.
+
+#### Moodle's privacy tool reaches the places of personal data
+
+`PrivacyProvider` calls the places of personal data of the framework
+(`PersonalDataPlaceInterface`) for the user context of the person, after the
+repository and the providers. A repository, a provider or a place that fails
+does not stop the others, and Moodle then reports the component as failed. What to do, for a plugin that
+declares a place: list its tables in the metadata.
+
+#### A failed e-mail says who did not get it
+
+`MoodleMailTransport` throws `RefusedRecipientsException`, with `refused`,
+`delivered` and `unknown`. Its text has no address and no subject. It has
+Symfony's `TransportExceptionInterface`, and is not Symfony's
+`TransportException`. What to do: catch the interface, and read the lists in
+place of the text.
+
+#### A Moodle form shows a choice that is not offered any more
+
+`MformRenderer` puts what the record holds in the list of a select, a list of
+many, a radio and a record picker, marked "Not available" when nobody may choose
+it any more. Before, the browser took the first option, and saving another field
+changed the value. A radio now has one element for each option, and a picker
+sends the page only what Moodle's autocomplete reads: `source`, `scope` and
+`saved` were drawn as options. What to do: say what the record holds with
+`saved()` in the forms that change a record, and build the mapper as
+`new MformFieldMapper($entitySources)` so that a picker shows the name and not
+the id.
+
+The label of a field, `->label('form.title', 'local_example')`, now shows the
+text of the language of the person. It showed the code. A text with no
+translation still shows its code. What to do: nothing; to have the log name such
+a text, take the mapper from the container, by its class, in place of building
+it.
+
+A list that the person emptied is now read as empty. Moodle's form sends a text
+of its own for it, `_qf__force_multiselect_submission`, and the form was refused.
+
+#### `createUser()` can tell other plugins about the new account
+
+`UserService::createUser()` takes `notify:`, off by default. With `true`, Moodle
+fires `\core\event\user_created`, after the profile fields are saved.
+Without it nothing changes: an account is
+created without the event, as before.
+
+What to check: a class of yours that implements `UserServiceInterface` adds the
+parameter to its `createUser()`.
+
+#### `UrlSupport::isExternal()` answers external for an address it cannot read
+
+Also for one that is incomplete, or that is not `http` or `https`. A relative
+address stays internal. What to do: nothing, unless you relied on its answer for one
+of these.
+
+#### `suspend()` reaches every enrolment of the course
+
+It writes every enrolment of the person in the course, through the plugin of each
+enrolment method, so Moodle's event fires. It
+answers `true` only when every one was changed. `reactivate()` goes through the
+plugin too, and reopens one enrolment, the oldest, as before. So a person with
+more than one does not get back what they had, and stays out when the oldest one
+has ended. What to do: review
+listeners of `user_enrolment_updated`, which now run.
+
+#### Each temporary attachment has a folder of its own
+
+`MessageSupport::createTempAttachment()` copies into a request directory, where
+it used one shared folder under the file name. Nothing to do.
+
+#### The JSON of an entity has no credential
+
+`toArray()` and the JSON of an entity leave out `password` (of `User` and of
+`Enrol`), `secret` (of `User`) and `enrolmentkey` (of `Group`). `toRecord()`
+keeps them. What to do: code that read one of them from the array uses the
+getter.
+
+#### `createUser()` takes the password of the object as plain
+
+`updatepassword` is now `true` by default, as in Moodle: the password is checked
+against the site policy and hashed. Moodle's "not cached" value is never hashed.
+What to do: a caller that hands a ready hash passes `false`.
+
+#### `createUser()` honours `$nologin`
+
+With `true` the account is created with the sign-in method `nologin`. What to
+do: review accounts that were created with the parameter.
 
 ## From 2.0.0
 

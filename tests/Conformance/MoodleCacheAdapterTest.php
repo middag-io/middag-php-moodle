@@ -37,7 +37,7 @@ final class MoodleCacheAdapterTest extends CacheAdapterConformanceTestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws']);
+        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws'], $GLOBALS['__middag_test_cache_down']);
 
         parent::tearDown();
     }
@@ -45,6 +45,15 @@ final class MoodleCacheAdapterTest extends CacheAdapterConformanceTestCase
     protected function createAdapter(): AdapterInterface
     {
         return new MoodleMucAdapter('local_example', 'items');
+    }
+
+    protected function breakBackend(): Closure
+    {
+        $GLOBALS['__middag_test_cache_down'] = true;
+
+        return static function (): void {
+            unset($GLOBALS['__middag_test_cache_down']);
+        };
     }
 
     protected function createMisconfigured(): Closure

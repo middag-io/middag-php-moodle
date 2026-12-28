@@ -18,8 +18,8 @@ use core_table\sql_table;
 /**
  * Abstract base for MIDDAG user list tables.
  *
- * Extends Moodle's `sql_table` with a standard column set and context-aware
- * initialisation for use in MIDDAG admin and extension views.
+ * An extension point over Moodle's `sql_table`: it keeps the context that the
+ * table is shown in. It defines no column and no query of its own yet.
  *
  * Concrete tables (e.g. plugin `{component}\table\*`) call
  * `parent::__construct()` and then `set_sql()` + `define_columns()` as needed.

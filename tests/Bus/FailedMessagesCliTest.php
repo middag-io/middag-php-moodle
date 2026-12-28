@@ -16,7 +16,9 @@ use LogicException;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
 use Middag\Moodle\Bus\FailedMessagesCli;
+use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleFailureTransport;
+use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -39,6 +41,8 @@ use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
  */
 #[CoversClass(FailedMessagesCli::class)]
 #[RunTestsInSeparateProcesses]
+#[CoversClass(GivenUpTasks::class)]
+#[CoversClass(UnreadableRows::class)]
 final class FailedMessagesCliTest extends QueueTestCase
 {
     protected function setUp(): void
@@ -124,6 +128,17 @@ final class FailedMessagesCliTest extends QueueTestCase
         self::assertSame(0, $code);
         self::assertStringContainsString('QueuedCommand', $output);
         self::assertStringContainsString('--transport=failed', $output, 'the output names the failure transport');
+    }
+
+    #[Test]
+    public function showSaysWhereTheUnreadableRowsAre(): void
+    {
+        \define('CLI_SCRIPT', true);
+
+        $output = '';
+        $this->cli(['messenger:failed:show'], $output);
+
+        self::assertStringContainsString('it is in the table', (string) $output);
     }
 
     #[Test]

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Bus\DependencyInjection\DurableFailureTransports;
 use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
@@ -21,6 +22,7 @@ use Middag\Framework\Bus\Transport\DurableFailureTransportFactoryInterface;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\Contract\BootFailurePolicyInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
@@ -81,10 +83,20 @@ final class MoodleHostEntryPass implements CompilerPassInterface
     {
         // The access gate, its reader and the login policy: Kernel::decideForAction()
         // reads them for a callback outside the kernel.
-        foreach ([CommandSerializer::class, HttpKernelFactory::ACCESS_GATE_ID, HttpKernelFactory::ACCESS_READER_ID, HostLoginPolicyInterface::class] as $id) {
+        foreach ([CommandSerializer::class, DeliveryPolicies::class, HttpKernelFactory::ACCESS_GATE_ID, HttpKernelFactory::ACCESS_READER_ID, HostLoginPolicyInterface::class] as $id) {
             $this->tag($container, $id);
         }
 
+        // Kernel::bootModules() reads the plugin's choice. An alias carries no tag.
+        $policy = BootFailurePolicyInterface::class;
+        if ($container->hasAlias($policy) && $container->has($policy)) {
+            $container->setDefinition($policy, clone $container->findDefinition($policy));
+        }
+
+        $this->tag($container, $policy);
+
+        // It stops the compile at once: the framework's own pass over the queues
+        // would stop it next, with a message that names no table of Moodle.
         $this->checkFailureTransports($container);
         $this->wireFailedMessageCommands($container);
         $this->insertUserContextMiddleware($container);

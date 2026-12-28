@@ -10,6 +10,13 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+if (!function_exists('s')) {
+    function s($var): string
+    {
+        return htmlspecialchars((string) $var, ENT_QUOTES | ENT_HTML401 | ENT_SUBSTITUTE);
+    }
+}
+
 if (!class_exists('MoodleQuickForm', false)) {
     /**
      * Recording stand-in for Moodle's MoodleQuickForm ($this->_form). Captures the
@@ -71,6 +78,9 @@ if (!class_exists('moodleform', false)) {
     {
         public MoodleQuickForm $_form;
 
+        /** The form that was shown last. */
+        public static ?MoodleQuickForm $shown = null;
+
         public mixed $_submitted_data = null;
 
         public function __construct(
@@ -96,6 +106,7 @@ if (!class_exists('moodleform', false)) {
         /** Echoes a marker plus one span per element error, so tests can read what setElementError() received. */
         public function display(): void
         {
+            self::$shown = $this->_form;
             echo '<form class="mform">rendered';
             foreach ($this->_form->elementErrors as $name => $message) {
                 echo '<span class="error" data-field="' . $name . '">' . $message . '</span>';

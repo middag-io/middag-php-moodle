@@ -45,9 +45,9 @@ final class MoodleDestinationGuardTest extends TestCase
         $helper = new FakeCurlSecurityHelper(['blocked.example']);
         $client = $this->client($helper, static fn (): array => [], []);
 
-        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://blocked.example/x')->getContent());
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'https://blocked.example/x')->getContent());
         self::assertSame([], $this->reached);
-        self::assertSame(['http://blocked.example/x'], $helper->asked);
+        self::assertSame(['https://blocked.example/x'], $helper->asked);
     }
 
     #[Test]
@@ -55,13 +55,13 @@ final class MoodleDestinationGuardTest extends TestCase
     {
         $helper = new FakeCurlSecurityHelper(['blocked.example']);
         $client = $this->client($helper, static fn (): array => [], [
-            'one.example' => 'http://two.example/',
-            'two.example' => 'http://blocked.example/admin',
+            'one.example' => 'https://two.example/',
+            'two.example' => 'https://blocked.example/admin',
         ]);
 
-        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://one.example/')->getContent());
-        self::assertSame(['http://one.example/', 'http://two.example/'], $this->reached);
-        self::assertContains('http://blocked.example/admin', $helper->asked);
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'https://one.example/')->getContent());
+        self::assertSame(['https://one.example/', 'https://two.example/'], $this->reached);
+        self::assertContains('https://blocked.example/admin', $helper->asked);
     }
 
     #[Test]
@@ -69,15 +69,15 @@ final class MoodleDestinationGuardTest extends TestCase
     {
         $plugin = new FakeCurlSecurityHelper(['plugin-blocked.example']);
         $client = $this->client(new FakeCurlSecurityHelper(), static fn (): array => [$plugin], [
-            'one.example' => 'http://plugin-blocked.example/',
+            'one.example' => 'https://plugin-blocked.example/',
         ]);
 
-        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://one.example/')->getContent());
-        self::assertSame(['http://one.example/'], $this->reached);
-        self::assertSame(['http://one.example/', 'http://plugin-blocked.example/'], $plugin->asked);
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'https://one.example/')->getContent());
+        self::assertSame(['https://one.example/'], $this->reached);
+        self::assertSame(['https://one.example/', 'https://plugin-blocked.example/'], $plugin->asked);
 
         $this->reached = [];
-        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://plugin-blocked.example/')->getContent());
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'https://plugin-blocked.example/')->getContent());
         self::assertSame([], $this->reached);
     }
 
@@ -88,8 +88,8 @@ final class MoodleDestinationGuardTest extends TestCase
         $second = new FakeCurlSecurityHelper(['second.example']);
         $client = $this->client(new FakeCurlSecurityHelper(), static fn (): array => [$first, 'not a helper', $second], []);
 
-        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://second.example/')->getContent());
-        self::assertSame(['http://second.example/'], $first->asked);
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'https://second.example/')->getContent());
+        self::assertSame(['https://second.example/'], $first->asked);
     }
 
     #[Test]
@@ -99,7 +99,7 @@ final class MoodleDestinationGuardTest extends TestCase
             throw new RuntimeException('plugin broke');
         }, []);
 
-        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'http://any.example/')->getContent());
+        $this->assertRefusedByMoodle(static fn (): string => $client->request('GET', 'https://any.example/')->getContent());
         self::assertSame([], $this->reached);
     }
 
@@ -109,7 +109,7 @@ final class MoodleDestinationGuardTest extends TestCase
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34', '10.0.0.8']);
 
         $this->expectException(MoodleTransportException::class);
-        $guard->pin('mixed.example', 'http://mixed.example/');
+        $guard->pin('mixed.example', 'https://mixed.example/');
     }
 
     #[Test]
@@ -118,7 +118,7 @@ final class MoodleDestinationGuardTest extends TestCase
         $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => []);
 
         $this->expectException(MoodleTransportException::class);
-        $guard->pin('nowhere.example', 'http://nowhere.example/');
+        $guard->pin('nowhere.example', 'https://nowhere.example/');
     }
 
     #[Test]

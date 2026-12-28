@@ -111,9 +111,6 @@ final class User extends AbstractMoodleEntity
 
     protected ?string $moodlenetprofile = null;
 
-    /**
-     * {@inheritDoc}
-     */
     public static function getTable(): string
     {
         return 'user';

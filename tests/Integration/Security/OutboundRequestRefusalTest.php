@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Integration\Security;
 
 use core\files\curl_security_helper;
 use local_fixtureone\app\Kernel as FixtureOne;
-use Middag\Framework\Http\Client\GuardedHttpClient;
+use Middag\Framework\Http\Client\RequestIdHttpClient;
 use Middag\Moodle\Exception\MoodleTransportException;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,7 +42,8 @@ final class OutboundRequestRefusalTest extends MoodleSiteTestCase
     public function thePluginClientRefusesTheDestination(string $url): void
     {
         $client = FixtureOne::get(HttpClientInterface::class);
-        self::assertInstanceOf(GuardedHttpClient::class, $client);
+        // The guarded client, under the decorator that sends the id of the request.
+        self::assertInstanceOf(RequestIdHttpClient::class, $client);
 
         try {
             $client->request('GET', $url)->getStatusCode();
@@ -58,8 +59,8 @@ final class OutboundRequestRefusalTest extends MoodleSiteTestCase
      */
     public static function internalDestinations(): iterable
     {
-        yield 'loopback' => ['http://127.0.0.1/'];
+        yield 'loopback' => ['https://127.0.0.1/'];
 
-        yield 'cloud metadata' => ['http://169.254.169.254/latest/meta-data/'];
+        yield 'cloud metadata' => ['https://169.254.169.254/latest/meta-data/'];
     }
 }

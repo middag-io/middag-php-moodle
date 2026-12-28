@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Http\Security\Fixture;
 
 use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Attribute\Csrf;
+use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use Middag\Moodle\Http\Controller\AbstractController;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -48,6 +49,15 @@ final class AccessPageController extends AbstractController
     public function open(): Response
     {
         return $this->ran('open');
+    }
+
+    /** A public page that shows more to who is logged in. */
+    #[Auth(login: false)]
+    public function openAsksWho(AuthenticatorInterface $authenticator): Response
+    {
+        $response = $this->ran('openAsksWho');
+
+        return new Response($response->getContent() . ($authenticator->check() ? ' in' : ' out'));
     }
 
     #[Auth(login: false)]

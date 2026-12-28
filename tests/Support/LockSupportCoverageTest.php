@@ -14,6 +14,8 @@ namespace Middag\Moodle\Tests\Support;
 
 use core\lock\lock;
 use Exception;
+use LogicException;
+use Middag\Moodle\Shared\ValueObject\LockAttempt;
 use Middag\Moodle\Support\LockSupport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,6 +30,7 @@ use RuntimeException;
  * @internal
  */
 #[CoversClass(LockSupport::class)]
+#[CoversClass(LockAttempt::class)]
 final class LockSupportCoverageTest extends TestCase
 {
     protected function setUp(): void
@@ -63,6 +66,44 @@ final class LockSupportCoverageTest extends TestCase
 
         self::assertNull($result);
         self::assertFalse($called);
+    }
+
+    #[Test]
+    public function testAttemptSaysThatTheWorkRanEvenWhenItReturnedNothing(): void
+    {
+        $attempt = LockSupport::attempt('local_example', 'job_42', static fn (): null => null);
+
+        self::assertTrue($attempt->ran);
+        self::assertNull($attempt->value());
+        self::assertTrue($GLOBALS['__middag_test_lock_released'] ?? false);
+    }
+
+    #[Test]
+    public function testAttemptOnABusyResourceHasNoValueToRead(): void
+    {
+        $GLOBALS['__middag_test_lock_unavailable'] = true;
+
+        $attempt = LockSupport::attempt('local_example', 'job_42', static fn (): never => self::fail('must not run'));
+
+        self::assertFalse($attempt->ran);
+        $this->expectException(LogicException::class);
+        $attempt->value();
+    }
+
+    #[Test]
+    public function testAttemptNeverReadsAFailureAsBusy(): void
+    {
+        try {
+            LockSupport::attempt('local_example', 'job_42', static fn (): never => throw new RuntimeException('work'));
+            self::fail('The error of the work reaches the caller.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('work', $exception->getMessage());
+            self::assertTrue($GLOBALS['__middag_test_lock_released'] ?? false);
+        }
+
+        $GLOBALS['__middag_test_lock_get_throws'] = true;
+        $this->expectExceptionMessage('get_lock failed');
+        LockSupport::attempt('local_example', 'job_42', static fn (): null => null);
     }
 
     #[Test]

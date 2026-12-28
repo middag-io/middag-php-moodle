@@ -35,12 +35,12 @@ use Middag\Moodle\Domain\AbstractMoodleEntity;
  * @method self        with_filepath(string $filepath)
  * @method string      get_filename()
  * @method self        with_filename(string $filename)
- * @method int         get_userid()
- * @method self        with_userid(int $userid)
+ * @method null|int    get_userid()
+ * @method self        with_userid(?int $userid)
  * @method int         get_filesize()
  * @method self        with_filesize(int $filesize)
- * @method string      get_mimetype()
- * @method self        with_mimetype(string $mimetype)
+ * @method null|string get_mimetype()
+ * @method self        with_mimetype(?string $mimetype)
  * @method int         get_status()
  * @method self        with_status(int $status)
  * @method null|string get_source()
@@ -72,11 +72,11 @@ final class StoredFile extends AbstractMoodleEntity
 
     protected string $filename = '';
 
-    protected int $userid = 0;
+    protected ?int $userid = 0;
 
     protected int $filesize = 0;
 
-    protected string $mimetype = '';
+    protected ?string $mimetype = '';
 
     protected int $status = 0;
 

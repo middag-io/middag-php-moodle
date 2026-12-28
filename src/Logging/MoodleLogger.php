@@ -12,8 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\Contract\SecretRedactorInterface;
+use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Logging\RedactingLogger;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
+use Middag\Framework\Logging\TraceLogger;
 use Psr\Log\AbstractLogger;
 use Stringable;
 use Throwable;
@@ -30,14 +33,18 @@ use Throwable;
  * - error, critical, alert, emergency → debugging() + error_log() (always visible in production)
  *
  * The known secrets are removed from the context, the message and the text of
- * an exception before either is called, by the framework's `RedactingLogger`.
+ * an exception before either is called, by the framework's `RedactingLogger`
+ * with the redactor that the application binds.
  *
  * The error_log() fallback ensures that critical failures (boot errors,
  * infrastructure failures) are never silently lost in production where
  * Moodle's debug mode is typically disabled. This is an interim solution
  * until a file-based logger is implemented.
  *
- * Can be instantiated without the container (no constructor dependencies),
+ * With a {@see LogTrace}, each line ends with what it says: the id of the
+ * request, the version and the environment of the plugin, and the event.
+ *
+ * Can be instantiated without the container (no required dependencies),
  * making it safe to use as a boot logger during kernel initialization.
  *
  * Public surface: consumers instantiate it as a boot logger before a container
@@ -47,18 +54,34 @@ use Throwable;
  */
 final class MoodleLogger extends AbstractLogger
 {
+    private readonly SecretRedactorInterface $redactor;
+
+    /**
+     * @param null|SecretRedactorInterface $redactor what hides the secrets; null uses the framework's list
+     */
+    public function __construct(private readonly ?LogTrace $trace = null, ?SecretRedactorInterface $redactor = null)
+    {
+        $this->redactor = $redactor ?? new DefaultSecretRedactor();
+    }
+
     /**
      * @param string|Stringable $level
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
         $level_string = (string) $level;
-        $redactor = new DefaultSecretRedactor();
 
         // The context by its keys first, then the finished line, which also
         // holds the text of an exception.
-        $line = $this->format($level_string, (string) $message, $redactor->redact($context));
-        (new RedactingLogger(new DebuggingWriter(), $redactor))->log($level_string, $line);
+        $context = $this->redactor->redact($context);
+        unset($context[TraceLogger::FIELD]);
+
+        if ($this->trace instanceof LogTrace) {
+            $context[TraceLogger::FIELD] = $this->trace->of((string) $message, $context);
+        }
+
+        $line = $this->format($level_string, (string) $message, $context);
+        (new RedactingLogger(new DebuggingWriter(), $this->redactor))->log($level_string, $line);
     }
 
     /**

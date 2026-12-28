@@ -15,6 +15,8 @@ namespace Middag\Moodle\Runtime\Container;
 use Middag\Framework\Bus\DependencyInjection\RecurringCommandPass;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Framework\Kernel\StartErrors;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Kernel\Version\NullLibraryVersionNotice;
 use Middag\Moodle\Bus\RecurringCommandRules;
@@ -45,9 +47,25 @@ final class MoodleCheckingPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
-        $this->checkRecurringCommands($container);
-        $this->refuseSchedulerTasks($container);
-        $this->refuseNullVersionNotice($container);
+        // The framework defines it at 10, after the pass that tags the others;
+        // RecurringCommandCli reads it from a script.
+        if ($container->hasDefinition(RecurringCommandPass::RUN_COMMAND_ID)) {
+            $container->getDefinition(RecurringCommandPass::RUN_COMMAND_ID)->clearTag(HostVisibilityPass::HOST_ENTRY_TAG)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+        }
+
+        // With the passes of the framework every error is told at once, at the
+        // end of the compile, and not the first one only.
+        $errors = StartErrors::of($container);
+
+        foreach ([$this->checkRecurringCommands(...), $this->refuseSchedulerTasks(...), $this->refuseNullVersionNotice(...)] as $check) {
+            try {
+                $check($container, $errors);
+            } catch (MoodleConfigurationException $exception) {
+                $errors->add($exception);
+            }
+        }
+
+        $errors->settle();
     }
 
     /**
@@ -72,7 +90,7 @@ final class MoodleCheckingPass implements CompilerPassInterface
         }
     }
 
-    private function checkRecurringCommands(ContainerBuilder $container): void
+    private function checkRecurringCommands(ContainerBuilder $container, StartErrors $errors): void
     {
         // The framework's compile-time reader: it fails when this pass would
         // read the catalog before RecurringCommandPass wrote it.
@@ -87,7 +105,7 @@ final class MoodleCheckingPass implements CompilerPassInterface
             }
 
             // One task class, one schedule: attributeOf() refuses none and more than one.
-            RecurringCommandRules::fields($class, RecurringCommandRules::attributeOf($class));
+            $errors->attempt(static fn (): array => RecurringCommandRules::fields($class, RecurringCommandRules::attributeOf($class)));
         }
     }
 
@@ -97,6 +115,11 @@ final class MoodleCheckingPass implements CompilerPassInterface
 
         if ($tasks === []) {
             return;
+        }
+
+        // The error is told at the end of the compile: Symfony's own pass, which reads the tag, must not stop it first.
+        foreach ($tasks as $id) {
+            $container->getDefinition($id)->clearTag('scheduler.task');
         }
 
         throw new MoodleConfigurationException(sprintf(

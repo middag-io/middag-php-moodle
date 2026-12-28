@@ -78,10 +78,14 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
             $builder->register(LoggerInterface::class, ThrowingLogger::class);
         });
 
-        $response = PluginAKernel::handleRequest($this->failing());
+        $response = null;
+        $logged = ErrorLogCapture::during(function () use (&$response): void {
+            $response = PluginAKernel::handleRequest($this->failing());
+        });
 
         self::assertSame(500, $response->getStatusCode());
         self::assertSame('server_error', json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR)['error']);
+        self::assertStringContainsString('A line of level "critical" was not written', $logged);
     }
 
     #[Test]

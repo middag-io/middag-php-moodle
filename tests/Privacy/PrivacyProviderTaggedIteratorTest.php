@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionClass;
-use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
@@ -55,8 +55,8 @@ final class PrivacyProviderTaggedIteratorTest extends KernelTestCase
         $definition = $builder->getDefinition('middag.privacy_providers');
 
         self::assertTrue($definition->hasTag(HostVisibilityPass::HOST_ENTRY_TAG));
-        self::assertInstanceOf(TaggedIteratorArgument::class, $definition->getArgument(0));
-        self::assertSame('privacy.provider', $definition->getArgument(0)->getTag());
+        self::assertInstanceOf(ServiceLocatorArgument::class, $definition->getArgument(0));
+        self::assertSame('privacy.provider', $definition->getArgument(0)->getTaggedIteratorArgument()?->getTag());
     }
 
     #[Test]

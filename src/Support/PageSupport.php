@@ -206,7 +206,8 @@ final class PageSupport
             });");
 
         echo $OUTPUT->header();
-        echo markdown_to_html($content);
+        // Moodle's cleaning, as for any text a person may have written.
+        echo format_text($content, (int) FORMAT_MARKDOWN, ['context' => $context]);
         echo $OUTPUT->footer();
     }
 }

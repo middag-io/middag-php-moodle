@@ -107,6 +107,30 @@ final class UserServiceCoverageTest extends TestCase
     }
 
     #[Test]
+    public function createUserTellsOtherPluginsOnlyWhenAsked(): void
+    {
+        $service = new UserService();
+
+        $service->createUser((object) ['username' => 'quiet', 'mnethostid' => 1]);
+        self::assertFalse($GLOBALS['__middag_test_core_created_user'][2]);
+
+        $GLOBALS['__middag_test_created_events'] = [];
+        $id = $service->createUser((object) ['username' => 'told', 'mnethostid' => 1], notify: true);
+
+        // Told by the adapter, after it saved the profile fields, and not by Moodle before them.
+        self::assertFalse($GLOBALS['__middag_test_core_created_user'][2]);
+        self::assertSame([$id], $GLOBALS['__middag_test_created_events']);
+    }
+
+    #[Test]
+    public function createUserWithNologinMakesAnAccountThatMayNotSignIn(): void
+    {
+        (new UserService())->createUser((object) ['username' => 'bot', 'mnethostid' => 1], false, true);
+
+        self::assertSame('nologin', $GLOBALS['__middag_test_core_created_user'][0]->auth);
+    }
+
+    #[Test]
     public function updateUserThrowsWhenIdMissing(): void
     {
         $service = new UserService();

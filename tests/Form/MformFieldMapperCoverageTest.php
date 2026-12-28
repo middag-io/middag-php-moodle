@@ -12,7 +12,15 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Form;
 
+use Middag\Framework\Form\ChoiceContext;
+use Middag\Framework\Form\Contract\EntitySourceInterface;
+use Middag\Framework\Form\EntitySourceRegistry;
+use Middag\Framework\Form\FieldFactory;
+use Middag\Framework\Translation\ScreenText;
 use Middag\Moodle\Form\MformFieldMapper;
+use Middag\Moodle\Runtime\MoodleHostContext;
+use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
+use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Form\FieldConstraints;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Shared\Enum\FieldType;
@@ -20,6 +28,7 @@ use Middag\Ui\Shared\ValueObject\Translatable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -133,6 +142,94 @@ final class MformFieldMapperCoverageTest extends TestCase
     }
 
     #[Test]
+    public function aPickerSendsTheBrowserNothingThatTheServerDecided(): void
+    {
+        $spec = $this->mapper->map(FieldFactory::entityPicker('owner')->source('shop/students')->scope(['school' => 77])->saved(11)->maxItems(3)->toDefinition());
+
+        $this->assertSame(['multiple' => true], $spec->element_args, 'a limit of items says that it is a list');
+        $this->assertSame([11 => '11'], $spec->options);
+        $this->assertSame([11 => false], $spec->kept, 'nobody was asked, so nothing is said of it');
+    }
+
+    #[Test]
+    public function aPickerOfAListTakesMany(): void
+    {
+        $this->assertSame(['multiple' => true], $this->mapper->map(FieldFactory::entityPicker('owners')->saved(11, 12)->toDefinition())->element_args);
+    }
+
+    #[Test]
+    public function theSourceGivesTheNameOfWhatAPickerHolds(): void
+    {
+        $source = new class implements EntitySourceInterface {
+            public ?ChoiceContext $context = null;
+
+            public function resolve(ChoiceContext $context, string $search = '', int $limit = 20): array
+            {
+                return [];
+            }
+
+            public function choosable(ChoiceContext $context, array $values): array
+            {
+                $this->context = $context;
+
+                return [['value' => 11, 'label' => 'Ana', 'allowed' => true], ['value' => 12, 'label' => 'Rui', 'allowed' => false]];
+            }
+        };
+        $sources = new EntitySourceRegistry();
+        $sources->register('shop/students', $source);
+
+        $spec = (new MformFieldMapper($sources))->map(FieldFactory::entityPicker('owners')->source('shop/students')->scope(['school' => 77])->saved(11, 12, 13)->toDefinition());
+
+        $this->assertSame([11 => 'Ana', 12 => 'Rui', 13 => '13'], $spec->options);
+        $this->assertSame([11 => false, 12 => true, 13 => true], $spec->kept);
+        $this->assertSame(['school' => 77], $source->context?->scope);
+    }
+
+    #[Test]
+    public function anEmptyChoiceOfThePersonIsNotWhatTheRecordHeld(): void
+    {
+        $field = FieldFactory::select('kind')->options(['' => 'None', 'a' => 'A'])->saved('old')->toDefinition();
+
+        $this->assertSame('old', $this->mapper->map($field)->default);
+
+        $emptied = $this->mapper->map($field, null, true);
+        $this->assertNull($emptied->default);
+        $this->assertSame(['', 'a', 'old'], array_keys($emptied->options), 'the person can go back to it');
+    }
+
+    /**
+     * @param list<string> $saved
+     * @param list<string> $kept
+     */
+    #[Test]
+    #[TestWith(['b', [], []])]
+    #[TestWith(['old', [], ['old']])]
+    #[TestWith([null, ['old'], ['old']])]
+    #[TestWith(['a', ['old'], ['old']])]
+    #[TestWith([['a', 'older'], ['old'], ['old', 'older']])]
+    #[TestWith(['', [], []])]
+    #[TestWith([null, [], []])]
+    public function aSelectKeepsWhatTheRecordOrTheFormHolds(mixed $current, array $saved, array $kept): void
+    {
+        $spec = $this->mapper->map(FieldFactory::select('kind')->options(['a' => 'A', 'b' => 'B'])->saved(...$saved)->toDefinition(), $current);
+
+        $this->assertSame(['a', 'b', ...$kept], array_keys($spec->options));
+        $this->assertSame($kept, array_keys(array_filter($spec->kept)));
+    }
+
+    #[Test]
+    public function theOptionsMayBeALoaderAndSayThatOneCannotBeChosen(): void
+    {
+        $spec = $this->mapper->map(FieldFactory::select('kind')->optionsFrom(static fn (): array => [
+            ['value' => 1, 'label' => 'One'],
+            ['value' => 2, 'label' => 'Two', 'allowed' => false],
+        ])->toDefinition(), 1);
+
+        $this->assertSame([1 => 'One', 2 => 'Two'], $spec->options);
+        $this->assertSame([2 => true], $spec->kept);
+    }
+
+    #[Test]
     public function durationWithoutUnitsPassesNoElementOptions(): void
     {
         $spec = $this->mapper->map($this->field(FieldType::Duration));
@@ -187,7 +284,35 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
 
-        $this->assertSame('field.title', $spec->label_html);
+        $this->assertSame('field.title', $spec->label_html, 'with no translation the code shows');
+    }
+
+    #[Test]
+    public function labelIsTheTextOfTheLanguageAndAValueInItIsNoHtml(): void
+    {
+        $GLOBALS['__middag_test_strings']['en']['local_example']['field.title'] = 'Title of {who}';
+        $GLOBALS['__middag_test_get_string'] = static fn (string $id, string $component, mixed $a): string => 'Title of ' . $a->who . ' ' . $a->count;
+
+        try {
+            $spec = $this->mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example', ['who' => 'Ana <i>', 'count' => 2])));
+        } finally {
+            unset($GLOBALS['__middag_test_strings'], $GLOBALS['__middag_test_get_string']);
+        }
+
+        $this->assertSame('Title of Ana &lt;i&gt; 2', $spec->label_html);
+    }
+
+    #[Test]
+    public function theLogSaysOnceWhichLabelHasNoTranslation(): void
+    {
+        $logger = new RecordingLogger();
+        RecordingLogger::$records = [];
+        $mapper = new MformFieldMapper(null, new ScreenText(new MoodleTranslator(new MoodleHostContext('local_example')), null, $logger));
+
+        $mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
+        $mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
+
+        $this->assertCount(1, RecordingLogger::$records);
     }
 
     #[Test]

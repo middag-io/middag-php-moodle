@@ -478,6 +478,7 @@ if (!class_exists('core\task\manager', false)) {
     eval('namespace core\task; class manager {
         public static $runningtask = null;
         public static function get_scheduled_task($classname) { $GLOBALS["__middag_test_scheduled_task_calls"][] = $classname; return $GLOBALS["__middag_test_scheduled_task"] ?? null; }
+        public static function load_scheduled_tasks_for_component($componentname) { return $GLOBALS["__middag_test_component_tasks"] ?? []; }
         public static function get_all_scheduled_tasks() { return $GLOBALS["__middag_test_all_scheduled_tasks"] ?? []; }
         public static function get_adhoc_tasks($classname, $failedonly = false) { $GLOBALS["__middag_test_adhoc_tasks_calls"][] = [$classname, $failedonly]; return $GLOBALS["__middag_test_adhoc_tasks"] ?? []; }
         public static function queue_adhoc_task($task, $checkforexisting = false) { if (isset($GLOBALS["__middag_test_live_adhoc"])) { return $GLOBALS["__middag_test_live_adhoc"]["queue"]($task); } $GLOBALS["__middag_test_queue_calls"][] = [$task, $checkforexisting]; return $GLOBALS["__middag_test_queue_result"] ?? 77; }
@@ -511,6 +512,7 @@ if (!class_exists('core\task\scheduled_task', false)) {
         public function get_day_of_week() { return $this->data["dayofweek"] ?? "*"; }
         public function is_customised() { return $this->data["customised"] ?? false; }
         public function get_fail_delay() { return $this->data["faildelay"] ?? 0; }
+        public function get_lock() { return $this->data["lock"] ?? new class { public function release() { $GLOBALS["__middag_test_task_released"] = true; return true; } }; }
         public function set_minute($minute, $expandr = true) { $this->data["minute"] = $minute; }
     }');
 }
@@ -543,6 +545,11 @@ if (!class_exists('middag_test_adhoc_task', false)) {
         public function get_custom_data_as_string(): string
         {
             return $this->customstr;
+        }
+
+        public function set_fail_delay($delay): void
+        {
+            $this->faildelay = (int) $delay;
         }
 
         public function get_fail_delay(): int

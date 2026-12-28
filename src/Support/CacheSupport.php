@@ -12,9 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Support;
 
+use Closure;
 use core_cache\cache as moodle_cache;
 use Exception;
+use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Shared\Util\Debug;
+use moodle_database;
 
 /**
  * Cache utility wrapper for Moodle's Cache API.
@@ -22,6 +25,12 @@ use Middag\Moodle\Shared\Util\Debug;
  * This class centralizes access to Moodle cache to protect the codebase from
  * future architectural changes. All interactions with cache should go through
  * this class to provide a stable, safe API layer.
+ *
+ * Inside a transaction the cache is not read, because what is there may be of
+ * before it: every read is a miss. What is stored or deleted waits for the
+ * commit, in the order of the calls, and is dropped when the transaction is
+ * undone. In a transaction opened directly on `$DB`, whose end the library does
+ * not see, a value is not stored: the entry is deleted, now.
  *
  * @api
  */
@@ -68,34 +77,43 @@ final class CacheSupport
      * @param callable $resolver  callback that returns the value when not cached
      * @param string   $area      cache area
      *
-     * @return mixed value from cache or resolved via callback; false on error
+     * @return mixed value from cache or resolved via callback; a cache that is off
+     *               or failing only means that the callback runs
      */
     public static function getOrSet(string $component, string $key, callable $resolver, string $area = self::DEFAULT_CACHE): mixed
     {
+        if (self::isInATransaction()) {
+            return $resolver();
+        }
+
+        $cache = null;
+
         try {
             $cache = self::make($component, $area);
-            if (!$cache instanceof moodle_cache) {
-                return false;
-            }
 
             // core_cache\cache::get() returns false for BOTH a miss and a
             // genuinely stored false, so a `!== false` hit test would re-run
             // the resolver forever for any falsy result (e.g. a feature flag).
             // Use has() to tell a real miss from a stored falsy value.
-            if ($cache->has($key)) {
+            if ($cache instanceof moodle_cache && $cache->has($key)) {
                 return $cache->get($key);
             }
-
-            // Resolve and store the value
-            $value = $resolver();
-            $cache->set($key, $value);
-
-            return $value;
         } catch (Exception $exception) {
             Debug::traceException($exception);
-
-            return false;
+            $cache = null;
         }
+
+        // Outside the try: the error of the work is of whoever asked, and a
+        // cache that is off does not stop the work (CAC-10, CAC-12).
+        $value = $resolver();
+
+        try {
+            $cache?->set($key, $value);
+        } catch (Exception $exception) {
+            Debug::traceException($exception);
+        }
+
+        return $value;
     }
 
     /**
@@ -109,6 +127,10 @@ final class CacheSupport
      */
     public static function get(string $component, string $key, string $area = self::DEFAULT_CACHE): mixed
     {
+        if (self::isInATransaction()) {
+            return false;
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -131,10 +153,18 @@ final class CacheSupport
      * @param mixed  $value     serializable value to store
      * @param string $area      Cache area. Defaults to self::DEFAULT_CACHE.
      *
-     * @return bool True on success, false otherwise
+     * @return bool True on success, false otherwise; inside a transaction, true
      */
     public static function set(string $component, string $key, mixed $value, string $area = self::DEFAULT_CACHE): bool
     {
+        if (self::endIsSeen()) {
+            return self::afterCommit(static fn (): bool => self::set($component, $key, $value, $area));
+        }
+
+        if (self::isInATransaction()) {
+            return self::delete($component, $key, $area);
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -160,6 +190,10 @@ final class CacheSupport
      */
     public static function has(string $component, string $key, string $area = self::DEFAULT_CACHE): bool
     {
+        if (self::isInATransaction()) {
+            return false;
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -185,6 +219,10 @@ final class CacheSupport
      */
     public static function delete(string $component, string $key, string $area = self::DEFAULT_CACHE): bool
     {
+        if (self::endIsSeen()) {
+            return self::afterCommit(static fn (): bool => self::delete($component, $key, $area));
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -212,6 +250,10 @@ final class CacheSupport
      */
     public static function deleteMany(string $component, array $keys, string $area = self::DEFAULT_CACHE): bool
     {
+        if (self::endIsSeen()) {
+            return self::afterCommit(static fn (): bool => self::deleteMany($component, $keys, $area));
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -239,6 +281,10 @@ final class CacheSupport
      */
     public static function getMany(string $component, array $keys, string $area = self::DEFAULT_CACHE): array|false
     {
+        if (self::isInATransaction()) {
+            return array_fill_keys($keys, false);
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -264,6 +310,14 @@ final class CacheSupport
      */
     public static function setMany(string $component, array $keyvalues, string $area = self::DEFAULT_CACHE): bool
     {
+        if (self::endIsSeen()) {
+            return self::afterCommit(static fn (): bool => self::setMany($component, $keyvalues, $area));
+        }
+
+        if (self::isInATransaction()) {
+            return self::deleteMany($component, array_keys($keyvalues), $area);
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -290,6 +344,10 @@ final class CacheSupport
      */
     public static function purge(string $component, string $area = self::DEFAULT_CACHE): bool
     {
+        if (self::endIsSeen()) {
+            return self::afterCommit(static fn (): bool => self::purge($component, $area));
+        }
+
         try {
             $cache = self::make($component, $area);
             if (!$cache instanceof moodle_cache) {
@@ -303,5 +361,39 @@ final class CacheSupport
 
             return false;
         }
+    }
+
+    private static function isInATransaction(): bool
+    {
+        global $DB;
+
+        return $DB instanceof moodle_database && (AfterCommit::queue($DB)->isOpen() || $DB->is_transaction_started());
+    }
+
+    /**
+     * Whether a transaction is open and the library sees how it ends.
+     */
+    private static function endIsSeen(): bool
+    {
+        global $DB;
+
+        return $DB instanceof moodle_database && AfterCommit::queue($DB)->isOpen();
+    }
+
+    /**
+     * Before the work of the application that waits for the same commit, which
+     * may read the cache.
+     *
+     * @param Closure(): bool $work
+     */
+    private static function afterCommit(Closure $work): bool
+    {
+        global $DB;
+
+        AfterCommit::queue($DB)->addFirst(static function () use ($work): void {
+            $work();
+        });
+
+        return true;
     }
 }

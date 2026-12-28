@@ -30,8 +30,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Mailer\MailerInterface;
 
 /**
- * The build order of the root: the framework defaults, then the Moodle
- * bindings, which replace a default by id; `KernelPasses::register()` last
+ * The build order of the root: a Moodle binding replaces a default by id, when
+ * the framework defaults came first; `KernelPasses::register()` last
  * before the compile, with every facade class the root collected.
  *
  * @internal

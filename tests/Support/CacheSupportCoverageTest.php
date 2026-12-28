@@ -13,10 +13,14 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Support;
 
 use core_cache\cache as moodle_cache;
+use Middag\Framework\Database\AfterCommitQueue;
+use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Support\CacheSupport;
+use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * CacheSupport wraps Moodle's core_cache\cache. The cache loader is a recording
@@ -28,13 +32,18 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(CacheSupport::class)]
 final class CacheSupportCoverageTest extends TestCase
 {
+    private mixed $previousDb;
+
     protected function setUp(): void
     {
+        $this->previousDb = $GLOBALS['DB'] ?? null;
+        $GLOBALS['DB'] = null;
         $this->resetCacheGlobals();
     }
 
     protected function tearDown(): void
     {
+        $GLOBALS['DB'] = $this->previousDb;
         $this->resetCacheGlobals();
     }
 
@@ -90,11 +99,11 @@ final class CacheSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testGetOrSetReturnsFalseWhenTheCacheCannotBeMade(): void
+    public function testGetOrSetDoesTheWorkWhenTheCacheCannotBeMade(): void
     {
         $GLOBALS['__middag_test_cache_make_throws'] = true;
 
-        self::assertFalse(CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
+        self::assertSame('x', CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
     }
 
     #[Test]
@@ -116,13 +125,69 @@ final class CacheSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testGetOrSetReturnsFalseWhenACacheOperationThrows(): void
+    public function testGetOrSetDoesTheWorkWhenAReadOfTheCacheThrows(): void
     {
-        // On a hit the value is read via get(); a throw there degrades to false.
         $GLOBALS['__middag_test_cache_store']['k'] = 'v';
         $GLOBALS['__middag_test_cache_get_throws'] = true;
 
-        self::assertFalse(CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
+        self::assertSame('x', CacheSupport::getOrSet('local_example', 'k', fn (): string => 'x'));
+    }
+
+    #[Test]
+    public function whatATransactionKeepsWaitsForItsCommitInOrder(): void
+    {
+        $queue = $this->transaction();
+        $store = &$GLOBALS['__middag_test_cache_store'];
+        $store = ['old' => 'before', 'gone' => 'before'];
+        $queue->open();
+
+        self::assertSame('inside', CacheSupport::getOrSet('local_example', 'old', static fn (): string => 'inside'));
+        self::assertFalse(CacheSupport::get('local_example', 'old'), 'what is there may be of before the transaction');
+        self::assertFalse(CacheSupport::has('local_example', 'old'));
+        self::assertSame(['old' => false], CacheSupport::getMany('local_example', ['old']));
+        self::assertTrue(CacheSupport::set('local_example', 'old', 'first'));
+        self::assertTrue(CacheSupport::set('local_example', 'old', 'last'));
+        self::assertTrue(CacheSupport::setMany('local_example', ['a' => 1, 'gone' => 'again']));
+        self::assertTrue(CacheSupport::delete('local_example', 'gone'));
+        self::assertSame(['old' => 'before', 'gone' => 'before'], $store, 'the others see nothing before the commit');
+
+        $queue->commit();
+        self::assertSame(['old' => 'last', 'a' => 1], $store);
+    }
+
+    #[Test]
+    public function whatAnUndoneTransactionKeptIsDropped(): void
+    {
+        $queue = $this->transaction();
+        $GLOBALS['__middag_test_cache_store'] = ['old' => 'before'];
+        $queue->open();
+        CacheSupport::set('local_example', 'old', 'undone');
+        CacheSupport::purge('local_example');
+        $queue->rollback();
+
+        self::assertSame('before', CacheSupport::get('local_example', 'old'));
+    }
+
+    #[Test]
+    public function aTransactionWhoseEndIsNotSeenKeepsNothing(): void
+    {
+        $this->transaction(true);
+        $GLOBALS['__middag_test_cache_store'] = ['old' => 'before', 'other' => 1];
+
+        self::assertFalse(CacheSupport::get('local_example', 'old'));
+        self::assertTrue(CacheSupport::set('local_example', 'old', 'perhaps undone'));
+        self::assertSame(['other' => 1], $GLOBALS['__middag_test_cache_store']);
+        self::assertTrue(CacheSupport::setMany('local_example', ['other' => 2]));
+        self::assertSame([], $GLOBALS['__middag_test_cache_store']);
+    }
+
+    #[Test]
+    public function testGetOrSetGivesTheCallerTheErrorOfTheWork(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('the work failed');
+
+        CacheSupport::getOrSet('local_example', 'k', static fn (): string => throw new RuntimeException('the work failed'));
     }
 
     #[Test]
@@ -362,5 +427,13 @@ final class CacheSupportCoverageTest extends TestCase
         }
 
         $GLOBALS['__middag_test_cache_store'] = [];
+    }
+
+    private function transaction(bool $byHand = false): AfterCommitQueue
+    {
+        $GLOBALS['DB'] = $this->createStub(moodle_database::class);
+        $GLOBALS['DB']->method('is_transaction_started')->willReturn($byHand);
+
+        return AfterCommit::queue($GLOBALS['DB']);
     }
 }

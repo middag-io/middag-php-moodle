@@ -120,12 +120,12 @@ final class VersionSupport
 
         try {
             return version_compare(self::$semantic, $normalized_constraint, $operator);
-        } catch (ValueError) {
+        } catch (ValueError $e) {
             // version_compare() raises a raw ValueError for an unknown
             // operator (e.g. the "=>" typo); surface it as the documented,
             // typed failure mode — the same treatment malformed constraint
             // strings already get above.
-            throw new MoodleVersionException(sprintf('Invalid version operator "%s".', $operator));
+            throw new MoodleVersionException(sprintf('Invalid version operator "%s".', $operator), previous: $e);
         }
     }
 

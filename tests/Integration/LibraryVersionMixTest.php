@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
+use Composer\Autoload\ClassLoader;
 use Middag\Moodle\Runtime\PluginVendorDirectory;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\Test;
@@ -104,7 +105,7 @@ final class LibraryVersionMixTest extends MoodleSiteTestCase
         self::assertIsArray($installed['versions']['middag-io/framework'] ?? null);
         $installed['versions']['middag-io/framework'] = ['pretty_version' => 'v1.0.0', 'version' => '1.0.0.0', 'reference' => null, 'type' => 'library', 'install_path' => $real . '/middag-io/framework', 'aliases' => [], 'dev_requirement' => false];
         file_put_contents($this->mix . '/composer/installed.php', '<?php return ' . var_export($installed, true) . ';');
-        file_put_contents($this->mix . '/autoload.php', '<?php (new \Composer\Autoload\ClassLoader(__DIR__))->register();');
+        file_put_contents($this->mix . '/autoload.php', '<?php (new \\' . ClassLoader::class . '(__DIR__))->register();');
         file_put_contents($CFG->dataroot . '/local_fixtureone.mix', $this->mix . '/autoload.php');
     }
 

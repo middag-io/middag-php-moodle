@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration\Fixture;
 
+use context_course;
 use context_system;
 use RuntimeException;
 
@@ -35,6 +36,19 @@ final readonly class FixtureCommandHandler
         // holds the site configuration capability, an administrator's.
         if (str_starts_with($command->marker, 'capcheck')) {
             set_config('cap_' . $command->marker, has_capability('moodle/site:config', context_system::instance()) ? '1' : '0', $this->component);
+        }
+
+        // A marker that starts with "courses" records, for each course named in
+        // the plugin's config, whether the handler may change its activities,
+        // and who Moodle says is acting.
+        if (str_starts_with($command->marker, 'courses')) {
+            $seen = ['actor' => (int) ($USER->realuser ?? 0)];
+
+            foreach (json_decode((string) get_config($this->component, 'ask_' . $command->marker), true, flags: JSON_THROW_ON_ERROR) as $course) {
+                $seen['course_' . $course] = has_capability('moodle/course:manageactivities', context_course::instance((int) $course));
+            }
+
+            set_config('seen_' . $command->marker, json_encode($seen, JSON_THROW_ON_ERROR), $this->component);
         }
 
         // A marker that starts with "failonce" fails its first run, so Symfony

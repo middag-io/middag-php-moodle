@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
+use core\lock\lock_config;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -62,5 +63,43 @@ final class ProjectedScheduledTaskTest extends MoodleSiteTestCase
         self::assertSame(200, $page->status, substr($page->body, 0, 500));
         self::assertStringContainsString('local_fixtureone\task\recurring_task', $page->body);
         self::assertStringContainsString('local_fixturetwo\task\recurring_task', $page->body);
+    }
+
+    #[Test]
+    public function aScriptRunsTheCommandByHandAndWaitsForTheTurnOfCron(): void
+    {
+        $runs = static function (): int {
+            global $DB;
+
+            return (int) $DB->get_field('config_plugins', 'value', ['plugin' => 'local_fixtureone', 'name' => 'recurring_runs']);
+        };
+        $before = $runs();
+
+        self::assertSame(0, self::byHand('FixtureRecurringCommand', '--by=integration'));
+        self::assertSame($before + 1, $runs());
+
+        $lock = lock_config::get_lock_factory('cron')->get_lock('\local_fixtureone\task\recurring_task', 0);
+        self::assertNotFalse($lock);
+
+        try {
+            self::assertSame(3, self::byHand('FixtureRecurringCommand'), 'cron has the turn');
+        } finally {
+            $lock->release();
+        }
+
+        self::assertSame($before + 1, $runs());
+        self::assertSame(2, self::byHand('NoSuchCommand'));
+    }
+
+    private static function byHand(string ...$arguments): int
+    {
+        global $CFG;
+
+        $process = proc_open([PHP_BINARY, $CFG->dirroot . '/local/fixtureone/cli/run_recurring.php', ...$arguments], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+
+        return proc_close($process);
     }
 }

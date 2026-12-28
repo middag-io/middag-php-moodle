@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus;
 
+use Middag\Moodle\Bus\RecurringCommandRules;
 use Middag\Moodle\Bus\ScheduledTaskProjection;
 use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringFixture;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\TestCase;
  * @internal
  */
 #[CoversClass(ScheduledTaskProjection::class)]
+#[CoversClass(RecurringCommandRules::class)]
 final class ScheduledTaskProjectionRefusalsTest extends TestCase
 {
     /**

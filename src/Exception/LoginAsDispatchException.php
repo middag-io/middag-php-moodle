@@ -18,10 +18,9 @@ use Middag\Framework\Exception\MiddagInfrastructureException;
  * Raised when the current user is asked for while an administrator is logged
  * in as another user (`\core\session\manager::is_loggedinas()`).
  *
- * Work dispatched to run later would run as the user logged in as, with a
- * full session and without the course limit a login-as has, so the user
- * context refuses to name one: nothing is sent (MDL-027, item 5b). Dispatching
- * asynchronous work under login-as is not supported.
+ * Work dispatched under a login-as is sent with both names and the limit of
+ * the entry. This is thrown when that limit cannot be kept: it cannot be read,
+ * or the code stamped a user by hand without it.
  *
  * @api
  */

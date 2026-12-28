@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Support;
 
 use coding_exception;
+use core\event\user_created;
 use core\user as core_user;
 use Middag\Moodle\Domain\User\User;
 use Middag\Moodle\Shared\Util\Debug;
@@ -86,12 +87,12 @@ final class UserSupport
      * and return the new id.
      *
      * @param stdClass $userobj        user data object
-     * @param bool     $updatepassword whether to update the password
+     * @param bool     $updatepassword the password of the object is plain: check it against the site policy and hash it (false: stored as it is, for a ready hash)
      * @param bool     $triggerevent   whether to trigger the user_created event
      *
      * @return int new User ID
      */
-    public static function createUser(stdClass $userobj, bool $updatepassword = false, bool $triggerevent = true): int
+    public static function createUser(stdClass $userobj, bool $updatepassword = true, bool $triggerevent = true): int
     {
         global $CFG;
 
@@ -100,6 +101,8 @@ final class UserSupport
         $userobj->mnethostid ??= ConfigSupport::getConfig('core', 'mnet_localhost_id');
 
         require_once $CFG->dirroot . '/user/lib.php';
+
+        $updatepassword = $updatepassword && self::isPassword($userobj);
 
         $id = method_exists(core_user::class, 'create_user')
             ? core_user::create_user($userobj, $updatepassword, $triggerevent)
@@ -113,6 +116,16 @@ final class UserSupport
         self::saveProfileFields($userobj, $id);
 
         return $id;
+    }
+
+    /**
+     * Fires `\core\event\user_created` for an account created without it.
+     *
+     * @param int $userid id of the new account
+     */
+    public static function notifyCreated(int $userid): void
+    {
+        user_created::create_from_userid($userid)->trigger();
     }
 
     /**
@@ -130,6 +143,8 @@ final class UserSupport
         global $CFG;
 
         require_once $CFG->dirroot . '/user/lib.php';
+
+        $updatepassword = $updatepassword && self::isPassword($userobj);
 
         if (method_exists(core_user::class, 'update_user')) {
             core_user::update_user($userobj, $updatepassword, $triggerevent);
@@ -235,6 +250,15 @@ final class UserSupport
         }
 
         return $return;
+    }
+
+    /**
+     * Moodle's mark of a password it does not keep is never taken for one:
+     * hashed, it would be a password that everyone knows.
+     */
+    private static function isPassword(stdClass $userobj): bool
+    {
+        return !isset($userobj->password) || $userobj->password !== AUTH_PASSWORD_NOT_CACHED;
     }
 
     /**

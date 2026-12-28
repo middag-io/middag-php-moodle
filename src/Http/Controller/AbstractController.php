@@ -39,6 +39,7 @@ use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionUnionType;
+use stdClass;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -542,7 +543,13 @@ abstract class AbstractController extends FrameworkAbstractController implements
             if (!empty($this->cm)) {
                 $this->setContext(ContextSupport::module((int) $this->cm->id));
             } elseif (!empty($this->course)) {
-                $this->setContext(ContextSupport::course($this->course->get_id()));
+                // An id, a record of Moodle or an entity.
+                $course = match (true) {
+                    $this->course instanceof stdClass => $this->course->id,
+                    is_object($this->course) && is_callable([$this->course, 'get_id']) => call_user_func([$this->course, 'get_id']),
+                    default => $this->course,
+                };
+                $this->setContext(ContextSupport::course((int) $course));
             } else {
                 $this->setContext(ContextSupport::system());
             }
@@ -735,14 +742,15 @@ abstract class AbstractController extends FrameworkAbstractController implements
         $this->handle(); // Process login, permissions, and set the page context
 
         // Render Moodle's standard error page.
-        $content = OutputSupport::header();
+        // Returned, not printed: the response holds the whole page.
+        $content = OutputSupport::header(true);
         $content .= OutputSupport::notification($message, 'notifyproblem');
 
         if ($this->request && $debug_output = $this->requestInput($this->request, 'debug_output')) {
             $content .= '<pre>' . s($debug_output) . '</pre>';
         }
 
-        $content .= OutputSupport::footer();
+        $content .= OutputSupport::footer(true);
 
         return new Response($content, $status);
     }

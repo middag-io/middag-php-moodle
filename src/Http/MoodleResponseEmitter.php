@@ -58,7 +58,7 @@ final readonly class MoodleResponseEmitter implements ResponseEmitterInterface
      */
     public function __construct(?LoggerInterface $logger = null)
     {
-        $this->logger = $logger ?? new ErrorLogLogger();
+        $this->logger = $logger ?? ErrorLogLogger::filtered();
     }
 
     public function emit(Response $response): void

@@ -18,6 +18,7 @@ use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\Schema\XmldbSchemaAdapter;
 use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -354,5 +355,50 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     public function implementsSchemaBuilderAdapterInterface(): void
     {
         $this->assertInstanceOf(SchemaBuilderAdapterInterface::class, $this->adapter);
+    }
+
+    #[Test]
+    #[DataProvider('typesOfTheOtherHosts')]
+    public function aTypeOfTheOtherHostsIsAccepted(string $type, int $xmldbType, ?string $precision): void
+    {
+        $field = null;
+        $dbman = $this->createMock(database_manager::class);
+        $dbman->expects($this->once())->method('create_table')->willReturnCallback(static function (object $table) use (&$field): void {
+            $field = $table->fields['c'];
+        });
+
+        (new XmldbSchemaAdapter($dbman))->createTable(['name' => 'local_x', 'columns' => [['name' => 'c', 'type' => $type]]]);
+
+        self::assertSame([$xmldbType, $precision], $field);
+    }
+
+    /**
+     * @return iterable<string, array{string, int, null|string}>
+     */
+    public static function typesOfTheOtherHosts(): iterable
+    {
+        yield 'integer' => ['integer', XMLDB_TYPE_INTEGER, '10'];
+
+        yield 'bigint' => ['bigint', XMLDB_TYPE_INTEGER, '18'];
+
+        yield 'smallint' => ['smallint', XMLDB_TYPE_INTEGER, '4'];
+
+        yield 'boolean' => ['boolean', XMLDB_TYPE_INTEGER, '1'];
+
+        yield 'bool' => ['bool', XMLDB_TYPE_INTEGER, '1'];
+
+        yield 'varchar' => ['varchar', XMLDB_TYPE_CHAR, '255'];
+
+        yield 'date' => ['date', XMLDB_TYPE_CHAR, '10'];
+
+        yield 'datetime' => ['datetime', XMLDB_TYPE_CHAR, '19'];
+
+        yield 'longtext' => ['longtext', XMLDB_TYPE_TEXT, null];
+
+        yield 'decimal' => ['decimal', XMLDB_TYPE_NUMBER, '10,2'];
+
+        yield 'numeric' => ['numeric', XMLDB_TYPE_NUMBER, '10,2'];
+
+        yield 'blob' => ['blob', XMLDB_TYPE_BINARY, null];
     }
 }

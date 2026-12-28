@@ -83,9 +83,11 @@ interface FileServiceInterface
     public function deleteArea(int $contextid, string $component, string $filearea, false|int $itemid = false): bool;
 
     /**
-     * Get the URL for serving a file.
+     * The address of a file, which downloads it.
+     *
+     * @param bool $forcedownload false asks to show it in the page, such as an image or a PDF
      */
-    public function getUrl(stored_file $file, bool $forcedownload = false): string;
+    public function getUrl(stored_file $file, bool $forcedownload = true): string;
 
     /**
      * Whether files exist in a given area.

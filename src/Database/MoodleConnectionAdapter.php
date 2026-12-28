@@ -18,7 +18,9 @@ use dml_exception;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
+use Middag\Framework\Exception\MiddagDuplicateRecordException;
 use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Moodle\Database\Internal\FirstFailure;
 use Middag\Moodle\Database\Internal\TransactionMark;
 use moodle_database;
 use moodle_recordset;
@@ -74,7 +76,9 @@ use Throwable;
  *   `MiddagPersistenceException` ("unsupported database family").
  *
  * MERGE and REPLACE are outside the counted set and return 0. Every failure,
- * counted or not, DDL included, is a `MiddagPersistenceException` whose
+ * of a read or a write, counted or not, DDL included, is a
+ * `MiddagPersistenceException` with no text of the database in its message,
+ * whose
  * `previous` is Moodle's exception (`dml_exception`, `ddl_exception`, or the
  * `coding_exception` Moodle throws for a `;` in `execute()`).
  *
@@ -203,11 +207,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function execute(string $sql, array $params = []): int
     {
-        try {
-            return $this->statement(fn (): int => $this->run($sql, $params === [] ? null : $params));
-        } catch (coding_exception|ddl_exception|dml_exception $exception) {
-            throw new MiddagPersistenceException('SQL execute failed: ' . $exception->getMessage(), 0, $exception);
-        }
+        return $this->statement(fn (): int => $this->run($sql, $params === [] ? null : $params));
     }
 
     public function fetch(string $sql, array $params = []): ?array
@@ -250,16 +250,32 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     public function transaction(callable $work): mixed
     {
         $outermost = !$this->db->is_transaction_started();
+        $queue = AfterCommit::track($this->db, $outermost);
+        if ($outermost) {
+            FirstFailure::forget($this->db);
+        }
+
         $transaction = $this->db->start_delegated_transaction();
+        $queue?->open();
 
         try {
             $mark = TransactionMark::place($this->db);
             $result = $work($this);
+            $failure = $outermost ? FirstFailure::of($this->db) : null;
+
+            if ($failure instanceof Throwable) {
+                throw $failure;
+            }
+
             $mark->assertStands();
             $transaction->allow_commit();
-
-            return $result;
         } catch (Throwable $throwable) {
+            $queue?->rollback();
+
+            if (!$outermost) {
+                FirstFailure::keep($this->db, $throwable);
+            }
+
             try {
                 $this->db->rollback_delegated_transaction($transaction, $throwable);
             } catch (Throwable) {
@@ -273,6 +289,10 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
             throw $throwable;
         }
+
+        $queue?->commit();
+
+        return $result;
     }
 
     public function insert(string $table, array $record): int
@@ -302,14 +322,14 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function find(string $table, array $conditions): ?array
     {
-        $record = $this->db->get_record($this->physical($table), $conditions);
+        $record = $this->translated(fn (): mixed => $this->db->get_record($this->physical($table), $conditions));
 
         return $record === false ? null : (array) $record;
     }
 
     public function findAll(string $table, array $conditions = []): array
     {
-        $records = $this->db->get_records($this->physical($table), $conditions === [] ? null : $conditions);
+        $records = $this->translated(fn (): array => $this->db->get_records($this->physical($table), $conditions === [] ? null : $conditions));
 
         return array_values(array_map(static fn ($row): array => (array) $row, $records));
     }
@@ -377,12 +397,52 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     private function statement(callable $statement): mixed
     {
         try {
-            return $statement();
+            return $this->translated($statement);
         } catch (Throwable $throwable) {
             TransactionMark::holdWhatFollows($this->db);
 
+            if ($this->db->is_transaction_started()) {
+                FirstFailure::keep($this->db, $throwable);
+            }
+
             throw $throwable;
         }
+    }
+
+    /**
+     * What Moodle throws becomes our type, with no text of the database in the
+     * message (DB-09): that text may hold data of a person. Moodle's exception
+     * stays in `previous`, for the log.
+     *
+     * @template T
+     *
+     * @param callable(): T $call
+     *
+     * @return T
+     */
+    private function translated(callable $call): mixed
+    {
+        try {
+            return $call();
+        } catch (coding_exception|ddl_exception|dml_exception $exception) {
+            if ($this->isRepeatedKey($exception)) {
+                throw new MiddagDuplicateRecordException('A record with that key already exists.', 0, $exception);
+            }
+
+            throw new MiddagPersistenceException('The database refused the statement.', 0, $exception);
+        }
+    }
+
+    /**
+     * Moodle hands over the server's text and no error code, so a repeated key
+     * is told by that text: MySQL and MariaDB, PostgreSQL, SQL Server. A
+     * server that answers in another language gives the general error.
+     */
+    private function isRepeatedKey(Throwable $exception): bool
+    {
+        $text = $exception instanceof dml_exception ? (get_object_vars($exception)['error'] ?? null) : null;
+
+        return is_string($text) && preg_match('/^Duplicate entry |duplicate key value violates unique constraint|Cannot insert duplicate key/', $text) === 1;
     }
 
     /**

@@ -31,9 +31,9 @@ use stdClass;
  */
 final class EnrolmentService implements EnrolmentServiceInterface
 {
-    public function enrol(int $userid, int $courseid, int $roleid = EnrolmentServiceInterface::DEFAULT_STUDENT_ROLE_ID): bool
+    public function enrol(int $userid, int $courseid, int $roleid = EnrolmentServiceInterface::DEFAULT_STUDENT_ROLE_ID, ?int $timeend = null): bool
     {
-        return EnrolSupport::enrolUser($courseid, $userid, $roleid);
+        return EnrolSupport::enrolUser($courseid, $userid, $roleid, $timeend);
     }
 
     public function isEnrolled(int $userid, int $courseid): bool
@@ -101,7 +101,12 @@ final class EnrolmentService implements EnrolmentServiceInterface
 
     public function reactivate(int $userid, int $courseid): bool
     {
-        return $this->updateStatus($userid, $courseid, EnrolmentStatus::Active);
+        // One open enrolment lets the person in. The others stay as they are:
+        // somebody may have suspended them on purpose.
+        $enrolment = EnrolSupport::getEnrol($courseid, $userid);
+
+        return $enrolment instanceof UserEnrolment
+            && $this->updateStatus($userid, $courseid, EnrolmentStatus::Active, $enrolment->get_enrolid());
     }
 
     public function countEnrolled(int $courseid, bool $activeonly = true): int
@@ -110,26 +115,39 @@ final class EnrolmentService implements EnrolmentServiceInterface
     }
 
     /**
-     * Update the status of a user's enrolment.
+     * Change every enrolment of the person in the course, or only the one of
+     * the method given, each through the
+     * plugin of its method, so Moodle fires its event and an open session sees
+     * it. True only when there was one and none was left out. A method kept in
+     * step from elsewhere, such as cohort sync, may change its own back.
      */
-    private function updateStatus(int $userid, int $courseid, EnrolmentStatus $status): bool
+    private function updateStatus(int $userid, int $courseid, EnrolmentStatus $status, ?int $only = null): bool
     {
-        $ue = EnrolSupport::getEnrol($courseid, $userid);
+        $found = false;
+        $complete = true;
 
-        if (!$ue instanceof UserEnrolment) {
-            return false;
+        foreach (DbSupport::getRecords('enrol', ['courseid' => $courseid]) as $instance) {
+            if ($only !== null && (int) $instance->id !== $only) {
+                continue;
+            }
+
+            if (!DbSupport::getRecord('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid]) instanceof stdClass) {
+                continue;
+            }
+
+            $found = true;
+            $plugin = enrol_get_plugin($instance->enrol);
+
+            if (!$plugin) {
+                $complete = false;
+
+                continue;
+            }
+
+            $plugin->update_user_enrol($instance, $userid, $status->value);
         }
 
-        $record = DbSupport::getRecord('user_enrolments', ['id' => $ue->getId()]);
-
-        if (!$record instanceof stdClass) {
-            return false;
-        }
-
-        $record->status = $status->value;
-        $record->timemodified = time();
-
-        return DbSupport::updateRecord('user_enrolments', $record);
+        return $found && $complete;
     }
 
     /**

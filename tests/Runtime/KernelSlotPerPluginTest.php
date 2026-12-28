@@ -17,6 +17,7 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Kernel;
+use Middag\Moodle\Tests\Logging\ErrorLogCapture;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureGreeter;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureModule;
@@ -171,7 +172,7 @@ final class KernelSlotPerPluginTest extends KernelTestCase
         ];
 
         try {
-            PluginAKernel::init();
+            ErrorLogCapture::during(PluginAKernel::init(...));
             self::fail('The boot must fail.');
         } catch (KernelBootException) {
         }
@@ -216,7 +217,7 @@ final class KernelSlotPerPluginTest extends KernelTestCase
         ];
 
         try {
-            PluginAKernel::init();
+            ErrorLogCapture::during(PluginAKernel::init(...));
             self::fail('The boot must fail.');
         } catch (KernelBootException $kernelBootException) {
             $cause = $kernelBootException->getPrevious();

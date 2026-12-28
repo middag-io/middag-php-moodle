@@ -52,19 +52,20 @@ final readonly class MformRenderer implements FormRendererInterface
     public function render(FormInterface $form): RendererOutput
     {
         $state = $form->state();
+        $state_values = $state->values();
         $mapper = $this->mapper;
 
         // Collect mform_element_specs from the schema in document order.
         $specs = [];
         foreach ($this->walk($form->schema()) as $item) {
             if ($item instanceof FieldInterface) {
-                $specs[] = $mapper->map($item->toDefinition());
+                $definition = $item->toDefinition();
+                $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
             }
             // LayoutElementInterface nodes (section / group) do not produce
             // separate mform calls here; walk() recurses into their children.
         }
 
-        $state_values = $state->values();
         $state_errors = $this->errorTexts($state->errors());
 
         // Build an anonymous moodleform that applies the collected specs.
@@ -76,14 +77,35 @@ final readonly class MformRenderer implements FormRendererInterface
 
                 /** @var MformElementSpec $spec */
                 foreach ($params['specs'] as $spec) {
-                    $args = [$spec->element, $spec->name, $spec->label_html];
-                    if ($spec->options !== []) {
-                        $args[] = $spec->options;
+                    $options = $spec->options;
+
+                    foreach ($spec->kept as $value => $gone) {
+                        // Moodle writes the text of an option as HTML, and this one comes from the record.
+                        $options[$value] = s((string) $options[$value]) . ($gone ? ' (' . s(get_string('notavailable')) . ')' : '');
                     }
-                    if ($spec->element_args !== []) {
-                        $args[] = $spec->element_args;
+
+                    if ($spec->element === 'radio') {
+                        // Moodle has one element for each option.
+                        $label = $spec->label_html;
+                        foreach ($options as $value => $text) {
+                            $this->add(['radio', $spec->name, $label, $text, $value]);
+                            $label = '';
+                        }
+
+                        if ($options === []) {
+                            continue;
+                        }
+                    } else {
+                        $args = [$spec->element, $spec->name, $spec->label_html];
+                        // The list has its own place: without it Moodle takes the next argument for the options.
+                        if ($options !== [] || in_array($spec->element, ['select', 'autocomplete'], true)) {
+                            $args[] = $options;
+                        }
+                        if ($spec->element_args !== []) {
+                            $args[] = $spec->element_args;
+                        }
+                        $this->add($args);
                     }
-                    $mform->addElement(...$args);
 
                     if ($spec->param_type !== null) {
                         $mform->setType($spec->name, $spec->param_type);
@@ -105,6 +127,23 @@ final readonly class MformRenderer implements FormRendererInterface
                 if ($params['state_values'] !== []) {
                     $this->set_data((object) $params['state_values']);
                 }
+            }
+
+            /**
+             * The name that Moodle writes in the page. Its own is made from the
+             * name of the class, which this one does not have.
+             */
+            protected function get_form_identifier(): string
+            {
+                return 'middag_form';
+            }
+
+            /**
+             * @param list<mixed> $arguments
+             */
+            private function add(array $arguments): void
+            {
+                $this->_form->addElement(...$arguments);
             }
         };
 

@@ -17,6 +17,8 @@ use Closure;
 use Middag\Framework\Cache\Conformance\CacheAdapterConformanceTestCase;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
+use ReflectionProperty;
+use RuntimeException;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
 
 /**
@@ -28,6 +30,9 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 #[CoversClass(MoodleMucAdapter::class)]
 final class MoodleMucAdapterPortTest extends CacheAdapterConformanceTestCase
 {
+    /** @var list<MoodleMucAdapter> */
+    private array $adapters = [];
+
     protected function tearDown(): void
     {
         cache::make('local_fixtureone', 'app')->purge();
@@ -36,7 +41,34 @@ final class MoodleMucAdapterPortTest extends CacheAdapterConformanceTestCase
 
     protected function createAdapter(): AdapterInterface
     {
-        return new MoodleMucAdapter('local_fixtureone', 'app');
+        return $this->adapters[] = new MoodleMucAdapter('local_fixtureone', 'app');
+    }
+
+    /**
+     * The area of each adapter is swapped for one that throws, as a store that
+     * is down does, and put back after.
+     */
+    protected function breakBackend(): Closure
+    {
+        $area = new ReflectionProperty(MoodleMucAdapter::class, 'area');
+        $down = new class {
+            public function __call(string $name, array $arguments): never
+            {
+                throw new RuntimeException('the cache is down');
+            }
+        };
+        $kept = [];
+
+        foreach ($this->adapters as $adapter) {
+            $kept[] = [$adapter, $area->getValue($adapter)];
+            $area->setValue($adapter, $down);
+        }
+
+        return static function () use ($area, $kept): void {
+            foreach ($kept as [$adapter, $real]) {
+                $area->setValue($adapter, $real);
+            }
+        };
     }
 
     protected function createMisconfigured(): Closure

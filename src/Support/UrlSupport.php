@@ -91,14 +91,15 @@ final class UrlSupport
      * Retrieves a course module (activity) URL.
      *
      * @param int         $cmid   Course Module ID (cmid)
+     * @param string      $type   the activity type, such as `quiz`: each has its own page
      * @param array       $params Additional query parameters
      * @param null|string $anchor optional anchor fragment
      *
      * @return moodle_url Module URL
      */
-    public static function module(int $cmid, array $params = [], ?string $anchor = null): moodle_url
+    public static function module(int $cmid, string $type, array $params = [], ?string $anchor = null): moodle_url
     {
-        $path = '/mod/view.php';
+        $path = '/mod/' . preg_replace('/[^a-z0-9_]/', '', $type) . '/view.php';
         $urlparams = $params + ['id' => $cmid];
 
         return self::get($path, $urlparams, $anchor);
@@ -141,7 +142,7 @@ final class UrlSupport
      * @param int         $itemid        Item ID
      * @param string      $filepath      File path (e.g., '/')
      * @param string      $filename      File name
-     * @param bool        $forcedownload Force download instead of display
+     * @param bool        $forcedownload false asks to show the file in the page, and true, the default, to download it; the callback that serves the file has the last word
      * @param null|string $preview       Preview mode ('thumb', 'tinyicon', 'bigicon')
      *
      * @return moodle_url pluginfile URL
@@ -153,10 +154,12 @@ final class UrlSupport
         int $itemid,
         string $filepath,
         string $filename,
-        bool $forcedownload = false,
+        bool $forcedownload = true,
         ?string $preview = null
     ): moodle_url {
-        $path = sprintf('/pluginfile.php/%d/%s/%s/%d%s%s', $contextid, $component, $filearea, $itemid, $filepath, $filename);
+        // A `#`, `?` or `%` of a name is part of the name, not of the address.
+        $encoded = implode('/', array_map(rawurlencode(...), explode('/', $filepath . $filename)));
+        $path = sprintf('/pluginfile.php/%d/%s/%s/%d%s', $contextid, $component, $filearea, $itemid, $encoded);
 
         $params = [];
 
@@ -301,12 +304,27 @@ final class UrlSupport
     {
         global $CFG;
 
-        // Parse the URL
+        // A browser reads a backslash as a slash and drops some control
+        // characters, so what PHP reads would not be what the browser follows.
+        if (preg_match('/[\x00-\x1f\x7f\\\]|^ /', $url) === 1) {
+            return true;
+        }
+
         $parsed = parse_url($url);
 
+        // An address that cannot be read leaves the site.
+        if ($parsed === false) {
+            return true;
+        }
+
+        // Only the web is this site: `javascript:` and `data:` may carry its host.
+        if (isset($parsed['scheme']) && !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)) {
+            return true;
+        }
+
         if (!isset($parsed['host'])) {
-            // Relative URL, so it's internal
-            return false;
+            // Only a relative address stays on the site.
+            return isset($parsed['scheme']) || str_starts_with($url, '//');
         }
 
         $sitehost = parse_url($CFG->wwwroot, PHP_URL_HOST);

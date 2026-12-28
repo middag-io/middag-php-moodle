@@ -12,27 +12,19 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Database;
 
-use FilesystemIterator;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Database\TransactionManager;
 use moodle_database;
 use moodle_transaction;
-use PhpToken;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
 
 /**
- * MDL-028 item 37: there is no after-commit hook. Moodle's delegated
- * transactions offer none, and the adapter adds none: a side effect run
- * inside `transaction()` happens at once and stays done even when the outer
- * transaction rolls back. A consumer that needs "only after commit", for a mail
- * or an HTTP call, acts after its own transaction returns. A queued message is
- * a row of the same database and goes inside it
- * (`tests/Integration/QueuedInsideTransactionTest.php`).
+ * MDL-028 item 37: a side effect done directly inside `transaction()` happens
+ * at once and stays done even when the outer transaction rolls back. What has
+ * to wait for the commit goes in `TransactionManager::afterCommit()`.
  *
  * @internal
  */
@@ -40,8 +32,6 @@ use RuntimeException;
 #[CoversClass(TransactionManager::class)]
 final class NoAfterCommitTest extends TestCase
 {
-    private const string SRC = __DIR__ . '/../../src';
-
     private mixed $previousDb;
 
     protected function setUp(): void
@@ -100,31 +90,5 @@ final class NoAfterCommitTest extends TestCase
         self::assertTrue($inner->committed, 'the inner transaction allowed its commit');
         self::assertSame($failure, $outer->rolledback, 'the outer transaction rolled back');
         self::assertSame(['mail sent'], $sideEffects, 'the side effect is not deferred to, nor undone by, the outer commit');
-    }
-
-    #[Test]
-    public function srcDeclaresNoAfterCommitHook(): void
-    {
-        $root = (string) realpath(self::SRC);
-        $hooks = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
-
-        foreach ($iterator as $file) {
-            if (!$file->isFile() || $file->getExtension() !== 'php') {
-                continue;
-            }
-
-            foreach (PhpToken::tokenize((string) file_get_contents($file->getPathname())) as $token) {
-                if (!$token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
-                    continue;
-                }
-
-                if (preg_match('/(after|on|post|when|until)_?commit/i', $token->text) === 1) {
-                    $hooks[] = sprintf('%s:%d %s', substr($file->getPathname(), strlen($root) + 1), $token->line, $token->text);
-                }
-            }
-        }
-
-        self::assertSame([], $hooks, "src/ names an after-commit hook (MDL-028 item 37):\n" . implode("\n", $hooks));
     }
 }

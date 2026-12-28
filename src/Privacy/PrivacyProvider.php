@@ -19,12 +19,14 @@ use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
 use core_privacy\local\request\userlist;
 use LogicException;
+use Middag\Framework\Privacy\PersonalData;
+use Middag\Framework\Privacy\PlaceFailedException;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Privacy\Contract\PrivacyProviderInterface;
 use Middag\Moodle\Privacy\Contract\PrivacyRepositoryInterface;
 use Middag\Moodle\Runtime\Kernel;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Throwable;
-use Traversable;
 
 /**
  * The delegate behind a plugin's `classes/privacy/provider.php`.
@@ -35,13 +37,15 @@ use Traversable;
  * and the `core_userlist_provider` methods), so every plugin reads its
  * own container and no other. The delegate builds no kernel, holds no query
  * and no business rule: it calls the one {@see PrivacyRepositoryInterface}
- * first and then every {@see PrivacyProviderInterface} the tagged iterator
- * yields, in its order.
+ * first, then every {@see PrivacyProviderInterface} the tagged iterator
+ * yields, in its order, and then the places of personal data of the framework
+ * ({@see PersonalData}), for the user context of the person.
  *
- * A throwable from the repository or from a provider is logged without
- * personal data and rethrown unchanged, so Moodle's privacy manager reports
- * the component as failed. The remaining providers do not run. Every
- * operation is idempotent, so an admin repeating a failed request finishes it.
+ * A throwable from the repository, a provider or a place is logged without
+ * personal data and does not stop the others. The first one is thrown again,
+ * unchanged, after every one was asked, so Moodle's privacy manager reports
+ * the component as failed. Every operation is idempotent, so an admin
+ * repeating a failed request finishes it.
  *
  * @api
  */
@@ -84,6 +88,9 @@ final class PrivacyProvider
             static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userid, $contextlist): void {
                 $target->addContextsForUserid($userid, $contextlist);
             },
+            static function () use ($userid, $contextlist): void {
+                $contextlist->add_user_context($userid);
+            },
         );
 
         return $contextlist;
@@ -99,6 +106,15 @@ final class PrivacyProvider
             'export_user_data',
             static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($contextlist): void {
                 $target->exportUserData($contextlist);
+            },
+            static function (PersonalPlaces $places) use ($contextlist): void {
+                $userid = (int) $contextlist->get_user()->id;
+
+                foreach ($contextlist->get_contexts() as $context) {
+                    if (PersonalPlaces::personOf($context) === $userid) {
+                        $places->export($userid, $context);
+                    }
+                }
             },
         );
     }
@@ -118,6 +134,13 @@ final class PrivacyProvider
                 // @phpstan-ignore argument.type
                 $target->deleteDataForAllUsersInContext($context);
             },
+            static function (PersonalPlaces $places) use ($context): void {
+                $person = PersonalPlaces::personOf($context);
+
+                if ($person !== null) {
+                    $places->erase($person);
+                }
+            },
         );
     }
 
@@ -131,6 +154,15 @@ final class PrivacyProvider
             'delete_data_for_user',
             static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($contextlist): void {
                 $target->deleteDataForUser($contextlist);
+            },
+            static function (PersonalPlaces $places) use ($contextlist): void {
+                $userid = (int) $contextlist->get_user()->id;
+
+                foreach ($contextlist->get_contexts() as $context) {
+                    if (PersonalPlaces::personOf($context) === $userid) {
+                        $places->erase($userid);
+                    }
+                }
             },
         );
     }
@@ -146,6 +178,13 @@ final class PrivacyProvider
             static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userlist): void {
                 $target->addUsersInContext($userlist);
             },
+            static function () use ($userlist): void {
+                $person = PersonalPlaces::personOf($userlist->get_context());
+
+                if ($person !== null) {
+                    $userlist->add_user($person);
+                }
+            },
         );
     }
 
@@ -160,53 +199,104 @@ final class PrivacyProvider
             static function (PrivacyProviderInterface|PrivacyRepositoryInterface $target) use ($userlist): void {
                 $target->deleteDataForUsers($userlist);
             },
+            static function (PersonalPlaces $places) use ($userlist): void {
+                $person = PersonalPlaces::personOf($userlist->get_context());
+
+                if ($person !== null && in_array($person, array_map('intval', $userlist->get_userids()), true)) {
+                    $places->erase($person);
+                }
+            },
         );
     }
 
     /**
-     * Call the repository, then each provider in iterator order.
+     * Call the repository, each provider in its order and the places of
+     * personal data. One that fails does not stop the others.
      *
      * @param class-string<Kernel>                                                $kernelClass
      * @param callable(PrivacyProviderInterface|PrivacyRepositoryInterface): void $call
+     * @param callable(PersonalPlaces): void                                      $callPlaces  called when the plugin has a place
+     *
+     * @throws Throwable the first failure, after every one was asked: Moodle then reports the component as failed
      */
-    private static function run(string $kernelClass, string $operation, callable $call): void
+    private static function run(string $kernelClass, string $operation, callable $call, callable $callPlaces): void
     {
-        $current = PrivacyRepositoryInterface::class;
-
-        try {
+        $failure = self::attempt($kernelClass, $operation, PrivacyRepositoryInterface::class, static function () use ($kernelClass, $call): void {
             $call($kernelClass::get(PrivacyRepositoryInterface::class));
+        });
 
-            $providers = $kernelClass::get(self::PROVIDERS_ID);
+        $providers = new PrivacyProviders(new ServiceLocator([]));
+        $failed = self::attempt($kernelClass, $operation, self::PROVIDERS_ID, static function () use ($kernelClass, &$providers): void {
+            $found = $kernelClass::get(self::PROVIDERS_ID);
 
-            if (!$providers instanceof Traversable) {
-                throw new LogicException(sprintf('The service "%s" of %s is not iterable.', self::PROVIDERS_ID, $kernelClass));
+            if (!$found instanceof PrivacyProviders) {
+                throw new LogicException(sprintf('The service "%s" of %s is not a %s.', self::PROVIDERS_ID, $kernelClass, PrivacyProviders::class));
             }
 
-            foreach ($providers as $id => $provider) {
-                $current = (string) $id;
+            $providers = $found;
+        });
+        $failure ??= $failed;
+
+        foreach ($providers->ids() as $id) {
+            $failed = self::attempt($kernelClass, $operation, $id, static function () use ($providers, $id, $call): void {
+                $provider = $providers->get($id);
 
                 if (!$provider instanceof PrivacyProviderInterface) {
-                    throw new LogicException(sprintf('The service "%s" is tagged "%s" but is not a %s.', $current, self::PROVIDER_TAG, PrivacyProviderInterface::class));
+                    throw new LogicException(sprintf('The service "%s" is tagged "%s" but is not a %s.', $id, self::PROVIDER_TAG, PrivacyProviderInterface::class));
                 }
 
                 $call($provider);
+            });
+            $failure ??= $failed;
+        }
+
+        $failed = self::attempt($kernelClass, $operation, PersonalData::class, static function () use ($kernelClass, $callPlaces): void {
+            $places = new PersonalPlaces($kernelClass::get(PersonalData::class));
+
+            if ($places->any()) {
+                $callPlaces($places);
             }
+        });
+        $failure ??= $failed;
+
+        if ($failure instanceof Throwable) {
+            throw $failure;
+        }
+    }
+
+    /**
+     * @param class-string<Kernel> $kernelClass
+     * @param callable(): void     $step
+     *
+     * @return null|Throwable what the step threw, already in the log
+     *
+     * @throws KernelBootException the kernel logged the failed boot once, and with no kernel nothing else can run
+     */
+    private static function attempt(string $kernelClass, string $operation, string $provider, callable $step): ?Throwable
+    {
+        try {
+            $step();
+
+            return null;
         } catch (KernelBootException $bootFailure) {
-            // The kernel logged the failed boot once; the callback only rethrows it.
             throw $bootFailure;
+        } catch (PlaceFailedException $placeFailure) {
+            // The framework logged it.
+            return $placeFailure;
         } catch (Throwable $throwable) {
             // The record carries no user id, no context id and no exported value.
             try {
-                $kernelClass::errorLogger()->error('Privacy operation failed.', [
+                // The log writes only the message: what failed goes in it.
+                $kernelClass::errorLogger()->error(sprintf('Privacy operation "%s" failed in the provider "%s".', $operation, $provider), [
                     'operation' => $operation,
-                    'provider' => $current,
+                    'provider' => $provider,
                     'exception' => $throwable,
                 ]);
             } catch (Throwable) {
                 // A logger that fails never replaces the failure being reported.
             }
 
-            throw $throwable;
+            return $throwable;
         }
     }
 }

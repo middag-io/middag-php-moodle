@@ -19,6 +19,7 @@ use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Framework\Http\Session\FlashedErrors;
+use Middag\Framework\Logging\DebugSwitch;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\MformRenderer;
 use Middag\Moodle\Http\Controller\AbstractController;
@@ -57,6 +58,9 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  *   URL generator the serving plugin wrote;
  * - `/form` renders a one-field form through the library's mform renderer,
  *   with a value and a field error, on Moodle's own formslib;
+ * - `/form/choice` shows a record whose choices are no longer offered, and
+ *   answers what the form accepts when it is sent back;
+ * - `/log/debug` says of which parts the detailed log is on;
  * - `/other/nested` handles the other plugin's `/inertia/urls` inside this
  *   request, and `/other/callback` asks the other plugin's gate for its
  *   index page, as a callback of that plugin would on this page.
@@ -197,6 +201,27 @@ abstract class FixturePageController extends AbstractController
     }
 
     #[Auth(login: true)]
+    #[Route('/log/debug', name: 'log_debug', methods: ['GET'])]
+    public function detailedLog(DebugSwitch $debug): JsonResponse
+    {
+        return new JsonResponse(['orders' => $debug->isOn('orders'), 'invoices' => $debug->isOn('invoices')]);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/choice', name: 'form_choice', methods: ['GET'])]
+    public function choiceForm(FixtureChoiceForm $form): Response
+    {
+        return $this->showChoiceForm($form);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/choice', name: 'form_choice_save', methods: ['POST'])]
+    public function saveChoiceForm(FixtureChoiceForm $form): Response
+    {
+        return $form->isSubmittedAndValid() ? new JsonResponse($form->validated()) : $this->showChoiceForm($form);
+    }
+
+    #[Auth(login: true)]
     #[Route('/other/nested', name: 'other_nested', methods: ['GET'])]
     public function nested(): Response
     {
@@ -261,6 +286,18 @@ abstract class FixturePageController extends AbstractController
      * The fixture's component.
      */
     abstract protected static function component(): string;
+
+    private function showChoiceForm(FixtureChoiceForm $form): Response
+    {
+        global $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/choice');
+
+        $errors = $form->errors() === [] ? [] : ['X-Form-Errors' => implode(',', array_keys($form->errors()))];
+
+        return new Response((new MformRenderer(new MformFieldMapper($form->sources)))->render($form)->body, 200, $errors);
+    }
 
     /**
      * The kernel class of the other fixture plugin.

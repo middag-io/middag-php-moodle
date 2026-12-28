@@ -38,18 +38,22 @@ final class MoodleHookfileLoaderNoHostTest extends TestCase
 
     public function testCfgRootsStillContributeWithoutPluginFunction(): void
     {
-        $dataroot = sys_get_temp_dir() . '/middag-nohost-' . uniqid('', false);
-        mkdir($dataroot, 0o777, true);
-        $hookfile = $dataroot . '/middaglib_hooks.php';
-        file_put_contents($hookfile, "<?php\nreturn [];\n");
+        $root = sys_get_temp_dir() . '/middag-nohost-' . uniqid('', false);
+        mkdir($root . '/data', 0o777, true);
+        mkdir($root . '/local', 0o777, true);
+        $files = [$root . '/data/middaglib_hooks.php', $root . '/local/middaglib_hooks.php'];
+        array_map(static fn (string $file): false|int => file_put_contents($file, "<?php\nreturn [];\n"), $files);
 
-        $GLOBALS['CFG'] = (object) ['dataroot' => $dataroot];
+        $GLOBALS['CFG'] = (object) ['dataroot' => $root . '/data', 'dirroot' => $root];
 
         try {
-            self::assertSame([$hookfile], (new MoodleHookfileLoader('local_example'))->discover());
+            // With no get_config() the data folder is not turned on.
+            self::assertSame([$files[1]], (new MoodleHookfileLoader('local_example'))->discover());
         } finally {
-            unlink($hookfile);
-            rmdir($dataroot);
+            array_map(unlink(...), $files);
+            rmdir($root . '/data');
+            rmdir($root . '/local');
+            rmdir($root);
         }
     }
 }

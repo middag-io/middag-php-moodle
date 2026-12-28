@@ -12,9 +12,17 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Form;
 
+use BackedEnum;
+use Closure;
+use Middag\Framework\Form\EntitySourceRegistry;
+use Middag\Framework\Form\Schema\ChoiceDeclaration;
+use Middag\Framework\Translation\ScreenText;
+use Middag\Moodle\Runtime\MoodleHostContext;
+use Middag\Moodle\Translation\MoodleTranslator;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Shared\Enum\FieldType;
 use Middag\Ui\Shared\ValueObject\Translatable;
+use Stringable;
 
 /**
  * Maps a FieldDefinition to a MformElementSpec ready for MformRenderer.
@@ -36,16 +44,52 @@ final class MformFieldMapper
      */
     private const array DURATION_UNITS = [1, 60, 3600, 86400, 604800];
 
+    /** The types that this mapper draws with a list of options. */
+    private const array CHOICES = [FieldType::Select, FieldType::Multiselect, FieldType::Radio, FieldType::EntityPicker];
+
+    /**
+     * What Moodle's autocomplete reads. Anything else would go to the page as
+     * an attribute of the element, the scope that the server decided included.
+     */
+    private const array AUTOCOMPLETE_ATTRIBUTES = [
+        'ajax' => true,
+        'casesensitive' => true,
+        'multiple' => true,
+        'noselectionstring' => true,
+        'placeholder' => true,
+        'showsuggestions' => true,
+        'tags' => true,
+        'valuehtmlcallback' => true,
+    ];
+
+    /**
+     * @param null|EntitySourceRegistry $sources gives the name of a record that a picker holds; without it the picker shows its id
+     * @param null|ScreenText           $texts   translates the label and says in the log, once, a text that has no translation; without it the label is translated and the log says nothing
+     */
+    public function __construct(private readonly ?EntitySourceRegistry $sources = null, private readonly ?ScreenText $texts = null) {}
+
     /**
      * Produce a MformElementSpec for the given field definition.
      *
-     * Label: passes the raw label key (or a fallback derived from name) as
-     * label_html. The MformRenderer is responsible for lang string resolution
-     * inside a live Moodle request context.
+     * Label: a string is written as it is, a translatable label is translated
+     * for the person, and a field with none shows a text made from its name.
+     *
+     * @param mixed $current what the form shows in the field
+     * @param bool  $given   whether the form says it: a null is then the empty choice of the person, and otherwise the field shows what the record holds, or the default
      */
-    public function map(FieldDefinition $def): MformElementSpec
+    public function map(FieldDefinition $def, mixed $current = null, bool $given = false): MformElementSpec
     {
         $label = $this->resolveLabel($def);
+        $isChoice = in_array($def->type, self::CHOICES, true);
+        $saved = $isChoice ? ChoiceDeclaration::context($def)->saved : [];
+        $isList = $def->type === FieldType::Multiselect || ($def->type === FieldType::EntityPicker
+            && (is_array($current ?? $def->default) || count($saved) > 1 || isset($def->attributes['max_items'])));
+        $chosen = match (true) {
+            $given || $current !== null => $current,
+            $saved === [] => $def->default,
+            default => $isList ? $saved : $saved[0],
+        };
+        [$options, $kept] = $isChoice ? $this->choices($def, $chosen) : [[], []];
 
         return match ($def->type) {
             FieldType::Text => new MformElementSpec(
@@ -108,29 +152,32 @@ final class MformFieldMapper
                 element: 'select',
                 name: $def->name,
                 label_html: $label,
-                options: $def->options,
+                options: $options,
                 param_type: PARAM_RAW,
-                default: $def->default,
+                default: $chosen,
                 rule: $def->constraints->required ? ['required'] : null,
+                kept: $kept,
             ),
             FieldType::Multiselect => new MformElementSpec(
                 element: 'autocomplete',
                 name: $def->name,
                 label_html: $label,
-                options: $def->options,
+                options: $options,
                 element_args: ['multiple' => true],
                 param_type: PARAM_RAW,
-                default: $def->default,
+                default: $chosen,
                 rule: $def->constraints->required ? ['required'] : null,
+                kept: $kept,
             ),
             FieldType::Radio => new MformElementSpec(
                 element: 'radio',
                 name: $def->name,
                 label_html: $label,
-                options: $def->options,
+                options: $options,
                 param_type: PARAM_RAW,
-                default: $def->default,
+                default: $chosen,
                 rule: $def->constraints->required ? ['required'] : null,
+                kept: $kept,
             ),
             FieldType::Checkbox => new MformElementSpec(
                 element: 'advcheckbox',
@@ -176,11 +223,13 @@ final class MformFieldMapper
                 element: 'autocomplete',
                 name: $def->name,
                 label_html: $label,
-                options: [],
-                element_args: $def->attributes,
+                options: $options,
+                element_args: array_filter(array_intersect_key($def->attributes, self::AUTOCOMPLETE_ATTRIBUTES), static fn (mixed $value): bool => $value !== null)
+                    + ($isList ? ['multiple' => true] : []),
                 param_type: PARAM_RAW,
-                default: $def->default,
+                default: $chosen,
                 rule: $def->constraints->required ? ['required'] : null,
+                kept: $kept,
             ),
             FieldType::Hidden => new MformElementSpec(
                 element: 'hidden',
@@ -211,6 +260,67 @@ final class MformFieldMapper
                 rule: $def->constraints->required ? ['required'] : null,
             ),
         };
+    }
+
+    /**
+     * The options of a field of choice, by value, and which of them are there
+     * because the record or the form holds them. A browser that does not find
+     * the value in the list chooses the first option, and the person saves
+     * another value without seeing it.
+     *
+     * @return array{array<int|string, mixed>, array<int|string, bool>}
+     */
+    private function choices(FieldDefinition $def, mixed $current): array
+    {
+        $loader = $def->attributes['options_loader'] ?? null;
+        $loaded = $loader instanceof Closure ? $loader() : null;
+        $options = [];
+        $kept = [];
+
+        foreach (is_array($loaded) ? $loaded : $def->options as $value => $option) {
+            if (!is_array($option) || !isset($option['value'], $option['label']) || !is_scalar($option['value'])) {
+                $options[$value] = $option;
+
+                continue;
+            }
+
+            $options[(string) $option['value']] = $option['label'];
+
+            if (($option['allowed'] ?? true) === false) {
+                $kept[(string) $option['value']] = true;
+            }
+        }
+
+        $context = ChoiceDeclaration::context($def);
+        $held = [];
+
+        foreach ([...$context->saved, ...(is_array($current) ? array_values($current) : [$current])] as $value) {
+            $value = $value instanceof BackedEnum ? $value->value : $value;
+
+            if ((is_int($value) || (is_string($value) && $value !== '')) && !array_key_exists($value, $options)) {
+                $held[(string) $value] = $value;
+            }
+        }
+
+        if ($held === []) {
+            return [$options, $kept];
+        }
+
+        $key = ChoiceDeclaration::sourceKey($def);
+        $asked = $key !== null && $this->sources?->has($key) === true;
+        $found = [];
+
+        foreach ($asked ? $this->sources->choosable($key, $context, array_values($held)) : [] as $row) {
+            $found[(string) $row['value']] = $row;
+        }
+
+        foreach (array_keys($held) as $value) {
+            $options[$value] = $found[$value]['label'] ?? (string) $value;
+            // A picker that nobody could ask says nothing about the value.
+            $kept[$value] = $asked ? ($found[$value]['allowed'] ?? false) === false : $def->type !== FieldType::EntityPicker;
+        }
+
+        return [$options, $kept];
     }
 
     /**
@@ -259,11 +369,17 @@ final class MformFieldMapper
         return $options;
     }
 
-    /** Derive a display label from FieldDefinition, passing the key through. */
+    /**
+     * The label as Moodle writes it, which is HTML. The strings of a language
+     * come from who wrote the plugin; a value inside them can come from a person.
+     */
     private function resolveLabel(FieldDefinition $def): string
     {
         if ($def->label instanceof Translatable) {
-            return $def->label->key;
+            $safe = array_map(static fn (mixed $value): mixed => is_string($value) || $value instanceof Stringable ? s((string) $value) : $value, $def->label->params);
+
+            // A mapper built by hand has no component of its own, and a label names its own.
+            return ($this->texts ?? new ScreenText(new MoodleTranslator(new MoodleHostContext('core_form'))))->of(new Translatable($def->label->key, $def->label->domain, $safe));
         }
 
         if (is_string($def->label) && $def->label !== '') {

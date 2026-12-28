@@ -119,7 +119,7 @@ if (!function_exists('get_admin')) {
 
 if (!class_exists('core\session\manager', false)) {
     eval('namespace core\session; class manager {
-        public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; }
+        public static function destroy_user_sessions($userid, $except = "") { $GLOBALS["__middag_test_destroyed_sessions"] = [$userid, $except]; foreach ($GLOBALS["__middag_test_sessions"] ?? [] as $sid => $owner) { if ($owner === $userid && $sid !== $except) { unset($GLOBALS["__middag_test_sessions"][$sid]); } } }
         public static function set_user($user) { $GLOBALS["USER"] = $user; $GLOBALS["__middag_test_session_user"] = $user; }
         public static function is_loggedinas() { return !empty($GLOBALS["USER"]->realuser); }
         public static function is_session_active() { return $GLOBALS["__middag_test_session_active"] ?? true; }
@@ -154,6 +154,25 @@ if (!class_exists('core\cron', false)) {
 
 if (!function_exists('markdown_to_html')) {
     function markdown_to_html(string $text, bool $filter = true): string
+    {
+        return '<markdown>' . $text . '</markdown>';
+    }
+}
+
+if (!function_exists('format_string')) {
+    // Moodle keeps the text of the language and strips the tags.
+    function format_string(mixed $string, bool $striplinks = true, mixed $options = null): string
+    {
+        return strip_tags((string) $string);
+    }
+}
+
+if (!defined('FORMAT_MARKDOWN')) {
+    define('FORMAT_MARKDOWN', '4');
+}
+
+if (!function_exists('format_text')) {
+    function format_text(string $text, mixed $format = null, mixed $options = null): string
     {
         return '<markdown>' . $text . '</markdown>';
     }

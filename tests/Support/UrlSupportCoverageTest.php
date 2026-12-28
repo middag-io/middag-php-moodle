@@ -110,9 +110,9 @@ final class UrlSupportCoverageTest extends TestCase
     #[Test]
     public function testModuleBuildsTheModuleViewUrl(): void
     {
-        $url = UrlSupport::module(9);
+        $url = UrlSupport::module(9, 'quiz');
 
-        self::assertSame('/mod/view.php', $url->out());
+        self::assertSame('/mod/quiz/view.php', $url->out());
         self::assertSame(9, $url->params['id']);
     }
 
@@ -135,9 +135,11 @@ final class UrlSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testPluginfileWithDefaultsHasNoExtraParams(): void
+    public function testPluginfileDownloadsUnlessTheCallerAsksToShowIt(): void
     {
-        $url = UrlSupport::pluginfile(1, 'local_example', 'area', 2, '/', 'file.png');
+        self::assertSame(['forcedownload' => 1], UrlSupport::pluginfile(1, 'local_example', 'area', 2, '/', 'file.png')->params);
+
+        $url = UrlSupport::pluginfile(1, 'local_example', 'area', 2, '/', 'file.png', false);
 
         self::assertSame('/pluginfile.php/1/local_example/area/2/file.png', $url->out());
         self::assertSame([], $url->params);
@@ -273,5 +275,17 @@ final class UrlSupportCoverageTest extends TestCase
         UrlSupport::redirect('/dashboard', 'Done', 2, 'notifysuccess');
 
         self::assertSame('/dashboard', $GLOBALS['__middag_test_redirect'][0]);
+    }
+
+    #[Test]
+    public function anAddressThatCannotBeReadIsExternal(): void
+    {
+        foreach (['http:///x', '///other.example', '\\\other.example', "/\t/other.example", 'https:other.example', 'javascript:alert(1)', 'javascript://moodle.test/%0aalert(1)', 'data://moodle.test/x'] as $address) {
+            self::assertTrue(UrlSupport::isExternal($address), $address);
+        }
+
+        foreach (['/course/view.php', 'view.php?id=2', '#top', '?a=1'] as $address) {
+            self::assertFalse(UrlSupport::isExternal($address), $address);
+        }
     }
 }

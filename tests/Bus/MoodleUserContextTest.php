@@ -171,13 +171,23 @@ final class MoodleUserContextTest extends TestCase
     }
 
     #[Test]
-    public function underLoginAsNothingIsNamedAndTheDispatchIsRefused(): void
+    public function underLoginAsBothNamesAndTheContextAreAnswered(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 42, 'realuser' => 2, 'loginascontext' => (object) ['id' => 9]];
+
+        self::assertSame(42, $this->context->getCurrentUserId());
+        self::assertSame(2, $this->context->getImpersonation()?->actorId);
+        self::assertSame(['context' => 9], $this->context->getImpersonation()?->limit);
+    }
+
+    #[Test]
+    public function underLoginAsWithNoContextNothingIsSent(): void
     {
         $GLOBALS['USER'] = (object) ['id' => 42, 'realuser' => 2];
 
         $this->expectException(LoginAsDispatchException::class);
 
-        $this->context->getCurrentUserId();
+        $this->context->getImpersonation();
     }
 
     #[Test]

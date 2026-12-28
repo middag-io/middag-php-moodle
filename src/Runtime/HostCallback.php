@@ -79,7 +79,7 @@ final class HostCallback
 
         $exception->markRepeated();
 
-        ($logger ?? new ErrorLogLogger())->critical('The kernel of {kernel} failed to boot; the callback returned its neutral value.', [
+        ($logger ?? ErrorLogLogger::filtered())->critical('The kernel of {kernel} failed to boot; the callback returned its neutral value.', [
             'kernel' => $exception->kernelClass(),
             'exception' => $exception,
         ]);

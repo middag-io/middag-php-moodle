@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
@@ -44,6 +45,8 @@ final class MoodleAdhocTransportFactory implements TransportFactoryInterface
     public function __construct(
         private readonly AdhocServiceInterface $adhocService,
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?UnreadableRows $unreadable = null,
+        private readonly ?DeliveryPolicies $policies = null,
     ) {}
 
     public function createTransport(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options, SerializerInterface $serializer): TransportInterface
@@ -81,7 +84,7 @@ final class MoodleAdhocTransportFactory implements TransportFactoryInterface
 
         $this->owners[$task] = $name;
 
-        return new MoodleAdhocTransport($this->adhocService, $task, $name, $serializer, $this->logger);
+        return new MoodleAdhocTransport($this->adhocService, $task, $name, $serializer, $this->logger, $this->unreadable, $this->policies);
     }
 
     public function supports(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options): bool

@@ -18,6 +18,7 @@ use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
 use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
 use Middag\Framework\Bus\DependencyInjection\TransportOptions;
 use Middag\Framework\Bus\Worker\WorkerServices;
+use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
@@ -40,6 +41,7 @@ use Psr\Container\ContainerInterface;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -159,6 +161,10 @@ final class FixtureComposition
         $builder->register(FixtureRecurringCommand::class, FixtureRecurringCommand::class)->setAutoconfigured(true);
 
         $facades = FrameworkDefaults::register($builder, $hookFacades, false);
+        $builder->register(FixtureChoiceForm::class, FixtureChoiceForm::class)->setAutowired(true)->setAutoconfigured(true);
+        $builder->register(FixtureStudentSource::class, FixtureStudentSource::class);
+        $builder->register(EntitySourceRegistry::class, EntitySourceRegistry::class)
+            ->addMethodCall('register', ['fixture/students', new Reference(FixtureStudentSource::class)]);
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)
             ->setArguments([[self::VIEW_KEY => self::capability($component)]]);
 

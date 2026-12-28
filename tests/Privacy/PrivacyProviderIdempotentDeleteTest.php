@@ -46,8 +46,10 @@ final class PrivacyProviderIdempotentDeleteTest extends KernelTestCase
         } catch (RuntimeException) {
         }
 
-        self::assertSame(['b' => true], PrivacyLog::$store, 'b was never reached');
+        self::assertSame([], PrivacyLog::$store, 'b was reached after the failure of a');
 
+        // What a did not erase before it failed.
+        PrivacyLog::$store = ['a' => true];
         PrivacyLog::$failOn = null;
         PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
 

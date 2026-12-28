@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration;
 
 use context_system;
+use Middag\Moodle\Domain\File\FileService;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
 use PHPUnit\Framework\Attributes\Test;
@@ -76,6 +77,23 @@ final class PluginfileGateTest extends MoodleSiteTestCase
 
         self::assertSame(200, $answer->status, $answer->body);
         self::assertSame(self::CONTENT, $answer->body);
+    }
+
+    /**
+     * What a person sent is not shown in the address of the site, unless who
+     * programs asks for it.
+     */
+    #[Test]
+    public function theAddressOfAFileDownloadsItUnlessToldOtherwise(): void
+    {
+        $file = get_file_storage()->get_file_by_id($this->fileId);
+        self::assertNotFalse($file);
+        $browser = $this->browserAs(['local/fixtureone:view']);
+        $service = new FileService();
+        $path = static fn (string $url): string => parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
+
+        self::assertStringStartsWith('attachment', (string) $browser->get($path($service->getUrl($file)))->header('Content-Disposition'));
+        self::assertStringStartsWith('inline', (string) $browser->get($path($service->getUrl($file, false)))->header('Content-Disposition'));
     }
 
     private function url(): string

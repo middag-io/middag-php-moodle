@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Mail;
 
 use core\user as core_user;
+use Middag\Framework\Mail\RefusedRecipientsException;
 use Middag\Framework\Mail\Transport\AbstractHostTransport;
 use stdClass;
 use Symfony\Component\Mailer\Envelope;
@@ -44,8 +45,9 @@ use Symfony\Component\Mime\Part\File;
  *
  * Each recipient is a pseudo-user cloned from the no-reply user, so any
  * address works without a Moodle account. A `false` result of
- * `email_to_user()` throws a {@see TransportException} naming the recipient
- * and how many messages were already delivered, and sends nothing further.
+ * `email_to_user()` throws a {@see RefusedRecipientsException} and sends
+ * nothing further: Moodle does not say why, so the recipient that failed and
+ * the ones not tried are `unknown`, and the ones before are `delivered`.
  * The mail events come from `AbstractTransport::send()`.
  *
  * @api
@@ -58,14 +60,16 @@ final class MoodleMailTransport extends AbstractHostTransport
     }
 
     /**
-     * The To addresses. A Cc or a Bcc is refused with its address named.
+     * The To addresses. A Cc or a Bcc is refused, and listed in `refused`.
      *
      * @return list<Address>
      */
     protected function acceptedRecipients(Email $email): array
     {
-        foreach ([...$email->getCc(), ...$email->getBcc()] as $address) {
-            throw new TransportException(sprintf('The Moodle transport cannot deliver to "%s": email_to_user() has no Cc or Bcc.', $address->getAddress()));
+        $refused = array_values([...$email->getCc(), ...$email->getBcc()]);
+
+        if ($refused !== []) {
+            throw new RefusedRecipientsException($refused, reason: 'email_to_user() has no Cc or Bcc.');
         }
 
         return array_values($email->getTo());
@@ -108,9 +112,9 @@ final class MoodleMailTransport extends AbstractHostTransport
 
     private function sendToEach(Envelope $envelope, object $sender, string $subject, string $text, ?string $html, string $attachment, string $attachname, string $replyToAddress, string $replyToName): void
     {
-        $delivered = 0;
+        $recipients = array_values($envelope->getRecipients());
 
-        foreach ($envelope->getRecipients() as $recipient) {
+        foreach ($recipients as $index => $recipient) {
             $sent = email_to_user(
                 $this->pseudoUser($recipient),
                 $sender,
@@ -125,15 +129,13 @@ final class MoodleMailTransport extends AbstractHostTransport
             );
 
             if (!$sent) {
-                throw new TransportException(sprintf(
-                    'email_to_user() failed to send "%s" to %s; %d message(s) were already delivered.',
-                    $subject,
-                    $recipient->getAddress(),
-                    $delivered,
-                ));
+                throw new RefusedRecipientsException(
+                    [],
+                    array_slice($recipients, 0, $index),
+                    array_slice($recipients, $index),
+                    'email_to_user() failed.',
+                );
             }
-
-            ++$delivered;
         }
     }
 

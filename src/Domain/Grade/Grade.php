@@ -32,8 +32,8 @@ use Middag\Moodle\Shared\Enum\TextFormat;
  * @method self        with_rawgrademin(float $rawgrademin)
  * @method null|int    get_rawscaleid()
  * @method self        with_rawscaleid(?int $rawscaleid)
- * @method int         get_usermodified()
- * @method self        with_usermodified(int $usermodified)
+ * @method null|int    get_usermodified()
+ * @method self        with_usermodified(?int $usermodified)
  * @method null|float  get_finalgrade()
  * @method self        with_finalgrade(?float $finalgrade)
  * @method int         get_hidden()
@@ -77,7 +77,7 @@ final class Grade extends AbstractMoodleEntity
 
     protected ?int $rawscaleid = null;
 
-    protected int $usermodified = 0;
+    protected ?int $usermodified = 0;
 
     protected ?float $finalgrade = null;
 

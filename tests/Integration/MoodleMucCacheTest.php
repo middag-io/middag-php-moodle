@@ -13,12 +13,15 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration;
 
 use cache;
+use cache_factory;
 use local_fixtureone\app\Kernel as FixtureOne;
 use local_fixturetwo\app\Kernel as FixtureTwo;
 use Middag\Moodle\Cache\MoodleMucAdapter;
+use Middag\Moodle\Exception\MoodleConfigurationException;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\NullLogger;
 
 /**
  * The cache.app service of a plugin writes to the MUC area its plugin
@@ -55,5 +58,42 @@ final class MoodleMucCacheTest extends MoodleSiteTestCase
         // nothing of its own outside Moodle's cache.
         cache::make('local_fixtureone', 'app')->purge();
         self::assertFalse($one->hasItem(self::KEY));
+    }
+
+    /**
+     * The file with which Moodle opens its caches is broken: whoever reads the
+     * plugin's cache does the work, and an area that nobody declared still says so.
+     */
+    #[Test]
+    public function aCacheThatMoodleCannotOpenDoesNotStopWhoReadsIt(): void
+    {
+        global $CFG;
+
+        $pool = new MoodleMucAdapter('local_fixtureone', 'app');
+        $pool->setLogger(new NullLogger());
+        $file = $CFG->dataroot . '/muc/config.php';
+        $good = (string) file_get_contents($file);
+        cache_factory::reset();
+
+        try {
+            file_put_contents($file, "<?php\n\$configuration = 'broken';\n");
+            if (function_exists('opcache_invalidate')) {
+                opcache_invalidate($file, true);
+            }
+
+            self::assertSame('done', $pool->get(self::KEY, static fn (): string => 'done'));
+            self::assertFalse($pool->hasItem(self::KEY));
+        } finally {
+            file_put_contents($file, $good);
+            if (function_exists('opcache_invalidate')) {
+                opcache_invalidate($file, true);
+            }
+            cache_factory::reset();
+        }
+
+        self::assertTrue($pool->save($pool->getItem(self::KEY)->set('kept')));
+
+        $this->expectException(MoodleConfigurationException::class);
+        (new MoodleMucAdapter('local_fixtureone', 'nobody_declared_it'))->hasItem(self::KEY);
     }
 }
