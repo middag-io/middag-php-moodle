@@ -242,6 +242,13 @@ token in the `X-Middag-Token` header, before the update. Look for `wstoken=` in
 the access log of the site to find who still sends it there, and change a token
 that was sent that way.
 
+#### A route of `r.php` is open to other sites
+
+Not new, and not said before: Moodle itself adds `Access-Control-Allow-Origin: *`
+to every route that it serves through `r.php`, over what `#[Cors]` of the route
+says. What to do: serve a route that only some sites may read through the plugin's
+own entry, where `#[Cors]` holds.
+
 #### A blank setting goes back to the default, and each value says its source
 
 `ConfigResolverInterface::get()` takes `$allowEmpty`, and `origin()` is new:
