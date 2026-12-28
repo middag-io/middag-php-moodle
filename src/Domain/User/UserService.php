@@ -49,6 +49,10 @@ final class UserService implements UserServiceInterface
      */
     public function createUser(stdClass $userobj, bool $updatepassword = true, bool $nologin = false, bool $notify = false): int
     {
+        if ($nologin) {
+            $userobj->auth = 'nologin';
+        }
+
         // With `$notify`, other plugins are told as Moodle does it: after the
         // profile fields are saved, so who reads them finds them.
         if ($notify) {

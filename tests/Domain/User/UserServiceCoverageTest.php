@@ -123,6 +123,14 @@ final class UserServiceCoverageTest extends TestCase
     }
 
     #[Test]
+    public function createUserWithNologinMakesAnAccountThatMayNotSignIn(): void
+    {
+        (new UserService())->createUser((object) ['username' => 'bot', 'mnethostid' => 1], false, true);
+
+        self::assertSame('nologin', $GLOBALS['__middag_test_core_created_user'][0]->auth);
+    }
+
+    #[Test]
     public function updateUserThrowsWhenIdMissing(): void
     {
         $service = new UserService();

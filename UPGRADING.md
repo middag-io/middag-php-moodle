@@ -568,6 +568,11 @@ reads `getPassword()`.
 against the site policy and hashed. Moodle's "not cached" value is never hashed.
 What to do: a caller that hands a ready hash passes `false`.
 
+#### `createUser()` honours `$nologin`
+
+With `true` the account is created with the sign-in method `nologin`. What to
+do: review accounts that were created with the parameter.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
