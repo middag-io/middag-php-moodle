@@ -169,6 +169,13 @@ New `MoodleStartCheck`. What to do: return
 `new MoodleStartCheck(Kernel::class)` from the plugin's
 `<component>_status_checks()` callback, beside the library version check.
 
+#### A message carries plain text, and names arrive as written
+
+`fullmessage`, and the small text of a notification, are the plain text of the
+body, not its HTML. The values that `MessageService::prepareText()` gives for
+the names of the person, the course and the site are escaped for HTML. What to
+do: if you put one of them in a subject yourself, decode it.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

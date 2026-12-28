@@ -278,7 +278,7 @@ final class MessageServiceCoverageTest extends TestCase
         self::assertSame('local_example', $msg->component);
         self::assertSame('system_message', $msg->name);
         self::assertSame('The subject', $msg->subject);
-        self::assertSame('The body', $msg->fullmessage);
+        self::assertSame('text:The body', $msg->fullmessage);
         self::assertSame(FORMAT_HTML, $msg->fullmessageformat);
         self::assertSame(1, $msg->courseid);
     }
