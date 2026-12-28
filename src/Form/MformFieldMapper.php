@@ -70,17 +70,22 @@ final class MformFieldMapper
      * label_html. The MformRenderer is responsible for lang string resolution
      * inside a live Moodle request context.
      *
-     * @param mixed $current what the form shows in the field; null uses the default
+     * @param mixed $current what the form shows in the field
+     * @param bool  $given   whether the form says it: a null is then the empty choice of the person, and otherwise the field shows what the record holds, or the default
      */
-    public function map(FieldDefinition $def, mixed $current = null): MformElementSpec
+    public function map(FieldDefinition $def, mixed $current = null, bool $given = false): MformElementSpec
     {
         $label = $this->resolveLabel($def);
         $isChoice = in_array($def->type, self::CHOICES, true);
         $saved = $isChoice ? ChoiceDeclaration::context($def)->saved : [];
-        $isList = $def->type === FieldType::Multiselect || is_array($current ?? $def->default) || count($saved) > 1;
-        // What the record holds is what the field shows until the form says another value.
-        $chosen = $saved === [] ? $def->default : ($isList ? $saved : $saved[0]);
-        [$options, $kept] = $isChoice ? $this->choices($def, $current ?? $chosen) : [[], []];
+        $isList = $def->type === FieldType::Multiselect || ($def->type === FieldType::EntityPicker
+            && (is_array($current ?? $def->default) || count($saved) > 1 || isset($def->attributes['max_items'])));
+        $chosen = match (true) {
+            $given || $current !== null => $current,
+            $saved === [] => $def->default,
+            default => $isList ? $saved : $saved[0],
+        };
+        [$options, $kept] = $isChoice ? $this->choices($def, $chosen) : [[], []];
 
         return match ($def->type) {
             FieldType::Text => new MformElementSpec(
@@ -144,7 +149,6 @@ final class MformFieldMapper
                 name: $def->name,
                 label_html: $label,
                 options: $options,
-                element_args: $isList ? ['multiple' => true] : [],
                 param_type: PARAM_RAW,
                 default: $chosen,
                 rule: $def->constraints->required ? ['required'] : null,

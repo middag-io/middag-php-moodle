@@ -60,7 +60,7 @@ final readonly class MformRenderer implements FormRendererInterface
         foreach ($this->walk($form->schema()) as $item) {
             if ($item instanceof FieldInterface) {
                 $definition = $item->toDefinition();
-                $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null);
+                $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
             }
             // LayoutElementInterface nodes (section / group) do not produce
             // separate mform calls here; walk() recurses into their children.

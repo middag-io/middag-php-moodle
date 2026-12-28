@@ -92,4 +92,17 @@ final class KernelBaseUrlTest extends EntryTestCase
         self::assertSame('/local/plugina/index.php', $request->getBaseUrl());
         self::assertSame('/echo', $request->getPathInfo());
     }
+
+    #[Test]
+    public function aListEmptiedInAMoodleFormIsAnEmptyList(): void
+    {
+        $this->globalsFor('/local/plugina/index.php', '/echo');
+        $_POST = ['tags' => '_qf__force_multiselect_submission', 'title' => 'T', 'kept' => ['x']];
+
+        try {
+            self::assertSame(['tags' => [], 'title' => 'T', 'kept' => ['x']], PluginAKernel::request()->request->all());
+        } finally {
+            $_POST = [];
+        }
+    }
 }

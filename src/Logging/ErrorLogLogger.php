@@ -12,9 +12,13 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\FailSafeLogger;
 use Middag\Framework\Logging\LogTrace;
+use Middag\Framework\Logging\RedactingLogger;
+use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
 use Middag\Framework\Logging\TraceLogger;
 use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 use Stringable;
 use Throwable;
 
@@ -44,6 +48,16 @@ use Throwable;
 final class ErrorLogLogger extends AbstractLogger
 {
     public function __construct(private readonly ?LogTrace $trace = null) {}
+
+    /**
+     * For where there is no container to ask, such as the failure of a start:
+     * it hides what the framework hides by itself. With a container, the logger
+     * of `Kernel::errorLogger()` also hides what the application asks to.
+     */
+    public static function filtered(): LoggerInterface
+    {
+        return new FailSafeLogger(new RedactingLogger(new self(), new DefaultSecretRedactor()));
+    }
 
     /**
      * @param string|Stringable $level

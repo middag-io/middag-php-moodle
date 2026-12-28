@@ -142,7 +142,7 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map(FieldFactory::entityPicker('owner')->source('shop/students')->scope(['school' => 77])->saved(11)->maxItems(3)->toDefinition());
 
-        $this->assertSame([], $spec->element_args);
+        $this->assertSame(['multiple' => true], $spec->element_args, 'a limit of items says that it is a list');
         $this->assertSame([11 => '11'], $spec->options);
         $this->assertSame([11 => false], $spec->kept, 'nobody was asked, so nothing is said of it');
     }
@@ -179,6 +179,18 @@ final class MformFieldMapperCoverageTest extends TestCase
         $this->assertSame([11 => 'Ana', 12 => 'Rui', 13 => '13'], $spec->options);
         $this->assertSame([11 => false, 12 => true, 13 => true], $spec->kept);
         $this->assertSame(['school' => 77], $source->context?->scope);
+    }
+
+    #[Test]
+    public function anEmptyChoiceOfThePersonIsNotWhatTheRecordHeld(): void
+    {
+        $field = FieldFactory::select('kind')->options(['' => 'None', 'a' => 'A'])->saved('old')->toDefinition();
+
+        $this->assertSame('old', $this->mapper->map($field)->default);
+
+        $emptied = $this->mapper->map($field, null, true);
+        $this->assertNull($emptied->default);
+        $this->assertSame(['', 'a', 'old'], array_keys($emptied->options), 'the person can go back to it');
     }
 
     /**

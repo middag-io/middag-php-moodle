@@ -202,19 +202,14 @@ abstract class FixturePageController extends AbstractController
     #[Route('/form/choice', name: 'form_choice', methods: ['GET'])]
     public function choiceForm(FixtureChoiceForm $form): Response
     {
-        global $PAGE;
-
-        $PAGE->set_context(context_system::instance());
-        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/choice');
-
-        return new Response((new MformRenderer(new MformFieldMapper($form->sources)))->render($form)->body);
+        return $this->showChoiceForm($form);
     }
 
     #[Auth(login: true)]
     #[Route('/form/choice', name: 'form_choice_save', methods: ['POST'])]
-    public function saveChoiceForm(FixtureChoiceForm $form): JsonResponse
+    public function saveChoiceForm(FixtureChoiceForm $form): Response
     {
-        return new JsonResponse(['errors' => array_keys($form->errors()), 'values' => $form->validated()]);
+        return $form->isSubmittedAndValid() ? new JsonResponse($form->validated()) : $this->showChoiceForm($form);
     }
 
     #[Auth(login: true)]
@@ -282,6 +277,18 @@ abstract class FixturePageController extends AbstractController
      * The fixture's component.
      */
     abstract protected static function component(): string;
+
+    private function showChoiceForm(FixtureChoiceForm $form): Response
+    {
+        global $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/choice');
+
+        $errors = $form->errors() === [] ? [] : ['X-Form-Errors' => implode(',', array_keys($form->errors()))];
+
+        return new Response((new MformRenderer(new MformFieldMapper($form->sources)))->render($form)->body, 200, $errors);
+    }
 
     /**
      * The kernel class of the other fixture plugin.

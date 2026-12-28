@@ -99,6 +99,9 @@ use Throwable;
 abstract class Kernel implements HostKernelInterface
 {
     /** @var array<class-string<self>, self> the booted kernel of each plugin */
+    /** The value of the hidden input that `MoodleQuickForm_select` puts before a list of many. */
+    private const string EMPTY_LIST = '_qf__force_multiselect_submission';
+
     private static array $instances = [];
 
     /** @var array<class-string<self>, MoodleHostContext> the component context of each plugin, built without a boot */
@@ -262,6 +265,9 @@ abstract class Kernel implements HostKernelInterface
      * `SCRIPT_FILENAME` and `PHP_SELF`: the router's `RequestContext` copies the
      * request's base URL on every request, so a value kept only on the context
      * would be overwritten. A null base URL leaves it to the request.
+     *
+     * A list that a person emptied in a Moodle form comes as an empty list, and
+     * not as the text that Moodle's own forms use for it.
      */
     public static function request(?string $baseUrl = null): Request
     {
@@ -277,7 +283,16 @@ abstract class Kernel implements HostKernelInterface
             unset($server['ORIG_SCRIPT_NAME']);
         }
 
-        return $request->duplicate(server: $server);
+        $request = $request->duplicate(server: $server);
+
+        // What a Moodle form sends for a list with nothing chosen.
+        foreach ($request->request->all() as $name => $value) {
+            if ($value === self::EMPTY_LIST) {
+                $request->request->set($name, []);
+            }
+        }
+
+        return $request;
     }
 
     /**
@@ -511,7 +526,7 @@ abstract class Kernel implements HostKernelInterface
             }
         }
 
-        return new ErrorLogLogger();
+        return ErrorLogLogger::filtered();
     }
 
     /**

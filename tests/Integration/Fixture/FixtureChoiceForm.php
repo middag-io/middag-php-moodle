@@ -30,8 +30,9 @@ final class FixtureChoiceForm extends AbstractForm
     public function schema(): array
     {
         return [
-            FieldFactory::text('title'),
-            FieldFactory::select('kind')->options(['a' => 'A', 'b' => 'B'])->saved('old'),
+            FieldFactory::text('title')->required(),
+            FieldFactory::select('kind')->options(['' => 'None', 'a' => 'A', 'b' => 'B'])->saved('old'),
+            FieldFactory::multiselect('tags')->options(['x' => 'X', 'y' => 'Y'])->saved('x', 'gone'),
             FieldFactory::radio('size')->options(['s' => 'Small', 'l' => 'Large'])->saved('xl'),
             FieldFactory::entityPicker('student')->source('fixture/students')->scope(['school' => 77])->saved(11),
         ];
