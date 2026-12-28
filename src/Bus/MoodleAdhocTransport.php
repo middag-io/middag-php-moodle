@@ -364,6 +364,6 @@ final class MoodleAdhocTransport implements TransportInterface
 
     private function logger(): LoggerInterface
     {
-        return $this->logger ?? new ErrorLogLogger();
+        return $this->logger ?? ErrorLogLogger::filtered();
     }
 }

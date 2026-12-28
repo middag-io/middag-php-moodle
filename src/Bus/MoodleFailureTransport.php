@@ -178,7 +178,7 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     private function takeGivenUp(): void
     {
         if ($this->component !== null) {
-            (new GivenUpTasks($this->component, $this->serializer, $this->logger ?? new ErrorLogLogger()))->moveInto($this);
+            (new GivenUpTasks($this->component, $this->serializer, $this->logger ?? ErrorLogLogger::filtered()))->moveInto($this);
         }
     }
 
@@ -261,7 +261,7 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
 
     private function skip(stdClass $row): null
     {
-        ($this->logger ?? new ErrorLogLogger())->error(sprintf(
+        ($this->logger ?? ErrorLogLogger::filtered())->error(sprintf(
             'The failure transport "%s" skipped the row %d: it cannot be decoded.',
             self::NAME,
             (int) $row->id,

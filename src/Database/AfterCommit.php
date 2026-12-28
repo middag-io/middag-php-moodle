@@ -37,7 +37,7 @@ final class AfterCommit
     {
         self::$queues ??= new WeakMap();
 
-        return self::$queues[$db] ??= new AfterCommitQueue(new ErrorLogLogger());
+        return self::$queues[$db] ??= new AfterCommitQueue(ErrorLogLogger::filtered());
     }
 
     /**

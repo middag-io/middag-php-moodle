@@ -70,7 +70,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         } catch (KernelBootException $kernelBootException) {
             if (!$kernelBootException->isRepeat()) {
                 // Built without the container: the boot is what failed.
-                (new ErrorLogLogger())->critical(sprintf(
+                ErrorLogLogger::filtered()->critical(sprintf(
                     'The kernel of %s failed to boot for the adhoc task %d (%s, caused by %s).',
                     $kernelBootException->kernelClass(),
                     $taskId,

@@ -53,7 +53,7 @@ final class MoodleStartCheck extends check
             $cause = $exception->getPrevious() ?? $exception;
 
             if (!$exception->isRepeat()) {
-                (new ErrorLogLogger())->critical($exception->getMessage(), ['exception' => $cause]);
+                ErrorLogLogger::filtered()->critical($exception->getMessage(), ['exception' => $cause]);
             }
 
             return new result(

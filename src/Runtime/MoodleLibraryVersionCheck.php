@@ -59,7 +59,7 @@ final class MoodleLibraryVersionCheck extends check
     public function get_result(): result
     {
         $context = $this->kernelClass::component();
-        $logger = new ErrorLogLogger();
+        $logger = ErrorLogLogger::filtered();
         $notice = new MoodleLibraryVersionNotice($this->component, $logger);
         $guard = new LibraryVersionGuard($logger, $notice, $this->sets);
 
