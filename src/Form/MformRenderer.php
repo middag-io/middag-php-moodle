@@ -130,6 +130,15 @@ final readonly class MformRenderer implements FormRendererInterface
             }
 
             /**
+             * The name that Moodle writes in the page. Its own is made from the
+             * name of the class, which this one does not have.
+             */
+            protected function get_form_identifier(): string
+            {
+                return 'middag_form';
+            }
+
+            /**
              * @param list<mixed> $arguments
              */
             private function add(array $arguments): void
