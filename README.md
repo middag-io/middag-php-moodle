@@ -152,7 +152,9 @@ install. Each plugin keeps its own kernel and container in both modes.
 ## Wiring it into a host plugin
 
 - **Hookfile name.** `MoodleHookfileLoader` looks for `middaglib_hooks.php` in
-  the dataroot, in `local/` and in the active theme. A host that uses another
+  `local/`, in the active theme and, only when the site turns it on, in the
+  dataroot: a file of code there is off until the setting `dataroot_hookfiles` of
+  the plugin is `1`. A host that uses another
   name for these site-level files passes it to the loader; a file under any
   other name is skipped without a report. Files that plugins return from
   `extend_<component>_hookfiles` are loaded by path, whatever their name.

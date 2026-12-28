@@ -36,9 +36,11 @@ abstract class AbstractMoodleEntity implements EntityInterface
 {
     protected int $id = 0;
 
-    protected int $timecreated = 0;
+    /** Null when the row that Moodle wrote has no time; 0 in a new entity. */
+    protected ?int $timecreated = 0;
 
-    protected int $timemodified = 0;
+    /** Null when the row that Moodle wrote has no time; 0 in a new entity. */
+    protected ?int $timemodified = 0;
 
     /**
      * Magic getter to allow reading protected properties.
@@ -148,11 +150,6 @@ abstract class AbstractMoodleEntity implements EntityInterface
         $data = (object) $record;
 
         foreach (get_object_vars($data) as $property => $value) {
-            // Some tables leave the two times empty, and no time is 0.
-            if ($value === null && ($property === 'timecreated' || $property === 'timemodified')) {
-                continue;
-            }
-
             if (property_exists($entity, $property)) {
                 self::writeProperty(
                     $entity,
@@ -214,9 +211,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Get entity creation timestamp.
      *
-     * @return int
+     * @return null|int null when the row has none
      */
-    public function getTimecreated(): int
+    public function getTimecreated(): ?int
     {
         return $this->timecreated;
     }
@@ -224,9 +221,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Set entity creation timestamp.
      *
-     * @param int $timecreated
+     * @param null|int $timecreated
      */
-    public function withTimecreated(int $timecreated): self
+    public function withTimecreated(?int $timecreated): self
     {
         $this->timecreated = $timecreated;
 
@@ -236,9 +233,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Get entity modification timestamp.
      *
-     * @return int
+     * @return null|int null when the row has none
      */
-    public function getTimemodified(): int
+    public function getTimemodified(): ?int
     {
         return $this->timemodified;
     }
@@ -246,9 +243,9 @@ abstract class AbstractMoodleEntity implements EntityInterface
     /**
      * Set entity modification timestamp.
      *
-     * @param int $timemodified
+     * @param null|int $timemodified
      */
-    public function withTimemodified(int $timemodified): self
+    public function withTimemodified(?int $timemodified): self
     {
         $this->timemodified = $timemodified;
 

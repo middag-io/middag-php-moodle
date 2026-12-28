@@ -137,8 +137,11 @@ Reading the total grade of a course, and some enrolments and files, failed with
 a `TypeError`. These properties are now nullable: `GradeItem` `courseid` and
 `categoryid`; `Grade` `usermodified`; `StoredFile` `userid` and `mimetype`;
 `Enrol` `enrolperiod`, `enrolstartdate`, `enrolenddate`, `expirynotify`,
-`expirythreshold`, `notifyall` and `roleid`. What to do: handle null where you
-counted on a number or a text.
+`expirythreshold`, `notifyall` and `roleid`. In every entity, `getTimecreated()`
+and `getTimemodified()` answer null when the row has no time; a new entity still
+has 0. What to do: handle null where you counted on a number or a text, and
+in an entity of yours that declares `$timecreated` or `$timemodified` again, or
+overrides their methods, change the type to `?int`.
 
 #### A new permission enters only the roles that the code names
 
@@ -225,9 +228,10 @@ markup that Moodle removes no longer shows. Nothing else to do.
 
 A name with `_`, such as `block_course_list`, is a valid `Frankenstyle`
 component. `UrlSupport::pluginfile()` encodes the path and the name of the file:
-do not encode them before. `PluginSupport::isEnabled()` answers true for an
-installed plugin of a type that Moodle cannot disable. What to do: check code
-that counted on false for a `local` plugin.
+do not encode them before. `PluginSupport::isEnabled()`, `getPluginInfo()` and
+`getEnabledPlugins()` say that an installed plugin of a type that Moodle cannot
+disable is on. What to do: check code that counted on false for a `local` plugin,
+or on a list without them.
 
 #### The API refuses a token in the address
 

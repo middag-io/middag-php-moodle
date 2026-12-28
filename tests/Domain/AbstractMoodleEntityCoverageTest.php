@@ -40,7 +40,7 @@ use stdClass;
 class FixtureMoodleEntity extends AbstractMoodleEntity
 {
     // Redeclares an inherited property so getAllProperties() hits its dedup skip.
-    protected int $timecreated = 0;
+    protected ?int $timecreated = 0;
 
     protected ?string $name = null;
 
