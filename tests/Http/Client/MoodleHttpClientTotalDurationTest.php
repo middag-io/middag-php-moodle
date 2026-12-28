@@ -37,7 +37,7 @@ final class MoodleHttpClientTotalDurationTest extends TestCase
     #[Test]
     public function aLaterHopGetsOnlyWhatIsLeftOfTheBudget(): void
     {
-        $this->client(2.0)->request('GET', 'http://one.example/', ['max_duration' => 5.0])->getContent();
+        $this->client(2.0)->request('GET', 'https://one.example/', ['max_duration' => 5.0])->getContent();
 
         self::assertCount(2, $this->options);
         self::assertSame(5.0, $this->options[0]['max_duration']);
@@ -51,7 +51,7 @@ final class MoodleHttpClientTotalDurationTest extends TestCase
         $client = $this->client(1.0);
 
         try {
-            $client->request('GET', 'http://one.example/', ['max_duration' => 0.5])->getContent();
+            $client->request('GET', 'https://one.example/', ['max_duration' => 0.5])->getContent();
             self::fail('The next hop got a fresh budget.');
         } catch (TransportExceptionInterface $transportException) {
             self::assertStringContainsString('Max duration', $transportException->getMessage());
@@ -67,7 +67,7 @@ final class MoodleHttpClientTotalDurationTest extends TestCase
             $this->options[] = $options;
 
             return 'one.example' === parse_url($url, PHP_URL_HOST)
-                ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://two.example/', 'total_time' => $firstHopTime])
+                ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://two.example/', 'total_time' => $firstHopTime])
                 : new MockResponse('ok');
         }), $guard);
     }

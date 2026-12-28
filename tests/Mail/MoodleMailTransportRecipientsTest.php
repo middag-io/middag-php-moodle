@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Mail;
 
+use Middag\Framework\Mail\RefusedRecipientsException;
 use Middag\Moodle\Mail\MoodleMailTransport;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -89,8 +90,8 @@ final class MoodleMailTransportRecipientsTest extends MailTransportTestCase
         try {
             $this->transport()->send($this->email(), $envelope);
             self::fail('A recipient that is not a To address must be refused.');
-        } catch (TransportException $transportException) {
-            self::assertStringContainsString('outsider@example.org', $transportException->getMessage());
+        } catch (RefusedRecipientsException $refusedRecipientsException) {
+            self::assertSame(['outsider@example.org'], array_values(array_map(static fn (Address|string $address): string => $address instanceof Address ? $address->getAddress() : $address, $refusedRecipientsException->refused)));
             self::assertSame([], $this->sent(), 'Nothing may be sent, not even to the To address.');
         }
     }

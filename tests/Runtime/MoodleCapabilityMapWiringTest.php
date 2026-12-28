@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime;
 
+use InvalidArgumentException;
 use Middag\Framework\Http\Contract\CapabilityCheckerInterface;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\FrameworkDefaults;
@@ -23,7 +24,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 
 /**
  * The capability map is the consumer's: `configure()` accepts a builder
@@ -47,9 +47,9 @@ final class MoodleCapabilityMapWiringTest extends TestCase
         try {
             $builder->compile();
             self::fail('A build without the capability map must fail.');
-        } catch (ServiceNotFoundException $serviceNotFoundException) {
-            self::assertStringContainsString(MoodleCapabilityMap::class, $serviceNotFoundException->getMessage());
-            self::assertStringContainsString('CapabilityChecker', $serviceNotFoundException->getMessage());
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            self::assertStringContainsString(MoodleCapabilityMap::class, $invalidArgumentException->getMessage());
+            self::assertStringContainsString('CapabilityChecker', $invalidArgumentException->getMessage());
         }
     }
 

@@ -321,6 +321,12 @@ headers, has to accept them.
 the command. Over a run that did not end it does nothing and answers 3.
 What to do: a script that reads the exit code learns the 3.
 
+#### The HTTP client only calls `https://`
+
+`HttpClientInterface`, bound by `MoodleBootstrap`, follows the framework: an
+`http://` destination is refused, also in development and behind a proxy that
+speaks `http`. What to do: change the configured addresses to `https://`.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
