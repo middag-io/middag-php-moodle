@@ -101,16 +101,16 @@ final class MoodleAdhocTransportUserContextTest extends TransportTestCase
     #[Test]
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function inACliScriptAStampedUserIsQueuedEvenWithARealUserSet(): void
+    public function inACliScriptAStampedUserIsQueuedUnlessItActsAsAnother(): void
     {
         \define('CLI_SCRIPT', true);
+        $envelope = new Envelope(new QueuedCommand(), [new UserContextStamp(7)]);
 
-        $this->asLoginAs(function (): void {
-            $task = $this->send($this->transport(), new Envelope(new QueuedCommand(), [new UserContextStamp(7)]));
+        self::assertNull($this->send($this->transport(), $envelope)->get_userid(), 'the user travels in the envelope');
+        self::assertSame(1, $this->adhoc->queued);
 
-            self::assertNull($task->get_userid(), 'the user travels in the envelope');
-            self::assertSame(1, $this->adhoc->queued);
-        });
+        $this->expectException(LoginAsDispatchException::class);
+        $this->asLoginAs(fn (): Envelope => $this->transport()->send($envelope));
     }
 
     #[Test]

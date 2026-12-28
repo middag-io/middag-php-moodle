@@ -112,8 +112,9 @@ final class MoodleAdhocTransport implements TransportInterface
         // An explicit stamp wins over the user context, so code under login-as
         // could name a user and have the message run later as that user, with
         // no limit: only the entry itself, with its two names and its limit,
-        // is queued (MDL-027, item 5b).
-        if ($userId !== null && !CliGuard::isCli() && SessionManager::is_loggedinas() && !$this->carriesTheEntry($envelope, $userId)) {
+        // is queued, also from the work that cron runs for that entry (MDL-027,
+        // item 5b).
+        if ($userId !== null && SessionManager::is_loggedinas() && !$this->carriesTheEntry($envelope, $userId)) {
             throw new LoginAsDispatchException(sprintf(
                 'The transport "%s" does not queue work for a user while an administrator is logged in as another user, without the limit of that entry.',
                 $this->name,
