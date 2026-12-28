@@ -614,6 +614,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 'event' => KernelEvents::REQUEST,
                 'method' => 'markEntry',
                 'priority' => MoodleAuthenticator::ENTRY_PRIORITY,
+            ])
+            // Before the one line of the log, which ErrorListener writes at 0.
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::EXCEPTION,
+                'method' => 'nameTheHeader',
+                'priority' => 1,
             ]);
         $builder->setAlias(AuthenticatorInterface::class, MoodleAuthenticator::class);
 

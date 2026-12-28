@@ -181,8 +181,8 @@ install. Each plugin keeps its own kernel and container in both modes.
   default, so an API served to tokens overrides it with the shortnames from
   its `db/services.php`. Send the token in the `X-Middag-Token` header:
   `Authorization: Bearer` also works on the plugin's own endpoint, but Moodle
-  5.3 takes it for its own API keys on `r.php`, and the `wstoken` query
-  parameter leaves the token in access logs.
+  5.3 takes it for its own API keys on `r.php`. A token in the address
+  (`wstoken`) is refused with 401, and the answer names the header.
 - **Queue and schedule.** A queued transport is declared in `MessengerOptions` with
   the DSN `moodle-adhoc://<name>` and the option `task`, a subclass of
   `AbstractMessengerAdhocTask` that returns the plugin's kernel class from

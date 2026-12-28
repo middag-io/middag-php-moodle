@@ -215,6 +215,19 @@ do not encode them before. `PluginSupport::isEnabled()` answers true for an
 installed plugin of a type that Moodle cannot disable. What to do: check code
 that counted on false for a `local` plugin.
 
+#### The API refuses a token in the address
+
+A call with `?wstoken=` is answered with 401, and the text names the header to
+use. It is refused also when a header has a token, and there is no option to
+accept it again: the address is written in access logs, proxies and the history
+of the browser. A page with a session does not change, nor do Moodle's own
+web-service addresses (`webservice/rest/server.php`).
+
+What to do: change each system that calls the API of your plugin to send the
+token in the `X-Middag-Token` header, before the update. Look for `wstoken=` in
+the access log of the site to find who still sends it there, and change a token
+that was sent that way.
+
 #### A blank setting goes back to the default, and each value says its source
 
 `ConfigResolverInterface::get()` takes `$allowEmpty`, and `origin()` is new:

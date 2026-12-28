@@ -21,11 +21,17 @@ use Middag\Moodle\Http\Security\MoodleSesskeyVerifier;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessLog;
 use Middag\Moodle\Tests\Http\Security\Fixture\AccessTestCase;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use webservice;
 
 /**
@@ -129,6 +135,60 @@ final class AccessThroughKernelTest extends AccessTestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(42, self::json($response)['user']);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    #[Test]
+    #[DataProvider('clients')]
+    public function theRefusalOfATokenInTheAddressNamesTheHeaderAndNeverTheToken(string $path, array $headers, bool $ownRenderer = false): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        $this->install(['shop_api'], static function (ContainerBuilder $builder) use ($ownRenderer): void {
+            if ($ownRenderer) {
+                $builder->register(ExceptionRendererInterface::class, MoodleExceptionRenderer::class)
+                    ->setArguments([new Definition(DefaultExceptionRenderer::class)]);
+            }
+
+            $builder->register('test.log', TestHandler::class)->setPublic(true);
+            $builder->register(LoggerInterface::class, Logger::class)->setArguments(['test', [new Reference('test.log')]]);
+        });
+        $this->moodleAccepts('shop_api');
+
+        $response = $this->serve($path, headers: $headers, query: ['wstoken' => 'k111']);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Location'));
+        self::assertStringContainsString('X-Middag-Token', (string) $response->getContent());
+        self::assertStringNotContainsString('k111', $response->headers . $response->getContent());
+        self::assertNotContains('action', AccessLog::$events);
+        self::assertArrayNotHasKey('__middag_test_token_seen', $GLOBALS);
+        $log = PluginAKernel::container()->get('test.log');
+        self::assertInstanceOf(TestHandler::class, $log);
+        self::assertNotSame([], $log->getRecords());
+
+        foreach ($log->getRecords() as $record) {
+            self::assertStringNotContainsString('k111', print_r($record->toArray(), true));
+        }
+
+        self::assertStringNotContainsString('k111', (string) json_encode($GLOBALS['SESSION']));
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: array<string, string>, 2?: bool}>
+     */
+    public static function clients(): iterable
+    {
+        yield 'a system that asks for JSON' => ['/api/orders', ['Accept' => 'application/json']];
+
+        yield 'a system that asks for nothing' => ['/api/orders', []];
+
+        yield 'one that sends the header too' => ['/api/orders', ['X-Middag-Token' => 'k111']];
+
+        yield 'a page, asked for as a browser does' => ['/page/secured', ['Accept' => 'text/html']];
+
+        yield 'with the renderer of Moodle' => ['/api/orders', [], true];
     }
 
     #[Test]

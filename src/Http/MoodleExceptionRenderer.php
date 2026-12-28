@@ -20,6 +20,7 @@ use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Framework\Exception\MiddagAuthorizationException;
 use Middag\Framework\Exception\MiddagCsrfTokenMismatchException;
 use Middag\Framework\Http\Contract\ExceptionRendererInterface;
+use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Support\AuthSupport;
 use Middag\Moodle\Support\OutputSupport;
 use Middag\Moodle\Support\SessionSupport;
@@ -90,6 +91,11 @@ final readonly class MoodleExceptionRenderer implements ExceptionRendererInterfa
 
         if ($throwable instanceof MiddagAuthorizationException) {
             return $this->forbidden($throwable, $request, $isJson);
+        }
+
+        // The login page would not help a client that sent its token in the address.
+        if ($throwable instanceof MiddagAuthenticationException && $request->attributes->getBoolean(MoodleAuthenticator::ADDRESS_ATTRIBUTE)) {
+            return $this->inner->render($throwable, $request, Response::HTTP_UNAUTHORIZED, 'unauthenticated', MoodleAuthenticator::ADDRESS_REFUSAL, $isJson);
         }
 
         if ($throwable instanceof require_login_exception || $throwable instanceof MiddagAuthenticationException) {

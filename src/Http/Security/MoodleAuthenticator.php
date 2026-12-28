@@ -16,11 +16,13 @@ use core\context\system;
 use core\exception\require_login_exception;
 use core\session\manager;
 use LogicException;
+use Middag\Framework\Exception\MiddagAuthenticationException;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
 use moodle_exception;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use WeakMap;
 use webservice;
@@ -45,10 +47,11 @@ use webservice_access_exception;
  * context is missing or unreadable is refused as well.
  *
  * On an entry without Moodle cookies, a token of the main request (the
- * {@see self::TOKEN_HEADER} header, else `Authorization: Bearer`, else the
- * `wstoken` query parameter) is handed
+ * {@see self::TOKEN_HEADER} header, else `Authorization: Bearer`) is handed
  * to Moodle's `webservice::authenticate_user()` and accepted only for one of
  * the plugin's declared external services; the request is then stateless.
+ * A request with a token in its address (`wstoken`) is refused there, also
+ * when a header has one: the address reaches logs that nobody can clean.
  * Under `WS_SERVER` Moodle's server authenticated the caller already, and the
  * request is stateless without a second authentication. A token on a session
  * entry is ignored.
@@ -67,14 +70,23 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 {
     /**
      * The header that carries a web-service token to MIDDAG, read before
-     * `Authorization: Bearer` and the `wstoken` query parameter. Moodle's own
-     * router (5.3 and newer) consumes `Authorization: Bearer` for its API keys
-     * and OAuth2 before MIDDAG sees the request, and a token in the query
-     * string reaches access logs, proxies and the `Referer` header, so this
-     * header is the one to send. It counts only where a token does: on an
-     * entry without Moodle cookies, on the main request.
+     * `Authorization: Bearer`. Moodle's own router (5.3 and newer) consumes
+     * `Authorization: Bearer` for its API keys and OAuth2 before MIDDAG sees
+     * the request, so this header is the one to send. It counts only where a
+     * token does: on an entry without Moodle cookies, on the main request.
      */
     public const string TOKEN_HEADER = 'X-Middag-Token';
+
+    /** The text of the refusal of a token in the address. It never holds the token. */
+    public const string ADDRESS_REFUSAL = 'A token in the address (wstoken) is refused. Send it in the ' . self::TOKEN_HEADER . ' header.';
+
+    /**
+     * The attribute of a main request refused for the token in its address, for
+     * the answer to say why: the gate knows only that nobody is logged in.
+     *
+     * @internal
+     */
+    public const string ADDRESS_ATTRIBUTE = '_middag_token_in_address';
 
     /** The listener priority of {@see self::markEntry()} on `kernel.request`, after the router (32). */
     public const int ENTRY_PRIORITY = 8;
@@ -126,6 +138,19 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     {
         if ($event->isMainRequest()) {
             $this->entries[$event->getRequest()] = true;
+        }
+    }
+
+    /**
+     * Give the refusal of a token in the address its own text, before the line
+     * of the log and the answer are written.
+     *
+     * @internal a `kernel.exception` listener
+     */
+    public function nameTheHeader(ExceptionEvent $event): void
+    {
+        if ($event->getThrowable() instanceof MiddagAuthenticationException && $event->getRequest()->attributes->getBoolean(self::ADDRESS_ATTRIBUTE)) {
+            $event->setThrowable(new MiddagAuthenticationException(self::ADDRESS_REFUSAL));
         }
     }
 
@@ -239,6 +264,14 @@ final class MoodleAuthenticator implements AuthenticatorInterface
             [$authenticated, $pending] = $this->loginCheck(true);
 
             return $this->answer($authenticated, false, $pending);
+        }
+
+        if (isset($this->entries[$main]) && self::hasTokenInAddress($main)) {
+            $main->attributes->set(self::ADDRESS_ATTRIBUTE, true);
+            // A system sent it, and not a person: the login page would not help.
+            $main->setRequestFormat('json');
+
+            return $this->answer(false, false, null);
         }
 
         $token = isset($this->entries[$main]) ? $this->tokenOf($main) : null;
@@ -385,7 +418,7 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 
     /**
      * The token of a request: the {@see self::TOKEN_HEADER} header, else
-     * `Authorization: Bearer`, else `wstoken` in the query.
+     * `Authorization: Bearer`.
      */
     private function tokenOf(Request $request): ?string
     {
@@ -401,9 +434,12 @@ final class MoodleAuthenticator implements AuthenticatorInterface
             return $matches[1];
         }
 
-        $query = $request->query->all()['wstoken'] ?? null;
+        return null;
+    }
 
-        return \is_string($query) && $query !== '' ? $query : null;
+    private static function hasTokenInAddress(Request $request): bool
+    {
+        return !\in_array($request->query->all()['wstoken'] ?? '', ['', []], true);
     }
 
     /**
