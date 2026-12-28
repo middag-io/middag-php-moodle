@@ -159,6 +159,17 @@ if (!function_exists('markdown_to_html')) {
     }
 }
 
+if (!defined('FORMAT_MARKDOWN')) {
+    define('FORMAT_MARKDOWN', '4');
+}
+
+if (!function_exists('format_text')) {
+    function format_text(string $text, mixed $format = null, mixed $options = null): string
+    {
+        return '<markdown>' . $text . '</markdown>';
+    }
+}
+
 if (!function_exists('admin_externalpage_setup')) {
     function admin_externalpage_setup(string $section, mixed $extrapageparams = '', mixed $extraurlparams = null, mixed $actualurl = '', mixed $options = []): void
     {

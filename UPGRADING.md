@@ -199,6 +199,13 @@ busy resource. Nothing to do.
   longer leaves it locked.
 - Running a scheduled task answers false when the run failed.
 
+#### The error page, the privacy log and the Markdown page
+
+`errorPage()` puts the whole page in its response. The log line of a failed
+privacy operation names the operation and the provider.
+`PageSupport::pageMarkdown()` cleans the Markdown as Moodle does by default, so
+markup that Moodle removes no longer shows. Nothing else to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

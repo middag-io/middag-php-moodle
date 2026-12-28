@@ -197,7 +197,8 @@ final class PrivacyProvider
         } catch (Throwable $throwable) {
             // The record carries no user id, no context id and no exported value.
             try {
-                $kernelClass::errorLogger()->error('Privacy operation failed.', [
+                // The log writes only the message: what failed goes in it.
+                $kernelClass::errorLogger()->error(sprintf('Privacy operation "%s" failed in the provider "%s".', $operation, $current), [
                     'operation' => $operation,
                     'provider' => $current,
                     'exception' => $throwable,

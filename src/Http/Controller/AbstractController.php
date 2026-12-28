@@ -742,14 +742,15 @@ abstract class AbstractController extends FrameworkAbstractController implements
         $this->handle(); // Process login, permissions, and set the page context
 
         // Render Moodle's standard error page.
-        $content = OutputSupport::header();
+        // Returned, not printed: the response holds the whole page.
+        $content = OutputSupport::header(true);
         $content .= OutputSupport::notification($message, 'notifyproblem');
 
         if ($this->request && $debug_output = $this->requestInput($this->request, 'debug_output')) {
             $content .= '<pre>' . s($debug_output) . '</pre>';
         }
 
-        $content .= OutputSupport::footer();
+        $content .= OutputSupport::footer(true);
 
         return new Response($content, $status);
     }
