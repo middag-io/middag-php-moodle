@@ -241,7 +241,10 @@ before `configure()`, stays.
 
 `MoodleBootstrap` binds `MoodleActorResolver`: `user:{id}`, `cli` or `system`,
 where every line said `system`. A binding of the plugin, made before
-`configure()`, stays. Nothing to do.
+`configure()`, stays. It also gives the trace of each line Moodle's user
+context: `actorId`, and `onBehalfOfId` under login-as. They are ids, never a
+name. What to do: a line with the id of a person is data of that person; check
+how long the log is kept.
 
 #### Work that runs after the commit
 
@@ -326,13 +329,6 @@ What to do: a script that reads the exit code learns the 3.
 `HttpClientInterface`, bound by `MoodleBootstrap`, follows the framework: an
 `http://` destination is refused, also in development and behind a proxy that
 speaks `http`. What to do: change the configured addresses to `https://`.
-
-#### A log line says who acted
-
-`MoodleBootstrap` gives the trace of each line Moodle's user context: `actorId`,
-and `onBehalfOfId` under login-as. They are ids, never a name. What to do: a
-line with the id of a person is data of that person; check how long the log is
-kept.
 
 #### Moodle's privacy tool reaches the places of personal data
 
