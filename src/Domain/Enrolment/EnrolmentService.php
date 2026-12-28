@@ -110,26 +110,34 @@ final class EnrolmentService implements EnrolmentServiceInterface
     }
 
     /**
-     * Update the status of a user's enrolment.
+     * Change every enrolment of the person in the course, each through the
+     * plugin of its method, so Moodle fires its event and an open session sees
+     * it. True only when there was one and none was left out. A method kept in
+     * step from elsewhere, such as cohort sync, may change its own back.
      */
     private function updateStatus(int $userid, int $courseid, EnrolmentStatus $status): bool
     {
-        $ue = EnrolSupport::getEnrol($courseid, $userid);
+        $found = false;
+        $complete = true;
 
-        if (!$ue instanceof UserEnrolment) {
-            return false;
+        foreach (DbSupport::getRecords('enrol', ['courseid' => $courseid]) as $instance) {
+            if (!DbSupport::getRecord('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid]) instanceof stdClass) {
+                continue;
+            }
+
+            $found = true;
+            $plugin = enrol_get_plugin($instance->enrol);
+
+            if (!$plugin) {
+                $complete = false;
+
+                continue;
+            }
+
+            $plugin->update_user_enrol($instance, $userid, $status->value);
         }
 
-        $record = DbSupport::getRecord('user_enrolments', ['id' => $ue->getId()]);
-
-        if (!$record instanceof stdClass) {
-            return false;
-        }
-
-        $record->status = $status->value;
-        $record->timemodified = time();
-
-        return DbSupport::updateRecord('user_enrolments', $record);
+        return $found && $complete;
     }
 
     /**

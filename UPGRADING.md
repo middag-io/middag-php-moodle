@@ -552,6 +552,13 @@ Also for one that is incomplete, or that is not `http` or `https`. A relative
 address stays internal. What to do: nothing, unless you relied on its answer for one
 of these.
 
+#### `suspend()` and `reactivate()` reach every enrolment of the course
+
+They go through the plugin of each enrolment method, so Moodle's event fires and
+an open session sees the change, where only the oldest row was written. They
+answer `true` only when every one was changed. What to do: review listeners of
+`user_enrolment_updated`, which now run.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

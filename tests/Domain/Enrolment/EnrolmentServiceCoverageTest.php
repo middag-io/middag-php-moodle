@@ -237,47 +237,35 @@ final class EnrolmentServiceCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testSuspendReturnsFalseWhenTheUserEnrolmentRecordCannotBeReloaded(): void
+    public function testASuspensionClosesEveryWayIntoTheCourse(): void
     {
-        $this->db->recordSql = (object) ['id' => 10, 'enrolid' => 2, 'userid' => 5, 'status' => 0];
-        $this->db->recordByTable = []; // get_record('user_enrolments') returns false
+        $this->db->recordsByTable = ['enrol' => [(object) ['id' => 2, 'enrol' => 'manual'], (object) ['id' => 3, 'enrol' => 'self']]];
+        $this->db->recordByTable = ['user_enrolments' => (object) ['id' => 10, 'userid' => 5, 'status' => 0]];
+        $GLOBALS['__middag_test_enrol_plugin'] = $plugin = $this->enrolPlugin();
 
-        $service = new EnrolmentService();
+        self::assertTrue((new EnrolmentService())->suspend(5, 3));
+        self::assertSame([[2, 5, EnrolmentStatus::Suspended->value], [3, 5, EnrolmentStatus::Suspended->value]], $plugin->calls);
 
-        self::assertFalse($service->suspend(5, 3));
+        $plugin->calls = [];
+        self::assertTrue((new EnrolmentService())->reactivate(5, 3));
+        self::assertSame(EnrolmentStatus::Active->value, $plugin->calls[0][2]);
     }
 
     #[Test]
-    public function testSuspendPersistsTheSuspendedStatus(): void
+    public function testASuspensionThatCannotCloseAWayIsNeverTrue(): void
     {
-        $this->db->recordSql = (object) ['id' => 10, 'enrolid' => 2, 'userid' => 5, 'status' => 0];
-        $this->db->recordByTable = [
-            'user_enrolments' => (object) ['id' => 10, 'enrolid' => 2, 'userid' => 5, 'status' => 0],
-        ];
-        $this->db->updateResult = true;
+        $this->db->recordsByTable = ['enrol' => [(object) ['id' => 2, 'enrol' => 'gone']]];
+        $this->db->recordByTable = ['user_enrolments' => (object) ['id' => 10, 'userid' => 5, 'status' => 0]];
 
-        $service = new EnrolmentService();
-
-        self::assertTrue($service->suspend(5, 3));
-        self::assertCount(1, $this->db->updateCalls);
-        self::assertSame('user_enrolments', $this->db->updateCalls[0][0]);
-        self::assertSame(EnrolmentStatus::Suspended->value, $this->db->updateCalls[0][1]->status);
+        self::assertFalse((new EnrolmentService())->suspend(5, 3));
     }
 
     #[Test]
-    public function testReactivatePersistsTheActiveStatus(): void
+    public function testSuspendReturnsFalseWithNoEnrolment(): void
     {
-        $this->db->recordSql = (object) ['id' => 10, 'enrolid' => 2, 'userid' => 5, 'status' => 1];
-        $this->db->recordByTable = [
-            'user_enrolments' => (object) ['id' => 10, 'enrolid' => 2, 'userid' => 5, 'status' => 1],
-        ];
-        $this->db->updateResult = false;
+        $this->db->recordsByTable = ['enrol' => [(object) ['id' => 2, 'enrol' => 'manual']]];
 
-        $service = new EnrolmentService();
-
-        // update_record returns false here → the whole call reports failure.
-        self::assertFalse($service->reactivate(5, 3));
-        self::assertSame(EnrolmentStatus::Active->value, $this->db->updateCalls[0][1]->status);
+        self::assertFalse((new EnrolmentService())->suspend(5, 3));
     }
 
     #[Test]
@@ -288,6 +276,19 @@ final class EnrolmentServiceCoverageTest extends TestCase
         $service = new EnrolmentService();
 
         self::assertSame(4, $service->countEnrolled(3));
+    }
+
+    private function enrolPlugin(): object
+    {
+        return new class {
+            /** @var list<array{int, int, int}> */
+            public array $calls = [];
+
+            public function update_user_enrol(object $instance, int $userid, int $status): void
+            {
+                $this->calls[] = [$instance->id, $userid, $status];
+            }
+        };
     }
 
     private function makeDb(): object
