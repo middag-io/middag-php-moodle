@@ -20,6 +20,7 @@ use Middag\Framework\Database\Contract\SqlDialectInterface;
 use Middag\Framework\Database\Enum\Capability;
 use Middag\Framework\Exception\MiddagDuplicateRecordException;
 use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Moodle\Database\Internal\FirstFailure;
 use Middag\Moodle\Database\Internal\TransactionMark;
 use moodle_database;
 use moodle_recordset;
@@ -250,16 +251,30 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     {
         $outermost = !$this->db->is_transaction_started();
         $queue = AfterCommit::track($this->db, $outermost);
+        if ($outermost) {
+            FirstFailure::forget($this->db);
+        }
+
         $transaction = $this->db->start_delegated_transaction();
         $queue?->open();
 
         try {
             $mark = TransactionMark::place($this->db);
             $result = $work($this);
+            $failure = $outermost ? FirstFailure::of($this->db) : null;
+
+            if ($failure instanceof Throwable) {
+                throw $failure;
+            }
+
             $mark->assertStands();
             $transaction->allow_commit();
         } catch (Throwable $throwable) {
             $queue?->rollback();
+
+            if (!$outermost) {
+                FirstFailure::keep($this->db, $throwable);
+            }
 
             try {
                 $this->db->rollback_delegated_transaction($transaction, $throwable);
@@ -385,6 +400,10 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             return $this->translated($statement);
         } catch (Throwable $throwable) {
             TransactionMark::holdWhatFollows($this->db);
+
+            if ($this->db->is_transaction_started()) {
+                FirstFailure::keep($this->db, $throwable);
+            }
 
             throw $throwable;
         }

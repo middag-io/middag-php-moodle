@@ -287,6 +287,13 @@ table when its type is declared `#[Delivery(onLost: OnLost::Hold)]`, or the
 application declares it so. What to do: declare the types that must not run
 twice; the others repeat as before.
 
+#### The first failure ends the transaction, also when caught
+
+A nested boundary that threw, or a statement the database refused, ends the
+whole transaction of the library: the outermost call saves nothing and gives
+that first failure back. What to do: catch outside the outermost call, and use
+`upsert` where a repeated key is expected.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

@@ -89,6 +89,33 @@ final class TransactionManagerCoverageTest extends TestCase
     }
 
     #[Test]
+    public function aCaughtInnerFailureIsWhatTheOutermostBoundaryGivesBack(): void
+    {
+        $started = 0;
+        $this->db->method('start_delegated_transaction')->willReturnCallback(static function () use (&$started): moodle_transaction {
+            ++$started;
+
+            return new moodle_transaction();
+        });
+        $this->db->method('is_transaction_started')->willReturnCallback(static function () use (&$started): bool {
+            return $started > 0 && $started < 2;
+        });
+        $failure = new RuntimeException('inner');
+
+        $returned = $this->manager->executeGraceful(function () use ($failure): string {
+            try {
+                $this->manager->executeAtomic(static fn (): never => throw $failure);
+            } catch (RuntimeException) {
+                // Caught, and the transaction is over all the same.
+            }
+
+            return 'went on';
+        });
+
+        self::assertSame($failure, $returned);
+    }
+
+    #[Test]
     public function inATransactionOfSomeoneElseTheWorkDoesNotRun(): void
     {
         $this->db->method('is_transaction_started')->willReturn(true);
