@@ -192,6 +192,19 @@ final class AccessThroughKernelTest extends AccessTestCase
     }
 
     #[Test]
+    public function aPublicPageKeepsItsFormatWithATokenInTheAddress(): void
+    {
+        \define('NO_MOODLE_COOKIES', true);
+        $this->install(['shop_api']);
+
+        $response = $this->serve('/page/open-asks-who', headers: ['Accept' => 'text/html'], query: ['wstoken' => 'k111']);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringEndsWith(' out', (string) $response->getContent());
+        self::assertStringStartsWith('text/html', (string) $response->headers->get('Content-Type'));
+    }
+
+    #[Test]
     public function aTokenOnAPublicRouteIsNotStateless(): void
     {
         \define('NO_MOODLE_COOKIES', true);

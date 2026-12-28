@@ -49,7 +49,7 @@ final class KernelListenerOrderTest extends EntryTestCase
 {
     /** The adapter listeners outside kernel.controller, none of which decides access. */
     private const array EVENTS = [
-        MoodleAuthenticator::class => [KernelEvents::REQUEST, KernelEvents::EXCEPTION],
+        MoodleAuthenticator::class => [KernelEvents::REQUEST, KernelEvents::CONTROLLER, KernelEvents::EXCEPTION],
         MoodleApiFormatListener::class => KernelEvents::REQUEST,
         MoodleFlashShareListener::class => KernelEvents::REQUEST,
         MoodleXsrfCookieListener::class => KernelEvents::RESPONSE,

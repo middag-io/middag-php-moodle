@@ -49,6 +49,7 @@ abstract class AccessTestCase extends EntryTestCase
         'page_secured' => ['/page/secured', [AccessPageController::class, 'secured']],
         'page_manage' => ['/page/manage', [AccessPageController::class, 'manage']],
         'page_open' => ['/page/open', [AccessPageController::class, 'open']],
+        'page_open_asks_who' => ['/page/open-asks-who', [AccessPageController::class, 'openAsksWho']],
         'page_open_opt_out' => ['/page/open-opt-out', [AccessPageController::class, 'openOptOut']],
         'page_neutral' => ['/page/neutral', [AccessPageController::class, 'neutral']],
         'page_mutate' => ['/page/mutate', [AccessPageController::class, 'mutate']],

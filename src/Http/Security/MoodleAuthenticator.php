@@ -22,6 +22,7 @@ use moodle_exception;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use WeakMap;
@@ -116,6 +117,9 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     /** @var WeakMap<Request, true> the requests this plugin's kernel handles as its main request */
     private WeakMap $entries;
 
+    /** @var WeakMap<Request, true> the requests that the access gate let through */
+    private WeakMap $granted;
+
     /**
      * @param list<string> $acceptedTokenServices the shortnames of the external services whose tokens are a credential; none by default
      */
@@ -125,6 +129,7 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     ) {
         $this->answers = new WeakMap();
         $this->entries = new WeakMap();
+        $this->granted = new WeakMap();
     }
 
     /**
@@ -138,6 +143,22 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     {
         if ($event->isMainRequest()) {
             $this->entries[$event->getRequest()] = true;
+        }
+    }
+
+    /**
+     * The gate stops the event when it refuses, so a request that comes here
+     * was granted: a public route that asks who is logged in keeps its format.
+     *
+     * @internal a `kernel.controller` listener
+     */
+    public function markGranted(ControllerEvent $event): void
+    {
+        $request = $event->getRequest();
+        $this->granted[$request] = true;
+
+        if ($request->attributes->getBoolean(self::ADDRESS_ATTRIBUTE)) {
+            $request->setRequestFormat(null);
         }
     }
 
@@ -268,8 +289,11 @@ final class MoodleAuthenticator implements AuthenticatorInterface
 
         if (isset($this->entries[$main]) && self::hasTokenInAddress($main)) {
             $main->attributes->set(self::ADDRESS_ATTRIBUTE, true);
+
             // A system sent it, and not a person: the login page would not help.
-            $main->setRequestFormat('json');
+            if (!isset($this->granted[$main])) {
+                $main->setRequestFormat('json');
+            }
 
             return $this->answer(false, false, null);
         }

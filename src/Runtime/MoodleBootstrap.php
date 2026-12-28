@@ -615,6 +615,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 'method' => 'markEntry',
                 'priority' => MoodleAuthenticator::ENTRY_PRIORITY,
             ])
+            // After the gate (128).
+            ->addTag('kernel.event_listener', [
+                'event' => KernelEvents::CONTROLLER,
+                'method' => 'markGranted',
+                'priority' => 63,
+            ])
             // Before the one line of the log, which ErrorListener writes at 0.
             ->addTag('kernel.event_listener', [
                 'event' => KernelEvents::EXCEPTION,
