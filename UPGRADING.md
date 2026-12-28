@@ -230,6 +230,13 @@ both.
 ends Moodle's sessions of that user. Web service tokens stay. What to do: a
 class of yours that implements the interface adds it.
 
+#### A time typed without an offset is read in the user's time zone
+
+`MoodleBootstrap` binds `MoodleInputTimeZoneProvider`; the zone was UTC unless
+the plugin bound it. `$CFG->forcetimezone` wins. What to do: check times that a
+screen or a program sends without an offset. A binding of the plugin, made
+before `configure()`, stays.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

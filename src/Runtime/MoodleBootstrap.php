@@ -39,6 +39,7 @@ use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
@@ -52,6 +53,7 @@ use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleInputTimeZoneProvider;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleApiFormatListener;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
@@ -186,6 +188,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->register(MaintenanceGateInterface::class, MoodleMaintenanceGate::class);
         $builder->register(ViewAdapterInterface::class, MoodleView::class);
+
+        // A time typed without an offset is read in the user's zone.
+        if (!$builder->has(InputTimeZoneProviderInterface::class)) {
+            $builder->register(InputTimeZoneProviderInterface::class, MoodleInputTimeZoneProvider::class);
+        }
 
         $this->configureAccess($builder);
         $this->configureSession($builder);

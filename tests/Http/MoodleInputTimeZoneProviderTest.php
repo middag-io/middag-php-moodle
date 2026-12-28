@@ -17,7 +17,6 @@ use DateTimeZone;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Shared\Date\IsoDateParser;
-use Middag\Framework\Shared\Date\UtcInputTimeZoneProvider;
 use Middag\Moodle\Http\MoodleInputTimeZoneProvider;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Security\MoodleCapabilityMap;
@@ -155,17 +154,15 @@ final class MoodleInputTimeZoneProviderTest extends TestCase
     }
 
     #[Test]
-    public function theBootstrapLeavesTheFrameworkDefaultInPlace(): void
+    public function theBootstrapsBindingStaysAfterTheFrameworkDefaults(): void
     {
         $builder = new ContainerBuilder();
         $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class);
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
-        self::assertFalse($builder->has(InputTimeZoneProviderInterface::class));
-
         FrameworkDefaults::register($builder);
 
-        self::assertSame(UtcInputTimeZoneProvider::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
+        self::assertSame(MoodleInputTimeZoneProvider::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
     }
 
     #[Test]

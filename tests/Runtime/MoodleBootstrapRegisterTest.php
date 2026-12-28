@@ -29,12 +29,14 @@ use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
+use Middag\Moodle\Http\MoodleInputTimeZoneProvider;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
@@ -55,6 +57,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use stdClass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -125,6 +128,19 @@ final class MoodleBootstrapRegisterTest extends TestCase
         self::assertSame(ViolationKeyMap::class, $keyMap->getClass());
         self::assertFalse($keyMap->isPublic(), 'the key map is private');
         self::assertFalse($builder->hasAlias(ViolationKeyMap::class), 'a definition, swappable by id');
+    }
+
+    #[Test]
+    public function bindsMoodleInputTimeZoneProviderUnlessThePluginBoundIt(): void
+    {
+        $builder = new ContainerBuilder();
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(MoodleInputTimeZoneProvider::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
+
+        $builder = new ContainerBuilder();
+        $builder->register(InputTimeZoneProviderInterface::class, stdClass::class);
+        (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
+        self::assertSame(stdClass::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
     }
 
     #[Test]
