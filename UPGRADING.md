@@ -127,6 +127,16 @@ a `TypeError`. These properties are now nullable: `GradeItem` `courseid` and
 `expirythreshold`, `notifyall` and `roleid`. What to do: handle null where you
 counted on a number or a text.
 
+#### A new permission enters only the roles that the code names
+
+`CapabilityDefinition` no longer writes `clonepermissionsfrom`, so `$cloneFrom`
+copies nothing. A role that has the other permission, such as one that the
+school made, does not receive the new one. A role named in `$archetypes`
+receives it, which the copy had ignored. What to do: name in `$archetypes`
+every role that has to receive each permission that declares `$cloneFrom`,
+before a new installation or the upgrade that adds it. A permission that a
+site already has does not change.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

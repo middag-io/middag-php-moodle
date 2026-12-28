@@ -135,8 +135,7 @@ final class CapabilityDefinitionTest extends TestCase
 
         $result = $cap->toMoodleArray('local_example');
 
-        $this->assertArrayHasKey('clonepermissionsfrom', $result);
-        $this->assertSame('moodle/course:manage', $result['clonepermissionsfrom']);
+        $this->assertArrayNotHasKey('clonepermissionsfrom', $result);
     }
 
     #[Test]
