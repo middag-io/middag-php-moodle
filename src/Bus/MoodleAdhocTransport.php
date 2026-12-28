@@ -20,6 +20,8 @@ use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Context\Impersonation;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Contract\CommandInterface;
+use Middag\Framework\Bus\DeliveryPolicies;
+use Middag\Framework\Bus\Enum\OnLost;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
@@ -84,6 +86,7 @@ final class MoodleAdhocTransport implements TransportInterface
         private readonly SerializerInterface $serializer = new CommandSerializer(),
         private readonly ?LoggerInterface $logger = null,
         private readonly ?UnreadableRows $unreadable = null,
+        private readonly ?DeliveryPolicies $policies = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -330,6 +333,20 @@ final class MoodleAdhocTransport implements TransportInterface
         if (!AdhocUserId::agrees($stamped, $task)) {
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: the user of the envelope differs from the user of the task.',
+                $this->name,
+                $id,
+            ));
+
+            return null;
+        }
+
+        if ($this->unreadable instanceof UnreadableRows
+            && $this->policies?->of($envelope->getMessage())->onLost === OnLost::Hold
+            && LostDelivery::of($id)
+        ) {
+            $this->keepUnreadable($task);
+            $this->logger()->error(sprintf(
+                'The transport "%s" held the adhoc row %d: an earlier delivery was lost, and its type waits for a person.',
                 $this->name,
                 $id,
             ));

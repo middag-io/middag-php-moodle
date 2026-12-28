@@ -16,6 +16,7 @@ use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
+use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
@@ -438,7 +439,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 ->setArguments([$this->failureTable])
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->getDefinition(MoodleAdhocTransportFactory::class)
-                ->setArgument(2, new Reference(UnreadableRows::class));
+                ->setArgument(2, new Reference(UnreadableRows::class))
+                ->setArgument(3, new Reference(DeliveryPolicies::class));
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');

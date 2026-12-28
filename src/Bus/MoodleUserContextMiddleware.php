@@ -80,6 +80,12 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
 
         $entry = $envelope->last(UserContextStamp::class)?->getImpersonation();
 
+        // A sync:// handler in the web request of the login-as itself: the
+        // entry and its limit are already the session's.
+        if ($entry instanceof Impersonation && !CliGuard::isCli() && $stamped === $current && $this->isTheSessionOf($entry)) {
+            return $this->asCurrentUser($envelope, $stack);
+        }
+
         if ($entry instanceof Impersonation) {
             return $this->asEntry($stamped, $entry, $envelope, $stack);
         }
@@ -103,6 +109,14 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
                 manager::set_user($previous);
             }
         }
+    }
+
+    private function isTheSessionOf(Impersonation $entry): bool
+    {
+        global $USER;
+
+        return (string) ($USER->realuser ?? '') === (string) $entry->actorId
+            && (string) ($USER->loginascontext->id ?? '') === (string) ($entry->limit['context'] ?? '');
     }
 
     /**

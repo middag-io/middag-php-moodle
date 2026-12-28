@@ -153,25 +153,21 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
     abstract protected static function kernelClass(): string;
 
     /**
-     * Moodle gave the row back with a fail delay: an earlier run died or could
-     * not hand the message on. A plugin with no failure table of this library
+     * An earlier run of this row died, or could not hand the message on. A plugin with no failure table of this library
      * has nowhere to hold it, so it runs.
      *
      * @param class-string<Kernel> $kernel
      */
     private function waitsForAPerson(string $kernel, Envelope $envelope): bool
     {
-        if ($this->get_fail_delay() <= 0) {
-            return false;
-        }
-
         try {
             $kernel::get(UnreadableRows::class);
         } catch (ServiceNotFoundException) {
             return false;
         }
 
-        return $kernel::get(DeliveryPolicies::class)->of($envelope->getMessage())->onLost === OnLost::Hold;
+        return $kernel::get(DeliveryPolicies::class)->of($envelope->getMessage())->onLost === OnLost::Hold
+            && LostDelivery::of((int) $this->get_id());
     }
 
     /**

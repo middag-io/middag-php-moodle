@@ -87,7 +87,7 @@ final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
     public function aTypeThatRepeatsRunsAgainAfterALostDelivery(): void
     {
         $task = $this->craft(new Envelope(new QueuedCommand('again')));
-        $task->set_fail_delay(60);
+        $this->db->tasks[(int) $task->get_id()] = (object) ['firststartingtime' => 100, 'timestarted' => 200];
 
         $task->execute();
 
@@ -99,7 +99,7 @@ final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
     public function aTypeThatWaitsForAPersonIsHeldAfterALostDelivery(): void
     {
         $task = $this->craft(new Envelope(new HeldCommand()));
-        $task->set_fail_delay(60);
+        $this->db->tasks[(int) $task->get_id()] = (object) ['firststartingtime' => 100, 'timestarted' => 200];
 
         $task->execute();
 
