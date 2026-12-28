@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\Contract\SecretRedactorInterface;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Logging\RedactingLogger;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
@@ -32,7 +33,8 @@ use Throwable;
  * - error, critical, alert, emergency → debugging() + error_log() (always visible in production)
  *
  * The known secrets are removed from the context, the message and the text of
- * an exception before either is called, by the framework's `RedactingLogger`.
+ * an exception before either is called, by the framework's `RedactingLogger`
+ * with the redactor that the application binds.
  *
  * The error_log() fallback ensures that critical failures (boot errors,
  * infrastructure failures) are never silently lost in production where
@@ -52,7 +54,15 @@ use Throwable;
  */
 final class MoodleLogger extends AbstractLogger
 {
-    public function __construct(private readonly ?LogTrace $trace = null) {}
+    private readonly SecretRedactorInterface $redactor;
+
+    /**
+     * @param null|SecretRedactorInterface $redactor what hides the secrets; null uses the framework's list
+     */
+    public function __construct(private readonly ?LogTrace $trace = null, ?SecretRedactorInterface $redactor = null)
+    {
+        $this->redactor = $redactor ?? new DefaultSecretRedactor();
+    }
 
     /**
      * @param string|Stringable $level
@@ -60,11 +70,10 @@ final class MoodleLogger extends AbstractLogger
     public function log($level, string|Stringable $message, array $context = []): void
     {
         $level_string = (string) $level;
-        $redactor = new DefaultSecretRedactor();
 
         // The context by its keys first, then the finished line, which also
         // holds the text of an exception.
-        $context = $redactor->redact($context);
+        $context = $this->redactor->redact($context);
         unset($context[TraceLogger::FIELD]);
 
         if ($this->trace instanceof LogTrace) {
@@ -72,7 +81,7 @@ final class MoodleLogger extends AbstractLogger
         }
 
         $line = $this->format($level_string, (string) $message, $context);
-        (new RedactingLogger(new DebuggingWriter(), $redactor))->log($level_string, $line);
+        (new RedactingLogger(new DebuggingWriter(), $this->redactor))->log($level_string, $line);
     }
 
     /**

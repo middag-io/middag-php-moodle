@@ -46,6 +46,7 @@ use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Framework\Logging\Contract\ActorResolverInterface;
+use Middag\Framework\Logging\Contract\SecretRedactorInterface;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
@@ -231,7 +232,10 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             ->setArguments([$this->component]);
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
-            ->setArguments([new Reference(LogTrace::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
+            ->setArguments([
+                new Reference(LogTrace::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+                new Reference(SecretRedactorInterface::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+            ])
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         // The list of the transaction boundaries of $DB: with it the cache

@@ -319,6 +319,13 @@ that first failure back. What to do: catch outside the outermost call, and use
 and the error names both; in production that page is refused and the log warns.
 What to do: map every key a route asks for.
 
+#### Every log hides what the application asks to hide
+
+A redactor bound under `SecretRedactorInterface` was read by the framework and
+not by `MoodleLogger`, by the line of a failure or by the detail of a failed
+task. They read it now. What to do: nothing; to hide one more field, bind
+`DefaultSecretRedactor` with its name in the first argument.
+
 #### The order of the composition root
 
 `MoodleBootstrap::configure()` comes before `FrameworkDefaults::register()`. The
@@ -338,8 +345,9 @@ cache after the commit.
 #### A log line and an outbound call carry the id of the request
 
 `MoodleLogger`, bound by `MoodleBootstrap`, ends each line with `_trace`: the
-request id, the plugin version, the environment and the event. The beginning of
-the line does not change. The HTTP client sends `X-Request-Id` in its calls.
+request id, the plugin version, the environment and the event. The line of a
+failed request, in the PHP error log, ends its first line the same way. The
+beginning of the line does not change. The HTTP client sends `X-Request-Id` in its calls.
 What to do: a parser of whole lines, or a remote system that refuses unknown
 headers, has to accept them.
 

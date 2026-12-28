@@ -444,8 +444,9 @@ abstract class Kernel implements HostKernelInterface
         $kernel = self::$instances[self::pluginClass()] ?? null;
         $container = $kernel?->container;
 
-        if ($container instanceof ContainerInterface && $container->has(LoggerInterface::class)) {
-            $logger = $container->get(LoggerInterface::class);
+        // The ids of the framework's logger and, in a container of another composition, of PSR-3.
+        foreach ([HttpKernelFactory::ERROR_LOGGER_ID, LoggerInterface::class] as $id) {
+            $logger = $container instanceof ContainerInterface && $container->has($id) ? $container->get($id) : null;
 
             if ($logger instanceof LoggerInterface && !$logger instanceof MoodleLogger) {
                 return $logger;
