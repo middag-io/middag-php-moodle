@@ -17,7 +17,7 @@ enforced_by:
 
 ## Context
 
-Moodle ships a native router (`r.php`, `core\router`) with friendly URLs and its own OpenAPI listing. A route of that router receives a PSR-7 request and returns a PSR-7 response (`core\router::handle_request()`, lib/classes/router.php:251-254 on 4.5, :343-346 on 5.3; `route_controller`, lib/classes/router/route_controller.php:50-56 on 4.5, :38-44 on 5.3). Moodle's router discovers a plugin's `route\api` classes from 4.5 on, so the native path is live on the whole range; the adapter gates only `register()` and the OpenAPI listing at Moodle 5.1.
+Moodle ships a native router (`r.php`, `core\router`) with friendly URLs and its own OpenAPI listing. A route of that router receives a PSR-7 request and returns a PSR-7 response (`core\router::handle_request()`, lib/classes/router.php:251-254 on 4.5, :343-346 on 5.3; `route_controller`, lib/classes/router/route_controller.php:50-56 on 4.5, :38-44 on 5.3). Moodle's router discovers a plugin's `route\api` classes from 4.5 on, so the native path is live on the whole range; the adapter gates only the OpenAPI listing at Moodle 5.1.
 
 The framework already routes every controller through its own kernel, with attribute routes, access control and middleware that work the same on every host (middag-php-framework:FW-001, FW-002). That kernel takes an HttpFoundation `Request` and returns a `Response`; the Moodle entry speaks the same types (MDL-023). Every framework-based plugin boots its own kernel, and two plugins from different vendors can serve one site (middag-php-framework:FW-016). The question is how the two routers coexist, and where the PSR-7 type of Moodle's router is converted.
 
@@ -60,14 +60,14 @@ Moodle host references:
 | The native router path does not stream. | Moodle's router needs a PSR-7 response from the route, and a PSR-7 response is a stream object, not a callback. `PsrHttpFactory` buffers the callback. The plugin entry streams (MDL-023). |
 | The bridge works around Moodle's request validation instead of declaring parameters. | Moodle drops undeclared parameters and bodies before the route runs. The proxy route cannot declare the parameters of every framework route. |
 | CORS preflight and `Authorization: Bearer` are not served by the bridge. | Moodle answers a preflight before the route, and intercepts a bearer request from 5.3, where its API authentication middleware reads the header. From 4.5 to 5.2 a bearer header reaches the framework and gets the same treatment as on the plugin endpoint. The plugin's own endpoint is the one documented for both. |
-| `register()` and the OpenAPI listing are gated at Moodle 5.1. | Moodle 4.5's router already discovers a plugin's `route\api` classes and runs `proxyRequest()`, so the native path itself is live from 4.5; only registration and the listing wait for 5.1. |
+| The OpenAPI listing is gated at Moodle 5.1, and the adapter has no method that registers routes. | Moodle 4.5's router already discovers a plugin's `route\api` classes and runs `proxyRequest()`, so the native path itself is live from 4.5; only the listing waits for 5.1. A `register()` that did nothing was removed before 2.0.0: Moodle finds the routes by their namespace. |
 
 ## Tests that prove it
 
 | Clause | Test | State |
 |---|---|---|
 | Every controller is routed by the framework router on every Moodle version; a native route reaches the kernel of its own plugin, also in a request that another plugin serves | tests/Support/RouterBridgeSupportProxyTest (`aNativeRouteReachesTheKernelOfItsPlugin`, `aSecondPluginRouteReachesItsOwnKernel`) | coded |
-| `register()` and the OpenAPI listing are off below 5.1 | tests/Support/RouterBridgeSupportCoverageTest | coded |
+| The router is reported as absent below 5.1 | tests/Support/RouterBridgeSupportCoverageTest | coded |
 | The request is shaped for the kernel: the path becomes `/api/<path>` from the raw URI, the entry-script server parameters are emptied, the query is rebuilt from the URI | tests/Support/RouterBridgeSupportRequestShapingTest (`thePathBecomesApiPathFromTheRawUri`, `theEntryScriptParametersAreEmptied`, `theQueryIsRebuiltFromTheUri`) | coded |
 | Moodle's validation is worked around: a url-encoded body is parsed again, a multipart POST falls back to `$_POST` and `$_FILES`, the raw path is forwarded and decoded once | tests/Support/RouterBridgeSupportRequestShapingTest (`aUrlEncodedBodyIsParsedAgain`, `aMultipartPostFallsBackToTheGlobals`, `theRawPathIsDecodedOnce`) | coded |
 | Forwarding keeps the whole request and relays the whole response | tests/Support/RouterBridgeSupportProxyTest | coded |

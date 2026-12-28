@@ -62,24 +62,6 @@ final class RouterBridgeSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testRegisterIsNoopWhenRouterUnavailable(): void
-    {
-        $this->setMoodleBranch(500);
-
-        self::assertFalse(RouterBridgeSupport::isAvailable());
-        self::assertNull(RouterBridgeSupport::register());
-    }
-
-    #[Test]
-    public function testRegisterIsNoopWhenRouterAvailable(): void
-    {
-        $this->setMoodleBranch(501);
-
-        self::assertTrue(RouterBridgeSupport::isAvailable());
-        self::assertNull(RouterBridgeSupport::register());
-    }
-
-    #[Test]
     public function testGetOpenapiJsonUrlUsesWwwroot(): void
     {
         self::assertSame(

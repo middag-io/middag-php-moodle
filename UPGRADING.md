@@ -88,6 +88,14 @@ counted write inside a transaction costs one.
 - Requires `middag-io/framework` with the durable failure transport
   contract.
 
+### 2.0.0-rc.33
+
+#### `RouterBridgeSupport::register()` was removed
+
+It did nothing: Moodle finds the `route\api` classes of a plugin by their
+namespace. What to do: delete the call. `isAvailable()` and `proxyRequest()`
+stay as they are.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

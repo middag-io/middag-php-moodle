@@ -35,7 +35,8 @@ use Throwable;
  *
  * Moodle's router discovers a plugin's `route\api` classes from 4.5 on, so a
  * native route that calls {@see self::proxyRequest()} is live on the whole
- * range; only {@see self::register()} and the OpenAPI listing are gated at 5.1.
+ * range; only the OpenAPI listing is gated at 5.1. Nothing registers a route:
+ * Moodle finds the `route\api` classes by their namespace.
  *
  * This bridge enables:
  * - MIDDAG endpoints accessible via r.php (friendly URLs), for reads
@@ -137,28 +138,6 @@ final class RouterBridgeSupport
     {
         return VersionSupport::supports('moodle_router', self::FEATURE_MATRIX)
             && VersionSupport::symbolExists('core\router\route_loader_interface');
-    }
-
-    /**
-     * Register MIDDAG routes in the Moodle native router.
-     *
-     * Called conditionally during plugin boot. Does nothing on Moodle < 5.1.
-     *
-     * Moodle auto-discovers routes from the consumer plugin's `route\api\*` and
-     * `route\controller\*` namespaces. Proxy classes in those namespaces delegate
-     * to proxyRequest() which forwards to the framework's HTTP kernel.
-     */
-    public static function register(): void
-    {
-        if (!self::isAvailable()) {
-            return;
-        }
-
-        // Moodle 5.1+ route discovery is automatic via namespace convention.
-        // Proxy classes in classes/route/api/ carry `route` attributes
-        // and delegate to proxyRequest().
-        // No programmatic registration needed — Moodle's route_loader
-        // scans the namespace at boot time.
     }
 
     /**
