@@ -140,7 +140,7 @@ final class UserSupportCoverageTest extends TestCase
         self::assertSame('manual', $created->auth);
         self::assertSame(1, $created->confirmed);
         self::assertSame(1, $created->mnethostid);
-        self::assertFalse($GLOBALS['__middag_test_core_created_user'][1]);
+        self::assertTrue($GLOBALS['__middag_test_core_created_user'][1]);
         // $triggerevent defaults to true and reaches core\user::create_user's 3rd arg,
         // so user_created fires by default (regression guard for the old $nologin mismap).
         self::assertTrue($GLOBALS['__middag_test_core_created_user'][2]);
@@ -161,6 +161,28 @@ final class UserSupportCoverageTest extends TestCase
         self::assertSame(0, $created->confirmed);
         self::assertSame(7, $created->mnethostid);
         self::assertTrue($GLOBALS['__middag_test_core_created_user'][1]);
+    }
+
+    #[Test]
+    public function testAPlainPasswordIsHashedByDefaultAndAReadyHashIsKeptOnRequest(): void
+    {
+        UserSupport::createUser((object) ['username' => 'a', 'mnethostid' => 1, 'password' => 'Plain-Pass-1']);
+        self::assertTrue($GLOBALS['__middag_test_core_created_user'][1]);
+
+        UserSupport::createUser((object) ['username' => 'b', 'mnethostid' => 1, 'password' => '$6$hash'], false);
+        self::assertFalse($GLOBALS['__middag_test_core_created_user'][1]);
+    }
+
+    #[Test]
+    public function testThePasswordNotCachedMarkIsNeverHashed(): void
+    {
+        $userobj = (object) ['id' => 5, 'username' => 'a', 'mnethostid' => 1, 'password' => AUTH_PASSWORD_NOT_CACHED];
+
+        UserSupport::createUser($userobj);
+        self::assertFalse($GLOBALS['__middag_test_core_created_user'][1]);
+
+        UserSupport::updateUser($userobj);
+        self::assertFalse($GLOBALS['__middag_test_core_updated_user'][1]);
     }
 
     #[Test]

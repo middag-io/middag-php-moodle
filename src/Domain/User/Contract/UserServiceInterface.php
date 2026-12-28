@@ -36,7 +36,7 @@ interface UserServiceInterface
      * if not provided, then delegates to the Support layer.
      *
      * @param stdClass $userobj        Object containing user properties (username, email, etc)
-     * @param bool     $updatepassword Force password change on first login
+     * @param bool     $updatepassword The password of the object is plain: check it against the site policy and hash it (false: stored as it is, for a ready hash)
      * @param bool     $nologin        If true, user cannot login
      * @param bool     $notify         Fire `\core\event\user_created`, so that other plugins react to the new account
      *
@@ -44,7 +44,7 @@ interface UserServiceInterface
      *
      * @throws moodle_exception
      */
-    public function createUser(stdClass $userobj, bool $updatepassword = false, bool $nologin = false, bool $notify = false): int;
+    public function createUser(stdClass $userobj, bool $updatepassword = true, bool $nologin = false, bool $notify = false): int;
 
     /**
      * Update an existing Moodle user with validation.

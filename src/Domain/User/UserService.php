@@ -41,13 +41,13 @@ final class UserService implements UserServiceInterface
      * then delegates to the Support layer.
      *
      * @param stdClass $userobj        Object containing user properties (username, email, etc)
-     * @param bool     $updatepassword Force password change on first login
+     * @param bool     $updatepassword The password of the object is plain: check it against the site policy and hash it. False: it is stored as it is, for a hash that is ready
      * @param bool     $nologin        If true, user cannot login
      * @param bool     $notify         Fire `\core\event\user_created`, so that other plugins react to the new account
      *
      * @return int New User ID
      */
-    public function createUser(stdClass $userobj, bool $updatepassword = false, bool $nologin = false, bool $notify = false): int
+    public function createUser(stdClass $userobj, bool $updatepassword = true, bool $nologin = false, bool $notify = false): int
     {
         // With `$notify`, other plugins are told as Moodle does it: after the
         // profile fields are saved, so who reads them finds them.

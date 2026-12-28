@@ -51,6 +51,10 @@ if (!defined('CONTEXT_USER')) {
     define('CONTEXT_USER', 30);
 }
 
+if (!defined('AUTH_PASSWORD_NOT_CACHED')) {
+    define('AUTH_PASSWORD_NOT_CACHED', 'not cached');
+}
+
 // Stub: get_config() — reads from $GLOBALS['__middag_test_config']
 if (!function_exists('get_config')) {
     function get_config(string $plugin, ?string $name = null): mixed

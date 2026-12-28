@@ -538,14 +538,6 @@ created without the event, as before.
 What to check: a class of yours that implements `UserServiceInterface` adds the
 parameter to its `createUser()`.
 
-
-
-#### `createUser()` honours `$nologin`, and fires the event
-
-With `true` the account is created with the sign-in method `nologin`, and
-`user_created` is now fired by default. What to do: review accounts that were
-created with the parameter.
-
 #### `UrlSupport::isExternal()` answers external for an address it cannot read
 
 Also for one that is incomplete, or that is not `http` or `https`. A relative
@@ -569,6 +561,12 @@ it used one shared folder under the file name. Nothing to do.
 `toArray()` and the JSON of `User` leave out `password` and `secret`.
 `toRecord()` keeps them. What to do: code that read the hash from the array
 reads `getPassword()`.
+
+#### `createUser()` takes the password of the object as plain
+
+`updatepassword` is now `true` by default, as in Moodle: the password is checked
+against the site policy and hashed. Moodle's "not cached" value is never hashed.
+What to do: a caller that hands a ready hash passes `false`.
 
 ## From 2.0.0
 
