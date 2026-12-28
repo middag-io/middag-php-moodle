@@ -453,6 +453,17 @@ php cli/debug_log.php orders --minutes=30
 php cli/debug_log.php orders --off
 ```
 
+Register the factory in the composition root too: the default one of the container
+is disabled and writes nothing (the script says so). Autowiring gives it the
+`DebugSwitch`, as `$debug`, and the plugin's `SecretRedactorInterface`, as
+`$redactor`:
+
+```php
+$builder->register(LoggerFactory::class, LoggerFactory::class)
+    ->setAutowired(true)
+    ->setArgument('$basePath', $CFG->dataroot . '/local_example/log');
+```
+
 The state is in the plugin's `cache.app`. Bind it to a cache that every server
 shares (`MoodleMucAdapter`); with the default one, a directory of the server, run
 the script on each server, as the system user of the pages.
