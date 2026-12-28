@@ -374,14 +374,14 @@ final class FileSupport
      * Retrieves the URL for a stored file.
      *
      * @param stored_file $file          File object
-     * @param bool        $forcedownload Force download instead of display
+     * @param bool        $forcedownload false asks to show the file in the page, and true, the default, to download it
      * @param null|string $preview       Preview mode ('thumb', 'tinyicon', 'bigicon')
      *
      * @return string File URL
      */
     public static function getFileUrl(
         stored_file $file,
-        bool $forcedownload = false,
+        bool $forcedownload = true,
         ?string $preview = null
     ): string {
         try {

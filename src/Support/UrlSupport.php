@@ -142,7 +142,7 @@ final class UrlSupport
      * @param int         $itemid        Item ID
      * @param string      $filepath      File path (e.g., '/')
      * @param string      $filename      File name
-     * @param bool        $forcedownload Force download instead of display
+     * @param bool        $forcedownload false asks to show the file in the page, and true, the default, to download it; the callback that serves the file has the last word
      * @param null|string $preview       Preview mode ('thumb', 'tinyicon', 'bigicon')
      *
      * @return moodle_url pluginfile URL
@@ -154,7 +154,7 @@ final class UrlSupport
         int $itemid,
         string $filepath,
         string $filename,
-        bool $forcedownload = false,
+        bool $forcedownload = true,
         ?string $preview = null
     ): moodle_url {
         // A `#`, `?` or `%` of a name is part of the name, not of the address.

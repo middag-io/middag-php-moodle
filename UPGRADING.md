@@ -316,6 +316,23 @@ where the code means to overwrite; the constructor takes the two declarations of
 
 The connection throws `MiddagDuplicateRecordException`, which extends
 `MiddagPersistenceException`, when a unique key is repeated. A `catch` of the
+#### The address of a file downloads it
+
+`UrlSupport::pluginfile()`, `FileSupport::getFileUrl()` and
+`FileService::getUrl()` now give an address that downloads the file. It showed
+the file in the page, and what a person sent could then run in the address of the
+site. An image in an `<img>` still shows. What to do:
+
+- where a link or an `<iframe>` opens a PDF or an image in the browser, pass
+  `forcedownload: false`, only for files that people did not send or that you
+  checked;
+- the parameter in the address can be taken out by whoever has it, so the
+  `{component}_pluginfile()` callback decides: for files that people sent, it calls
+  `send_stored_file()` with `true` in place of `$forcedownload`.
+
+`FileAreaHandlerInterface::serve()` has the same new default: a class of yours
+that implements it keeps the one that it writes.
+
 parent still catches it. What to do: inside a transaction nothing is saved after
 it, also when it is caught. See "The first failure ends the transaction, also
 when caught".

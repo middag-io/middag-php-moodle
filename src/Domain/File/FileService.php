@@ -79,7 +79,7 @@ final class FileService implements FileServiceInterface
         return FileSupport::deleteAreaFiles($contextid, $component, $filearea, $itemid);
     }
 
-    public function getUrl(stored_file $file, bool $forcedownload = false): string
+    public function getUrl(stored_file $file, bool $forcedownload = true): string
     {
         return FileSupport::getFileUrl($file, $forcedownload);
     }

@@ -135,9 +135,11 @@ final class UrlSupportCoverageTest extends TestCase
     }
 
     #[Test]
-    public function testPluginfileWithDefaultsHasNoExtraParams(): void
+    public function testPluginfileDownloadsUnlessTheCallerAsksToShowIt(): void
     {
-        $url = UrlSupport::pluginfile(1, 'local_example', 'area', 2, '/', 'file.png');
+        self::assertSame(['forcedownload' => 1], UrlSupport::pluginfile(1, 'local_example', 'area', 2, '/', 'file.png')->params);
+
+        $url = UrlSupport::pluginfile(1, 'local_example', 'area', 2, '/', 'file.png', false);
 
         self::assertSame('/pluginfile.php/1/local_example/area/2/file.png', $url->out());
         self::assertSame([], $url->params);

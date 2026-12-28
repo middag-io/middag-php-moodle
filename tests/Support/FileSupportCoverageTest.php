@@ -322,7 +322,7 @@ final class FileSupportCoverageTest extends TestCase
         $file = new stored_file(['contextid' => 12, 'component' => 'local_example', 'filearea' => 'area', 'itemid' => 3, 'filepath' => '/', 'filename' => 'doc.pdf']);
         $file->throwContextOnce = true;
 
-        $url = FileSupport::getFileUrl($file, true);
+        $url = FileSupport::getFileUrl($file);
 
         self::assertStringStartsWith('https://moodle.test/pluginfile.php/', $url);
         self::assertStringContainsString('forcedownload=1', $url);

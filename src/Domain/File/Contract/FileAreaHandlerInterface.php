@@ -42,7 +42,7 @@ interface FileAreaHandlerInterface
      * Serve the requested file.
      *
      * @param stored_file $file          the stored file to serve
-     * @param bool        $forcedownload whether to force download
+     * @param bool        $forcedownload false shows the file in the page, and is only for a file that the plugin itself wrote: one that a person sent runs in the address of the site
      */
-    public function serve(stored_file $file, bool $forcedownload = false): void;
+    public function serve(stored_file $file, bool $forcedownload = true): void;
 }
