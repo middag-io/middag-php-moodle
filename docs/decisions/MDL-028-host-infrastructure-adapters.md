@@ -81,7 +81,7 @@ Moodle facts that shape the adapters:
 
 ### Privacy provider
 
-31. `PrivacyProvider` collects the plugin's privacy providers from `tagged_iterator('privacy.provider')` through the `@internal` service `middag.privacy_providers`, tagged `middag.host_entry` (FW-022). A failure of the repository or of any provider is logged and rethrown, not swallowed. MDL-009 holds the rules and the tests; this record only states that the privacy provider belongs to the same adapter set.
+31. `PrivacyProvider` collects the plugin's privacy providers, the services tagged `privacy.provider`, through the `@internal` service `middag.privacy_providers`, tagged `middag.host_entry` (FW-022). A failure of the repository or of any provider is logged and rethrown, not swallowed. MDL-009 holds the rules and the tests; this record only states that the privacy provider belongs to the same adapter set.
 
 ### Error log
 

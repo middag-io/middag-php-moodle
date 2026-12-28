@@ -99,6 +99,7 @@ use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -275,7 +276,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         // The plugin's privacy providers, read by the privacy delegate through the kernel.
         $builder->register(PrivacyProvider::PROVIDERS_ID, PrivacyProviders::class)
-            ->setArguments([new TaggedIteratorArgument(PrivacyProvider::PROVIDER_TAG, needsIndexes: true)])
+            ->setArguments([new ServiceLocatorArgument(new TaggedIteratorArgument(PrivacyProvider::PROVIDER_TAG, needsIndexes: true))])
             ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
 
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);

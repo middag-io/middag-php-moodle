@@ -16,7 +16,7 @@ use context;
 use core_privacy\local\request\writer;
 use Middag\Framework\Filesystem\Contract\OpenFileInterface;
 use Middag\Framework\Privacy\PersonalData;
-use Middag\Framework\Privacy\PlaceFailedException;
+use Throwable;
 
 /**
  * The places of personal data of the framework, driven by Moodle's privacy
@@ -58,7 +58,7 @@ final readonly class PersonalPlaces
     }
 
     /**
-     * @throws PlaceFailedException the first failure, after every place was asked
+     * @throws Throwable the first failure, after every place was asked
      */
     public function export(int $person, context $context): void
     {
@@ -67,18 +67,18 @@ final readonly class PersonalPlaces
         foreach ($this->data->names() as $place) {
             try {
                 $this->exportPlace($place, $person, $context);
-            } catch (PlaceFailedException $exception) {
+            } catch (Throwable $exception) {
                 $failure ??= $exception;
             }
         }
 
-        if ($failure instanceof PlaceFailedException) {
+        if ($failure instanceof Throwable) {
             throw $failure;
         }
     }
 
     /**
-     * @throws PlaceFailedException the first failure, after every place was asked
+     * @throws Throwable the first failure, after every place was asked
      */
     public function erase(int $person): void
     {
@@ -87,12 +87,12 @@ final readonly class PersonalPlaces
         foreach ($this->data->names() as $place) {
             try {
                 $this->data->eraseFrom($place, $person);
-            } catch (PlaceFailedException $exception) {
+            } catch (Throwable $exception) {
                 $failure ??= $exception;
             }
         }
 
-        if ($failure instanceof PlaceFailedException) {
+        if ($failure instanceof Throwable) {
             throw $failure;
         }
     }

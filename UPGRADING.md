@@ -372,8 +372,8 @@ speaks `http`. What to do: change the configured addresses to `https://`.
 
 `PrivacyProvider` calls the places of personal data of the framework
 (`PersonalDataPlaceInterface`) for the user context of the person, after the
-repository and the providers. A place that fails does not stop the others, and
-Moodle then reports the component as failed. What to do, for a plugin that
+repository and the providers. A repository, a provider or a place that fails
+does not stop the others, and Moodle then reports the component as failed. What to do, for a plugin that
 declares a place: list its tables in the metadata.
 
 #### A failed e-mail says who did not get it
