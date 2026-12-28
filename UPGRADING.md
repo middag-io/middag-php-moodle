@@ -419,6 +419,13 @@ cache after the commit.
 
 #### A log line and an outbound call carry the id of the request
 
+`CacheSupport` follows the transaction as well, also one opened directly on
+`$DB`. Inside it `get()`, `has()` and `getMany()` find nothing, `getOrSet()` does
+the work and keeps nothing, and what stores or deletes waits for the commit, and is
+dropped when the transaction is undone. In a transaction opened directly on `$DB`,
+storing a value deletes the entry instead. What to do: code that stores a value and
+reads it back from the cache in the same transaction keeps it in a variable.
+
 `MoodleLogger`, bound by `MoodleBootstrap`, ends each line with `_trace`: the
 request id, the plugin version, the environment and the event. The line of a
 failed request, in the PHP error log, ends its first line the same way. The
