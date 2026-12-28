@@ -16,7 +16,9 @@ use Middag\Framework\Bus\Conformance\RecurringTurnConformanceTestCase;
 use Middag\Framework\Bus\Contract\RecurringTurnInterface;
 use Middag\Framework\Bus\Schedule\RecurrenceKind;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
+use Middag\Moodle\Bus\AbstractRecurringCommandTask;
 use Middag\Moodle\Bus\MoodleRecurringTurn;
+use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -53,6 +55,36 @@ final class MoodleRecurringTurnTest extends RecurringTurnConformanceTestCase
 
         self::assertTrue($answer);
         self::assertTrue($ran);
+    }
+
+    #[Test]
+    public function theTurnOfACommandWithAScheduledTaskIsTheLockOfThatTask(): void
+    {
+        $task = new class extends AbstractRecurringCommandTask {
+            public static function commandClass(): string
+            {
+                return MoodleRecurringTurnTest::class;
+            }
+
+            public function get_name(): string
+            {
+                return 'turn';
+            }
+
+            protected static function kernelClass(): string
+            {
+                return PluginAKernel::class;
+            }
+        };
+        $GLOBALS['__middag_test_component_tasks'] = [$task];
+
+        try {
+            $resource = (new MoodleRecurringTurn('local_example'))->resource(new RecurringCommandDeclaration(self::class, 'default', RecurrenceKind::Cron, cron: '0 3 * * *'));
+        } finally {
+            unset($GLOBALS['__middag_test_component_tasks']);
+        }
+
+        self::assertSame('\\' . $task::class, $resource);
     }
 
     protected function createTurn(): RecurringTurnInterface
