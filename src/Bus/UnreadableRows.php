@@ -29,6 +29,12 @@ final readonly class UnreadableRows
 {
     public function __construct(private string $table) {}
 
+    /** What a command that counts the failures says about these rows. */
+    public function note(): string
+    {
+        return sprintf('A message that cannot be read is counted and not listed: it is in the table "%s".', $this->table);
+    }
+
     /**
      * @throws TransportException when the table does not accept the row; the message names no content
      */

@@ -127,6 +127,17 @@ final class FailedMessagesCliTest extends QueueTestCase
     }
 
     #[Test]
+    public function showSaysWhereTheUnreadableRowsAre(): void
+    {
+        \define('CLI_SCRIPT', true);
+
+        $output = '';
+        $this->cli(['messenger:failed:show'], $output);
+
+        self::assertStringContainsString('it is in the table', (string) $output);
+    }
+
+    #[Test]
     public function removeDeletesTheRow(): void
     {
         \define('CLI_SCRIPT', true);

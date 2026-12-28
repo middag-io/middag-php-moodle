@@ -20,6 +20,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 
 /**
  * Runs `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over a plugin's container.
@@ -67,6 +68,25 @@ final class FailedMessagesCli
             $application->addCommand($command);
         }
 
-        return $application->run(new ArgvInput($argv), $output ?? new ConsoleOutput());
+        $output ??= new ConsoleOutput();
+        $status = $application->run(new ArgvInput($argv), $output);
+
+        if (($argv[1] ?? '') === 'messenger:failed:show') {
+            self::sayWhereTheUnreadableAre($kernelClass, $output);
+        }
+
+        return $status;
+    }
+
+    /** @param class-string<Kernel> $kernelClass */
+    private static function sayWhereTheUnreadableAre(string $kernelClass, OutputInterface $output): void
+    {
+        try {
+            $rows = $kernelClass::get(UnreadableRows::class);
+        } catch (ServiceNotFoundException) {
+            return;
+        }
+
+        $output->writeln($rows->note());
     }
 }
