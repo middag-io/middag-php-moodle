@@ -243,6 +243,14 @@ before `configure()`, stays.
 where every line said `system`. A binding of the plugin, made before
 `configure()`, stays. Nothing to do.
 
+#### Work sent while logged in as another user goes on, within the limit
+
+It was refused. `MoodleUserContext` now names the other user and, in the new
+`getImpersonation()`, the administrator and the context of the login-as; the
+message runs as the other user with that limit. What to do: a resolver of your
+own adds the method. Code that counted on the refusal
+(`LoginAsDispatchException`) no longer gets it.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

@@ -12,9 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use core\context;
 use core\cron;
 use core\session\manager;
 use core_user;
+use Middag\Framework\Bus\Context\Impersonation;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use stdClass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
@@ -35,6 +38,11 @@ use Throwable;
  * which holds only the capabilities of the role for users who are not logged
  * in. System privilege is never implicit. It acts only on an envelope that
  * carries a `ReceivedStamp`, so a message sent on the bus never switches user.
+ *
+ * A stamp that carries a login-as runs as the other user with the limit of the
+ * entry put back, so capability and course checks refuse what is outside it,
+ * and Moodle's log names both. A limit that cannot be rebuilt is refused: the
+ * message never runs without it.
  *
  * A refused stamp, or a user that is missing, deleted, suspended or `nologin`
  * (the checks cron makes), throws
@@ -70,25 +78,18 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
             return $current === 0 ? $this->asCurrentUser($envelope, $stack) : $this->asNoUser($envelope, $stack);
         }
 
+        $entry = $envelope->last(UserContextStamp::class)?->getImpersonation();
+
+        if ($entry instanceof Impersonation) {
+            return $this->asEntry($stamped, $entry, $envelope, $stack);
+        }
+
         if ($stamped === $current) {
             return $this->asCurrentUser($envelope, $stack);
         }
 
         $previous = $USER;
-
-        try {
-            $user = core_user::get_user($stamped);
-
-            if (!is_object($user)) {
-                throw new UnrecoverableMessageHandlingException('The user of the message does not exist.');
-            }
-
-            core_user::require_active_user($user, true, true);
-        } catch (UnrecoverableMessageHandlingException $exception) {
-            throw $exception;
-        } catch (Throwable $throwable) {
-            throw new UnrecoverableMessageHandlingException('The user of the message is not active.', 0, $throwable);
-        }
+        $user = $this->activeUser($stamped);
 
         cron::setup_user($user);
 
@@ -101,6 +102,67 @@ final class MoodleUserContextMiddleware implements MiddlewareInterface
                 // cron::setup_user(null) would log in the cron user (the admin), not the empty user.
                 manager::set_user($previous);
             }
+        }
+    }
+
+    /**
+     * @throws UnrecoverableMessageHandlingException for a user that is missing or not active
+     */
+    private function activeUser(int $id): stdClass
+    {
+        try {
+            $user = core_user::get_user($id);
+
+            if (!is_object($user)) {
+                throw new UnrecoverableMessageHandlingException('The user of the message does not exist.');
+            }
+
+            core_user::require_active_user($user, true, true);
+        } catch (UnrecoverableMessageHandlingException $exception) {
+            throw $exception;
+        } catch (Throwable $throwable) {
+            throw new UnrecoverableMessageHandlingException('The user of the message is not active.', 0, $throwable);
+        }
+
+        return $user;
+    }
+
+    /**
+     * Handle the message as the other user of a login-as, with its limit.
+     */
+    private function asEntry(int $stamped, Impersonation $entry, Envelope $envelope, StackInterface $stack): Envelope
+    {
+        global $USER;
+
+        try {
+            $actorId = AdhocUserId::parse($entry->actorId);
+            $contextId = AdhocUserId::parse($entry->limit['context'] ?? null);
+            $context = $contextId === null ? false : context::instance_by_id($contextId, IGNORE_MISSING);
+        } catch (Throwable $throwable) {
+            throw new UnrecoverableMessageHandlingException('The limit of the login-as cannot be rebuilt.', 0, $throwable);
+        }
+
+        if ($actorId === null || !$context instanceof context) {
+            throw new UnrecoverableMessageHandlingException('The limit of the login-as cannot be rebuilt.');
+        }
+
+        $previous = $USER;
+        $actor = $this->activeUser($actorId);
+        $user = $this->activeUser($stamped);
+
+        cron::setup_user($user);
+
+        // What Moodle's own login-as sets on the user, without opening a
+        // session of its own.
+        $limited = (object) [...get_object_vars($USER), 'realuser' => $actorId, 'loginascontext' => $context];
+        manager::set_user($limited);
+        $_SESSION['REALUSER'] = $actor;
+
+        try {
+            return $stack->next()->handle($envelope, $stack);
+        } finally {
+            unset($_SESSION['REALUSER']);
+            manager::set_user($previous);
         }
     }
 

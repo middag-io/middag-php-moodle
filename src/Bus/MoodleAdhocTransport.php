@@ -17,6 +17,8 @@ use core\task\adhoc_task;
 use core\task\manager;
 use LogicException;
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\Context\Impersonation;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Contract\CommandInterface;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
@@ -104,11 +106,12 @@ final class MoodleAdhocTransport implements TransportInterface
         $userId = AdhocUserId::ofEnvelope($envelope);
 
         // An explicit stamp wins over the user context, so code under login-as
-        // could name the user logged in as and have the message run later as
-        // that user, without the limit of the login-as (MDL-027, item 5b).
-        if ($userId !== null && !CliGuard::isCli() && SessionManager::is_loggedinas()) {
+        // could name a user and have the message run later as that user, with
+        // no limit: only the entry itself, with its two names and its limit,
+        // is queued (MDL-027, item 5b).
+        if ($userId !== null && !CliGuard::isCli() && SessionManager::is_loggedinas() && !$this->carriesTheEntry($envelope, $userId)) {
             throw new LoginAsDispatchException(sprintf(
-                'The transport "%s" does not queue work for a user while an administrator is logged in as another user.',
+                'The transport "%s" does not queue work for a user while an administrator is logged in as another user, without the limit of that entry.',
                 $this->name,
             ));
         }
@@ -229,6 +232,18 @@ final class MoodleAdhocTransport implements TransportInterface
         } finally {
             $this->releaseUnacked();
         }
+    }
+
+    private function carriesTheEntry(Envelope $envelope, int $userId): bool
+    {
+        global $USER;
+
+        $entry = $envelope->last(UserContextStamp::class)?->getImpersonation();
+
+        return $entry instanceof Impersonation
+            && $userId === (int) $USER->id
+            && (string) $entry->actorId === (string) $USER->realuser
+            && (string) ($entry->limit['context'] ?? '') === (string) ($USER->loginascontext->id ?? '');
     }
 
     private function finish(Envelope $envelope): void

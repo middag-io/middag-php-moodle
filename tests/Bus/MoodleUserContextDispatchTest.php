@@ -59,8 +59,19 @@ final class MoodleUserContextDispatchTest extends TransportTestCase
     }
 
     #[Test]
+    public function underLoginAsTheWorkIsQueuedWithBothNamesAndItsLimit(): void
+    {
+        $GLOBALS['USER'] = (object) ['id' => 5, 'realuser' => 2, 'loginascontext' => (object) ['id' => 9]];
+
+        $this->bus()->dispatch(new QueuedCommand('as 5, by 2'));
+
+        self::assertSame([5], $this->queuedUsers());
+    }
+
+    #[Test]
     public function underLoginAsTheDispatchIsRefusedAndNothingIsQueued(): void
     {
+        // A login-as whose limit cannot be read.
         $GLOBALS['USER'] = (object) ['id' => 5, 'realuser' => 2];
 
         try {
@@ -68,7 +79,7 @@ final class MoodleUserContextDispatchTest extends TransportTestCase
             self::fail('A dispatch to a transport under login-as must be refused.');
         } catch (LoginAsDispatchException $loginAsDispatchException) {
             // The sending middleware asked the resolver, before any sender ran.
-            self::assertStringStartsWith('Asynchronous work cannot be dispatched', $loginAsDispatchException->getMessage());
+            self::assertStringStartsWith('The limit of this login-as cannot be read', $loginAsDispatchException->getMessage());
             self::assertSame(0, $this->adhoc->queued, 'nothing is sent');
         }
     }

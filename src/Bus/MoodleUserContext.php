@@ -15,6 +15,7 @@ namespace Middag\Moodle\Bus;
 use core\session\manager;
 use core\task\adhoc_task;
 use core\task\manager as task_manager;
+use Middag\Framework\Bus\Context\Impersonation;
 use Middag\Framework\Bus\Contract\UserContextResolverInterface;
 use Middag\Moodle\Exception\LoginAsDispatchException;
 
@@ -29,9 +30,10 @@ use Middag\Moodle\Exception\LoginAsDispatchException;
  *    user, which is the administrator;
  *  - in any other CLI script, it returns null; a script that acts for a user
  *    stamps that user itself;
- *  - while an administrator is logged in as another user, it throws
- *    {@see LoginAsDispatchException}: the message would run as the user
- *    logged in as, with a full session;
+ *  - while an administrator is logged in as another user, it returns the id of
+ *    that other user, and {@see self::getImpersonation()} names the
+ *    administrator and the context of the entry, so the work keeps both names
+ *    and the limit;
  *  - otherwise it returns the id of `$USER`, or null for the empty user (id 0)
  *    and for the guest account (`$CFG->siteguest`).
  *
@@ -43,9 +45,6 @@ use Middag\Moodle\Exception\LoginAsDispatchException;
  */
 final class MoodleUserContext implements UserContextResolverInterface
 {
-    /**
-     * @throws LoginAsDispatchException while an administrator is logged in as another user
-     */
     public function getCurrentUserId(): ?int
     {
         global $CFG, $USER;
@@ -66,10 +65,6 @@ final class MoodleUserContext implements UserContextResolverInterface
             return null;
         }
 
-        if (manager::is_loggedinas()) {
-            throw new LoginAsDispatchException('Asynchronous work cannot be dispatched while an administrator is logged in as another user.');
-        }
-
         if (!isset($USER->id) || (int) $USER->id === 0) {
             return null;
         }
@@ -81,5 +76,30 @@ final class MoodleUserContext implements UserContextResolverInterface
         }
 
         return (int) $USER->id;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * The limit of a Moodle login-as is its context, a course or the site:
+     * `['context' => id]`.
+     *
+     * @throws LoginAsDispatchException when the login-as has no context to limit the work to
+     */
+    public function getImpersonation(): ?Impersonation
+    {
+        global $CFG, $USER;
+
+        if (!empty($CFG->upgraderunning) || task_manager::$runningtask !== null || CliGuard::isCli() || !manager::is_loggedinas()) {
+            return null;
+        }
+
+        $context = $USER->loginascontext ?? null;
+
+        if (!isset($context->id)) {
+            throw new LoginAsDispatchException('The limit of this login-as cannot be read, so no work is sent from it.');
+        }
+
+        return new Impersonation((int) $USER->realuser, ['context' => (int) $context->id]);
     }
 }
