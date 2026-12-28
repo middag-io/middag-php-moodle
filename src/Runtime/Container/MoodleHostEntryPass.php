@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Runtime\Container;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Bus\DependencyInjection\DurableFailureTransports;
 use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
@@ -81,7 +82,7 @@ final class MoodleHostEntryPass implements CompilerPassInterface
     {
         // The access gate, its reader and the login policy: Kernel::decideForAction()
         // reads them for a callback outside the kernel.
-        foreach ([CommandSerializer::class, HttpKernelFactory::ACCESS_GATE_ID, HttpKernelFactory::ACCESS_READER_ID, HostLoginPolicyInterface::class] as $id) {
+        foreach ([CommandSerializer::class, DeliveryPolicies::class, HttpKernelFactory::ACCESS_GATE_ID, HttpKernelFactory::ACCESS_READER_ID, HostLoginPolicyInterface::class] as $id) {
             $this->tag($container, $id);
         }
 

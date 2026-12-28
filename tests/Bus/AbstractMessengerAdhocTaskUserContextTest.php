@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Tests\Bus\Fixture\HeldCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
@@ -80,6 +81,29 @@ final class AbstractMessengerAdhocTaskUserContextTest extends QueueTestCase
         self::assertSame('not json', $row['body']);
         self::assertSame('{"type":"Nothing"}', $row['headers']);
         self::assertSame('async', $row['transport']);
+    }
+
+    #[Test]
+    public function aTypeThatRepeatsRunsAgainAfterALostDelivery(): void
+    {
+        $task = $this->craft(new Envelope(new QueuedCommand('again')));
+        $task->set_fail_delay(60);
+
+        $task->execute();
+
+        self::assertSame(['again'], QueuedCommandHandler::$handled);
+        self::assertSame([], $this->db->rows);
+    }
+
+    #[Test]
+    public function aTypeThatWaitsForAPersonIsHeldAfterALostDelivery(): void
+    {
+        $task = $this->craft(new Envelope(new HeldCommand()));
+        $task->set_fail_delay(60);
+
+        $task->execute();
+
+        self::assertCount(1, $this->db->rows);
     }
 
     #[Test]

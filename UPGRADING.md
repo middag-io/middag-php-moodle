@@ -280,6 +280,13 @@ and is counted there; `messenger:failed:show` does not list it. What to do: look
 at the table when the count is larger than the list, and include the table in
 the privacy provider when a payload identifies a person.
 
+#### A lost delivery of a type that waits for a person is not repeated
+
+A queued row that Moodle gives back after a run that died goes to the failure
+table when its type is declared `#[Delivery(onLost: OnLost::Hold)]`, or the
+application declares it so. What to do: declare the types that must not run
+twice; the others repeat as before.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

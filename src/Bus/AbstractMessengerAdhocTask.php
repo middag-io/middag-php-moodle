@@ -14,6 +14,8 @@ namespace Middag\Moodle\Bus;
 
 use core\task\adhoc_task;
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\DeliveryPolicies;
+use Middag\Framework\Bus\Enum\OnLost;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Framework\Bus\Worker\WorkerServices;
@@ -121,6 +123,13 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
             return;
         }
 
+        if ($this->waitsForAPerson($kernel, $envelope)) {
+            $this->keepUnreadable($kernel, $transport);
+            $this->rowProblem($kernel, $taskId, 'an earlier delivery was lost, and its type waits for a person', $transport);
+
+            return;
+        }
+
         $receiver = new OneEnvelopeReceiver($envelope->with(new TransportMessageIdStamp($taskId)));
 
         try {
@@ -142,6 +151,28 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
      * @api
      */
     abstract protected static function kernelClass(): string;
+
+    /**
+     * Moodle gave the row back with a fail delay: an earlier run died or could
+     * not hand the message on. A plugin with no failure table of this library
+     * has nowhere to hold it, so it runs.
+     *
+     * @param class-string<Kernel> $kernel
+     */
+    private function waitsForAPerson(string $kernel, Envelope $envelope): bool
+    {
+        if ($this->get_fail_delay() <= 0) {
+            return false;
+        }
+
+        try {
+            $kernel::get(UnreadableRows::class);
+        } catch (ServiceNotFoundException) {
+            return false;
+        }
+
+        return $kernel::get(DeliveryPolicies::class)->of($envelope->getMessage())->onLost === OnLost::Hold;
+    }
 
     /**
      * A plugin with no failure table of this library has only the log line.

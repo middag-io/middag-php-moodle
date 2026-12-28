@@ -546,6 +546,11 @@ if (!class_exists('middag_test_adhoc_task', false)) {
             return $this->customstr;
         }
 
+        public function set_fail_delay($delay): void
+        {
+            $this->faildelay = (int) $delay;
+        }
+
         public function get_fail_delay(): int
         {
             return $this->faildelay;
