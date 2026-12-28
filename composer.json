@@ -89,7 +89,8 @@
   "repositories": [
     {
       "type": "vcs",
-      "url": "https://github.com/middag-io/middag-php-framework"
+      "url": "https://github.com/middag-io/middag-php-framework",
+      "no-api": true
     }
   ],
   "minimum-stability": "dev",
