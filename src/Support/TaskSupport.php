@@ -158,6 +158,8 @@ final class TaskSupport
         }
 
         $task->get_lock()->release();
+        // Held too when the type has a limit of runs at once.
+        $task->release_concurrency_lock();
 
         return $this->mapAdhoc($task);
     }

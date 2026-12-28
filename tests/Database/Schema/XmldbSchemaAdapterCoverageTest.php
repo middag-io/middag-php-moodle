@@ -359,21 +359,46 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
 
     #[Test]
     #[DataProvider('typesOfTheOtherHosts')]
-    public function aTypeOfTheOtherHostsIsAccepted(string $type): void
+    public function aTypeOfTheOtherHostsIsAccepted(string $type, int $xmldbType, ?string $precision): void
     {
+        $field = null;
         $dbman = $this->createMock(database_manager::class);
-        $dbman->expects($this->once())->method('create_table');
+        $dbman->expects($this->once())->method('create_table')->willReturnCallback(static function (object $table) use (&$field): void {
+            $field = $table->fields['c'];
+        });
 
         (new XmldbSchemaAdapter($dbman))->createTable(['name' => 'local_x', 'columns' => [['name' => 'c', 'type' => $type]]]);
+
+        self::assertSame([$xmldbType, $precision], $field);
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, int, null|string}>
      */
     public static function typesOfTheOtherHosts(): iterable
     {
-        foreach (['integer', 'bigint', 'smallint', 'boolean', 'bool', 'varchar', 'longtext', 'decimal', 'numeric', 'date', 'datetime', 'blob'] as $type) {
-            yield $type => [$type];
-        }
+        yield 'integer' => ['integer', XMLDB_TYPE_INTEGER, '10'];
+
+        yield 'bigint' => ['bigint', XMLDB_TYPE_INTEGER, '18'];
+
+        yield 'smallint' => ['smallint', XMLDB_TYPE_INTEGER, '4'];
+
+        yield 'boolean' => ['boolean', XMLDB_TYPE_INTEGER, '1'];
+
+        yield 'bool' => ['bool', XMLDB_TYPE_INTEGER, '1'];
+
+        yield 'varchar' => ['varchar', XMLDB_TYPE_CHAR, '255'];
+
+        yield 'date' => ['date', XMLDB_TYPE_CHAR, '10'];
+
+        yield 'datetime' => ['datetime', XMLDB_TYPE_CHAR, '19'];
+
+        yield 'longtext' => ['longtext', XMLDB_TYPE_TEXT, null];
+
+        yield 'decimal' => ['decimal', XMLDB_TYPE_NUMBER, '10,2'];
+
+        yield 'numeric' => ['numeric', XMLDB_TYPE_NUMBER, '10,2'];
+
+        yield 'blob' => ['blob', XMLDB_TYPE_BINARY, null];
     }
 }

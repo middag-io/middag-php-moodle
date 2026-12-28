@@ -31,6 +31,17 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AbstractMoodleEntity::class)]
 final class EmptyColumnTest extends TestCase
 {
+    #[Test]
+    public function anEmptyTimeIsNoTime(): void
+    {
+        foreach ([Grade::class, GradeItem::class] as $entity) {
+            $read = $entity::fromRecord(['timecreated' => null, 'timemodified' => null]);
+
+            self::assertSame(0, $read->getTimecreated());
+            self::assertSame(0, $read->getTimemodified());
+        }
+    }
+
     /**
      * @param class-string<AbstractMoodleEntity> $entity
      * @param list<string>                       $columns

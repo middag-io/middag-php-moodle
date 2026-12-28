@@ -40,6 +40,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
+use ReflectionMethod;
 use ReflectionProperty;
 use RuntimeException;
 use stdClass;
@@ -134,6 +135,18 @@ final class AbstractControllerCoverageTest extends TestCase
     // =========================================================================
     // Container & Request wiring
     // =========================================================================
+
+    #[Test]
+    public function aControllerThatNamesOnlyTheCourseResolvesItsContext(): void
+    {
+        foreach ([3, (object) ['id' => 3]] as $course) {
+            $controller = $this->readyRenderController();
+            $controller->setCourse($course);
+            (new ReflectionMethod($controller, 'resolveContext'))->invoke($controller);
+
+            self::assertNotNull((new ReflectionProperty(AbstractController::class, 'context'))->getValue($controller));
+        }
+    }
 
     #[Test]
     public function testSetContainerInitializesRequestFromGlobalsWhenNoneInjected(): void

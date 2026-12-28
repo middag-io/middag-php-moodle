@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Translation;
 
+use InvalidArgumentException;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use stdClass;
@@ -141,12 +142,21 @@ final readonly class MoodleTranslator implements TranslatorInterface, Translatio
     private function form(string $text, float|int $count, string $locale): string
     {
         if (str_contains($text, '|')) {
-            // Moodle writes pt_br; the plural rules know pt_BR.
-            $locale = (string) preg_replace_callback('/_([a-z]{2})$/', static fn (array $match): string => '_' . strtoupper($match[1]), $locale);
+            // Moodle writes pt_br and en_us_k12; the plural rules know pt_BR
+            // and otherwise the language alone.
+            $locale = str_starts_with($locale, 'pt_br') ? 'pt_BR' : explode('_', $locale)[0];
             $chooser = new class implements TranslatorInterface {
                 use TranslatorTrait;
             };
-            $text = $chooser->trans($text, ['%count%' => $count], null, $locale);
+
+            try {
+                $text = $chooser->trans($text, ['%count%' => $count], null, $locale);
+            } catch (InvalidArgumentException) {
+                // A language with more forms than the text, such as the English
+                // text shown where a translation is missing: the last form.
+                $forms = explode('|', $text);
+                $text = $forms[count($forms) - 1];
+            }
         }
 
         return strtr($text, array_flip(self::HIDDEN));

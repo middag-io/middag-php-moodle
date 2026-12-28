@@ -172,9 +172,10 @@ New `MoodleStartCheck`. What to do: return
 #### A message carries plain text, and names arrive as written
 
 `fullmessage`, and the small text of a notification, are the plain text of the
-body, not its HTML. The values that `MessageService::prepareText()` gives for
-the names of the person, the course and the site are escaped for HTML. What to
-do: if you put one of them in a subject yourself, decode it.
+body, not its HTML. `message()` and `notification()` escape the names that they
+put in a body; a name in a subject line stays as written. The values of
+`MessageService::prepareText()` stay as stored, and its links are ready for
+HTML. Nothing to do.
 
 #### Work that Moodle gave up on appears among the failures
 

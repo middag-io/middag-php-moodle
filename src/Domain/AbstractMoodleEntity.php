@@ -148,6 +148,11 @@ abstract class AbstractMoodleEntity implements EntityInterface
         $data = (object) $record;
 
         foreach (get_object_vars($data) as $property => $value) {
+            // Some tables leave the two times empty, and no time is 0.
+            if ($value === null && ($property === 'timecreated' || $property === 'timemodified')) {
+                continue;
+            }
+
             if (property_exists($entity, $property)) {
                 self::writeProperty(
                     $entity,

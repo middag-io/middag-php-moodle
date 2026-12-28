@@ -136,6 +136,10 @@ final class FakeFailureDb
 
     public function get_record(string $table, array $conditions): false|stdClass
     {
+        if ($table === 'task_adhoc') {
+            return $this->tasks[$conditions['id']] ?? false;
+        }
+
         $this->tables[] = $table;
 
         return $this->rows[$conditions['id']] ?? false;

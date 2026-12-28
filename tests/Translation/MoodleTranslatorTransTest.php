@@ -28,6 +28,24 @@ use PHPUnit\Framework\Attributes\Test;
 final class MoodleTranslatorTransTest extends TranslatorTestCase
 {
     #[Test]
+    public function aLanguageWithMoreFormsThanTheTextTakesTheLastForm(): void
+    {
+        $GLOBALS['__middag_test_get_string'] = static fn (): string => '1 file|many files';
+
+        foreach (['pl', 'ru'] as $language) {
+            $GLOBALS['__middag_test_current_language'] = $language;
+            $GLOBALS['__middag_test_strings'][$language]['local_example']['files'] = 'x';
+
+            self::assertSame('many files', $this->translator()->trans('files', ['%count%' => 5]));
+        }
+
+        $GLOBALS['__middag_test_current_language'] = 'en_us_k12';
+        $GLOBALS['__middag_test_strings']['en_us_k12']['local_example']['files'] = 'x';
+
+        self::assertSame('many files', $this->translator()->trans('files', ['%count%' => 2]));
+    }
+
+    #[Test]
     #[DataProvider('ownComponentDomains')]
     public function aNullMessagesOrValidatorsDomainIsThePluginsOwnComponent(?string $domain): void
     {

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Tests\Bus\Fixture\FakeFailureDb;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
@@ -22,6 +23,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
+use Psr\Log\NullLogger;
 use stdClass;
 use Stringable;
 use Symfony\Component\Messenger\Envelope;
@@ -62,6 +64,33 @@ final class MoodleFailureTransportTest extends TestCase
     protected function tearDown(): void
     {
         LiveAdhocQueue::reset();
+    }
+
+    #[Test]
+    public function aTaskThatCannotBeMovedHoldsNoOtherBack(): void
+    {
+        $encode = static fn (?int $owner, array $data): stdClass => (object) [
+            'component' => 'local_x',
+            'classname' => QueueTask::class,
+            'attemptsavailable' => 0,
+            'userid' => $owner,
+            'customdata' => json_encode($data + ['transport' => 'async']),
+        ];
+        $good = (new CommandSerializer())->encode(new Envelope(new QueuedCommand('good')));
+        $stamped = (new CommandSerializer())->encode(new Envelope(new QueuedCommand('other'), [new UserContextStamp(5)]));
+        $this->db->tasks = [7 => $encode(null, ['body' => '{', 'headers' => ['type' => 'No']]), 8 => $encode(9, $stamped), 9 => $encode(null, $good)];
+        array_walk($this->db->tasks, static fn (stdClass $task, int $id): int => $task->id = $id);
+
+        self::assertCount(1, [...(new MoodleFailureTransport('local_x_failed', logger: new NullLogger(), component: 'local_x'))->all()]);
+        self::assertSame([7, 8], array_keys($this->db->tasks));
+
+        $GLOBALS['__middag_test_lock_unavailable'] = true;
+        $this->db->tasks[9] = $encode(null, $good);
+        $this->db->tasks[9]->id = 9;
+        (new MoodleFailureTransport('local_x_failed', logger: new NullLogger(), component: 'local_x'))->getMessageCount();
+        unset($GLOBALS['__middag_test_lock_unavailable']);
+
+        self::assertArrayHasKey(9, $this->db->tasks);
     }
 
     #[Test]

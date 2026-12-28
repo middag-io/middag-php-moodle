@@ -214,8 +214,9 @@ final readonly class MessageService implements MessageServiceInterface
     /**
      * Build placeholder replacements for user/course context.
      *
-     * The values are for an HTML body: the names of the person, the course and
-     * the site are escaped, and the links are ready.
+     * The names come as they are stored: whoever puts one in HTML escapes it.
+     * The links are ready for HTML. {@see self::message()} and
+     * {@see self::notification()} do the escaping of their bodies themselves.
      *
      * @param mixed $course Course reference
      * @param mixed $user   User reference
@@ -239,18 +240,18 @@ final readonly class MessageService implements MessageServiceInterface
 
         $supportemail = ConfigSupport::getGlobal('supportemail');
         $mailto = 'mailto:' . $supportemail;
-        $coursename = s($course->fullname);
-        $sitename = s($site_info->fullname);
+        $coursename = format_string($course->fullname);
+        $sitename = format_string($site_info->fullname);
 
         return [
-            '[[username]]' => s($user->username),
-            '[[firstname]]' => s($user->firstname),
-            '[[lastname]]' => s($user->lastname),
-            '[[fullname]]' => s(UserSupport::fullname($user)),
-            '[[coursename]]' => $coursename,
+            '[[username]]' => $user->username,
+            '[[firstname]]' => $user->firstname,
+            '[[lastname]]' => $user->lastname,
+            '[[fullname]]' => UserSupport::fullname($user),
+            '[[coursename]]' => $course->fullname,
             '[[courselink]]' => HtmlWriterSupport::link(UrlSupport::course((int) $course->id), $coursename),
             '[[courseurl]]' => UrlSupport::course((int) $course->id)->out(false),
-            '[[sitename]]' => $sitename,
+            '[[sitename]]' => $site_info->fullname,
             '[[sitelink]]' => HtmlWriterSupport::link(UrlSupport::home(), $sitename),
             '[[forgotpasswordlink]]' => HtmlWriterSupport::link($forgotpasswordurl, (string) LangSupport::get('forgotpassword', $this->component)),
             '[[forgotpasswordurl]]' => $forgotpasswordurl instanceof moodle_url ? $forgotpasswordurl->out() : $forgotpasswordurl,
@@ -286,8 +287,10 @@ final readonly class MessageService implements MessageServiceInterface
     }
 
     /**
-     * The body and the two forms of the subject: the one for HTML, and the one
-     * for the subject line, where a name is written as it is.
+     * The body, the heading and the subject. In HTML a name of a person is
+     * escaped, and one of a course or of the site goes through Moodle's
+     * filters, which choose its language; the subject line takes them as they
+     * are.
      *
      * @param array<string, mixed> $data what {@see self::prepareText()} gives
      *
@@ -295,12 +298,19 @@ final readonly class MessageService implements MessageServiceInterface
      */
     private function substitute(array $data, string $text, string $subject): array
     {
-        $names = array_flip(['[[username]]', '[[firstname]]', '[[lastname]]', '[[fullname]]', '[[coursename]]', '[[sitename]]']);
-        $html = array_map(strval(...), $data);
-        $plain = $html;
+        $plain = array_map(strval(...), $data);
+        $html = $plain;
 
-        foreach (array_intersect_key($html, $names) as $key => $value) {
-            $plain[$key] = htmlspecialchars_decode($value, ENT_QUOTES);
+        foreach (['[[username]]', '[[firstname]]', '[[lastname]]', '[[fullname]]'] as $key) {
+            if (isset($html[$key])) {
+                $html[$key] = s($html[$key]);
+            }
+        }
+
+        foreach (['[[coursename]]', '[[sitename]]'] as $key) {
+            if (isset($html[$key])) {
+                $html[$key] = format_string($html[$key]);
+            }
         }
 
         return [strtr($text, $html), strtr($subject, $html), strtr($subject, $plain)];

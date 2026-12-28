@@ -82,11 +82,17 @@ final class AdhocUserId
      */
     public static function agrees(?int $stamped, adhoc_task $task): bool
     {
+        return self::agreesWithOwner($stamped, $task->get_userid());
+    }
+
+    /**
+     * {@see self::agrees()}, for the user that a row of `task_adhoc` holds.
+     */
+    public static function agreesWithOwner(?int $stamped, mixed $owner): bool
+    {
         if ($stamped === null) {
             return true;
         }
-
-        $owner = $task->get_userid();
 
         return $owner === null || (int) $owner === 0 || (int) $owner === $stamped;
     }

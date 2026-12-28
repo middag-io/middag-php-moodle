@@ -97,6 +97,25 @@ final class MessageServiceCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testANameIsEscapedInTheBodyAndAsWrittenInTheSubject(): void
+    {
+        $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
+        $to = $this->makeUser(2);
+        $to->firstname = "D'Avila <x>";
+        $service = new MessageService('local_example');
+
+        self::assertSame("D'Avila <x>", $service->prepareText(null, $to)['[[firstname]]']);
+
+        $service->notification($this->makeUser(20), $to, 'Hi [[firstname]]', '<p>[[firstname]]</p>', 1);
+        $msg = $GLOBALS['__middag_test_sent_message'];
+
+        self::assertSame("Hi D'Avila <x>", $msg->subject);
+        self::assertStringContainsString('&lt;x&gt;', $msg->fullmessagehtml);
+        self::assertStringNotContainsString('<x>', $msg->fullmessagehtml);
+        self::assertStringStartsWith('text:', $msg->smallmessage);
+    }
+
+    #[Test]
     public function testProviderNameDefaultsToTheNameConstant(): void
     {
         self::assertSame(MessageService::NAME, (new MessageService('local_example'))->providerName());

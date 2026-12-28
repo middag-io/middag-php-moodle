@@ -12,7 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use core\lock\lock;
+use core\lock\lock_config;
 use Psr\Log\LoggerInterface;
+use stdClass;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
@@ -44,29 +47,57 @@ final readonly class GivenUpTasks
 
         try {
             $tasks = $DB->get_records_select('task_adhoc', 'component = :component AND attemptsavailable = 0', ['component' => $this->component]);
-
-            foreach ($tasks as $task) {
-                if (!is_a(ltrim((string) $task->classname, '\\'), AbstractMessengerAdhocTask::class, true)) {
-                    continue;
-                }
-
-                $data = json_decode((string) $task->customdata, true);
-
-                if (!is_array($data)) {
-                    continue;
-                }
-
-                $envelope = $this->serializer->decode(['body' => $data['body'] ?? null, 'headers' => $data['headers'] ?? null]);
-
-                if ($envelope->getMessage() instanceof MessageDecodingFailedException) {
-                    continue;
-                }
-
-                $failures->send($envelope->with(new SentToFailureTransportStamp((string) ($data[MoodleAdhocTransport::TRANSPORT_KEY] ?? ''))));
-                $DB->delete_records('task_adhoc', ['id' => $task->id]);
-            }
         } catch (Throwable $throwable) {
-            $this->logger->error(sprintf('The tasks that Moodle gave up could not be taken into the failures (%s).', $throwable::class));
+            $this->logger->error(sprintf('The tasks that Moodle gave up could not be read (%s).', $throwable::class));
+
+            return;
+        }
+
+        foreach ($tasks as $task) {
+            // One row that cannot be moved never holds the others back.
+            try {
+                $this->move($task, $failures);
+            } catch (Throwable $throwable) {
+                $this->logger->error(sprintf('The adhoc task %d, which Moodle gave up, stays where it is (%s).', (int) $task->id, $throwable::class));
+            }
+        }
+    }
+
+    private function move(stdClass $task, SenderInterface $failures): void
+    {
+        global $DB;
+
+        if (!is_a(ltrim((string) $task->classname, '\\'), AbstractMessengerAdhocTask::class, true)) {
+            return;
+        }
+
+        // Moodle's own lock of the row: two listings never move it twice.
+        $lock = lock_config::get_lock_factory('cron')->get_lock('adhoc_' . $task->id, 0);
+
+        if (!$lock instanceof lock) {
+            return;
+        }
+
+        try {
+            $task = $DB->get_record('task_adhoc', ['id' => $task->id]);
+            $data = $task instanceof stdClass ? json_decode((string) $task->customdata, true) : null;
+
+            if (!is_array($data)) {
+                return;
+            }
+
+            $envelope = $this->serializer->decode(['body' => $data['body'] ?? null, 'headers' => $data['headers'] ?? null]);
+
+            // What the task would refuse to run does not become runnable by a retry.
+            if ($envelope->getMessage() instanceof MessageDecodingFailedException
+                || !AdhocUserId::agreesWithOwner(AdhocUserId::ofEnvelope($envelope), $task->userid ?? null)) {
+                return;
+            }
+
+            $failures->send($envelope->with(new SentToFailureTransportStamp((string) ($data[MoodleAdhocTransport::TRANSPORT_KEY] ?? ''))));
+            $DB->delete_records('task_adhoc', ['id' => $task->id]);
+        } finally {
+            $lock->release();
         }
     }
 }

@@ -159,6 +159,14 @@ if (!function_exists('markdown_to_html')) {
     }
 }
 
+if (!function_exists('format_string')) {
+    // Moodle keeps the text of the language and strips the tags.
+    function format_string(mixed $string, bool $striplinks = true, mixed $options = null): string
+    {
+        return strip_tags((string) $string);
+    }
+}
+
 if (!defined('FORMAT_MARKDOWN')) {
     define('FORMAT_MARKDOWN', '4');
 }
