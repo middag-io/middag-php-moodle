@@ -423,8 +423,11 @@ cache after the commit.
 `$DB`. Inside it `get()`, `has()` and `getMany()` find nothing, `getOrSet()` does
 the work and keeps nothing, and what stores or deletes waits for the commit, and is
 dropped when the transaction is undone. In a transaction opened directly on `$DB`,
-storing a value deletes the entry instead. What to do: code that stores a value and
-reads it back from the cache in the same transaction keeps it in a variable.
+storing a value deletes the entry instead. It is deleted at once, and not at the
+end: another page that reads before the commit may put the old value back, and it
+stays until it expires. What to do: open the transaction with `executeAtomic()`,
+where the entry is cleared after the commit; and code that stores a value and reads
+it back from the cache in the same transaction keeps it in a variable.
 
 #### A log line and an outbound call carry the id of the request
 
