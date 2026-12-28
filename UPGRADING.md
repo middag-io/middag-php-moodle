@@ -59,10 +59,11 @@ been saved.
   the tables before or after the transaction, as `db/upgrade.php` does.
 - **PostgreSQL.** A statement that failed, and that your code caught, no longer
   undoes the writes that `execute()` had made before it in the same
-  transaction. Nothing to do.
+  transaction. This ended in 2.0.0-rc.33.
 
-A failure that undoes only its own statement, such as a repeated key, is as in
-Moodle: when your code catches it, the rest is saved.
+A failure that undoes only its own statement, such as a repeated key, was as in
+Moodle: when your code caught it, the rest was saved. This ended in 2.0.0-rc.33:
+see "The first failure ends the transaction, also when caught".
 
 The boundary asks the server before each commit, which costs two short
 statements on MySQL, MariaDB and SQL Server. On PostgreSQL, each
@@ -89,6 +90,18 @@ counted write inside a transaction costs one.
   contract.
 
 ### 2.0.0-rc.33
+
+Needs `middag-io/framework` 2.0.0-rc.41. Read
+[its guide](https://github.com/middag-io/middag-php-framework/blob/main/UPGRADING.md)
+first, from the version that you have to this one: some entries ask for an
+action before the update, and they are not repeated here.
+
+#### `UrlSupport::module()` needs the type of the activity
+
+The second argument is new, and a call with one ends in a fatal error:
+`UrlSupport::module($cmid)` is now `UrlSupport::module($cmid, 'quiz')`. The
+address that it gave, `/mod/view.php`, does not exist. What to do: look for
+`UrlSupport::module(` and add the type.
 
 #### `RouterBridgeSupport::register()` was removed
 
@@ -162,7 +175,9 @@ any file below `$CFG->dataroot`, also one that another plugin contributes.
 
 With a number in `%count%`, `MoodleTranslator` chooses the form of a text whose
 forms are split by `|`, by the plural rules of the language. The two forms came
-out together before. With no number the bar stays in the text.
+out together before. With no number the bar stays in the text. What to do: look
+in your language files for texts with both `|` and `%count%`. Where the bar does
+not split one from many, write the text without it.
 
 #### The status page says that a plugin does not start
 
@@ -193,8 +208,6 @@ busy resource. Nothing to do.
 
 #### Smaller behaviour of the adapter
 
-- `UrlSupport::module()` takes the activity type as its second argument,
-  `module($cmid, 'quiz')`: the address it gave, `/mod/view.php`, does not exist.
 - A controller that names only the course, by id or by record, opens the page.
 - `Debug` writes on the screen only in a CLI script.
 - Reading the next task (`TaskSupport::nextScheduled()`, `nextAdhoc()`) no
@@ -255,11 +268,14 @@ keep UTC, register `UtcInputTimeZoneProvider` under
 #### A log line says who acted
 
 `MoodleBootstrap` binds `MoodleActorResolver`: `user:{id}`, `cli` or `system`,
-where every line said `system`. A binding of the plugin stays. It also gives
+where every line said `system`. In the file of a channel, who acted is in the
+beginning of the line (`[date] [origin] [who] LEVEL: ...`), so that part changes. A
+binding of the plugin stays. It also gives
 the trace of each line Moodle's user context: `actorId`, and `onBehalfOfId`
 under login-as. A plugin that binds `UserContextResolverInterface` has its own
-asked, and in queued work the person of the message. They are ids, never a name. What to do: a line with the id of a person is data of that person; check
-how long the log is kept.
+asked, and in queued work the person of the message. They are ids, never a name. What to do: a program that reads the file accepts the new
+values. A line with the id of a person is data of that person: check how long
+the log is kept.
 
 #### Work that runs after the commit
 
@@ -292,8 +308,10 @@ where the code means to overwrite; the constructor takes the two declarations of
 #### A repeated key has an error of its own
 
 The connection throws `MiddagDuplicateRecordException`, which extends
-`MiddagPersistenceException`, when a unique key is repeated. Nothing to do: a
-`catch` of the parent still catches it.
+`MiddagPersistenceException`, when a unique key is repeated. A `catch` of the
+parent still catches it. What to do: inside a transaction nothing is saved after
+it, also when it is caught. See "The first failure ends the transaction, also
+when caught".
 
 #### A queued message that cannot be read is kept
 
@@ -331,7 +349,9 @@ What to do: map every key a route asks for.
 
 A redactor bound under `SecretRedactorInterface` was read by the framework and
 not by `MoodleLogger`, by the line of a failure or by the detail of a failed
-task. They read it now. What to do: nothing; to hide one more field, bind
+task. They read it now. Where there is no container to ask, such as a plugin that
+does not start, or work after the commit that fails, the line hides what the
+framework hides by itself. What to do: nothing; to hide one more field, bind
 `DefaultSecretRedactor` with its name in the first argument.
 
 #### A module of another plugin that fails no longer stops yours
@@ -347,7 +367,8 @@ with a logger and `isolateOurs: true` keeps the plugin up in every case.
 
 A container with more than one problem names all of them, the ones of this
 adapter included, in one `InvalidArgumentException`; a single one is thrown as
-before. The boot that compiles writes one line with the classes that production
+before. One case is still told alone, before the others: a queue with no durable
+place for its failures. The boot that compiles writes one line with the classes that production
 leaves out by `#[When]` or `#[WhenNot]`. What to do: a test that expects
 `MoodleConfigurationException` for a container with two problems reads the
 previous exception.
@@ -373,7 +394,7 @@ cache after the commit.
 `MoodleLogger`, bound by `MoodleBootstrap`, ends each line with `_trace`: the
 request id, the plugin version, the environment and the event. The line of a
 failed request, in the PHP error log, ends its first line the same way. The
-beginning of the line does not change. The HTTP client sends `X-Request-Id` in its calls.
+beginning of the lines of these two does not change. The HTTP client sends `X-Request-Id` in its calls.
 What to do: a parser of whole lines, or a remote system that refuses unknown
 headers, has to accept them.
 
@@ -416,6 +437,9 @@ sends the page only what Moodle's autocomplete reads: `source`, `scope` and
 `saved()` in the forms that change a record, and build the mapper as
 `new MformFieldMapper($entitySources)` so that a picker shows the name and not
 the id.
+
+A list that the person emptied is now read as empty. Moodle's form sends a text
+of its own for it, `_qf__force_multiselect_submission`, and the form was refused.
 
 ## From 2.0.0
 
