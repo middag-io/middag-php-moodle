@@ -112,6 +112,12 @@ where it returned `false`. An exception of the resolver reaches the caller,
 where it became `false`. What to do: catch it where `false` was read as a
 failure of the resolver.
 
+#### The schema adapter takes the column types of the other hosts
+
+`integer`, `bigint`, `smallint`, `boolean`, `bool`, `varchar`, `longtext`,
+`decimal`, `numeric`, `date`, `datetime` and `blob` are accepted. A date is kept
+as text. Nothing to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

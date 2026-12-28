@@ -18,6 +18,7 @@ use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\Schema\XmldbSchemaAdapter;
 use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -354,5 +355,25 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     public function implementsSchemaBuilderAdapterInterface(): void
     {
         $this->assertInstanceOf(SchemaBuilderAdapterInterface::class, $this->adapter);
+    }
+
+    #[Test]
+    #[DataProvider('typesOfTheOtherHosts')]
+    public function aTypeOfTheOtherHostsIsAccepted(string $type): void
+    {
+        $dbman = $this->createMock(database_manager::class);
+        $dbman->expects($this->once())->method('create_table');
+
+        (new XmldbSchemaAdapter($dbman))->createTable(['name' => 'local_x', 'columns' => [['name' => 'c', 'type' => $type]]]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function typesOfTheOtherHosts(): iterable
+    {
+        foreach (['integer', 'bigint', 'smallint', 'boolean', 'bool', 'varchar', 'longtext', 'decimal', 'numeric', 'date', 'datetime', 'blob'] as $type) {
+            yield $type => [$type];
+        }
     }
 }
