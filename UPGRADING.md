@@ -163,6 +163,12 @@ With a number in `%count%`, `MoodleTranslator` chooses the form of a text whose
 forms are split by `|`, by the plural rules of the language. The two forms came
 out together before. With no number the bar stays in the text.
 
+#### The status page says that a plugin does not start
+
+New `MoodleStartCheck`. What to do: return
+`new MoodleStartCheck(Kernel::class)` from the plugin's
+`<component>_status_checks()` callback, beside the library version check.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
