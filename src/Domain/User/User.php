@@ -111,9 +111,6 @@ final class User extends AbstractMoodleEntity
 
     protected ?string $moodlenetprofile = null;
 
-    /**
-     * {@inheritDoc}
-     */
     public static function getTable(): string
     {
         return 'user';
@@ -1103,5 +1100,13 @@ final class User extends AbstractMoodleEntity
         $this->moodlenetprofile = $moodlenetprofile;
 
         return $this;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    protected function withheld(): array
+    {
+        return ['password', 'secret'];
     }
 }

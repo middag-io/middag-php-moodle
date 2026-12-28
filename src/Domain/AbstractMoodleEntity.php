@@ -259,7 +259,18 @@ abstract class AbstractMoodleEntity implements EntityInterface
      */
     public function toArray(): array
     {
-        return (array) $this->toRecord();
+        return array_diff_key((array) $this->toRecord(), array_flip($this->withheld()));
+    }
+
+    /**
+     * The properties that never leave in `toArray()` or in the JSON of the
+     * entity. `toRecord()` keeps them: it is what goes back to the database.
+     *
+     * @return list<string>
+     */
+    protected function withheld(): array
+    {
+        return [];
     }
 
     /**

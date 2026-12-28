@@ -564,6 +564,12 @@ answer `true` only when every one was changed. What to do: review listeners of
 `MessageSupport::createTempAttachment()` copies into a request directory, where
 it used one shared folder under the file name. Nothing to do.
 
+#### The JSON of a user has no credential
+
+`toArray()` and the JSON of `User` leave out `password` and `secret`.
+`toRecord()` keeps them. What to do: code that read the hash from the array
+reads `getPassword()`.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
