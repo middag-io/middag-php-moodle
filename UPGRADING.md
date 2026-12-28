@@ -314,8 +314,11 @@ do: declare the types that must not run twice; the others repeat as before.
 
 A nested boundary that threw, or a statement the database refused, ends the
 whole transaction of the library: the outermost call saves nothing and gives
-that first failure back. What to do: catch outside the outermost call, and use
-`upsert` where a repeated key is expected.
+that first failure back. When the outer transaction was opened directly on
+`$DB`, the library does not see its end: a failure that the code caught there
+does not undo the rest, and the call answers as saved. What to do: catch outside
+the outermost call, use `upsert` where a repeated key is expected, and open the
+outer transaction with `TransactionManager::executeAtomic()`.
 
 #### A route with a capability key that nobody mapped stops the start in development
 
