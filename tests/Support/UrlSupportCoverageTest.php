@@ -280,7 +280,7 @@ final class UrlSupportCoverageTest extends TestCase
     #[Test]
     public function anAddressThatCannotBeReadIsExternal(): void
     {
-        foreach (['http:///x', '///other.example', '\\\other.example', "/\t/other.example", 'https:other.example', 'javascript:alert(1)', 'javascript://moodle.example/%0aalert(1)', 'data://moodle.example/x'] as $address) {
+        foreach (['http:///x', '///other.example', '\\\other.example', "/\t/other.example", 'https:other.example', 'javascript:alert(1)', 'javascript://moodle.test/%0aalert(1)', 'data://moodle.test/x'] as $address) {
             self::assertTrue(UrlSupport::isExternal($address), $address);
         }
 
