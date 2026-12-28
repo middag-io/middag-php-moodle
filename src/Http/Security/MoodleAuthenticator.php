@@ -92,6 +92,9 @@ final class MoodleAuthenticator implements AuthenticatorInterface
     /** The listener priority of {@see self::markEntry()} on `kernel.request`, after the router (32). */
     public const int ENTRY_PRIORITY = 8;
 
+    /** The listener priority of {@see self::markGranted()} on `kernel.controller`, after the gate (128). */
+    public const int GRANTED_PRIORITY = 63;
+
     /** The `moodle_exception` codes of `require_login()` that are a refusal, not a failure. */
     private const array LOGIN_REFUSALS = [
         'forcepasswordchangenotice',
