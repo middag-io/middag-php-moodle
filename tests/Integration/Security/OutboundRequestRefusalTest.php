@@ -59,8 +59,8 @@ final class OutboundRequestRefusalTest extends MoodleSiteTestCase
      */
     public static function internalDestinations(): iterable
     {
-        yield 'loopback' => ['http://127.0.0.1/'];
+        yield 'loopback' => ['https://127.0.0.1/'];
 
-        yield 'cloud metadata' => ['http://169.254.169.254/latest/meta-data/'];
+        yield 'cloud metadata' => ['https://169.254.169.254/latest/meta-data/'];
     }
 }
