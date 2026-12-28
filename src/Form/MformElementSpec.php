@@ -31,6 +31,7 @@ final readonly class MformElementSpec
      * @param null|string              $param_type   PARAM_* constant for setType(); null = skip setType()
      * @param mixed                    $default      Default value; null = skip setDefault()
      * @param null|string[]            $rule         Rule array e.g. ['required']; null = skip addRule()
+     * @param array<int|string, bool>  $kept         The options, by value, that are there because the record holds them; true when one may not be chosen any more
      */
     public function __construct(
         public string $element,
@@ -41,5 +42,6 @@ final readonly class MformElementSpec
         public ?string $param_type = null,
         public mixed $default = null,
         public ?array $rule = null,
+        public array $kept = [],
     ) {}
 }

@@ -57,6 +57,8 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  *   URL generator the serving plugin wrote;
  * - `/form` renders a one-field form through the library's mform renderer,
  *   with a value and a field error, on Moodle's own formslib;
+ * - `/form/choice` shows a record whose choices are no longer offered, and
+ *   answers what the form accepts when it is sent back;
  * - `/other/nested` handles the other plugin's `/inertia/urls` inside this
  *   request, and `/other/callback` asks the other plugin's gate for its
  *   index page, as a callback of that plugin would on this page.
@@ -194,6 +196,25 @@ abstract class FixturePageController extends AbstractController
         };
 
         return new Response((new MformRenderer(new MformFieldMapper()))->render($form)->body);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/choice', name: 'form_choice', methods: ['GET'])]
+    public function choiceForm(FixtureChoiceForm $form): Response
+    {
+        global $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/choice');
+
+        return new Response((new MformRenderer(new MformFieldMapper($form->sources)))->render($form)->body);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/choice', name: 'form_choice_save', methods: ['POST'])]
+    public function saveChoiceForm(FixtureChoiceForm $form): JsonResponse
+    {
+        return new JsonResponse(['errors' => array_keys($form->errors()), 'values' => $form->validated()]);
     }
 
     #[Auth(login: true)]

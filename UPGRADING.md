@@ -405,6 +405,18 @@ Symfony's `TransportExceptionInterface`, and is not Symfony's
 `TransportException`. What to do: catch the interface, and read the lists in
 place of the text.
 
+#### A Moodle form shows a choice that is not offered any more
+
+`MformRenderer` puts what the record holds in the list of a select, a list of
+many, a radio and a record picker, marked "Not available" when nobody may choose
+it any more. Before, the browser took the first option, and saving another field
+changed the value. A radio now has one element for each option, and a picker
+sends the page only what Moodle's autocomplete reads: `source`, `scope` and
+`saved` were drawn as options. What to do: say what the record holds with
+`saved()` in the forms that change a record, and build the mapper as
+`new MformFieldMapper($entitySources)` so that a picker shows the name and not
+the id.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

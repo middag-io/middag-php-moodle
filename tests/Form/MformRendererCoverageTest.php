@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Form;
 
+use Middag\Framework\Form\FieldFactory;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\MformRenderer;
 use Middag\Ui\Block\Contract\LayoutElementInterface;
@@ -24,6 +25,7 @@ use Middag\Ui\Form\FieldMessage;
 use Middag\Ui\Form\FormState;
 use Middag\Ui\Shared\Enum\FieldType;
 use Middag\Ui\Shared\Enum\RenderTarget;
+use moodleform;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -124,6 +126,42 @@ final class MformRendererCoverageTest extends TestCase
             '<span class="error" data-field="tags">Too many tags. Tags must be unique. Tag too long.</span>',
             $output,
         );
+    }
+
+    #[Test]
+    public function theListIsAlwaysInItsPlaceAndWhatTheRecordHoldsIsMarked(): void
+    {
+        $form = $this->createStub(FormInterface::class);
+        $form->method('schema')->willReturn([
+            FieldFactory::select('kind')->options(['a' => 'A'])->saved('<b>old</b>'),
+            FieldFactory::entityPicker('owner')->source('shop/students')->scope(['school' => 77]),
+            FieldFactory::radio('size')->options(['s' => 'Small', 'l' => 'Large'])->saved('xl'),
+            FieldFactory::radio('none'),
+        ]);
+        $form->method('state')->willReturn(new FormState(['kind' => '<b>old</b>', 'owner' => 9]));
+
+        (new MformRenderer(new MformFieldMapper()))->render($form);
+
+        $gone = ' (' . get_string('notavailable') . ')';
+        $this->assertSame([
+            ['select', 'kind', 'Kind', ['a' => 'A', '<b>old</b>' => '&lt;b&gt;old&lt;/b&gt;' . $gone]],
+            ['autocomplete', 'owner', 'Owner', [9 => '9']],
+            ['radio', 'size', 'Size', 'Small', 's'],
+            ['radio', 'size', '', 'Large', 'l'],
+            ['radio', 'size', '', 'xl' . $gone, 'xl'],
+        ], moodleform::$shown?->elements);
+    }
+
+    #[Test]
+    public function anEmptyPickerStillSendsTheList(): void
+    {
+        $form = $this->createStub(FormInterface::class);
+        $form->method('schema')->willReturn([FieldFactory::entityPicker('owner')->source('shop/students')]);
+        $form->method('state')->willReturn(new FormState());
+
+        (new MformRenderer(new MformFieldMapper()))->render($form);
+
+        $this->assertSame([['autocomplete', 'owner', 'Owner', []]], moodleform::$shown?->elements);
     }
 
     #[Test]

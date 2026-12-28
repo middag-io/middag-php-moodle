@@ -12,6 +12,10 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Form;
 
+use Middag\Framework\Form\ChoiceContext;
+use Middag\Framework\Form\Contract\EntitySourceInterface;
+use Middag\Framework\Form\EntitySourceRegistry;
+use Middag\Framework\Form\FieldFactory;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Ui\Form\FieldConstraints;
 use Middag\Ui\Form\FieldDefinition;
@@ -20,6 +24,7 @@ use Middag\Ui\Shared\ValueObject\Translatable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -130,6 +135,82 @@ final class MformFieldMapperCoverageTest extends TestCase
         $spec = $this->mapper->map($this->field(FieldType::EntityPicker, attributes: ['ajax' => 'core/search']));
 
         $this->assertSame(['ajax' => 'core/search'], $spec->element_args);
+    }
+
+    #[Test]
+    public function aPickerSendsTheBrowserNothingThatTheServerDecided(): void
+    {
+        $spec = $this->mapper->map(FieldFactory::entityPicker('owner')->source('shop/students')->scope(['school' => 77])->saved(11)->maxItems(3)->toDefinition());
+
+        $this->assertSame([], $spec->element_args);
+        $this->assertSame([11 => '11'], $spec->options);
+        $this->assertSame([11 => false], $spec->kept, 'nobody was asked, so nothing is said of it');
+    }
+
+    #[Test]
+    public function aPickerOfAListTakesMany(): void
+    {
+        $this->assertSame(['multiple' => true], $this->mapper->map(FieldFactory::entityPicker('owners')->saved(11, 12)->toDefinition())->element_args);
+    }
+
+    #[Test]
+    public function theSourceGivesTheNameOfWhatAPickerHolds(): void
+    {
+        $source = new class implements EntitySourceInterface {
+            public ?ChoiceContext $context = null;
+
+            public function resolve(ChoiceContext $context, string $search = '', int $limit = 20): array
+            {
+                return [];
+            }
+
+            public function choosable(ChoiceContext $context, array $values): array
+            {
+                $this->context = $context;
+
+                return [['value' => 11, 'label' => 'Ana', 'allowed' => true], ['value' => 12, 'label' => 'Rui', 'allowed' => false]];
+            }
+        };
+        $sources = new EntitySourceRegistry();
+        $sources->register('shop/students', $source);
+
+        $spec = (new MformFieldMapper($sources))->map(FieldFactory::entityPicker('owners')->source('shop/students')->scope(['school' => 77])->saved(11, 12, 13)->toDefinition());
+
+        $this->assertSame([11 => 'Ana', 12 => 'Rui', 13 => '13'], $spec->options);
+        $this->assertSame([11 => false, 12 => true, 13 => true], $spec->kept);
+        $this->assertSame(['school' => 77], $source->context?->scope);
+    }
+
+    /**
+     * @param list<string> $saved
+     * @param list<string> $kept
+     */
+    #[Test]
+    #[TestWith(['b', [], []])]
+    #[TestWith(['old', [], ['old']])]
+    #[TestWith([null, ['old'], ['old']])]
+    #[TestWith(['a', ['old'], ['old']])]
+    #[TestWith([['a', 'older'], ['old'], ['old', 'older']])]
+    #[TestWith(['', [], []])]
+    #[TestWith([null, [], []])]
+    public function aSelectKeepsWhatTheRecordOrTheFormHolds(mixed $current, array $saved, array $kept): void
+    {
+        $spec = $this->mapper->map(FieldFactory::select('kind')->options(['a' => 'A', 'b' => 'B'])->saved(...$saved)->toDefinition(), $current);
+
+        $this->assertSame(['a', 'b', ...$kept], array_keys($spec->options));
+        $this->assertSame($kept, array_keys(array_filter($spec->kept)));
+    }
+
+    #[Test]
+    public function theOptionsMayBeALoaderAndSayThatOneCannotBeChosen(): void
+    {
+        $spec = $this->mapper->map(FieldFactory::select('kind')->optionsFrom(static fn (): array => [
+            ['value' => 1, 'label' => 'One'],
+            ['value' => 2, 'label' => 'Two', 'allowed' => false],
+        ])->toDefinition(), 1);
+
+        $this->assertSame([1 => 'One', 2 => 'Two'], $spec->options);
+        $this->assertSame([2 => true], $spec->kept);
     }
 
     #[Test]
