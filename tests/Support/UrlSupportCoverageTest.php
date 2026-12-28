@@ -276,4 +276,16 @@ final class UrlSupportCoverageTest extends TestCase
 
         self::assertSame('/dashboard', $GLOBALS['__middag_test_redirect'][0]);
     }
+
+    #[Test]
+    public function anAddressThatCannotBeReadIsExternal(): void
+    {
+        foreach (['http:///x', '///other.example', '\\\other.example', "/\t/other.example", 'https:other.example', 'javascript:alert(1)'] as $address) {
+            self::assertTrue(UrlSupport::isExternal($address), $address);
+        }
+
+        foreach (['/course/view.php', 'view.php?id=2', '#top', '?a=1'] as $address) {
+            self::assertFalse(UrlSupport::isExternal($address), $address);
+        }
+    }
 }

@@ -538,6 +538,20 @@ created without the event, as before.
 What to check: a class of yours that implements `UserServiceInterface` adds the
 parameter to its `createUser()`.
 
+
+
+#### `createUser()` honours `$nologin`, and fires the event
+
+With `true` the account is created with the sign-in method `nologin`, and
+`user_created` is now fired by default. What to do: review accounts that were
+created with the parameter.
+
+#### `UrlSupport::isExternal()` answers external for an address it cannot read
+
+Also for one that is incomplete, or that is not `http` or `https`. A relative
+address stays internal. What to do: nothing, unless you relied on its answer for one
+of these.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

@@ -304,12 +304,22 @@ final class UrlSupport
     {
         global $CFG;
 
-        // Parse the URL
+        // A browser reads a backslash as a slash and drops some control
+        // characters, so what PHP reads would not be what the browser follows.
+        if (preg_match('/[\x00-\x1f\x7f\\\]|^ /', $url) === 1) {
+            return true;
+        }
+
         $parsed = parse_url($url);
 
+        // An address that cannot be read leaves the site.
+        if ($parsed === false) {
+            return true;
+        }
+
         if (!isset($parsed['host'])) {
-            // Relative URL, so it's internal
-            return false;
+            // Only a relative address stays on the site.
+            return isset($parsed['scheme']) || str_starts_with($url, '//');
         }
 
         $sitehost = parse_url($CFG->wwwroot, PHP_URL_HOST);
