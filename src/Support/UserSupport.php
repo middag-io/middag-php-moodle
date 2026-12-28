@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Support;
 
 use coding_exception;
+use core\event\user_created;
 use core\user as core_user;
 use Middag\Moodle\Domain\User\User;
 use Middag\Moodle\Shared\Util\Debug;
@@ -113,6 +114,16 @@ final class UserSupport
         self::saveProfileFields($userobj, $id);
 
         return $id;
+    }
+
+    /**
+     * Fires `\core\event\user_created` for an account created without it.
+     *
+     * @param int $userid id of the new account
+     */
+    public static function notifyCreated(int $userid): void
+    {
+        user_created::create_from_userid($userid)->trigger();
     }
 
     /**

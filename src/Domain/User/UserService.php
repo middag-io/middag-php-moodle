@@ -49,10 +49,18 @@ final class UserService implements UserServiceInterface
      */
     public function createUser(stdClass $userobj, bool $updatepassword = false, bool $nologin = false, bool $notify = false): int
     {
-        // Delegate to Moodle Support (Wrapper) which now handles defaults.
+        // With `$notify`, other plugins are told as Moodle does it: after the
+        // profile fields are saved, so who reads them finds them.
+        if ($notify) {
+            $id = UserSupport::createUser($userobj, $updatepassword, false);
+            UserSupport::notifyCreated($id);
+
+            return $id;
+        }
+
         // The third argument of the Support layer says whether to fire the
         // event: `$nologin` goes on firing it, as before.
-        return UserSupport::createUser($userobj, $updatepassword, $notify || $nologin);
+        return UserSupport::createUser($userobj, $updatepassword, $nologin);
     }
 
     /**

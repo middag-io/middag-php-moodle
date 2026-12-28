@@ -517,7 +517,8 @@ of its own for it, `_qf__force_multiselect_submission`, and the form was refused
 ### `createUser()` can tell other plugins about the new account
 
 `UserService::createUser()` takes `notify:`, off by default. With `true`, Moodle
-fires `\core\event\user_created`. Without it nothing changes: an account is
+fires `\core\event\user_created`, after the profile fields are saved.
+Without it nothing changes: an account is
 created without the event, as before.
 
 What to check: a class of yours that implements `UserServiceInterface` adds the
