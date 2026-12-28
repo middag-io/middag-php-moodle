@@ -157,7 +157,9 @@ final class UrlSupport
         bool $forcedownload = false,
         ?string $preview = null
     ): moodle_url {
-        $path = sprintf('/pluginfile.php/%d/%s/%s/%d%s%s', $contextid, $component, $filearea, $itemid, $filepath, $filename);
+        // A `#`, `?` or `%` of a name is part of the name, not of the address.
+        $encoded = implode('/', array_map(rawurlencode(...), explode('/', $filepath . $filename)));
+        $path = sprintf('/pluginfile.php/%d/%s/%s/%d%s', $contextid, $component, $filearea, $itemid, $encoded);
 
         $params = [];
 

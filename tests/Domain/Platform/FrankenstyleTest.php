@@ -125,10 +125,10 @@ final class FrankenstyleTest extends TestCase
     #[Test]
     public function fromStringUsesFirstUnderscoreForSplit(): void
     {
-        // 'block_my_plugin' -> type='block', name='my_plugin'
-        // But 'my_plugin' won't match /^[a-z][a-z0-9]*$/ because of the underscore
-        $this->expectException(MiddagValidationException::class);
-        Frankenstyle::fromString('block_my_plugin');
+        $fs = Frankenstyle::fromString('block_my_plugin');
+
+        $this->assertSame('block', $fs->type);
+        $this->assertSame('my_plugin', $fs->name);
     }
 
     #[Test]
@@ -212,5 +212,19 @@ final class FrankenstyleTest extends TestCase
     {
         $reflection = new ReflectionClass(Frankenstyle::class);
         $this->assertTrue($reflection->isFinal());
+    }
+
+    #[Test]
+    public function fromStringTakesAnUnderscoreInsideTheNameExceptForAnActivity(): void
+    {
+        $this->assertSame('course_list', Frankenstyle::fromString('block_course_list')->name);
+
+        foreach (['mod_two_words', 'block_a__b', 'block_a_'] as $component) {
+            try {
+                Frankenstyle::fromString($component);
+                self::fail($component);
+            } catch (MiddagValidationException) {
+            }
+        }
     }
 }

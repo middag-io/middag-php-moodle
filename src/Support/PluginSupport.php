@@ -223,7 +223,9 @@ final class PluginSupport
     {
         $info = $this->manager->get_plugin_info(sprintf('%s_%s', $type, $plugin));
 
-        return $info && $info->is_enabled();
+        // Moodle answers null for a type that it cannot disable, such as local:
+        // an installed one of them is on.
+        return $info && $info->is_enabled() !== false;
     }
 
     /**

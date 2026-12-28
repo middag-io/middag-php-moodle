@@ -206,6 +206,14 @@ privacy operation names the operation and the provider.
 `PageSupport::pageMarkdown()` cleans the Markdown as Moodle does by default, so
 markup that Moodle removes no longer shows. Nothing else to do.
 
+#### Plugin names, file addresses and the enabled answer
+
+A name with `_`, such as `block_course_list`, is a valid `Frankenstyle`
+component. `UrlSupport::pluginfile()` encodes the path and the name of the file:
+do not encode them before. `PluginSupport::isEnabled()` answers true for an
+installed plugin of a type that Moodle cannot disable. What to do: check code
+that counted on false for a `local` plugin.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
