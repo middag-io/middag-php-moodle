@@ -113,6 +113,18 @@ final class MessageSupportCoverageTest extends TestCase
     }
 
     #[Test]
+    public function testTwoAttachmentsWithTheSameNameDoNotMix(): void
+    {
+        [$first] = MessageSupport::createTempAttachment(new stored_file(['filename' => 'report.pdf', 'content' => 'ONE']));
+        [$second] = MessageSupport::createTempAttachment(new stored_file(['filename' => 'report.pdf', 'content' => 'TWO']));
+        $this->tempFiles[] = $first;
+        $this->tempFiles[] = $second;
+
+        self::assertSame('ONE', file_get_contents($first));
+        self::assertSame('TWO', file_get_contents($second));
+    }
+
+    #[Test]
     public function testGetConversationIdReturnsExistingSelfConversation(): void
     {
         $GLOBALS['__middag_test_self_conversation'] = (object) ['id' => 55];

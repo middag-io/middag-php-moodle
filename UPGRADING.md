@@ -559,6 +559,11 @@ an open session sees the change, where only the oldest row was written. They
 answer `true` only when every one was changed. What to do: review listeners of
 `user_enrolment_updated`, which now run.
 
+#### Each temporary attachment has a folder of its own
+
+`MessageSupport::createTempAttachment()` copies into a request directory, where
+it used one shared folder under the file name. Nothing to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

@@ -91,10 +91,9 @@ final class MessageSupport
      */
     public static function createTempAttachment(stored_file $file): array
     {
-        // Component-scoped temp subdir resolved from the composition-root seam,
-        // so the OSS adapter carries no hard-coded plugin brand or legacy
-        // subplugin slug. Yields e.g. `local_middag/message_attachments`.
-        $dir = make_temp_directory('middag/message_attachments');
+        // A folder of its own, which Moodle erases at the end of the request:
+        // two files of the same name never share a copy.
+        $dir = make_request_directory();
         $filename = $file->get_filename();
         $path = $dir . '/' . $filename;
         file_put_contents($path, $file->get_content());
