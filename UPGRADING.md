@@ -315,6 +315,12 @@ the line does not change. The HTTP client sends `X-Request-Id` in its calls.
 What to do: a parser of whole lines, or a remote system that refuses unknown
 headers, has to accept them.
 
+#### A recurring command run by hand does not run over cron
+
+`middag:recurring:run` takes the lock that cron takes on the scheduled task of
+the command. Over a run that did not end it does nothing and answers 3.
+What to do: a script that reads the exit code learns the 3.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

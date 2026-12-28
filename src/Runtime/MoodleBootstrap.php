@@ -16,6 +16,7 @@ use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
+use Middag\Framework\Bus\Contract\RecurringTurnInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
@@ -50,6 +51,7 @@ use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
+use Middag\Moodle\Bus\MoodleRecurringTurn;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Config\MoodleConfigResolver;
@@ -215,6 +217,9 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $this->configurePorts($builder);
 
         $this->configureTrace($builder);
+
+        $builder->register(RecurringTurnInterface::class, MoodleRecurringTurn::class)
+            ->setArguments([$this->component]);
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->setArguments([new Reference(LogTrace::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])

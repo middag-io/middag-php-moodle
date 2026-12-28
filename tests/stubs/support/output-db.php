@@ -229,7 +229,7 @@ if (!class_exists('core\lock\lock_config', false)) {
 
                         $GLOBALS['__middag_test_lock_maxlifetime'] = $maxlifetime;
 
-                        if (!empty($GLOBALS['__middag_test_lock_unavailable'])) {
+                        if (!empty($GLOBALS['__middag_test_lock_unavailable']) || in_array($resource, $GLOBALS['__middag_test_locks_held'] ?? [], true)) {
                             return false;
                         }
 

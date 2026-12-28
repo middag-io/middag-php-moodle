@@ -478,6 +478,7 @@ if (!class_exists('core\task\manager', false)) {
     eval('namespace core\task; class manager {
         public static $runningtask = null;
         public static function get_scheduled_task($classname) { $GLOBALS["__middag_test_scheduled_task_calls"][] = $classname; return $GLOBALS["__middag_test_scheduled_task"] ?? null; }
+        public static function load_scheduled_tasks_for_component($componentname) { return $GLOBALS["__middag_test_component_tasks"] ?? []; }
         public static function get_all_scheduled_tasks() { return $GLOBALS["__middag_test_all_scheduled_tasks"] ?? []; }
         public static function get_adhoc_tasks($classname, $failedonly = false) { $GLOBALS["__middag_test_adhoc_tasks_calls"][] = [$classname, $failedonly]; return $GLOBALS["__middag_test_adhoc_tasks"] ?? []; }
         public static function queue_adhoc_task($task, $checkforexisting = false) { if (isset($GLOBALS["__middag_test_live_adhoc"])) { return $GLOBALS["__middag_test_live_adhoc"]["queue"]($task); } $GLOBALS["__middag_test_queue_calls"][] = [$task, $checkforexisting]; return $GLOBALS["__middag_test_queue_result"] ?? 77; }
