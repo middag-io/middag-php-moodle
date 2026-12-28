@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Database\Contract\TransactionManagerInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\RequestIdHttpClient;
 use Middag\Framework\Http\Contract\AuthenticatorInterface;
@@ -37,6 +38,7 @@ use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Inertia\MoodleInertiaBootstrap;
 use Middag\Moodle\Http\MoodleInputTimeZoneProvider;
@@ -86,6 +88,7 @@ final class MoodleBootstrapRegisterTest extends TestCase
         ComponentNameResolverInterface::class => MoodleComponentNameResolver::class,
         ConfigResolverInterface::class => MoodleConfigResolver::class,
         ConnectionAdapterInterface::class => MoodleConnectionAdapter::class,
+        TransactionManagerInterface::class => TransactionManager::class,
         MaintenanceGateInterface::class => MoodleMaintenanceGate::class,
         ViewAdapterInterface::class => MoodleView::class,
         LoggerInterface::class => MoodleLogger::class,

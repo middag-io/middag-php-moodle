@@ -21,6 +21,7 @@ use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Cache\CacheBindings;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Database\Contract\TransactionManagerInterface;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Framework\Http\Client\RequestIdHttpClient;
@@ -61,6 +62,7 @@ use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Config\MoodleConfigResolver;
 use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Exception\MoodleConfigurationException;
@@ -215,6 +217,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         // A log line says who acted: the framework's default answers `system`.
         if (self::isFree($builder, $defaults, ActorResolverInterface::class)) {
             $builder->register(ActorResolverInterface::class, MoodleActorResolver::class);
+        }
+
+        // Over the same $DB as the connection.
+        if (self::isFree($builder, $defaults, TransactionManagerInterface::class)) {
+            $builder->register(TransactionManagerInterface::class, TransactionManager::class);
         }
 
         // A time typed without an offset is read in the user's zone.

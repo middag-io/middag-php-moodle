@@ -267,6 +267,8 @@ how long the log is kept.
 outermost commit of a boundary of the library, and never after a rollback. In a
 transaction opened directly on `$DB` it does not run, and the log says it. What
 to do: a class of yours that implements the interface adds it.
+`MoodleBootstrap` now binds the interface to `TransactionManager`; a binding of
+the plugin stays and can go.
 
 #### Work sent while logged in as another user goes on, within the limit
 
@@ -275,8 +277,8 @@ It was refused. `MoodleUserContext` now names the other user and, in the new
 message runs as the other user with that limit. More work that this message
 sends keeps the limit; a `UserContextStamp` written by hand without it is
 refused, on the web and in cron. What to do: a resolver of your own adds the
-method, and a handler sends its messages without a stamp of its own. Code that counted on the refusal
-(`LoginAsDispatchException`) no longer gets it.
+method, and a handler sends its messages without a stamp of its own. Code that
+counted on the refusal (`LoginAsDispatchException`) no longer gets it.
 
 #### `write()` no longer writes over a file
 

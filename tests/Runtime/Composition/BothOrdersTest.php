@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Runtime\Composition;
 use Closure;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Contract\UserContextResolverInterface;
+use Middag\Framework\Database\Contract\TransactionManagerInterface;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Logging\Contract\ActorResolverInterface;
@@ -22,6 +23,7 @@ use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Shared\Date\UtcInputTimeZoneProvider;
 use Middag\Moodle\Database\AfterCommit;
+use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\MoodleInputTimeZoneProvider;
 use Middag\Moodle\Logging\MoodleActorResolver;
@@ -99,6 +101,7 @@ final class BothOrdersTest extends TestCase
         $builder = $this->build($defaultsFirst);
         self::assertSame(MoodleActorResolver::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
         self::assertSame(MoodleInputTimeZoneProvider::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
+        self::assertSame(TransactionManager::class, $builder->findDefinition(TransactionManagerInterface::class)->getClass());
 
         $line = $this->compile($builder)->get(LogTrace::class)->of('order_paid');
 
@@ -139,6 +142,7 @@ final class BothOrdersTest extends TestCase
         $bind = static function (ContainerBuilder $builder): void {
             $builder->register(ActorResolverInterface::class, stdClass::class);
             $builder->register(InputTimeZoneProviderInterface::class, stdClass::class);
+            $builder->register(TransactionManagerInterface::class, stdClass::class);
             $builder->setDefinition(UserContextResolverInterface::class, new Definition(PluginUserContext::class));
             $builder->register('cache.app', ArrayAdapter::class);
             $builder->setParameter(LogTrace::VERSION_PARAMETER, '7.1');
@@ -148,6 +152,7 @@ final class BothOrdersTest extends TestCase
         self::assertSame(stdClass::class, $builder->findDefinition(ActorResolverInterface::class)->getClass());
         self::assertSame(stdClass::class, $builder->findDefinition(InputTimeZoneProviderInterface::class)->getClass());
         self::assertSame(ArrayAdapter::class, $builder->findDefinition('cache.app')->getClass());
+        self::assertSame(stdClass::class, $builder->findDefinition(TransactionManagerInterface::class)->getClass());
 
         // They are no real services: only the log is asked.
         $builder->removeDefinition(ActorResolverInterface::class);
