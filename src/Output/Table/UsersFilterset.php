@@ -19,7 +19,8 @@ use core_table\local\filter\filterset;
  *
  * Concrete filtersets (e.g. plugin `{component}\table\users_filterset`)
  * extend this class and register their filter types. Compatible with Moodle's
- * dynamic table infrastructure.
+ * dynamic table infrastructure. An extension point: it adds nothing to
+ * Moodle's `filterset` yet.
  *
  * @api
  */

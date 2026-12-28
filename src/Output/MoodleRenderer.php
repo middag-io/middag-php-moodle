@@ -15,12 +15,11 @@ namespace Middag\Moodle\Output;
 use core\output\plugin_renderer_base;
 
 /**
- * Base renderer for MIDDAG Moodle extensions.
+ * Extension point for the renderers of a plugin.
  *
  * Plugin extension renderers (e.g. `{component}\output\extensions`) extend
- * this class rather than `plugin_renderer_base` directly. Provides the
- * canonical Mustache rendering entrypoint and any shared rendering
- * helpers needed across extensions.
+ * this class rather than `plugin_renderer_base` directly. It adds nothing to
+ * `plugin_renderer_base` yet.
  *
  * @api
  */

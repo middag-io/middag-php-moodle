@@ -15,11 +15,10 @@ namespace Middag\Moodle\WebService;
 use core_external\external_api;
 
 /**
- * Base class for MIDDAG web service implementations.
+ * Extension point for the external functions of a plugin.
  *
  * Plugin nominal external classes (registered in `db/services.php`) extend
- * this abstract. Migration of `{component}\external` concrete methods is
- * deferred to a later step; this class marks the structural extension point.
+ * this abstract. It adds nothing to Moodle's `external_api` yet.
  *
  * Usage:
  *   class my_plugin_external extends AbstractExternal { … }
