@@ -74,7 +74,9 @@ use Throwable;
  *   `MiddagPersistenceException` ("unsupported database family").
  *
  * MERGE and REPLACE are outside the counted set and return 0. Every failure,
- * counted or not, DDL included, is a `MiddagPersistenceException` whose
+ * of a read or a write, counted or not, DDL included, is a
+ * `MiddagPersistenceException` with no text of the database in its message,
+ * whose
  * `previous` is Moodle's exception (`dml_exception`, `ddl_exception`, or the
  * `coding_exception` Moodle throws for a `;` in `execute()`).
  *
@@ -203,11 +205,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function execute(string $sql, array $params = []): int
     {
-        try {
-            return $this->statement(fn (): int => $this->run($sql, $params === [] ? null : $params));
-        } catch (coding_exception|ddl_exception|dml_exception $exception) {
-            throw new MiddagPersistenceException('SQL execute failed: ' . $exception->getMessage(), 0, $exception);
-        }
+        return $this->statement(fn (): int => $this->run($sql, $params === [] ? null : $params));
     }
 
     public function fetch(string $sql, array $params = []): ?array
@@ -302,14 +300,14 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function find(string $table, array $conditions): ?array
     {
-        $record = $this->db->get_record($this->physical($table), $conditions);
+        $record = $this->translated(fn (): mixed => $this->db->get_record($this->physical($table), $conditions));
 
         return $record === false ? null : (array) $record;
     }
 
     public function findAll(string $table, array $conditions = []): array
     {
-        $records = $this->db->get_records($this->physical($table), $conditions === [] ? null : $conditions);
+        $records = $this->translated(fn (): array => $this->db->get_records($this->physical($table), $conditions === [] ? null : $conditions));
 
         return array_values(array_map(static fn ($row): array => (array) $row, $records));
     }
@@ -377,11 +375,31 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     private function statement(callable $statement): mixed
     {
         try {
-            return $statement();
+            return $this->translated($statement);
         } catch (Throwable $throwable) {
             TransactionMark::holdWhatFollows($this->db);
 
             throw $throwable;
+        }
+    }
+
+    /**
+     * What Moodle throws becomes our type, with no text of the database in the
+     * message (DB-09): that text may hold data of a person. Moodle's exception
+     * stays in `previous`, for the log.
+     *
+     * @template T
+     *
+     * @param callable(): T $call
+     *
+     * @return T
+     */
+    private function translated(callable $call): mixed
+    {
+        try {
+            return $call();
+        } catch (coding_exception|ddl_exception|dml_exception $exception) {
+            throw new MiddagPersistenceException('The database refused the statement.', 0, $exception);
         }
     }
 

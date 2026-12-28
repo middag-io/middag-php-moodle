@@ -96,6 +96,15 @@ It did nothing: Moodle finds the `route\api` classes of a plugin by their
 namespace. What to do: delete the call. `isAvailable()` and `proxyRequest()`
 stay as they are.
 
+#### A database error from the connection is a MIDDAG exception
+
+`ConnectionAdapterInterface` of this adapter now throws
+`MiddagPersistenceException` for every failure, of reads and of writes, and the
+message has no text of the database. Moodle's exception is in `getPrevious()`.
+What to do: catch `MiddagPersistenceException` where you caught
+`dml_exception` around the connection, a query builder or a repository.
+`DbSupport` does not change: it still throws Moodle's exception.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
