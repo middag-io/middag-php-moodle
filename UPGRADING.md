@@ -157,6 +157,12 @@ that it includes is not checked. Never put a folder that receives uploads
 among the places of hookfiles. A file that answers to whoever includes it, such
 as one of routes, goes through `MoodleHookfileLoader::run()`.
 
+#### One and many have their own text
+
+With a number in `%count%`, `MoodleTranslator` chooses the form of a text whose
+forms are split by `|`, by the plural rules of the language. The two forms came
+out together before. With no number the bar stays in the text.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

@@ -82,6 +82,18 @@ final class MoodleTranslatorTransTest extends TranslatorTestCase
     }
 
     #[Test]
+    public function aNumberChoosesTheFormOfTheLanguageAndAValueKeepsItsBar(): void
+    {
+        $GLOBALS['__middag_test_strings']['en']['local_example']['files'] = 'x';
+        $GLOBALS['__middag_test_strings']['pt_br']['local_example']['files'] = 'x';
+        $GLOBALS['__middag_test_get_string'] = static fn (string $id, string $component, object $a): string => sprintf('1 file of %s|%s files of %s', $a->who, $a->count, $a->who);
+        $translator = $this->translator();
+
+        self::assertSame('1 file of a|b %count%', $translator->trans('files', ['%count%' => 1, 'who' => 'a|b %count%']));
+        self::assertSame('0 files of Ana', $translator->trans('files', ['%count%' => 0, 'who' => 'Ana']));
+    }
+
+    #[Test]
     public function anEmptyIdIsAnEmptyString(): void
     {
         self::assertSame('', $this->translator()->trans(''));

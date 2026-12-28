@@ -15,8 +15,10 @@ namespace Middag\Moodle\Translation;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use stdClass;
+use Stringable;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Contracts\Translation\TranslatorTrait;
 
 /**
  * The Symfony Contracts translator of Moodle, over Moodle's string system.
@@ -36,6 +38,11 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * Parameters become properties of the `$a` object with the delimiters removed
  * (`%name%` and `{{ name }}` give `$a->name`); with none, `$a` is `null`.
  *
+ * When the call gives a number in `%count%`, a text with `|` holds one form for
+ * each plural rule of the language, chosen as Symfony does: `1 file|{$a->count}
+ * files`. With no number the bar is a character of the text. A bar or a `%`
+ * inside a value stays in the value.
+ *
  * `has()` reads the component's strings in the asked locale (the current
  * language when none), because `string_exists()` always looks in the current
  * language, and it never treats the `[[id]]` echo as present.
@@ -47,6 +54,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final readonly class MoodleTranslator implements TranslatorInterface, TranslationProbeInterface
 {
     private const array OWN_COMPONENT_DOMAINS = ['messages', 'validators'];
+
+    /** The two characters that choosing a form reads, hidden while it runs. */
+    private const array HIDDEN = ['|' => "\x1E", '%' => "\x1F"];
 
     public function __construct(
         private HostComponentContextInterface $context,
@@ -67,12 +77,21 @@ final readonly class MoodleTranslator implements TranslatorInterface, Translatio
 
         $component = $this->component($domain);
         $a = $this->toPlaceholder($parameters, $locale);
+        $count = $parameters['%count%'] ?? null;
 
-        if ($locale !== null) {
-            return get_string_manager()->get_string($id, $component, $a, $locale);
+        if (is_numeric($count) && $a instanceof stdClass) {
+            foreach (get_object_vars($a) as $name => $value) {
+                if (is_string($value) || $value instanceof Stringable) {
+                    $a->{$name} = strtr((string) $value, self::HIDDEN);
+                }
+            }
         }
 
-        return get_string($id, $component, $a);
+        $text = $locale !== null
+            ? get_string_manager()->get_string($id, $component, $a, $locale)
+            : get_string($id, $component, $a);
+
+        return is_numeric($count) ? $this->form($text, $count + 0, $locale ?? current_language()) : $text;
     }
 
     public function getLocale(): string
@@ -114,6 +133,23 @@ final readonly class MoodleTranslator implements TranslatorInterface, Translatio
         }
 
         return $a;
+    }
+
+    /**
+     * The form of the text that the language takes for this number.
+     */
+    private function form(string $text, float|int $count, string $locale): string
+    {
+        if (str_contains($text, '|')) {
+            // Moodle writes pt_br; the plural rules know pt_BR.
+            $locale = (string) preg_replace_callback('/_([a-z]{2})$/', static fn (array $match): string => '_' . strtoupper($match[1]), $locale);
+            $chooser = new class implements TranslatorInterface {
+                use TranslatorTrait;
+            };
+            $text = $chooser->trans($text, ['%count%' => $count], null, $locale);
+        }
+
+        return strtr($text, array_flip(self::HIDDEN));
     }
 
     /**
