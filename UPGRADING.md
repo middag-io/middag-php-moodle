@@ -544,12 +544,13 @@ Also for one that is incomplete, or that is not `http` or `https`. A relative
 address stays internal. What to do: nothing, unless you relied on its answer for one
 of these.
 
-#### `suspend()` and `reactivate()` reach every enrolment of the course
+#### `suspend()` reaches every enrolment of the course
 
-They go through the plugin of each enrolment method, so Moodle's event fires and
-an open session sees the change, where only the oldest row was written. They
-answer `true` only when every one was changed. What to do: review listeners of
-`user_enrolment_updated`, which now run.
+It writes every enrolment of the person in the course, through the plugin of each
+enrolment method, so Moodle's event fires. It
+answers `true` only when every one was changed. `reactivate()` goes through the
+plugin too, and reopens one enrolment, the oldest, as before. What to do: review
+listeners of `user_enrolment_updated`, which now run.
 
 #### Each temporary attachment has a folder of its own
 

@@ -247,8 +247,9 @@ final class EnrolmentServiceCoverageTest extends TestCase
         self::assertSame([[2, 5, EnrolmentStatus::Suspended->value], [3, 5, EnrolmentStatus::Suspended->value]], $plugin->calls);
 
         $plugin->calls = [];
+        $this->db->recordSql = (object) ['id' => 10, 'enrolid' => 3, 'userid' => 5, 'status' => 1];
         self::assertTrue((new EnrolmentService())->reactivate(5, 3));
-        self::assertSame(EnrolmentStatus::Active->value, $plugin->calls[0][2]);
+        self::assertSame([[3, 5, EnrolmentStatus::Active->value]], $plugin->calls, 'the other enrolment stays as it was');
     }
 
     #[Test]
