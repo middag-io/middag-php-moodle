@@ -560,8 +560,9 @@ it used one shared folder under the file name. Nothing to do.
 #### The JSON of a user has no credential
 
 `toArray()` and the JSON of `User` leave out `password` and `secret`.
-`toRecord()` keeps them. What to do: code that read the hash from the array
-reads `getPassword()`.
+`toRecord()` keeps them. The same for `password`, the enrolment key, of
+`Enrol`. What to do: code that read one of them from the array uses the
+getter.
 
 #### `createUser()` takes the password of the object as plain
 
