@@ -42,9 +42,11 @@ use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Contracts\Cache\CacheInterface;
+use WeakReference;
 
 /**
  * `FrameworkDefaults::register()` before the Moodle bootstrap, which is the order
@@ -181,6 +183,34 @@ final class BothOrdersTest extends TestCase
         $this->compile($builder)->get('test.bus')->dispatch(new LogInAMessage(), [new ReceivedStamp('async'), new UserContextStamp(7)]);
 
         self::assertSame(7, LogInAMessageHandler::$line['actorId'] ?? null);
+    }
+
+    /**
+     * Who acted is asked through the container, and who keeps a logger must not keep
+     * the whole container with it.
+     */
+    #[Test]
+    public function whoKeepsTheTraceOfTheLogDoesNotKeepTheContainer(): void
+    {
+        $builder = $this->compile($this->build(false, before: static function (ContainerBuilder $builder): void {
+            $builder->register(UserContextResolverInterface::class, PluginUserContext::class);
+        }));
+
+        // As a page starts: from the container on disk.
+        $class = 'KeptTraceContainer' . bin2hex(random_bytes(4));
+        eval(substr((string) (new PhpDumper($builder))->dump(['class' => $class]), 5));
+        $container = new $class();
+
+        $trace = $container->get(LogTrace::class);
+        self::assertInstanceOf(LogTrace::class, $trace);
+        self::assertSame('plugin-7', $trace->of('order_paid')['actorId'] ?? null);
+
+        $reference = WeakReference::create($container);
+        unset($container);
+        gc_collect_cycles();
+
+        self::assertNull($reference->get());
+        self::assertSame('staging', $trace->of('after_the_end')['environment'], 'the line is still written');
     }
 
     /**

@@ -15,9 +15,9 @@ namespace Middag\Moodle\Runtime\Container;
 use Middag\Framework\Bus\Contract\UserContextResolverInterface;
 use Middag\Framework\Bus\NullUserContextResolver;
 use Middag\Framework\Http\Auth\ActingUser;
+use Middag\Framework\Kernel\Container\LateService;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Moodle\Bus\MoodleUserContext;
-use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -50,8 +50,9 @@ final class MoodleLogTracePass implements CompilerPassInterface
         $asked = $trace->getArguments()[self::USER_CONTEXT] ?? null;
 
         if ($asked instanceof Definition && $asked->getClass() === MoodleUserContext::class) {
-            // A closure: the plugin's context can itself need the logger.
-            $trace->setArgument(self::USER_CONTEXT, new ServiceClosureArgument(new Reference($container->has(ActingUser::class) ? ActingUser::class : $id)));
+            // Asked at the first line, since the plugin's context can itself need the
+            // logger, and by a weak reference, so who keeps a logger keeps no container.
+            $trace->setArgument(self::USER_CONTEXT, LateService::argument($container, 'middag.log.acting_user', new Reference($container->has(ActingUser::class) ? ActingUser::class : $id)));
         }
     }
 }
