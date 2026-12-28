@@ -37,13 +37,16 @@ interface EnrolmentServiceInterface
     /**
      * Enrol a user in a course with a given role.
      *
-     * @param int $userid   User ID
-     * @param int $courseid Course ID
-     * @param int $roleid   Role ID (defaults to the student role)
+     * @param int      $userid   User ID
+     * @param int      $courseid Course ID
+     * @param int      $roleid   Role ID (defaults to the student role)
+     * @param null|int $timeend  the last day of the enrolment, as a timestamp; 0
+     *                           for none; null keeps what the enrolment has, and
+     *                           gives none to a new one
      *
      * @return bool Whether the enrolment was successful
      */
-    public function enrol(int $userid, int $courseid, int $roleid = self::DEFAULT_STUDENT_ROLE_ID): bool;
+    public function enrol(int $userid, int $courseid, int $roleid = self::DEFAULT_STUDENT_ROLE_ID, ?int $timeend = null): bool;
 
     /**
      * Check whether a user is enrolled in a course.

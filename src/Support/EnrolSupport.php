@@ -105,16 +105,20 @@ final class EnrolSupport
      *
      * Low-level primitive: the role is explicit. Callers that want the default
      * student role use the enrolment domain service, which owns that policy.
+     * A person who is already enrolled keeps the first and the last day of the
+     * enrolment, unless `$timeend` says another last day.
      *
-     * @param int $courseid Course ID
-     * @param int $userid   User ID
-     * @param int $roleid   Role ID
+     * @param int      $courseid Course ID
+     * @param int      $userid   User ID
+     * @param int      $roleid   Role ID
+     * @param null|int $timeend  the last day of the enrolment, as a timestamp; 0
+     *                           for none; null keeps what the enrolment has
      *
      * @return bool True if the user has been successfully enrolled
      *
      * @throws moodle_exception if course or user is not found, or if the manual enrolment plugin is not available
      */
-    public static function enrolUser(int $courseid, int $userid, int $roleid): bool
+    public static function enrolUser(int $courseid, int $userid, int $roleid, ?int $timeend = null): bool
     {
         global $DB, $CFG;
 
@@ -174,15 +178,23 @@ final class EnrolSupport
         ]);
         $hasrole = user_has_role_assignment($userid, $roleid, $context->id);
 
-        if ($alreadyenrolled && $hasrole) {
+        if ($alreadyenrolled && $hasrole && $timeend === null) {
             return true;
         }
+
+        // Moodle rewrites both days of an enrolment with what it is given, so
+        // the ones that the person has go back to it.
+        $current = $alreadyenrolled ? $DB->get_record('user_enrolments', [
+            'enrolid' => $manualinstance->id,
+            'userid' => $userid,
+        ]) : false;
 
         $enrol->enrol_user(
             $manualinstance,
             $userid,
             $roleid,
-            time()
+            $current ? (int) ($current->timestart ?? 0) : time(),
+            $timeend ?? ($current ? (int) ($current->timeend ?? 0) : 0)
         );
 
         return true;

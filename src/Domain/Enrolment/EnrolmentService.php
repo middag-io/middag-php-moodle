@@ -31,9 +31,9 @@ use stdClass;
  */
 final class EnrolmentService implements EnrolmentServiceInterface
 {
-    public function enrol(int $userid, int $courseid, int $roleid = EnrolmentServiceInterface::DEFAULT_STUDENT_ROLE_ID): bool
+    public function enrol(int $userid, int $courseid, int $roleid = EnrolmentServiceInterface::DEFAULT_STUDENT_ROLE_ID, ?int $timeend = null): bool
     {
-        return EnrolSupport::enrolUser($courseid, $userid, $roleid);
+        return EnrolSupport::enrolUser($courseid, $userid, $roleid, $timeend);
     }
 
     public function isEnrolled(int $userid, int $courseid): bool

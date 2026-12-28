@@ -137,6 +137,13 @@ every role that has to receive each permission that declares `$cloneFrom`,
 before a new installation or the upgrade that adds it. A permission that a
 site already has does not change.
 
+#### A new role keeps the days of the enrolment, and a last day may be given
+
+Giving another role to a person who was enrolled removed the last day of the
+enrolment and moved the first one to now. Both stay. `EnrolSupport::enrolUser()`
+and `EnrolmentServiceInterface::enrol()` take `?int $timeend`. What to do: a
+class of yours that implements the interface adds the parameter.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
