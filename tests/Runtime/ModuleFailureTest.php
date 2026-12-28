@@ -33,7 +33,7 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
-require_once __DIR__ . '/Fixture/OtherPluginModule.php';
+require_once __DIR__ . '/../fixtures/local_other/OtherPluginModule.php';
 
 /**
  * A module of another plugin that fails is left out; one of the plugin stops it.
