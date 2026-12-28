@@ -317,6 +317,11 @@ final class UrlSupport
             return true;
         }
 
+        // Only the web is this site: `javascript:` and `data:` may carry its host.
+        if (isset($parsed['scheme']) && !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)) {
+            return true;
+        }
+
         if (!isset($parsed['host'])) {
             // Only a relative address stays on the site.
             return isset($parsed['scheme']) || str_starts_with($url, '//');
