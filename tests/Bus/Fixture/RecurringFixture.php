@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
+use Middag\Framework\Bus\Attribute\RecurringCommand;
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use ReflectionClass;
@@ -35,7 +36,7 @@ final class RecurringFixture
     public static function command(string ...$attributes): string
     {
         $name = 'DynamicRecurring' . ++self::$counter;
-        $declared = implode("\n", array_map(static fn (string $arguments): string => '#[\Middag\Framework\Bus\Attribute\RecurringCommand(' . $arguments . ')]', $attributes));
+        $declared = implode("\n", array_map(static fn (string $arguments): string => '#[\\' . RecurringCommand::class . '(' . $arguments . ')]', $attributes));
 
         eval(<<<PHP
             namespace Middag\\Moodle\\Tests\\Bus\\Dynamic;

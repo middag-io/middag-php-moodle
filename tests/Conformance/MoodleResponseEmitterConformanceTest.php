@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Conformance;
 
 use Middag\Framework\Http\Conformance\ResponseEmitterConformanceTestCase;
 use Middag\Moodle\Http\MoodleResponseEmitter;
+use Middag\Moodle\Logging\ErrorLogLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -33,6 +34,6 @@ final class MoodleResponseEmitterConformanceTest extends ResponseEmitterConforma
 
     protected function emitterExpression(): string
     {
-        return 'new \\' . MoodleResponseEmitter::class . '(new \Middag\Moodle\Logging\ErrorLogLogger())';
+        return 'new \\' . MoodleResponseEmitter::class . ('(new \\' . ErrorLogLogger::class . '())');
     }
 }
