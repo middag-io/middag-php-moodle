@@ -17,6 +17,7 @@ use context;
 use core_privacy\local\request\approved_contextlist;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Moodle\Privacy\PrivacyProvider;
+use Middag\Moodle\Tests\Logging\ErrorLogCapture;
 use Middag\Moodle\Tests\Logging\Fixture\ThrowingLogger;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyComposition;
 use Middag\Moodle\Tests\Privacy\Fixture\PrivacyLog;
@@ -33,6 +34,7 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Throwable;
 
 /**
  * A throw from the repository or from a provider is logged without personal
@@ -129,9 +131,17 @@ final class PrivacyProviderFailurePropagatesTest extends KernelTestCase
         });
         PrivacyLog::$failOn = 'a';
 
-        $this->expectExceptionMessage('failure of a');
+        $failure = null;
+        $logged = ErrorLogCapture::during(static function () use (&$failure): void {
+            try {
+                PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
+            } catch (Throwable $throwable) {
+                $failure = $throwable;
+            }
+        });
 
-        PrivacyProvider::delete_data_for_user(PluginAKernel::class, new approved_contextlist());
+        self::assertStringContainsString('failure of a', (string) $failure?->getMessage());
+        self::assertStringContainsString('A line of level "error" was not written', $logged);
     }
 
     /**
