@@ -14,6 +14,7 @@ namespace Middag\Moodle\Filesystem;
 
 use Middag\Framework\Exception\MiddagInfrastructureException;
 use Middag\Framework\Filesystem\Contract\FilesystemInterface;
+use Middag\Framework\Filesystem\Contract\OpenFileInterface;
 use Middag\Framework\Filesystem\LocalFilesystem;
 
 /**
@@ -33,11 +34,13 @@ final readonly class MoodledataFilesystem implements FilesystemInterface
     private FilesystemInterface $inner;
 
     /**
-     * @param string $subdirectory optional namespace under dataroot (e.g. "middag")
+     * @param string $subdirectory       optional namespace under dataroot (e.g. "middag")
+     * @param bool   $acceptNotWhole     see {@see LocalFilesystem}
+     * @param bool   $acceptNotInOneStep see {@see LocalFilesystem}: for a dataroot on a disk with no hard links
      *
      * @throws MiddagInfrastructureException when the dataroot cannot be resolved
      */
-    public function __construct(string $subdirectory = '', ?string $baseDir = null)
+    public function __construct(string $subdirectory = '', ?string $baseDir = null, bool $acceptNotWhole = false, bool $acceptNotInOneStep = false)
     {
         global $CFG;
 
@@ -69,7 +72,7 @@ final readonly class MoodledataFilesystem implements FilesystemInterface
             throw new MiddagInfrastructureException(sprintf('Cannot create dataroot directory "%s".', $root));
         }
 
-        $this->inner = new LocalFilesystem($root);
+        $this->inner = new LocalFilesystem($root, $acceptNotWhole, $acceptNotInOneStep);
     }
 
     public function exists(string $path): bool
@@ -82,9 +85,14 @@ final readonly class MoodledataFilesystem implements FilesystemInterface
         return $this->inner->read($path);
     }
 
-    public function write(string $path, string $contents): void
+    public function open(string $path): OpenFileInterface
     {
-        $this->inner->write($path, $contents);
+        return $this->inner->open($path);
+    }
+
+    public function write(string $path, string $contents, bool $replace = false): void
+    {
+        $this->inner->write($path, $contents, $replace);
     }
 
     public function delete(string $path): void

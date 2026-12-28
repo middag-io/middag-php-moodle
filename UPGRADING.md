@@ -258,6 +258,15 @@ message runs as the other user with that limit. What to do: a resolver of your
 own adds the method. Code that counted on the refusal
 (`LoginAsDispatchException`) no longer gets it.
 
+#### `write()` no longer writes over a file
+
+`MoodledataFilesystem::write()` refuses a path that has a file
+(`MiddagConflictException`) unless the call passes `replace: true`, and a
+dataroot that cannot keep a file whole, or refuse a taken path in one step,
+refuses the write (`UnsafeStoreException`). What to do: pass `replace: true`
+where the code means to overwrite; the constructor takes the two declarations of
+`LocalFilesystem` for such a disk. `open()` is new, to read a file in pieces.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
