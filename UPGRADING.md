@@ -301,8 +301,9 @@ the privacy provider when a payload identifies a person.
 
 A queued row that Moodle gives back after a run that died goes to the failure
 table when its type is declared `#[Delivery(onLost: OnLost::Hold)]`, or the
-application declares it so. What to do: declare the types that must not run
-twice; the others repeat as before.
+application declares it so. It is listed with the failures, and
+`messenger:failed:retry` runs it also after the deadline of its type. What to
+do: declare the types that must not run twice; the others repeat as before.
 
 #### The first failure ends the transaction, also when caught
 

@@ -13,15 +13,20 @@ declare(strict_types=1);
 namespace Middag\Moodle\Bus;
 
 use stdClass;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Throwable;
 
 /**
- * Keeps a queued row that cannot be decoded in the plugin's failure table, as
- * it was read, so that it is not lost (MDL-027, item 11).
+ * Keeps in the plugin's failure table a queued row that did not run, so that it
+ * is not lost (MDL-027, item 11).
  *
- * The row is counted with the failures and is not listed: only who has the
- * table can read it.
+ * A row that cannot be decoded is kept as it was read. It is counted with the
+ * failures and is not listed: only who has the table can read it. A row that
+ * waits for a person is kept as any failure is, so it is listed and can be
+ * repeated.
  *
  * @internal
  */
@@ -57,5 +62,17 @@ final readonly class UnreadableRows
         } catch (Throwable $throwable) {
             throw new TransportException('The failure table did not accept the unreadable row.', 0, $throwable);
         }
+    }
+
+    /**
+     * Without the stamp of a failure, the repetition would be a first delivery
+     * again: refused by its deadline, and with a new row each time.
+     *
+     * @throws TransportException when the table does not accept the row
+     */
+    public function hold(Envelope $envelope, string $transport): void
+    {
+        (new MoodleFailureTransport($this->table))
+            ->send($envelope->withoutAll(DelayStamp::class)->with(new SentToFailureTransportStamp($transport)));
     }
 }

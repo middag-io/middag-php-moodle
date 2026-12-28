@@ -124,7 +124,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         }
 
         if ($this->waitsForAPerson($kernel, $envelope)) {
-            $this->keepUnreadable($kernel, $transport);
+            $kernel::get(UnreadableRows::class)->hold($envelope, $transport);
             $this->rowProblem($kernel, $taskId, 'an earlier delivery was lost, and its type waits for a person', $transport);
 
             return;

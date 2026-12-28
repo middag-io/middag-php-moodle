@@ -265,15 +265,16 @@ final class MoodleAdhocTransport implements TransportInterface
     }
 
     /**
-     * The envelope of a row, or null for a row the transport refuses (logged, no payload).
-     */
-    /**
      * A row the table does not accept goes back to Moodle, to be tried again.
+     *
+     * @param null|Envelope $held the message of a row that waits for a person; null for a row that cannot be read
      */
-    private function keepUnreadable(adhoc_task $task): void
+    private function keep(adhoc_task $task, ?Envelope $held = null): void
     {
         try {
-            $this->unreadable?->keep($task->get_custom_data_as_string(), $this->name);
+            $held instanceof Envelope
+                ? $this->unreadable?->hold($held, $this->name)
+                : $this->unreadable?->keep($task->get_custom_data_as_string(), $this->name);
         } catch (TransportException $transportException) {
             manager::adhoc_task_failed($task);
 
@@ -281,6 +282,9 @@ final class MoodleAdhocTransport implements TransportInterface
         }
     }
 
+    /**
+     * The envelope of a row, or null for a row the transport refuses (logged, no payload).
+     */
     private function decode(adhoc_task $task, int $id): ?Envelope
     {
         $data = json_decode($task->get_custom_data_as_string(), true);
@@ -296,7 +300,7 @@ final class MoodleAdhocTransport implements TransportInterface
                 throw new InvalidArgumentException('The row could not be decoded.');
             }
         } catch (Throwable $throwable) {
-            $this->keepUnreadable($task);
+            $this->keep($task);
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: %s.',
                 $this->name,
@@ -344,7 +348,7 @@ final class MoodleAdhocTransport implements TransportInterface
             && $this->policies?->of($envelope->getMessage())->onLost === OnLost::Hold
             && LostDelivery::of($id)
         ) {
-            $this->keepUnreadable($task);
+            $this->keep($task, $envelope);
             $this->logger()->error(sprintf(
                 'The transport "%s" held the adhoc row %d: an earlier delivery was lost, and its type waits for a person.',
                 $this->name,
