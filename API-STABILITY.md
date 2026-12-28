@@ -60,7 +60,7 @@ no composition root: each plugin declares its own `Kernel` over the base
 A consumer therefore *has* to name the host-bridge concretes it registers or
 instantiates at boot, so those are `@api` — `Runtime\MoodleBootstrap`, `Runtime\MoodleContainerCache`,
 `Runtime\HostCallback`, `Runtime\MoodleEnvironmentHint`,
-`Runtime\MoodleLibraryVersionCheck`,
+`Runtime\MoodleLibraryVersionCheck`, `Runtime\MoodleDatarootCodeCheck`,
 `Exception\KernelBootException`,
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
@@ -995,6 +995,7 @@ attachment name drops any directory part. A `false` result of
 - `Middag\Moodle\Runtime\MoodleComponentNameResolver`
 - `Middag\Moodle\Runtime\MoodleBootstrap`
 - `Middag\Moodle\Runtime\MoodleContainerCache`
+- `Middag\Moodle\Runtime\MoodleDatarootCodeCheck`
 - `Middag\Moodle\Runtime\MoodleEnvironmentHint`
 - `Middag\Moodle\Runtime\MoodleLibraryVersionCheck`
 - `Middag\Moodle\Runtime\MoodleHostContext`

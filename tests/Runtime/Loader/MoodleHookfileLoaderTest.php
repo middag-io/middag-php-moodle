@@ -12,8 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Runtime\Loader;
 
+use ArrayObject;
+use core\check\result;
 use FilesystemIterator;
 use Middag\Moodle\Runtime\Loader\MoodleHookfileLoader;
+use Middag\Moodle\Runtime\MoodleDatarootCodeCheck;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -49,11 +52,12 @@ final class MoodleHookfileLoaderTest extends TestCase
         $GLOBALS['CFG']->dirroot = $this->dirroot;
         $GLOBALS['CFG']->theme = $this->themeName;
         $GLOBALS['__middag_test_plugin_functions'] = [];
+        $GLOBALS['__middag_test_config'] = ['dataroot_hookfiles' => '1'];
     }
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['CFG'], $GLOBALS['__middag_test_plugin_functions'], $GLOBALS['__middag_test_plugin_function_requests']);
+        unset($GLOBALS['__middag_test_config'], $GLOBALS['CFG'], $GLOBALS['__middag_test_plugin_functions'], $GLOBALS['__middag_test_plugin_function_requests']);
         $this->deleteDir($this->tmpRoot);
     }
 
@@ -175,6 +179,53 @@ final class MoodleHookfileLoaderTest extends TestCase
 
         $loader = new MoodleHookfileLoader('local_example');
         self::assertSame([$local_hook], $loader->discover());
+    }
+
+    public function testAFileInTheDataFolderDoesNotLoadUnlessTurnedOn(): void
+    {
+        $GLOBALS['__middag_test_config'] = [];
+        $this->writeHook($this->dataroot . '/middaglib_hooks.php');
+
+        self::assertSame([], (new MoodleHookfileLoader('local_example'))->discover());
+    }
+
+    public function testTheApprovedHashDecidesAndWhatWasCheckedRuns(): void
+    {
+        $path = $this->dataroot . '/middaglib_hooks.php';
+        file_put_contents($path, "<?php\n/** doc */\ndeclare(strict_types=1);\n\$seen[] = [\$word, __DIR__, __FILE__];\n");
+        $GLOBALS['__middag_test_config']['dataroot_hash_middaglib_hooks'] = ' ' . strtoupper((string) hash_file('sha256', $path)) . ' ';
+
+        $seen = new ArrayObject();
+        $loader = new MoodleHookfileLoader('local_example');
+        self::assertSame([$path], $loader->discover());
+        self::assertTrue($loader->run($path, ['word' => 'a', 'seen' => $seen]));
+        self::assertSame(['a', $this->dataroot, $path], $seen[0]);
+
+        // One letter changed: it neither runs nor is discovered.
+        file_put_contents($path, '// x', FILE_APPEND);
+
+        self::assertFalse($loader->run($path, ['word' => 'b', 'seen' => $seen]));
+        self::assertFalse($loader->load($path));
+        self::assertCount(1, $seen);
+        self::assertSame([], (new MoodleHookfileLoader('local_example'))->discover());
+    }
+
+    public function testTheCheckWarnsAboutAFileThatRunsWithNoHashOrDoesNotRun(): void
+    {
+        $check = new MoodleDatarootCodeCheck('local_example');
+        self::assertSame(result::OK, $check->get_result()->get_status());
+
+        $this->writeHook($this->dataroot . '/middaglib_hooks.php');
+        self::assertSame(result::WARNING, $check->get_result()->get_status());
+
+        $GLOBALS['__middag_test_config'] = [];
+        self::assertSame(result::WARNING, $check->get_result()->get_status());
+
+        $GLOBALS['__middag_test_config'] = [
+            'dataroot_hookfiles' => '1',
+            'dataroot_hash_middaglib_hooks' => hash_file('sha256', $this->dataroot . '/middaglib_hooks.php'),
+        ];
+        self::assertSame(result::OK, $check->get_result()->get_status());
     }
 
     private function writeHook(string $path): string

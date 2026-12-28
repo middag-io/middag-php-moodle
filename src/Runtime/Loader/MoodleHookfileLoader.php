@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Runtime\Loader;
 
+use Middag\Framework\Exception\MiddagInfrastructureException;
 use Middag\Framework\Kernel\Loader\HookfileLoader;
+use PhpToken;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
@@ -26,7 +28,8 @@ use Throwable;
  * contribute through the host's `extend_<component>_hookfiles` callback (source
  * 4 below). Four discovery sources, in load order:
  *
- *   1. `$CFG->dataroot/{hookfileName}`               — site-local overrides
+ *   1. `$CFG->dataroot/{hookfileName}`               — site-local overrides,
+ *      only when turned on (see below)
  *   2. `$CFG->dirroot/local/{hookfileName}`          — repo-wide hooks
  *   3. `$CFG->dirroot/theme/{active}/{hookfileName}` — active theme hooks
  *   4. Plugins implementing `{plugin}_extend_{prefix}_hookfiles()` in their
@@ -38,6 +41,14 @@ use Throwable;
  * Source order matters: later sources can override behavior registered by
  * earlier ones because the bus reflects last-wins semantics for re-registered
  * keys. Plugin contributions are last so they can patch site/local/theme.
+ *
+ * The site's own process writes in `$CFG->dataroot`, so the file there runs
+ * only when the setting `dataroot_hookfiles` of the component `$hookPrefix` is
+ * `1`. `dataroot_hash_{file name without .php}` may say its SHA-256, and then
+ * another content does not run. Both are read on every request, and
+ * `$CFG->forced_plugin_settings` wins. What was checked is what runs. A file
+ * that it includes itself is not checked. The other three places are as they
+ * were; never have one of them point to a folder that receives uploads.
  *
  * Cache invalidation: per-request, the base class memoizes discover() output.
  * For cross-request MUC caching, callers should wrap discover() externally
@@ -57,10 +68,65 @@ final class MoodleHookfileLoader extends HookfileLoader
      */
     public function __construct(
         private readonly string $hookPrefix,
-        LoggerInterface $logger = new NullLogger(),
+        private readonly LoggerInterface $log = new NullLogger(),
         private readonly string $hookfileName = 'middaglib_hooks.php',
     ) {
-        parent::__construct($logger);
+        parent::__construct($log);
+    }
+
+    /**
+     * Check a discovered file and run it with the variables of `$scope`, every
+     * time it is called: for a file that answers to whoever includes it, such
+     * as one of routes. What it throws reaches the caller.
+     *
+     * @param array<string, mixed> $scope
+     *
+     * @return bool false when the file may not run
+     */
+    public function run(string $path, array $scope = []): bool
+    {
+        $include = static function (string $__path, ?string $__code, array $__scope): void {
+            extract($__scope, EXTR_SKIP);
+
+            if ($__code === null) {
+                require $__path;
+            } else {
+                eval($__code);
+            }
+        };
+
+        if (!$this->inDataroot($path)) {
+            if (!is_file($path) || !is_readable($path)) {
+                return false;
+            }
+
+            $include($path, null, $scope);
+
+            return true;
+        }
+
+        $file = MoodleDatarootCode::inspect($this->hookPrefix, $path);
+
+        if (!$file->mayRun()) {
+            return false;
+        }
+
+        $include($path, $this->checkedCode($file->content, $path), $scope);
+
+        return true;
+    }
+
+    protected function includeHookfile(string $path): void
+    {
+        if (!$this->inDataroot($path)) {
+            parent::includeHookfile($path);
+
+            return;
+        }
+
+        if (!$this->run($path)) {
+            throw new MiddagInfrastructureException('The file in the data folder may not run.');
+        }
     }
 
     /**
@@ -73,7 +139,7 @@ final class MoodleHookfileLoader extends HookfileLoader
         $paths = [];
 
         if (isset($CFG->dataroot) && is_string($CFG->dataroot)) {
-            $this->maybeAdd($paths, $CFG->dataroot . '/' . $this->hookfileName);
+            $this->addApproved($paths, $CFG->dataroot . '/' . $this->hookfileName);
         }
 
         if (isset($CFG->dirroot) && is_string($CFG->dirroot)) {
@@ -145,6 +211,58 @@ final class MoodleHookfileLoader extends HookfileLoader
         }
 
         return $contributions;
+    }
+
+    /**
+     * @param string[] $paths
+     */
+    private function addApproved(array &$paths, string $candidate): void
+    {
+        if (!is_file($candidate)) {
+            return;
+        }
+
+        $file = MoodleDatarootCode::inspect($this->hookPrefix, $candidate);
+
+        if (!$file->mayRun()) {
+            $this->log->warning('File in the data folder left out: ' . $candidate, [
+                'state' => $file->state,
+                'sha256' => $file->hash,
+            ]);
+
+            return;
+        }
+
+        $paths[] = $candidate;
+    }
+
+    private function inDataroot(string $path): bool
+    {
+        global $CFG;
+
+        return isset($CFG->dataroot) && is_string($CFG->dataroot) && $path === $CFG->dataroot . '/' . $this->hookfileName;
+    }
+
+    /**
+     * The checked content, ready for `eval()`: without the opening tag, so that
+     * `declare(strict_types=1)` stays the first statement, and with `__DIR__`
+     * and `__FILE__` saying where the file is.
+     */
+    private function checkedCode(string $content, string $path): string
+    {
+        $code = '';
+
+        foreach (PhpToken::tokenize($content) as $token) {
+            $code .= match (true) {
+                $token->is(T_DIR) => var_export(dirname($path), true),
+                $token->is(T_FILE) => var_export($path, true),
+                default => $token->text,
+            };
+        }
+
+        $opened = preg_replace('/^<\?php(?=\s)/', '', $code, 1, $count);
+
+        return $count === 1 ? (string) $opened : '?>' . $code;
     }
 
     /**

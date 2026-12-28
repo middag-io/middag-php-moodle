@@ -144,6 +144,19 @@ enrolment and moved the first one to now. Both stay. `EnrolSupport::enrolUser()`
 and `EnrolmentServiceInterface::enrol()` take `?int $timeend`. What to do: a
 class of yours that implements the interface adds the parameter.
 
+#### A file of code in the root of `moodledata` runs only when turned on
+
+`MoodleHookfileLoader` no longer loads a file from the root of
+`$CFG->dataroot` unless the setting `dataroot_hookfiles` of the plugin is `1`.
+A site that uses such a file stops loading it until then, and
+`MoodleDatarootCodeCheck` says so on the status page. What to do: turn it on,
+and say the SHA-256 of the file in `dataroot_hash_{file name without .php}`,
+on the screen of the plugin or in `$CFG->forced_plugin_settings`. A file with
+another hash does not run; with no hash it runs and the check warns. A file
+that it includes is not checked. Never put a folder that receives uploads
+among the places of hookfiles. A file that answers to whoever includes it, such
+as one of routes, goes through `MoodleHookfileLoader::run()`.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
