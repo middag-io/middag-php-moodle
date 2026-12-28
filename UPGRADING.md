@@ -327,6 +327,13 @@ What to do: a script that reads the exit code learns the 3.
 `http://` destination is refused, also in development and behind a proxy that
 speaks `http`. What to do: change the configured addresses to `https://`.
 
+#### A log line says who acted
+
+`MoodleBootstrap` gives the trace of each line Moodle's user context: `actorId`,
+and `onBehalfOfId` under login-as. They are ids, never a name. What to do: a
+line with the id of a person is data of that person; check how long the log is
+kept.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

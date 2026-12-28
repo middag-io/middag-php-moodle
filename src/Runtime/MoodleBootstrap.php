@@ -17,6 +17,7 @@ use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
 use Middag\Framework\Bus\Contract\RecurringTurnInterface;
+use Middag\Framework\Bus\Contract\UserContextResolverInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
@@ -52,6 +53,7 @@ use Middag\Framework\Translation\TranslationProbeInterface;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleRecurringTurn;
+use Middag\Moodle\Bus\MoodleUserContext;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Config\MoodleConfigResolver;
@@ -92,6 +94,7 @@ use Middag\Ui\Navigation\Contract\NavigationRegistryInterface;
 use moodle_database;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -332,6 +335,34 @@ final readonly class MoodleBootstrap implements BootstrapInterface
     }
 
     /**
+     * The trace of a log line, which says who acted. It asks Moodle's user
+     * context without binding it as the port: binding it would change the user
+     * that queued work runs as.
+     */
+    private function registerLogTrace(ContainerBuilder $builder): void
+    {
+        if ($builder->has(LogTrace::class)) {
+            return;
+        }
+
+        foreach ([LogTrace::VERSION_PARAMETER, LogTrace::ENVIRONMENT_PARAMETER] as $parameter) {
+            if (!$builder->hasParameter($parameter)) {
+                $builder->setParameter($parameter, LogTrace::UNKNOWN);
+            }
+        }
+
+        $builder->register(LogTrace::class, LogTrace::class)
+            ->setArguments([
+                new Reference(RequestId::class),
+                '%' . LogTrace::VERSION_PARAMETER . '%',
+                '%' . LogTrace::ENVIRONMENT_PARAMETER . '%',
+                $builder->has(UserContextResolverInterface::class)
+                    ? new ServiceClosureArgument(new Reference(UserContextResolverInterface::class))
+                    : new Definition(MoodleUserContext::class),
+            ]);
+    }
+
+    /**
      * What a log line says of the request and of the plugin: a parameter the
      * composition set before stays.
      */
@@ -352,6 +383,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 // No version.php to read: the line says `unknown`.
             }
         }
+
+        $this->registerLogTrace($builder);
     }
 
     /**
