@@ -66,6 +66,8 @@ final class MoodleAccessConformanceTest extends AccessConformanceTestCase
 
     protected function setUp(): void
     {
+        require_once __DIR__ . '/../stubs/support/session-id.php';
+
         foreach (['USER', 'SESSION', 'CFG'] as $name) {
             $this->saved[$name] = $GLOBALS[$name] ?? null;
         }
@@ -79,7 +81,7 @@ final class MoodleAccessConformanceTest extends AccessConformanceTestCase
 
     protected function tearDown(): void
     {
-        foreach (['__middag_test_has_capability', '__middag_test_capabilities_asked', '__middag_test_require_login_refuses', '__middag_test_isguest', '__middag_test_sesskey'] as $switch) {
+        foreach (['__middag_test_has_capability', '__middag_test_capabilities_asked', '__middag_test_require_login_refuses', '__middag_test_isguest', '__middag_test_sesskey', '__middag_test_sessions', '__middag_test_php_session_id'] as $switch) {
             unset($GLOBALS[$switch]);
         }
 
@@ -128,6 +130,30 @@ final class MoodleAccessConformanceTest extends AccessConformanceTestCase
         $GLOBALS['USER'] = (object) ['id' => (int) $id, 'auth' => 'manual'];
         $GLOBALS['__middag_test_has_capability'] = array_values(array_map(static fn (string $key): string => self::MAP[$key] ?? $key, $grantedKeys));
         unset($GLOBALS['__middag_test_require_login_refuses'], $GLOBALS['__middag_test_isguest']);
+    }
+
+    protected function openSession(int|string $id): string
+    {
+        $session = 'session' . \count($GLOBALS['__middag_test_sessions'] ?? []);
+        $GLOBALS['__middag_test_sessions'][$session] = (int) $id;
+
+        return $session;
+    }
+
+    protected function actWithSession(string $session): void
+    {
+        $this->request('GET');
+        $GLOBALS['__middag_test_php_session_id'] = $session;
+        $owner = $GLOBALS['__middag_test_sessions'][$session] ?? null;
+
+        // A request whose session record is gone starts with nobody logged in.
+        if ($owner === null) {
+            $this->actAsAnonymous();
+
+            return;
+        }
+
+        $this->actAsUser($owner);
     }
 
     protected function requirement(string $key): CapabilityRequirement
