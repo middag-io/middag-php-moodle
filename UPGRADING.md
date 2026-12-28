@@ -398,6 +398,25 @@ beginning of the lines of these two does not change. The HTTP client sends `X-Re
 What to do: a parser of whole lines, or a remote system that refuses unknown
 headers, has to accept them.
 
+#### A script turns on the detailed log of one part
+
+The `debug` lines of one part of the plugin can be turned on for up to 60
+minutes, without a change in the code. A part is the module of a channel of the
+framework's `LoggerFactory` that has the plugin's `DebugSwitch`; the default
+logger still follows the debugging level of the site. What to do, to offer it:
+add `cli/debug_log.php` to the plugin, which defines `CLI_SCRIPT` and ends with
+`exit(\Middag\Moodle\Logging\DebugLogCli::run(\local_example\Kernel::class, $argv))`.
+Then:
+
+```bash
+php cli/debug_log.php orders --minutes=30
+php cli/debug_log.php orders --off
+```
+
+The state is in the plugin's `cache.app`. Bind it to a cache that every server
+shares (`MoodleMucAdapter`); with the default one, a directory of the server, run
+the script on each server, as the system user of the pages.
+
 #### A recurring command run by hand does not run over cron
 
 `middag:recurring:run` takes the lock that cron takes on the scheduled task of

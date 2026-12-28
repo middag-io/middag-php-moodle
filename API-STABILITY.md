@@ -65,7 +65,7 @@ instantiates at boot, so those are `@api` — `Runtime\MoodleBootstrap`, `Runtim
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
 `Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`,
-`Logging\MoodleLogger`, `Http\MoodleInputTimeZoneProvider`,
+`Logging\MoodleLogger`, `Logging\DebugLogCli`, `Http\MoodleInputTimeZoneProvider`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
 `Domain\File\FileService`, `Domain\Platform\PlatformService`,
@@ -186,7 +186,8 @@ tasks, the privacy provider, `db/tasks.php`, CLI scripts):
   static methods of the `Support\*` wrappers ([MDL-003](docs/decisions/MDL-003-support-layer-pattern.md));
 - the helpers a host file calls before or without a kernel:
   `Bus\ScheduledTaskProjection::row()` (from `db/tasks.php`),
-  `Bus\FailedMessagesCli::run()` (from a CLI script), the
+  `Bus\FailedMessagesCli::run()` and `Logging\DebugLogCli::run()` (from a CLI
+  script), the
   `Runtime\HostCallback` wrappers, the `Privacy\PrivacyProvider` delegate and
   the static constructors of value objects.
 
@@ -943,6 +944,7 @@ the tag.
 
 ### Logging
 
+- `Middag\Moodle\Logging\DebugLogCli`
 - `Middag\Moodle\Logging\MoodleActorResolver`
 - `Middag\Moodle\Logging\MoodleLogger`
 - `Middag\Moodle\Logging\MoodleOriginResolver`

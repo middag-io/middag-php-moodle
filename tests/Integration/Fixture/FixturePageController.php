@@ -19,6 +19,7 @@ use Middag\Framework\Http\Attribute\Auth;
 use Middag\Framework\Http\Inertia\InertiaAdapter;
 use Middag\Framework\Http\Inertia\InertiaManager;
 use Middag\Framework\Http\Session\FlashedErrors;
+use Middag\Framework\Logging\DebugSwitch;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\MformRenderer;
 use Middag\Moodle\Http\Controller\AbstractController;
@@ -59,6 +60,7 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  *   with a value and a field error, on Moodle's own formslib;
  * - `/form/choice` shows a record whose choices are no longer offered, and
  *   answers what the form accepts when it is sent back;
+ * - `/log/debug` says of which parts the detailed log is on;
  * - `/other/nested` handles the other plugin's `/inertia/urls` inside this
  *   request, and `/other/callback` asks the other plugin's gate for its
  *   index page, as a callback of that plugin would on this page.
@@ -196,6 +198,13 @@ abstract class FixturePageController extends AbstractController
         };
 
         return new Response((new MformRenderer(new MformFieldMapper()))->render($form)->body);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/log/debug', name: 'log_debug', methods: ['GET'])]
+    public function detailedLog(DebugSwitch $debug): JsonResponse
+    {
+        return new JsonResponse(['orders' => $debug->isOn('orders'), 'invoices' => $debug->isOn('invoices')]);
     }
 
     #[Auth(login: true)]
