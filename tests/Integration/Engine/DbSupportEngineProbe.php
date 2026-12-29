@@ -218,8 +218,8 @@ final class DbSupportEngineProbe
 
                 QueryBuilder::on($this->adapter(), self::LOGICAL)->upsert([
                     // lastname is not in the update list: the stored value must stay.
-                    ['id' => 1, 'firstname' => 'Ana', 'lastname' => 'Changed', 'num' => 99],
-                    ['id' => 6, 'firstname' => 'Dee', 'lastname' => 'Moss', 'num' => 4],
+                    ['id' => 1, 'firstname' => 'Ana', 'lastname' => 'Changed', 'num' => 99, 'numchar' => '42', 'realchar' => '3.5', 'txtnum' => '17', 'body' => 'alpha', 'flags' => 6],
+                    ['id' => 6, 'firstname' => 'Dee', 'lastname' => 'Moss', 'num' => 4, 'numchar' => '1', 'realchar' => '1', 'txtnum' => '1', 'body' => 'delta', 'flags' => 0],
                 ], 'id', ['num']);
 
                 $this->expectSame(99, (int) $DB->get_field(self::TABLE, 'num', ['id' => 1]));

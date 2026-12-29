@@ -14,6 +14,8 @@ namespace Middag\Moodle\Tests\Logging;
 
 use LogicException;
 use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\LineWriter;
+use Middag\Moodle\Logging\OneLine;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +26,8 @@ use RuntimeException;
  *
  * @internal
  */
+#[CoversClass(OneLine::class)]
+#[CoversClass(LineWriter::class)]
 #[CoversClass(ErrorLogLogger::class)]
 final class ErrorLogLoggerTraceTest extends TestCase
 {

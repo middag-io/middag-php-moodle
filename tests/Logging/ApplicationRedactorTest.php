@@ -18,7 +18,9 @@ use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
 use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\LineWriter;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Logging\OneLine;
 use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\MoodleBootstrap;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
@@ -39,6 +41,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  *
  * @internal
  */
+#[CoversClass(OneLine::class)]
+#[CoversClass(LineWriter::class)]
 #[CoversClass(MoodleLogger::class)]
 #[CoversClass(ErrorLogLogger::class)]
 #[CoversClass(MoodleErrorLoggerPass::class)]

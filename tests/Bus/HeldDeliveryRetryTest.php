@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Bus;
 use Middag\Framework\Bus\Context\FirstDispatchStamp;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
 use Middag\Moodle\Bus\FailedMessagesCli;
+use Middag\Moodle\Bus\LostDelivery;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Tests\Bus\Fixture\HeldCommand;
@@ -40,6 +41,7 @@ use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
  *
  * @internal
  */
+#[CoversClass(LostDelivery::class)]
 #[CoversClass(UnreadableRows::class)]
 #[CoversClass(AbstractMessengerAdhocTask::class)]
 #[CoversClass(MoodleAdhocTransport::class)]
