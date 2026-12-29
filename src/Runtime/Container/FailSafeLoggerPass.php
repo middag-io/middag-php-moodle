@@ -35,8 +35,8 @@ use Symfony\Component\DependencyInjection\Reference;
  */
 final class FailSafeLoggerPass implements CompilerPassInterface
 {
-    /** Before {@see HostVisibilityPass}, which reads the tag. */
-    public const int PRIORITY = 50;
+    /** After the passes of a plugin (0), which can bind or decorate the logger, and before {@see HostVisibilityPass}, which reads the tag. */
+    public const int PRIORITY = HostVisibilityPass::PRIORITY + 1;
 
     public const string ID = 'middag.moodle.fail_safe_logger';
 

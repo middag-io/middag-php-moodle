@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Logging;
 
 use Middag\Framework\Logging\Contract\SecretRedactorInterface;
+use Middag\Framework\Logging\FailSafeLogger;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Logging\RedactingLogger;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
@@ -69,6 +70,7 @@ final class MoodleLogger extends AbstractLogger
     {
         // What is hidden, a list that contains itself and a value that breaks when
         // it is read are of the framework, for the fields as for the finished line.
-        (new RedactingLogger(new LineWriter($this->redactor, $this->trace), $this->redactor))->log($level, $message, $context);
+        // No value of a field stops who writes.
+        (new FailSafeLogger(new RedactingLogger(new LineWriter($this->redactor, $this->trace), $this->redactor)))->log($level, $message, $context);
     }
 }

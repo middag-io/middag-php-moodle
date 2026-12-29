@@ -351,6 +351,8 @@ the writing of a file are not seen.
 of the library, are refused when they leave out a required column of short text.
 Moodle creates it with an empty default, so every database would save it empty.
 An empty text that the code gives is saved. `$DB` and `DbSupport` do as Moodle does.
+Not seen in a statement written by hand: a comment before the `INSERT`, the physical
+name of the table, no list of columns, `DEFAULT` as the value, and `REPLACE`.
 
 **Mail.** The framework's rules for each e-mail hold: no line break in the subject, a
 plain text beside a page, and one line in the log for each one that Moodle
@@ -367,8 +369,10 @@ and ` [_trace={...}]` after it, which has the id of the request and stays when t
 line is cut. `MoodleLogger` writes the fields between the two, as
 `[name=value, other=value]`. `ErrorLogLogger`, which has no fields, writes an exception
 after the trace, with its cause and its stack on lines of their own. A line break
-that somebody typed is written as text. A
-value that cannot be read is `[unreadable]`, an object that has itself inside is
+that somebody typed is written as text. In the error log of PHP, `debugging()` of Moodle
+adds its own stack, on more lines, after the line of `MoodleLogger`. A
+value that cannot be read is `[unreadable]`, a file or another resource is
+`[resource]`, an object that has itself inside is
 `[circular]`. The origin of a line is `cli`, `web`, `rest`, `task` or `cron`, and never a network
 address. A field with a name of the trace (`level`, `requestId`, `version`,
 `environment`) leaves the line. A logger that the plugin binds is inside

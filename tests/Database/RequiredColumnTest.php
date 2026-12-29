@@ -19,6 +19,7 @@ use moodle_transaction;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -55,8 +56,13 @@ final class RequiredColumnTest extends TestCase
         yield 'from a reading' => ['INSERT INTO {local_test_item} (amount) SELECT id FROM {local_test_item} WHERE id = ?'];
     }
 
+    /**
+     * @param array<string, mixed> $record
+     */
     #[Test]
-    public function aRecordThatLeavesItOutIsRefusedToo(): void
+    #[TestWith([['amount' => 1]])]
+    #[TestWith([['NAME' => 'x']], 'Moodle leaves out a key in another case')]
+    public function aRecordThatLeavesItOutIsRefusedToo(array $record): void
     {
         $db = $this->database();
         $db->expects($this->never())->method('insert_record');
@@ -64,20 +70,19 @@ final class RequiredColumnTest extends TestCase
         $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('The column "name" is required');
 
-        (new MoodleConnectionAdapter($db, 'local_test', null, []))->insert('item', ['amount' => 1]);
+        (new MoodleConnectionAdapter($db, 'local_test', null, []))->insert('item', $record);
     }
 
     #[Test]
     public function anEmptyTextThatTheCodeGivesAndTheOtherColumnsAreSaved(): void
     {
         $db = $this->database();
-        $db->expects($this->exactly(2))->method('insert_record')->willReturn(7);
+        $db->expects($this->once())->method('insert_record')->willReturn(7);
         $db->expects($this->once())->method('execute')->willReturn(true);
         $adapter = new MoodleConnectionAdapter($db, 'local_test', null, []);
 
-        // Only "name" has no default that somebody chose.
+        // "name" has no default that somebody chose, and "note" is not required.
         self::assertSame(7, $adapter->insert('item', ['name' => '']));
-        self::assertSame(7, $adapter->insert('item', ['NAME' => 'x']));
         $adapter->execute('INSERT INTO {local_test_item} (Name) VALUES (?)', ['']);
     }
 
@@ -92,6 +97,7 @@ final class RequiredColumnTest extends TestCase
             'name' => (object) ['not_null' => true, 'has_default' => true, 'default_value' => ''],
             'state' => (object) ['not_null' => true, 'has_default' => true, 'default_value' => 'open'],
             'amount' => (object) ['not_null' => true, 'has_default' => true, 'default_value' => '0'],
+            'note' => (object) ['not_null' => false, 'has_default' => true, 'default_value' => ''],
             'other' => (object) ['not_null' => false, 'has_default' => false, 'default_value' => null],
         ]);
 

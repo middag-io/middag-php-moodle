@@ -103,6 +103,7 @@ final class KernelHandleTest extends EntryTestCase
         self::assertStringContainsString($expected, $page);
         self::assertStringNotContainsString('password', $page);
         self::assertSame(503, $again->getStatusCode());
+        self::assertSame('300', $again->headers->get('Retry-After'));
         self::assertSame(1, substr_count((string) file_get_contents($log), '[middag.critical]'), 'The log says it once, with the cause.');
         self::assertStringContainsString('of the service is wrong', (string) file_get_contents($log));
         unlink($log);
