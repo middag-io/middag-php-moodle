@@ -14,6 +14,8 @@ namespace Middag\Moodle\Tests\Logging;
 
 use Middag\Moodle\Database\AfterCommit;
 use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\LineWriter;
+use Middag\Moodle\Logging\OneLine;
 use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\MoodleStartCheck;
 use Middag\Moodle\Tests\Architecture\SourceFiles;
@@ -33,6 +35,8 @@ use RuntimeException;
  *
  * @internal
  */
+#[CoversClass(OneLine::class)]
+#[CoversClass(LineWriter::class)]
 #[CoversClass(ErrorLogLogger::class)]
 #[CoversClass(AfterCommit::class)]
 #[CoversClass(HostCallback::class)]

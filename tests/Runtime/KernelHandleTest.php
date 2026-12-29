@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Runtime;
 
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
+use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\Kernel;
@@ -41,6 +42,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * @internal
  */
+#[CoversClass(KernelBootException::class)]
 #[CoversClass(Kernel::class)]
 #[RunTestsInSeparateProcesses]
 final class KernelHandleTest extends EntryTestCase

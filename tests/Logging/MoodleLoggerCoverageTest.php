@@ -18,7 +18,9 @@ use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
 use Middag\Moodle\Logging\DebuggingWriter;
 use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\LineWriter;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Logging\OneLine;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,6 +38,8 @@ use Stringable;
  *
  * @internal
  */
+#[CoversClass(OneLine::class)]
+#[CoversClass(LineWriter::class)]
 #[CoversClass(MoodleLogger::class)]
 #[CoversClass(DebuggingWriter::class)]
 final class MoodleLoggerCoverageTest extends TestCase
