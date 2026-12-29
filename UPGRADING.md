@@ -762,6 +762,14 @@ counted the failures, and Moodle deletes the row after four weeks. Now each run 
 of the plugin moves them too: up to 50 at a time, the newest first, and once a minute in each process
 of cron. What to do: nothing. The failure table can grow without a command: look at it from time to time.
 
+#### The first start of a new version leaves a line in the log
+
+The start that compiles the container writes `version_started`, once for each version of the plugin,
+as a `warning` in the error log of PHP or in the logger that the plugin binds. The last version is kept in the
+setting `middag_started_version` of the plugin, so a purge of the caches does not repeat the line. Moodle removes it with the
+plugin. What to do: nothing. An alert on every `warning` leaves this one out. Under `PHPUNIT_TEST` nothing is
+written.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
