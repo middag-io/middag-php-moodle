@@ -48,12 +48,11 @@ final class LostDelivery
         }
 
         $class = $envelope->getMessage()::class;
-        $logger->warning(sprintf(
-            'A delivery of %s on the transport "%s" was lost and runs again; the work may have run.%s',
-            $class,
-            $transport,
-            $policies()->of($class)->onLostDeclared ? '' : ' The type does not say what to do: declare it with #[Delivery].',
-        ));
+        $logger->warning(
+            'A delivery of {class} on transport {transport} was lost and runs again; the work may have run.'
+                . ($policies()->of($class)->onLostDeclared ? '' : ' The type does not say what to do: declare it with #[Delivery].'),
+            ['class' => $class, 'transport' => $transport],
+        );
     }
 
     public static function of(int $taskId): bool

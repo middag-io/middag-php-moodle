@@ -294,11 +294,6 @@ final class QueueAdapter
     private function warned(): array
     {
         foreach ($this->log->read() as [$level, $message, $context]) {
-            // The library of Moodle says the class in the sentence, and the framework beside it.
-            if (preg_match('/^A delivery of (\S+) on the transport/', $message, $match) === 1) {
-                $context['class'] = $match[1];
-            }
-
             $this->warnings->log($level, $message, $context);
         }
 

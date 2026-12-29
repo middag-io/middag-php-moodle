@@ -23,7 +23,7 @@ return [
     ],
     'nobody is told that a lost work runs again' => [
         'by' => ['aLostWorkIsToldOnceWhenItRunsAgain'],
-        ['src/Bus/LostDelivery.php', '$logger->warning(sprintf(', 'sprintf(sprintf('],
+        ['src/Bus/LostDelivery.php', '        $logger->warning(', '        sprintf('],
     ],
     'a lost work is told each time that it runs again' => [
         'by' => ['aLostWorkIsToldOnceWhenItRunsAgain'],
