@@ -91,6 +91,8 @@ use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
 use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Privacy\PrivacyProviders;
+use Middag\Moodle\Runtime\Container\FailSafeLoggerPass;
+use Middag\Moodle\Runtime\Container\FailSafeLoggerReferencesPass;
 use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
 use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
@@ -288,6 +290,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
         $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
+        $builder->addCompilerPass(new FailSafeLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, FailSafeLoggerPass::PRIORITY);
+        $builder->addCompilerPass(new FailSafeLoggerReferencesPass(), PassConfig::TYPE_BEFORE_REMOVING);
         $builder->addCompilerPass(new MoodleLeftOutPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleLeftOutPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
         $builder->addCompilerPass(new MoodleLogTracePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);

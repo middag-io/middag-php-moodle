@@ -700,10 +700,13 @@ a schedule, use `--force` with the ids or with `--all`.
 
 #### The logger of the plugin cannot stop who writes
 
-A logger that the plugin binds to `LoggerInterface` is inside the framework's `FailSafeLogger`. When
-it fails, a short line goes to the error log of PHP and the work goes on. What to do:
-nothing, unless your code expects the class of that logger from `LoggerInterface`: ask
-for it by its own class.
+Who asks for `LoggerInterface`, by the constructor or by `Kernel::get()`, receives the
+framework's `FailSafeLogger` around the logger that the plugin binds. When that logger fails, a short line
+goes to the error log of PHP and the work goes on. It holds for a class, for an alias and for a
+synthetic service, and `$container->set(LoggerInterface::class, ...)` in the ready
+container still works. What to do: nothing, unless your code expects the class of that logger from
+`LoggerInterface`: ask for it by its own class. `$container->get(LoggerInterface::class)`,
+read from the container itself, can give the logger with no protection.
 
 #### A field with a name of the trace leaves the line
 
