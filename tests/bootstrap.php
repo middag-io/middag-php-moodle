@@ -70,6 +70,10 @@ if (!function_exists('get_config')) {
 if (!function_exists('set_config')) {
     function set_config(string $name, mixed $value, string $plugin = ''): bool
     {
+        if (isset($GLOBALS['__middag_test_set_config_fails'])) {
+            throw new RuntimeException('Error writing to database');
+        }
+
         $GLOBALS['__middag_test_config'][$name] = $value;
 
         return true;
