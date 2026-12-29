@@ -85,6 +85,15 @@ The tests work on the site itself and remove the users, roles and cache
 items they write; use a throwaway site. On PHP 8.4, run with
 `-d opcache.jit=disable`, as CI does.
 
+### The public cases (real Moodle)
+
+[`tests/Cases`](tests/Cases/README.md) runs the cases of
+[`middag-io/test-cases`](https://github.com/middag-io/tests-middag-cases) inside
+a Moodle that Docker starts. They are the "Cases" jobs of
+[`ci.yml`](.github/workflows/ci.yml), part of the required "ci-gate" check. A
+change that makes a known case pass, or another one fail, corrects the list of
+its set in the same pull request.
+
 ### PHPStan level and baseline (accepted debt)
 
 PHPStan analyses `src/` at **level 8** (`.phpstan.neon`), and the ceiling pass
