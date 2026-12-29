@@ -42,6 +42,9 @@ final class FakeFailureDb
     /** @var array<int, stdClass> the rows of `task_adhoc` */
     public array $tasks = [];
 
+    /** How many times the rows that Moodle gave up on were read. */
+    public int $givenUpReads = 0;
+
     private int $sequence = 0;
 
     public function insert_record(string $table, stdClass $record): false|int
@@ -105,13 +108,17 @@ final class FakeFailureDb
      *
      * @return array<int, stdClass>
      */
-    public function get_records_select(string $table, string $select, array $params = []): array
+    public function get_records_select(string $table, string $select, array $params = [], string $sort = '', string $fields = '*', int $from = 0, int $limit = 0): array
     {
-        if ($table !== 'task_adhoc' || $select !== 'component = :component AND attemptsavailable = 0') {
+        if ($table !== 'task_adhoc' || $select !== 'component = :component AND attemptsavailable = 0' || $sort !== 'id DESC') {
             throw new LogicException('Unexpected select: ' . $table . ' ' . $select);
         }
 
-        return array_filter($this->tasks, static fn (stdClass $task): bool => $task->component === $params['component'] && (int) $task->attemptsavailable === 0);
+        ++$this->givenUpReads;
+        $tasks = array_filter($this->tasks, static fn (stdClass $task): bool => ($task->component ?? null) === $params['component'] && (int) $task->attemptsavailable === 0);
+        krsort($tasks);
+
+        return array_slice($tasks, $from, $limit === 0 ? null : $limit, true);
     }
 
     /**

@@ -65,6 +65,14 @@ final readonly class UnreadableRows
     }
 
     /**
+     * The messages that Moodle gave up on, some at a time.
+     */
+    public function takeGivenUp(GivenUpTasks $tasks): void
+    {
+        $tasks->moveInto(new MoodleFailureTransport($this->table), GivenUpTasks::BATCH);
+    }
+
+    /**
      * Without the stamp of a failure, the repetition would be a first delivery
      * again: refused by its deadline, and with a new row each time.
      *

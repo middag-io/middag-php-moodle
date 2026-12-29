@@ -16,6 +16,7 @@ use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
+use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Contract\RecurringTurnInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Cache\CacheBindings;
@@ -57,6 +58,7 @@ use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\ScreenText;
 use Middag\Framework\Translation\TranslationProbeInterface;
+use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleRecurringTurn;
@@ -613,6 +615,9 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->getDefinition(MoodleAdhocTransportFactory::class)
                 ->setArgument(2, new Reference(UnreadableRows::class));
+            $builder->register(GivenUpTasks::class, GivenUpTasks::class)
+                ->setArguments([$this->component, new Reference(CommandSerializer::class), new Reference(HttpKernelFactory::ERROR_LOGGER_ID)])
+                ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');

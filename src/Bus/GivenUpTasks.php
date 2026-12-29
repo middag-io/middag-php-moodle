@@ -32,6 +32,9 @@ use Throwable;
  */
 final readonly class GivenUpTasks
 {
+    /** How many rows one task of the queue looks at, so its own work does not wait. */
+    public const int BATCH = 50;
+
     public function __construct(
         private string $component,
         private SerializerInterface $serializer,
@@ -40,18 +43,25 @@ final readonly class GivenUpTasks
 
     /**
      * A failure here is logged and never hides what the failures already hold.
+     *
+     * The newest first: a row that stays where it is does not hold the next ones
+     * back when there is a limit.
+     *
+     * @param int $limit how many rows to look at; 0 is all of them
      */
-    public function moveInto(SenderInterface $failures): void
+    public function moveInto(SenderInterface $failures, int $limit = 0): void
     {
         global $DB;
 
         try {
-            $tasks = $DB->get_records_select('task_adhoc', 'component = :component AND attemptsavailable = 0', ['component' => $this->component]);
+            $tasks = $DB->get_records_select('task_adhoc', 'component = :component AND attemptsavailable = 0', ['component' => $this->component], 'id DESC', '*', 0, $limit);
         } catch (Throwable $throwable) {
             $this->logger->error(sprintf('The tasks that Moodle gave up could not be read (%s).', $throwable::class));
 
             return;
         }
+
+        ksort($tasks);
 
         foreach ($tasks as $task) {
             // One row that cannot be moved never holds the others back.
