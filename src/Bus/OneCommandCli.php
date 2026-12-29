@@ -23,7 +23,6 @@ use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\EventDispatcher\EventDispatcher;
 use Throwable;
 
 /**
@@ -57,7 +56,7 @@ final class OneCommandCli
 
         $output ??= new ConsoleOutput();
         // With nobody at the terminal, a yes or no question receives no, and the code is 3.
-        $application = new StandaloneConsole('', new EventDispatcher());
+        $application = $kernelClass::get(StandaloneConsole::class);
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
         $application->addCommand($command);

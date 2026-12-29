@@ -22,6 +22,7 @@ use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
@@ -55,6 +56,7 @@ final class HostEntryIdsTest extends KernelTestCase
         PrivacyProvider::PROVIDERS_ID,
         CommandSerializer::class,
         RecurringCommandCatalog::class,
+        StandaloneConsole::class,
         WorkerServices::FACTORY_ID,
         'messenger.bus.default',
         // The ids Kernel reads from the compiled container itself.

@@ -37,6 +37,7 @@ use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
 use Middag\Framework\Http\Session\HostSessionStorage;
 use Middag\Framework\Http\Session\SessionTarget;
+use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
@@ -51,6 +52,7 @@ use Middag\Framework\Logging\Contract\ActorResolverInterface;
 use Middag\Framework\Logging\Contract\SecretRedactorInterface;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
+use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\ScreenText;
@@ -595,6 +597,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
             ->setArguments([new Reference(AdhocServiceInterface::class), $logger, null, new Reference(DeliveryPolicies::class)])
             ->addTag('messenger.transport_factory');
+        // Each script has its own: it adds a listener to the dispatcher of the plugin.
+        $builder->register(StandaloneConsole::class, StandaloneConsole::class)
+            ->setShared(false)
+            ->setArguments(['', new Reference(EventDispatcherRegistrar::SERVICE_ID)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
         if ($this->failureTable !== null) {
             $builder->register(UnreadableRows::class, UnreadableRows::class)
                 ->setArguments([$this->failureTable])
