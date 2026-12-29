@@ -50,13 +50,18 @@ use Symfony\Component\Mime\Part\File;
  * the ones not tried are `unknown`, and the ones before are `delivered`.
  * The mail events come from `AbstractTransport::send()`.
  *
+ * With the mail of the site off (`$CFG->noemailever`), a message is dropped and
+ * leaves one warning in the log. With `$CFG->divertallemailsto`, Moodle itself
+ * sends it to the address of the site.
+ *
  * @api
  */
 final class MoodleMailTransport extends AbstractHostTransport
 {
     public function __toString(): string
     {
-        return 'moodle://email_to_user';
+        // The name of a transport that sends nothing, which the framework reads.
+        return $this->isOff() ? 'null://moodle' : 'moodle://email_to_user';
     }
 
     /**
@@ -77,6 +82,17 @@ final class MoodleMailTransport extends AbstractHostTransport
 
     protected function deliver(Email $email, Envelope $envelope): void
     {
+        if ($this->isOff()) {
+            // email_to_user() would answer that it sent it.
+            $id = $email->getHeaders()->get('Message-ID')?->getBody();
+            $this->getLogger()->warning('An e-mail was dropped: the site sends none ($CFG->noemailever). Message {message_id}, for {recipients} recipient(s).', [
+                'message_id' => implode(',', (array) ($id ?? 'unknown')),
+                'recipients' => count($envelope->getRecipients()),
+            ]);
+
+            return;
+        }
+
         $from = $email->getFrom();
         $replyTo = $email->getReplyTo();
 
@@ -108,6 +124,13 @@ final class MoodleMailTransport extends AbstractHostTransport
                 @rmdir(\dirname($attachment));
             }
         }
+    }
+
+    private function isOff(): bool
+    {
+        global $CFG;
+
+        return !empty($CFG->noemailever);
     }
 
     private function sendToEach(Envelope $envelope, object $sender, string $subject, string $text, ?string $html, string $attachment, string $attachname, string $replyToAddress, string $replyToName): void

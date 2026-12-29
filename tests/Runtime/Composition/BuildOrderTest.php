@@ -28,6 +28,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 
 /**
  * The build order of the root: a Moodle binding replaces a default by id, when
@@ -50,7 +51,9 @@ final class BuildOrderTest extends TestCase
         (new MoodleBootstrap('local_example', 'local_example_failed'))->configure($builder);
 
         self::assertNotSame($default, $builder->findDefinition(MailerInterface::class)->getArguments());
-        self::assertSame(MoodleMailTransport::class, (string) $builder->findDefinition(MailerInterface::class)->getArgument(0));
+        // The mailer goes through the contract, so the rules of the framework around it hold.
+        self::assertSame(TransportInterface::class, (string) $builder->findDefinition(MailerInterface::class)->getArgument(0));
+        self::assertSame(MoodleMailTransport::class, $builder->findDefinition(TransportInterface::class)->getClass());
     }
 
     #[Test]

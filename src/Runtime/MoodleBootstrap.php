@@ -508,10 +508,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $dispatcher = new Reference('event_dispatcher', ContainerBuilder::NULL_ON_INVALID_REFERENCE);
 
         $builder->register(MoodleMailTransport::class, MoodleMailTransport::class)
-            ->setArguments([$dispatcher]);
+            ->setArguments([$dispatcher, new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE)]);
         $builder->setAlias(TransportInterface::class, MoodleMailTransport::class);
         $builder->register(MailerInterface::class, Mailer::class)
-            ->setArguments([new Reference(MoodleMailTransport::class), null, $dispatcher]);
+            // By the interface: the framework puts there what holds for every e-mail.
+            ->setArguments([new Reference(TransportInterface::class), null, $dispatcher]);
 
         $builder->register(MoodleTranslator::class, MoodleTranslator::class)
             ->setArguments([new Reference(HostComponentContextInterface::class)]);
@@ -592,15 +593,14 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE);
 
         $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
-            ->setArguments([new Reference(AdhocServiceInterface::class), $logger])
+            ->setArguments([new Reference(AdhocServiceInterface::class), $logger, null, new Reference(DeliveryPolicies::class)])
             ->addTag('messenger.transport_factory');
         if ($this->failureTable !== null) {
             $builder->register(UnreadableRows::class, UnreadableRows::class)
                 ->setArguments([$this->failureTable])
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->getDefinition(MoodleAdhocTransportFactory::class)
-                ->setArgument(2, new Reference(UnreadableRows::class))
-                ->setArgument(3, new Reference(DeliveryPolicies::class));
+                ->setArgument(2, new Reference(UnreadableRows::class));
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');
