@@ -256,6 +256,8 @@ final class MoodleLoggerCoverageTest extends TestCase
 
         yield 'infinite' => [INF, 'INF'];
 
+        yield 'infinite, below zero' => [-INF, '-INF'];
+
         yield 'a text that is not UTF-8' => ["a\xffb", "a\xffb"];
 
         yield 'all of them in a list' => [['file' => $file, 'closed' => $closed, 'number' => NAN, 'text' => "a\xff", 'id' => 7], '{"file":"[resource]","closed":"[resource (closed)]","number":"NAN","text":"a\ufffd","id":7}'];
@@ -274,6 +276,14 @@ final class MoodleLoggerCoverageTest extends TestCase
         yield 'a list that has itself inside' => [$list, '{"id":1,"self":{"id":1,"self":"[the same list]"}}'];
 
         yield 'an object that has itself inside' => [$object, '{"self":"[circular]"}'];
+    }
+
+    #[Test]
+    public function aNumberThatIsNotOneEntersTheMessageToo(): void
+    {
+        $this->logger->error('the average is {value}', ['value' => NAN]);
+
+        $this->assertSame('[middag.error] the average is NAN', $this->lastDebugging()['message']);
     }
 
     #[Test]
