@@ -741,6 +741,14 @@ an option that does not exist, now ends with 2, where it ended with 1. What to d
 that reads the exit code learns the 2. A retry of all the messages, with `--force` and no id,
 goes on working with nobody at the terminal.
 
+#### A module that is off does not start
+
+A module of `Kernel::modules()` whose `isEnabled()` answers false ran `register()` and `boot()` all the same.
+Now it runs neither, and neither does one that needs it. The start that compiles the container writes one
+`warning`, `[boot] Modules that are off`, with each name and its reason. What to do: look at what
+`isEnabled()` answers in each module of the plugin. One that runs today and answers false stops running. A module
+over `AbstractModule` gives its reason in `whyDisabled()`, which never holds a secret.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
