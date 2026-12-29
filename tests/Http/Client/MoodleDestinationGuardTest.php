@@ -19,6 +19,7 @@ use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Tests\Http\Client\Fixture\FakeCurlSecurityHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -106,10 +107,24 @@ final class MoodleDestinationGuardTest extends TestCase
     #[Test]
     public function aNameThatResolvesToABlockedAddressIsRefused(): void
     {
-        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34', '10.0.0.8']);
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34', '10.0.0.8']);
 
         $this->expectException(MoodleTransportException::class);
         $guard->pin('mixed.example', 'https://mixed.example/');
+    }
+
+    #[Test]
+    #[TestWith(['https://[fd00::1]/'])]
+    #[TestWith(['https://[fe80::1]/'])]
+    #[TestWith(['https://[::ffff:10.0.0.1]/'])]
+    #[TestWith(['https://10.1.2.3/'])]
+    #[TestWith(['https://a-name.example/'])]
+    public function anAddressThatIsNotPublicIsRefusedWhateverTheListOfTheSiteSays(string $url): void
+    {
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['fd00::1']);
+
+        $this->expectException(MoodleTransportException::class);
+        $guard->pin((string) parse_url($url, PHP_URL_HOST), $url);
     }
 
     #[Test]
@@ -124,7 +139,7 @@ final class MoodleDestinationGuardTest extends TestCase
     #[Test]
     public function aSchemeOtherThanHttpIsRefused(): void
     {
-        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['203.0.113.34']);
+        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34']);
 
         $this->expectException(MoodleTransportException::class);
         $guard->pin('files.example', 'ftp://files.example/');
@@ -143,7 +158,7 @@ final class MoodleDestinationGuardTest extends TestCase
      */
     private function client(FakeCurlSecurityHelper $helper, Closure $plugins, array $redirects): GuardedHttpClient
     {
-        $guard = new MoodleDestinationGuard($helper, $plugins, static fn (): array => ['203.0.113.34']);
+        $guard = new MoodleDestinationGuard($helper, $plugins, static fn (): array => ['93.184.216.34']);
 
         return new GuardedHttpClient(new MockHttpClient(function (string $method, string $url) use ($redirects): MockResponse {
             $this->reached[] = $url;
