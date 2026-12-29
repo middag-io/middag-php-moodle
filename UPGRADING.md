@@ -656,9 +656,9 @@ stop the plugin for ever: Moodle says until when it holds the site.
 
 #### The line of the log has another shape
 
-One record is one line. The trace is now apart, at the end: ` [_trace={...}]`. The fields
-come before it, as `[{...}]`, and the id of the request stays when the line is cut. A line
-break that somebody typed is written as text. The origin says the way in (`cli`, `web`, `rest`) and no
+One record is one line. The trace is now apart from the fields, and after them:
+`[order=9] [_trace={...}]`. The id of the request stays when the line is cut. A line
+break that somebody typed is written as text. The stack of an exception still has lines of its own. The origin says the way in (`cli`, `web`, `rest`) and no
 longer the network address. What to do: change what reads these lines.
 
 #### `MoodledataFilesystem` compares what it wrote

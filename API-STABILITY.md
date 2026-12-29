@@ -358,9 +358,12 @@ accepted, with the id of the message and the number of recipients. With
 `$CFG->divertallemailsto` is Moodle's, and works. The other settings of the mail
 are the ones of the site too.
 
-**Log lines.** A record of `ErrorLogLogger` and `MoodleLogger` is one line: the message,
-its fields as JSON, and ` [_trace={...}]` at the end, which has the id of the request and
-stays when the line is cut. A line break that somebody typed is written as text. A
+**Log lines.** A record of `ErrorLogLogger` and `MoodleLogger` is one line: the message
+and ` [_trace={...}]` after it, which has the id of the request and stays when the
+line is cut. `MoodleLogger` writes the fields between the two, as
+`[name=value, other=value]`. `ErrorLogLogger`, which has no fields, writes an exception
+after the trace, with its cause and its stack on lines of their own. A line break
+that somebody typed is written as text. A
 value that cannot be read is `[unreadable]`, an object that has itself inside is
 `[circular]`. The origin of a line is `cli`, `web`, `rest`, `task` or `cron`, and never a network
 address.
