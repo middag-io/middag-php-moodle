@@ -100,6 +100,20 @@ final class FailedMessagesCliTest extends QueueTestCase
     }
 
     #[Test]
+    public function aRemovalThatNobodyConfirmsKeepsTheMessage(): void
+    {
+        \define('CLI_SCRIPT', true);
+        $this->failed('kept');
+
+        self::assertSame(3, $this->cli(['messenger:failed:remove', '--class-filter=' . QueuedCommand::class]));
+        self::assertSame(3, $this->cli(['messenger:failed:remove', '1']));
+        self::assertCount(1, $this->db->rows);
+
+        self::assertSame(0, $this->cli(['messenger:failed:remove', '1', '--force']));
+        self::assertCount(0, $this->db->rows);
+    }
+
+    #[Test]
     public function retryOfEveryMessageEndsWhenTheHandlerKeepsFailing(): void
     {
         \define('CLI_SCRIPT', true);
