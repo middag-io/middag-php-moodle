@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Cases\Log;
 
-use Middag\Framework\Tests\Cases\Known;
-use Middag\Framework\Tests\Cases\Outcome;
 use Middag\Moodle\Tests\Cases\Host\MoodleTestCase;
 
 /** @internal */
@@ -26,8 +24,7 @@ final class LogCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return [
-        ] + self::ofTheFramework('l30');
+        return self::ofTheFramework('l30');
     }
 
     protected function adapter(array $suite, array $case, string $path): LogAdapter

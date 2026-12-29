@@ -31,7 +31,7 @@ return [
     ],
     'the error of a wrong call tells the whole call' => [
         'by' => ['c11'],
-        [$runner, 'return $throwable instanceof ExceptionInterface ?', "fwrite(\STDERR, implode(' ', \$argv));\n\n            return \$throwable instanceof ExceptionInterface ?"],
+        [$runner, 'return $throwable instanceof ExceptionInterface ?', "fwrite(\\STDERR, implode(' ', \$argv));\n\n            return \$throwable instanceof ExceptionInterface ?"],
     ],
     'a person at a terminal is not heard' => [
         'by' => ['c06'],
