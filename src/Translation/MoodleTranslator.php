@@ -14,6 +14,7 @@ namespace Middag\Moodle\Translation;
 
 use InvalidArgumentException;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
+use Middag\Framework\Translation\MissingTexts;
 use Middag\Framework\Translation\TranslationProbeInterface;
 use stdClass;
 use Stringable;
@@ -44,6 +45,10 @@ use Symfony\Contracts\Translation\TranslatorTrait;
  * files`. With no number the bar is a character of the text. A bar or a `%`
  * inside a value stays in the value.
  *
+ * A key that no language has is said in the log, once for each version of the
+ * plugin and each language, and the page goes on with the key. An id that is a
+ * sentence, as the ones of the Validator, is the text itself: nothing is missing.
+ *
  * `has()` reads the component's strings in the asked locale (the current
  * language when none), because `string_exists()` always looks in the current
  * language, and it never treats the `[[id]]` echo as present.
@@ -61,6 +66,7 @@ final readonly class MoodleTranslator implements TranslatorInterface, Translatio
 
     public function __construct(
         private HostComponentContextInterface $context,
+        private ?MissingTexts $missing = null,
     ) {}
 
     /**
@@ -73,6 +79,10 @@ final readonly class MoodleTranslator implements TranslatorInterface, Translatio
         }
 
         if (!$this->has($id, $domain, $locale)) {
+            // The strings of a language come with the ones that it falls back to, English
+            // at the end, so no language has this one.
+            $this->missing?->nowhere($id, $domain ?? $this->context->componentName(), $locale ?? current_language());
+
             return (new UnknownIdFormatter($locale ?? current_language()))->trans($id, $parameters, $domain, $locale);
         }
 

@@ -770,6 +770,14 @@ setting `middag_started_version` of the plugin, so a purge of the caches does no
 plugin. What to do: nothing. An alert on every `warning` leaves this one out. Under `PHPUNIT_TEST` nothing is
 written.
 
+#### A text that no language has is said in the log also when a service asks for it
+
+The key shows and the page goes on, as before. Now `MoodleTranslator` says it in the log, as the label of a
+field already did: once for each version of the plugin and each language. Both go to the error log of PHP, or to
+the logger that the plugin binds. The label went to the default logger, which writes a `warning` only on a site with debug
+on. What to do: look for `A text has no translation` in the log after an update. An id that is a sentence says
+nothing.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
