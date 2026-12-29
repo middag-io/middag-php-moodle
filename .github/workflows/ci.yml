@@ -580,9 +580,10 @@ jobs:
           tools: composer:v2
 
       # The cases are run by the tests of the framework, which its archive does not have.
-      - name: Install this library, and the source of the framework
+      # Only they use Sentry: tests/Cases/README.md says why it is not in composer.json.
+      - name: Install this library, and what only the cases need
         run: |
-          composer install --no-interaction --no-progress --prefer-dist
+          composer require --dev "sentry/sentry:^4.0" --no-interaction --no-progress --prefer-dist
           composer reinstall middag-io/framework --prefer-source --no-interaction --no-progress
 
       # The registry rate-limits pulls now and then; the start is retried, the cases never are.

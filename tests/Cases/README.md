@@ -14,7 +14,7 @@ is only what is of Moodle.
 Docker with Compose. Nothing is published on a port of the machine.
 
 ```bash
-composer install
+composer require --dev "sentry/sentry:^4.0"              # only for the cases: see below
 composer reinstall middag-io/framework --prefer-source   # its archive has no tests/
 
 site="tests/Cases/Host/site/site.sh 5.3 mysqli"          # 4.5 or 5.3; pgsql, mysqli or mariadb
@@ -25,9 +25,9 @@ $site composer test:cases:break -- queue                 # breaks the library on
 $site down
 ```
 
-The set `signal` uses `sentry/sentry`, which accepts `guzzlehttp/psr7` 3, and Moodle
-loads its own copy of version 2 in the same process. So `composer.json` keeps version 2
-for the development.
+The set `signal` uses `sentry/sentry`. It is not in `composer.json`, so do not commit
+that line: it brings its own `guzzlehttp/psr7`, and the router of Moodle, which the
+integration suite asks, loads another version of it in the same process.
 
 The plugin is copied into the site when it starts: after a change in `Host/plugin`
 or in `Host/cachestore`, take the site down and start it again. The library and the

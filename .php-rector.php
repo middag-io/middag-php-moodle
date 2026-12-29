@@ -32,6 +32,7 @@ use Rector\Php55\Rector\FuncCall\GetCalledClassToStaticClassRector;
 use Rector\Php73\Rector\FuncCall\RegexDashEscapeRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
 use Rector\PHPUnit\Set\PHPUnitSetList;
+use Rector\Privatization\Rector\ClassMethod\PrivatizeFinalClassMethodRector;
 use Rector\Privatization\Rector\Property\PrivatizeFinalClassPropertyRector;
 use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
@@ -86,6 +87,9 @@ return RectorConfig::configure()
         RemoveUselessReturnTagRector::class,
         RemoveUselessVarTagRector::class,
         VariableConstFetchToClassConstFetchRector::class,
+        // The class above these tests is in the source of middag-io/framework, which
+        // a normal installation does not have: Rector does not see what they override.
+        PrivatizeFinalClassMethodRector::class => [__DIR__ . '/tests/Cases'],
         // The entities keep their properties protected: AbstractMoodleEntity reads
         // and writes them by name, and a subclass's own properties are part of the
         // entity's shape. Final does not make them private.

@@ -16,6 +16,7 @@ use Middag\Framework\Tests\Cases\Applications;
 use Middag\Framework\Tests\Cases\RunningApplication;
 use Middag\Moodle\Tests\Cases\Host\FrameworkCases;
 use Middag\Moodle\Tests\Cases\Host\PluginApplication;
+use Sentry\SentrySdk;
 
 // The tests are a command line script of the site of MIDDAG_MOODLE_ROOT.
 
@@ -37,6 +38,12 @@ if (realpath((is_dir("{$moodle}/public") ? "{$moodle}/public" : $moodle) . '/loc
 
 /** @var ClassLoader $loader */
 $loader = require "{$library}/vendor/autoload.php";
+
+if (!class_exists(SentrySdk::class)) {
+    fwrite(STDERR, "The cases need sentry/sentry: tests/Cases/README.md says how.\n");
+
+    exit(1);
+}
 
 define('CLI_SCRIPT', true);
 
