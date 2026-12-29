@@ -79,6 +79,14 @@ final class ErrorLogLoggerTraceTest extends TestCase
     }
 
     #[Test]
+    public function aNumberThatIsNotOneEntersTheMessage(): void
+    {
+        (new ErrorLogLogger())->error('the average is {value}', ['value' => NAN]);
+
+        $this->assertStringContainsString('the average is NAN', (string) file_get_contents($this->logFile));
+    }
+
+    #[Test]
     public function thePlaceholdersAreInterpolatedFromTheContext(): void
     {
         (new ErrorLogLogger())->warning('The library version guard of {kernel} failed: {message} ({count}, {on}, {missing}, {exception})', [
