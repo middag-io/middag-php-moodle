@@ -27,6 +27,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Messenger\Envelope;
@@ -111,6 +113,25 @@ final class FailedMessagesCliTest extends QueueTestCase
 
         self::assertSame(0, $this->cli(['messenger:failed:remove', '1', '--force']));
         self::assertCount(0, $this->db->rows);
+    }
+
+    #[Test]
+    #[TestWith(['messenger:failed:show', MessengerConsoleCommands::FAILED_SHOW])]
+    #[TestWith(['messenger:failed:retry', MessengerConsoleCommands::FAILED_RETRY])]
+    #[TestWith(['messenger:failed:remove', MessengerConsoleCommands::FAILED_REMOVE])]
+    public function theThreeCommandsUseTheConsoleOfTheLibrary(string $name, string $id): void
+    {
+        \define('CLI_SCRIPT', true);
+
+        self::assertSame(2, $this->cli([$name, '--no-such-option']));
+
+        $command = PluginAKernel::get($id);
+        self::assertInstanceOf(Command::class, $command);
+        $command->setCode(static fn (): int => throw new RuntimeException('No answer from https://robot:hunter2@service.example.test/v1.'));
+
+        self::assertSame(1, $this->cli([$name], $output));
+        self::assertStringContainsString('service.example.test', (string) $output);
+        self::assertStringNotContainsString('hunter2', (string) $output);
     }
 
     #[Test]
