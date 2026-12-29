@@ -24,6 +24,7 @@ use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -126,8 +127,9 @@ final class HeldDeliveryRetryTest extends QueueTestCase
         self::assertCount($lines, $told);
 
         if ($lines > 0) {
-            self::assertStringContainsString(QueuedCommand::class, $told[0]);
             self::assertStringContainsString('declare it with #[Delivery]', $told[0]);
+            $line = array_values(array_filter(RecordingLogger::$records, static fn (array $record): bool => $record['message'] === $told[0]))[0];
+            self::assertSame(QueuedCommand::class, $line['context']['class']);
         }
     }
 
