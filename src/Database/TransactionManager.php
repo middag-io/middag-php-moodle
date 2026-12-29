@@ -79,7 +79,7 @@ final class TransactionManager implements TransactionManagerInterface
 
         try {
             $mark = TransactionMark::place($DB);
-            $result = $operation();
+            $result = AfterCommit::queue($DB)->during($operation);
             $this->refuseAfterAFailure($outermost);
             $mark->assertStands();
             $transaction->allow_commit();
@@ -127,7 +127,7 @@ final class TransactionManager implements TransactionManagerInterface
 
         try {
             $mark = TransactionMark::place($DB);
-            $result = $operation();
+            $result = AfterCommit::queue($DB)->during($operation);
             $this->refuseAfterAFailure($outermost);
             $mark->assertStands();
             $transaction->allow_commit();

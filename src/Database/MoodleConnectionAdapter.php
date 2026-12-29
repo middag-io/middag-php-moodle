@@ -260,7 +260,8 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
         try {
             $mark = TransactionMark::place($this->db);
-            $result = $work($this);
+            // Also in a transaction that the host opened: what leaves asks here if it may.
+            $result = AfterCommit::queue($this->db)->during($work, $this);
             $failure = $outermost ? FirstFailure::of($this->db) : null;
 
             if ($failure instanceof Throwable) {
