@@ -14,14 +14,6 @@ use core\check\check;
 use local_cases\app\Kernel;
 use Middag\Moodle\Runtime\MoodleStartCheck;
 
-/**
- * middag-io/moodle — MIDDAG Moodle adapter.
- *
- * @author      MIDDAG <opensource@middag.io>
- * @copyright   2026 MIDDAG (https://middag.io)
- * @license     Apache-2.0
- */
-
 if (!defined('MOODLE_INTERNAL')) {
     exit;
 }
