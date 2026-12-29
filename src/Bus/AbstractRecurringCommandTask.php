@@ -18,7 +18,9 @@ use LogicException;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
+use Middag\Framework\Observability\ErrorReports;
 use Middag\Moodle\Runtime\Kernel;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use stdClass;
@@ -100,6 +102,8 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
         try {
             $bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));
         } catch (Throwable $throwable) {
+            self::report($kernel, $throwable);
+
             $wrapped = $throwable instanceof HandlerFailedException ? $throwable->getWrappedExceptions() : [];
             $cause = count($wrapped) === 1 ? reset($wrapped) : $throwable;
             $reference = TaskFailure::record($kernel::errorLogger(), LogLevel::ERROR, sprintf('The recurring command %s failed (%s).', $command, $cause::class), $cause);
@@ -112,6 +116,20 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
             ));
         } finally {
             manager::set_user($previous);
+        }
+    }
+
+    /**
+     * No worker runs this work, so no event tells the tool of errors.
+     *
+     * @param class-string<Kernel> $kernel
+     */
+    private static function report(string $kernel, Throwable $throwable): void
+    {
+        try {
+            $kernel::get(ErrorReports::class)->ofWorkWithNoWorker($throwable);
+        } catch (ServiceNotFoundException) {
+            // A container of another composition.
         }
     }
 
