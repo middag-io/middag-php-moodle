@@ -22,7 +22,6 @@ use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
-use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * Runs `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over a plugin's container.
@@ -60,8 +59,8 @@ final class FailedMessagesCli
         // With nobody at the terminal, a yes or no question receives no, and the code is 3.
         // Not for a retry: with no id, Symfony refuses it where nobody can answer.
         $application = ($argv[1] ?? '') === 'messenger:failed:retry'
-            ? new Application('failed messages')
-            : new StandaloneConsole('failed messages', new EventDispatcher());
+            ? new Application()
+            : $kernelClass::get(StandaloneConsole::class);
         $application->setAutoExit(false);
 
         foreach (self::COMMANDS as $id) {
