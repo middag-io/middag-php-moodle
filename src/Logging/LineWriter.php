@@ -67,7 +67,7 @@ final class LineWriter extends AbstractLogger
             }
 
             if (is_scalar($value) || $value instanceof Stringable) {
-                $replacements[$placeholder] = (string) $value;
+                $replacements[$placeholder] = (string) $this->marked($value);
                 $used_keys[$key] = true;
             }
         }
@@ -89,7 +89,7 @@ final class LineWriter extends AbstractLogger
                 if ($value instanceof Throwable) {
                     $pairs[] = sprintf('%s=%s', $key, $value->getMessage());
                 } elseif (is_scalar($value)) {
-                    $pairs[] = sprintf('%s=%s', $key, $value);
+                    $pairs[] = sprintf('%s=%s', $key, $this->marked($value));
                 } elseif ($value !== null) {
                     $pairs[] = sprintf('%s=%s', $key, $this->json($value));
                 }
@@ -122,13 +122,15 @@ final class LineWriter extends AbstractLogger
     }
 
     /**
-     * JSON has no form for a resource, open or closed, nor for a number that is not finite.
+     * JSON has no form for a resource, open or closed, nor for a number that is not
+     * finite. From PHP 8.5 on, to turn NAN into a text is a warning.
      */
     private function marked(mixed $value): mixed
     {
         return match (true) {
             is_array($value) => array_map($this->marked(...), $value),
-            is_float($value) && !is_finite($value) => (string) $value,
+            is_float($value) && is_nan($value) => 'NAN',
+            is_float($value) && is_infinite($value) => $value > 0 ? 'INF' : '-INF',
             $value === null, is_scalar($value), is_object($value) => $value,
             default => sprintf('[%s]', gettype($value)),
         };

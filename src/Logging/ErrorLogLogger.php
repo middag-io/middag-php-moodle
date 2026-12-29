@@ -98,6 +98,9 @@ final class ErrorLogLogger extends AbstractLogger
                 $replacements['{' . $key . '}'] = $value ? 'true' : 'false';
             } elseif ($value === null) {
                 $replacements['{' . $key . '}'] = 'null';
+            } elseif (\is_float($value) && is_nan($value)) {
+                // From PHP 8.5 on, to turn it into a text is a warning.
+                $replacements['{' . $key . '}'] = 'NAN';
             } elseif (\is_scalar($value) || ($value instanceof Stringable && !$value instanceof Throwable)) {
                 $replacements['{' . $key . '}'] = (string) $value;
             }
