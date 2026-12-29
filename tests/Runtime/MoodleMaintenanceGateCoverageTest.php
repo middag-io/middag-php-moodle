@@ -15,7 +15,10 @@ namespace Middag\Moodle\Tests\Runtime;
 use Middag\Framework\Kernel\Contract\MaintenanceGateInterface;
 use Middag\Moodle\Runtime\MoodleMaintenanceGate;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
@@ -62,8 +65,39 @@ final class MoodleMaintenanceGateCoverageTest extends TestCase
         // First probe: $CFG->upgraderunning set and truthy → short-circuit true,
         // never reaching the during_initial_install() probe.
         $GLOBALS['CFG'] = new stdClass();
-        $GLOBALS['CFG']->upgraderunning = true;
+        $GLOBALS['CFG']->upgraderunning = time() + 300;
         $GLOBALS['__middag_test_during_initial_install'] = false;
+
+        self::assertTrue((new MoodleMaintenanceGate())->isUnderMaintenance());
+    }
+
+    /**
+     * The one that died left a time that passed. And after the last version is
+     * written, Moodle reads the settings of the plugins.
+     */
+    #[Test]
+    #[TestWith([-1, true])]
+    #[TestWith([300, false])]
+    public function anUpdateThatDiedOrThatWroteEveryVersionDoesNotStopThePlugin(int $seconds, bool $needsUpgrading): void
+    {
+        $GLOBALS['CFG'] = new stdClass();
+        $GLOBALS['CFG']->upgraderunning = time() + $seconds;
+        $GLOBALS['__middag_test_needs_upgrading'] = $needsUpgrading;
+
+        try {
+            self::assertFalse((new MoodleMaintenanceGate())->isUnderMaintenance());
+        } finally {
+            unset($GLOBALS['__middag_test_needs_upgrading']);
+        }
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function anUpdateWithNoMaintenanceStopsThePluginInItsOwnProcess(): void
+    {
+        $GLOBALS['CFG'] = new stdClass();
+        \define('CLI_UPGRADE_RUNNING', true);
 
         self::assertTrue((new MoodleMaintenanceGate())->isUnderMaintenance());
     }

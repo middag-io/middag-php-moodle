@@ -24,9 +24,11 @@ use function function_exists;
  * instead of booting modules/routes against a half-upgraded core.
  *
  * Probes, in order:
- *   - `$CFG->upgraderunning` (set by Moodle while a core/plugin upgrade is in flight);
  *   - `during_initial_install()` (true while the site has no config table yet —
- *     the very first install run).
+ *     the very first install run);
+ *   - `$CFG->upgraderunning` (the time until which Moodle holds an update of the
+ *     core or of a plugin), or `CLI_UPGRADE_RUNNING` in the process of an update
+ *     with no maintenance, while a version is still to be written.
  *
  * Replaces the framework's default {@see NullMaintenanceGate}
  * (which always reports "not under maintenance") for the Moodle host.
@@ -39,10 +41,15 @@ final class MoodleMaintenanceGate implements MaintenanceGateInterface
     {
         global $CFG;
 
-        if (isset($CFG->upgraderunning) && $CFG->upgraderunning) {
+        if (function_exists('during_initial_install') && during_initial_install()) {
             return true;
         }
 
-        return function_exists('during_initial_install') && during_initial_install();
+        // Until when Moodle holds the update: one that died does not stop the
+        // plugin for ever. An update with no maintenance says it to its own process.
+        $isUpdating = (int) ($CFG->upgraderunning ?? 0) > time() || (defined('CLI_UPGRADE_RUNNING') && constant('CLI_UPGRADE_RUNNING'));
+
+        // At its end, with every version written, Moodle reads the settings of the plugins.
+        return $isUpdating && (!function_exists('moodle_needs_upgrading') || moodle_needs_upgrading(false));
     }
 }

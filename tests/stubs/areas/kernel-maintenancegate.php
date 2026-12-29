@@ -30,3 +30,10 @@ if (!function_exists('during_initial_install')) {
         return (bool) ($GLOBALS['__middag_test_during_initial_install'] ?? false);
     }
 }
+
+if (!function_exists('moodle_needs_upgrading')) {
+    function moodle_needs_upgrading(bool $checkupgradeflag = true): bool
+    {
+        return (bool) ($GLOBALS['__middag_test_needs_upgrading'] ?? true);
+    }
+}

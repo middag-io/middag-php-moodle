@@ -36,11 +36,23 @@ final class KernelBootException extends RuntimeException
         private readonly string $kernelClass,
         Throwable $previous,
     ) {
-        parent::__construct(
-            sprintf('The kernel of %s failed to boot: %s', $kernelClass, $previous->getMessage()),
-            0,
-            $previous,
-        );
+        parent::__construct(self::text($kernelClass, $previous, PHP_SAPI), 0, $previous);
+    }
+
+    /**
+     * Moodle is being installed or updated, and the plugin does not start
+     * meanwhile. Nothing failed, so no caller writes a line about it.
+     *
+     * @param class-string $kernelClass
+     *
+     * @internal
+     */
+    public static function whileMoodleIsUpdated(string $kernelClass): self
+    {
+        $exception = new self($kernelClass, new RuntimeException('Moodle is being installed or updated, and the plugin does not start meanwhile.'));
+        $exception->repeat = true;
+
+        return $exception;
     }
 
     /**
@@ -63,5 +75,16 @@ final class KernelBootException extends RuntimeException
     public function markRepeated(): void
     {
         $this->repeat = true;
+    }
+
+    /**
+     * Moodle shows this text to the visitor of a page, so the cause is only in
+     * the one of a command.
+     */
+    private static function text(string $kernelClass, Throwable $previous, string $sapi): string
+    {
+        return $sapi === 'cli'
+            ? sprintf('The kernel of %s failed to boot: %s', $kernelClass, $previous->getMessage())
+            : sprintf('The kernel of %s failed to boot (%s).', $kernelClass, $previous::class);
     }
 }
