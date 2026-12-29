@@ -376,7 +376,9 @@ value that cannot be read is `[unreadable]`, a file or another resource is
 `[circular]`. The origin of a line is `cli`, `web`, `rest`, `task` or `cron`, and never a network
 address. A field with a name of the trace (`level`, `requestId`, `version`,
 `environment`) leaves the line. A logger that the plugin binds is inside
-`FailSafeLogger`, so its failure does not reach who writes. A text of the plugin that
+`FailSafeLogger`, so its failure does not reach who writes. That is for one bound in the
+composition, or by a compiler pass with a priority of -14 or more: a later pass, when no
+logger was bound before it, registers one with no protection. A text of the plugin that
 has no translation shows its key: the log says it for the label of a field, and not
 for a text asked of the translator. No line marks the first request of a new version; each line has the version.
 
