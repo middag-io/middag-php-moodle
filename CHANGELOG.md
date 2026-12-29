@@ -21,7 +21,6 @@
 ### Bug Fixes
 
 * **bus:** the line of a lost delivery has the class and the transport in its fields ([3ed65f9](https://github.com/middag-io/middag-php-moodle/commit/3ed65f9836647fcbb0b8e56e59b1d04096cd0fdd))
-* **logging:** a number that is not one is written with no warning in PHP 8.5 ([d032248](https://github.com/middag-io/middag-php-moodle/commit/d032248be9257980e64bede3f8fd7010f1fdf6b4))
 * **logging:** a number that is not one is written with no warning in PHP 8.5 ([7951290](https://github.com/middag-io/middag-php-moodle/commit/7951290e0bdbce509225274b498a3189567b9884))
 * **logging:** a plugin that gives its logger to the ready container starts, with the logger protected ([60f5d1b](https://github.com/middag-io/middag-php-moodle/commit/60f5d1b0223765e659d032aeebaa94133d4a14ca))
 * **logging:** one record is one line, with a mark for each value and the id at its end ([1ea2aab](https://github.com/middag-io/middag-php-moodle/commit/1ea2aab618db070c18cf88bb7f00991138e23451))
