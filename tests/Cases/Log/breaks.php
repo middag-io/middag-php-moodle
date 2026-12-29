@@ -17,7 +17,7 @@ return [
     ],
     'the fields are not looked at before the line' => [
         'by' => ['l05', 'l07', 'l23'],
-        ['src/Logging/MoodleLogger.php', '(new RedactingLogger(new LineWriter($this->redactor, $this->trace), $this->redactor))->log(', '(new LineWriter($this->redactor, $this->trace))->log('],
+        ['src/Logging/MoodleLogger.php', 'new RedactingLogger(new LineWriter($this->redactor, $this->trace), $this->redactor)', 'new LineWriter($this->redactor, $this->trace)'],
     ],
     'the request is not in the line' => [
         'by' => ['l01', 'l02', 'l29'],
