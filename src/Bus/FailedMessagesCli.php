@@ -16,7 +16,6 @@ use LogicException;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
 use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Moodle\Runtime\Kernel;
-use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
@@ -48,7 +47,7 @@ final class FailedMessagesCli
      * @param list<string>         $argv        the script arguments, the script name first
      * @param null|OutputInterface $output      where the command writes; the console of the script by default
      *
-     * @return int the exit code of the command; 3 when a removal asked and nobody could answer
+     * @return int the exit code of the command; 2 when the call is wrong, 3 when a removal asked and nobody could answer
      *
      * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
      */
@@ -57,10 +56,7 @@ final class FailedMessagesCli
         CliGuard::require('FailedMessagesCli::run()');
 
         // With nobody at the terminal, a yes or no question receives no, and the code is 3.
-        // Not for a retry: with no id, Symfony refuses it where nobody can answer.
-        $application = ($argv[1] ?? '') === 'messenger:failed:retry'
-            ? new Application()
-            : $kernelClass::get(StandaloneConsole::class);
+        $application = $kernelClass::get(StandaloneConsole::class);
         $application->setAutoExit(false);
 
         foreach (self::COMMANDS as $id) {
@@ -74,7 +70,15 @@ final class FailedMessagesCli
         }
 
         $output ??= new ConsoleOutput();
-        $status = $application->run(new ArgvInput($argv), $output);
+        $input = new ArgvInput($argv);
+
+        if (($argv[1] ?? '') === 'messenger:failed:retry' && \defined('STDIN')) {
+            // With no id, Symfony refuses a retry where nobody can answer. A stream of
+            // answers, also an empty one, lets a script repeat all with `--force`.
+            $input->setStream(\STDIN);
+        }
+
+        $status = $application->run($input, $output);
 
         if (($argv[1] ?? '') === 'messenger:failed:show') {
             self::sayWhereTheUnreadableAre($kernelClass, $output);

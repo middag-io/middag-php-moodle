@@ -732,6 +732,15 @@ transaction before its commit", with the failure of the statement in `getPreviou
 only the failure. On PostgreSQL nothing changes: the server goes back to a savepoint of
 Moodle, and the error is the one of the statement. In all of them nothing is saved.
 
+### 2.0.0-rc.35
+
+#### `messenger:failed:retry` uses the console of the library
+
+The command uses the console of the library, as the others do. A call that is wrong, such as
+an option that does not exist, now ends with 2, where it ended with 1. What to do: a script
+that reads the exit code learns the 2. A retry of all the messages, with `--force` and no id,
+goes on working with nobody at the terminal.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
