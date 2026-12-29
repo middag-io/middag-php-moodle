@@ -12,7 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Bus;
 
+use Closure;
+use core\task\adhoc_task;
+use Middag\Framework\Bus\DeliveryPolicies;
+use Psr\Log\LoggerInterface;
 use stdClass;
+use Symfony\Component\Messenger\Envelope;
 
 /**
  * Whether a queued row was started before and did not finish.
@@ -25,6 +30,32 @@ use stdClass;
  */
 final class LostDelivery
 {
+    /** The delay that Moodle gives a row at its first failure; it doubles at each other one. */
+    private const int FIRST_DELAY = 60;
+
+    /**
+     * Says once for each row that its work may have run and runs again: the
+     * worker that was lost could not say it.
+     *
+     * @param Closure(): DeliveryPolicies $policies asked only for a row that was lost
+     */
+    public static function tell(LoggerInterface $logger, Closure $policies, Envelope $envelope, string $transport, adhoc_task $task): void
+    {
+        $delay = (int) $task->get_fail_delay();
+
+        if ($delay <= 0 || $delay > self::FIRST_DELAY || !self::of((int) $task->get_id())) {
+            return;
+        }
+
+        $class = $envelope->getMessage()::class;
+        $logger->warning(sprintf(
+            'A delivery of %s on the transport "%s" was lost and runs again; the work may have run.%s',
+            $class,
+            $transport,
+            $policies()->of($class)->onLostDeclared ? '' : ' The type does not say what to do: declare it with #[Delivery].',
+        ));
+    }
+
     public static function of(int $taskId): bool
     {
         global $DB;
