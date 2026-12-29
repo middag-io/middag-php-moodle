@@ -27,6 +27,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -107,6 +108,17 @@ final class FailSafeLoggerPassTest extends TestCase
             $builder->register(LoggerInterface::class, NullLogger::class)->setPublic(true);
             $builder->register('plugin.decorator', ThrowingLogger::class)->setDecoratedService(LoggerInterface::class);
         }, null];
+
+        yield 'a class, from a pass of the plugin' => [self::fromAPass(static function (ContainerBuilder $builder): void {
+            $builder->register(LoggerInterface::class, ThrowingLogger::class);
+        }), null];
+
+        yield 'a decorator, from a pass of the plugin' => [static function (ContainerBuilder $builder): void {
+            $builder->register(LoggerInterface::class, NullLogger::class)->setPublic(true);
+            self::fromAPass(static function (ContainerBuilder $builder): void {
+                $builder->register('plugin.decorator', ThrowingLogger::class)->setDecoratedService(LoggerInterface::class);
+            })($builder);
+        }, null];
     }
 
     #[Test]
@@ -156,6 +168,26 @@ final class FailSafeLoggerPassTest extends TestCase
         });
 
         self::assertFalse($container->has(FailSafeLoggerPass::ID));
+    }
+
+    /**
+     * @param Closure(ContainerBuilder): void $bind
+     *
+     * @return Closure(ContainerBuilder): void
+     */
+    private static function fromAPass(Closure $bind): Closure
+    {
+        return static function (ContainerBuilder $builder) use ($bind): void {
+            $builder->addCompilerPass(new readonly class($bind) implements CompilerPassInterface {
+                /** @param Closure(ContainerBuilder): void $bind */
+                public function __construct(private Closure $bind) {}
+
+                public function process(ContainerBuilder $container): void
+                {
+                    ($this->bind)($container);
+                }
+            });
+        };
     }
 
     private static function user(Container $container): LoggerUser

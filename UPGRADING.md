@@ -608,13 +608,18 @@ refused inside a transaction: call it after the commit.
 
 #### An e-mail or a call to another system is refused inside a transaction
 
-It holds for `transaction()`, `executeAtomic()` and `executeGraceful()`. In Moodle the
-common case is an observer: the core has a transaction open, and `afterCommit()` does
-not run, because the library does not see how it ends. What to do: send a message to
-`moodle-adhoc://` inside the transaction, and let its handler write to the other
-system. The message is saved with the transaction of Moodle, and undone with it. When
-the library opened the transaction, `afterCommit()` works too. The text of the
-exception says which of the two it is.
+It holds inside `transaction()`, `executeAtomic()` and `executeGraceful()`, also when the
+core of Moodle had already opened a transaction around them.
+
+It does not hold when only the core has a transaction open, with none of these three
+calls inside it, as in an observer that writes with `$DB`. The library does not see that
+transaction: the e-mail and the call go out at once, even if Moodle undoes the rest
+later, and `afterCommit()` does not run.
+
+What to do, in an observer: send a message to `moodle-adhoc://`, and let its handler send
+the e-mail or make the call. The message is a row, saved with the transaction of Moodle and undone
+with it. When the library opened the first transaction, `afterCommit()` works too. The
+text of the exception says which of the two it is.
 
 #### A required column that is left out of a write is refused
 
@@ -623,7 +628,10 @@ empty default, so a row without it was saved with an empty text. Through the
 connection, a query builder or a repository it now throws `MiddagPersistenceException`
 with the name of the column. `$DB` and `DbSupport` do not change.
 
-What to do: give the value. When empty is right, write it: `'name' => ''`.
+What to do: give the value. When empty is right, write it: `'name' => ''`. An upsert that
+only changes a row that exists needs the column too, because the statement is an
+`INSERT`: name it, or use an `UPDATE`. In `insert()` the key has the case of the column:
+Moodle leaves out `'NAME'`, so it is refused.
 
 #### The rules of the framework hold for the mailer of the plugin
 
@@ -667,9 +675,10 @@ stop the plugin for ever: Moodle says until when it holds the site.
 
 #### The line of the log has another shape
 
-One record is one line. The trace is now apart from the fields, and after them:
+One record is one line of the library. The trace is now apart from the fields, and after them:
 `[order=9] [_trace={...}]`. The id of the request stays when the line is cut. A line
-break that somebody typed is written as text. The stack of an exception still has lines of its own. The origin says the way in (`cli`, `web`, `rest`) and no
+break that somebody typed is written as text. The stack of an exception still has lines of its own, and
+`debugging()` of Moodle adds its own stack after the line of `MoodleLogger`. The origin says the way in (`cli`, `web`, `rest`) and no
 longer the network address. What to do: change what reads these lines.
 
 #### `MoodledataFilesystem` compares what it wrote
@@ -706,7 +715,9 @@ goes to the error log of PHP and the work goes on. It holds for a class, for an 
 synthetic service, and `$container->set(LoggerInterface::class, ...)` in the ready
 container still works. What to do: nothing, unless your code expects the class of that logger from
 `LoggerInterface`: ask for it by its own class. `$container->get(LoggerInterface::class)`,
-read from the container itself, can give the logger with no protection.
+read from the container itself, can give the logger with no protection. From
+`middag-io/framework` 2.0.0-rc.43 on, a plugin that decorates a synthetic logger of its own
+receives an error when the container compiles, and the error says what to do.
 
 #### A field with a name of the trace leaves the line
 

@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Logging;
 
 use DateTimeZone;
 use JsonSerializable;
+use Middag\Framework\Logging\Contract\SecretRedactorInterface;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
 use Middag\Moodle\Logging\DebuggingWriter;
@@ -222,6 +223,68 @@ final class MoodleLoggerCoverageTest extends TestCase
         $this->assertLessThan(35_000, strlen((string) $line));
         $this->assertStringContainsString('"requestId":"req-7"', $line);
         $this->assertStringContainsString('"event":"import_done"', $line);
+    }
+
+    #[Test]
+    #[DataProvider('oddValues')]
+    public function noValueOfAFieldStopsWhoWrites(mixed $value, string $written): void
+    {
+        $this->logger->error('order_failed', ['value' => $value, 'order' => 9]);
+
+        $this->assertSame('[middag.error] order_failed [value=' . $written . ', order=9]', $this->lastDebugging()['message']);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function oddValues(): iterable
+    {
+        $file = fopen('php://memory', 'r');
+        $closed = fopen('php://memory', 'r');
+        assert(is_resource($file) && is_resource($closed));
+        fclose($closed);
+        $list = ['id' => 1];
+        $list['self'] = &$list;
+        $object = new stdClass();
+        $object->self = $object;
+
+        yield 'a resource' => [$file, '[resource]'];
+
+        yield 'a closed resource' => [$closed, '[resource (closed)]'];
+
+        yield 'not a number' => [NAN, 'NAN'];
+
+        yield 'infinite' => [INF, 'INF'];
+
+        yield 'a text that is not UTF-8' => ["a\xffb", "a\xffb"];
+
+        yield 'all of them in a list' => [['file' => $file, 'closed' => $closed, 'number' => NAN, 'text' => "a\xff", 'id' => 7], '{"file":"[resource]","closed":"[resource (closed)]","number":"NAN","text":"a\ufffd","id":7}'];
+
+        yield 'an object that throws in JSON' => [new class implements JsonSerializable {
+            public function jsonSerialize(): never
+            {
+                throw new RuntimeException('no');
+            }
+        }, '[unreadable]'];
+
+        yield 'an object with nothing to say' => [new stdClass(), '[stdClass]'];
+
+        yield 'an object of a class with no name' => [new class {}, '[class@anonymous]'];
+
+        yield 'a list that has itself inside' => [$list, '{"id":1,"self":{"id":1,"self":"[the same list]"}}'];
+
+        yield 'an object that has itself inside' => [$object, '{"self":"[circular]"}'];
+    }
+
+    #[Test]
+    public function aRedactorThatFailsDoesNotStopWhoWrites(): void
+    {
+        $redactor = $this->createStub(SecretRedactorInterface::class);
+        $redactor->method('redact')->willThrowException(new RuntimeException('the list of secrets is gone'));
+
+        (new MoodleLogger(null, $redactor))->error('order_failed', ['order' => 9]);
+
+        $this->assertStringContainsString('A line of level "error" was not written', $this->errorLogContents());
     }
 
     #[Test]

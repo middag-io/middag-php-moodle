@@ -212,7 +212,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     {
         return $this->statement(function () use ($sql, $params): int {
             if (preg_match(self::INSERT_COLUMNS, $sql, $insert) === 1) {
-                $this->assertNoneIsLeftOut($insert[1], array_map(static fn (string $column): string => trim($column, " \t\r\n\"`[]"), explode(',', $insert[2])));
+                $this->assertNoneIsLeftOut($insert[1], array_map(static fn (string $column): string => strtolower(trim($column, " \t\r\n\"`[]")), explode(',', $insert[2])));
             }
 
             return $this->run($sql, $params === [] ? null : $params);
@@ -410,10 +410,8 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
      */
     private function assertNoneIsLeftOut(string $table, array $columns): void
     {
-        $written = array_map(strtolower(...), array_map(strval(...), $columns));
-
         foreach ($this->db->get_columns($table) as $name => $column) {
-            if ($column->not_null && $column->has_default && $column->default_value === '' && !\in_array(strtolower((string) $name), $written, true)) {
+            if ($column->not_null && $column->has_default && $column->default_value === '' && !\in_array((string) $name, $columns, true)) {
                 throw new MiddagPersistenceException(sprintf('The column "%s" is required, and the write has no value for it.', $name));
             }
         }

@@ -17,6 +17,7 @@ use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Moodle\Exception\MoodleTransportException;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Tests\Http\Client\Fixture\FakeCurlSecurityHelper;
+use Middag\Moodle\Tests\Http\Client\Fixture\ResolvingCurlSecurityHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -107,7 +108,7 @@ final class MoodleDestinationGuardTest extends TestCase
     #[Test]
     public function aNameThatResolvesToABlockedAddressIsRefused(): void
     {
-        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34', '10.0.0.8']);
+        $guard = new MoodleDestinationGuard($this->openHelper(), static fn (): array => [], static fn (): array => ['93.184.216.34', '10.0.0.8']);
 
         $this->expectException(MoodleTransportException::class);
         $guard->pin('mixed.example', 'https://mixed.example/');
@@ -121,10 +122,21 @@ final class MoodleDestinationGuardTest extends TestCase
     #[TestWith(['https://a-name.example/'])]
     public function anAddressThatIsNotPublicIsRefusedWhateverTheListOfTheSiteSays(string $url): void
     {
-        $guard = new MoodleDestinationGuard(new FakeCurlSecurityHelper(), static fn (): array => [], static fn (): array => ['fd00::1']);
+        $guard = new MoodleDestinationGuard($this->openHelper(), static fn (): array => [], static fn (): array => ['fd00::1']);
 
         $this->expectException(MoodleTransportException::class);
+        $this->expectExceptionMessageMatches('/ is not a public one| that is not public /');
         $guard->pin((string) parse_url($url, PHP_URL_HOST), $url);
+    }
+
+    #[Test]
+    public function anAddressThatTheHelperOfTheSiteReportsIsCheckedToo(): void
+    {
+        $guard = new MoodleDestinationGuard(new ResolvingCurlSecurityHelper(['a-name.example:443:10.0.0.8']), static fn (): array => [], static fn (): array => ['93.184.216.34']);
+
+        $this->expectException(MoodleTransportException::class);
+        $this->expectExceptionMessage('is not a public one');
+        $guard->pin('a-name.example', 'https://a-name.example/');
     }
 
     #[Test]
@@ -150,6 +162,19 @@ final class MoodleDestinationGuardTest extends TestCase
     {
         $this->expectException(MoodleTransportException::class);
         MoodleDestinationGuard::fromMoodle();
+    }
+
+    /**
+     * The list of the site lets everything pass: what refuses is the rule of the library.
+     */
+    private function openHelper(): FakeCurlSecurityHelper
+    {
+        return new class extends FakeCurlSecurityHelper {
+            public function url_is_blocked($url): bool
+            {
+                return false;
+            }
+        };
     }
 
     /**

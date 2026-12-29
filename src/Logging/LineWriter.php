@@ -105,14 +105,32 @@ final class LineWriter extends AbstractLogger
 
     /**
      * An object that JSON has nothing to say about leaves its class, so the line
-     * shows that there was a value.
-     *
-     * @param array<mixed>|object $value
+     * shows that there was a value. A class with no name has the path of its file in
+     * the one that PHP gives it, and `get_debug_type()` leaves it out.
      */
-    private function json(array|object $value): string
+    private function json(mixed $value): string
     {
-        $json = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $value = $this->marked($value);
 
-        return is_object($value) && ($json === false || in_array($json, ['{}', 'null', '0'], true)) ? sprintf('[%s]', $value::class) : (string) $json;
+        if (is_string($value)) {
+            return $value;
+        }
+
+        $json = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        return is_object($value) && ($json === false || in_array($json, ['{}', 'null', '0'], true)) ? sprintf('[%s]', get_debug_type($value)) : (string) $json;
+    }
+
+    /**
+     * JSON has no form for a resource, open or closed, nor for a number that is not finite.
+     */
+    private function marked(mixed $value): mixed
+    {
+        return match (true) {
+            is_array($value) => array_map($this->marked(...), $value),
+            is_float($value) && !is_finite($value) => (string) $value,
+            $value === null, is_scalar($value), is_object($value) => $value,
+            default => sprintf('[%s]', gettype($value)),
+        };
     }
 }
