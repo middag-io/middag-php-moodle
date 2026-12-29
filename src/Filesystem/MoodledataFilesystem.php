@@ -37,10 +37,11 @@ final readonly class MoodledataFilesystem implements FilesystemInterface
      * @param string $subdirectory       optional namespace under dataroot (e.g. "middag")
      * @param bool   $acceptNotWhole     see {@see LocalFilesystem}
      * @param bool   $acceptNotInOneStep see {@see LocalFilesystem}: for a dataroot on a disk with no hard links
+     * @param bool   $compareAfterWrite  see {@see LocalFilesystem}: on, because a dataroot is often a network share
      *
      * @throws MiddagInfrastructureException when the dataroot cannot be resolved
      */
-    public function __construct(string $subdirectory = '', ?string $baseDir = null, bool $acceptNotWhole = false, bool $acceptNotInOneStep = false)
+    public function __construct(string $subdirectory = '', ?string $baseDir = null, bool $acceptNotWhole = false, bool $acceptNotInOneStep = false, bool $compareAfterWrite = true)
     {
         global $CFG;
 
@@ -72,7 +73,7 @@ final readonly class MoodledataFilesystem implements FilesystemInterface
             throw new MiddagInfrastructureException(sprintf('Cannot create dataroot directory "%s".', $root));
         }
 
-        $this->inner = new LocalFilesystem($root, $acceptNotWhole, $acceptNotInOneStep);
+        $this->inner = new LocalFilesystem($root, $acceptNotWhole, $acceptNotInOneStep, $compareAfterWrite);
     }
 
     public function exists(string $path): bool
@@ -90,9 +91,9 @@ final readonly class MoodledataFilesystem implements FilesystemInterface
         return $this->inner->open($path);
     }
 
-    public function write(string $path, string $contents, bool $replace = false): void
+    public function write(string $path, string $contents, bool $replace = false, ?string $sha256 = null): void
     {
-        $this->inner->write($path, $contents, $replace);
+        $this->inner->write($path, $contents, $replace, $sha256);
     }
 
     public function delete(string $path): void

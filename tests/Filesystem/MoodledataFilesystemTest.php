@@ -13,8 +13,12 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Filesystem;
 
 use Middag\Framework\Exception\MiddagInfrastructureException;
+use Middag\Framework\Filesystem\ContentsChangedException;
+use Middag\Framework\Filesystem\DigestMismatchException;
 use Middag\Moodle\Filesystem\MoodledataFilesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -67,6 +71,30 @@ final class MoodledataFilesystemTest extends TestCase
         $filesystem->write('a.txt', 'x');
 
         self::assertFileExists($base . '/a.txt');
+    }
+
+    #[Test]
+    public function aWriteWhoseDigestIsNotTheOneThatWasSaidIsRefused(): void
+    {
+        $this->expectException(DigestMismatchException::class);
+
+        (new MoodledataFilesystem())->write('a.txt', 'x', sha256: hash('sha256', 'y'));
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function whatWasWrittenIsReadBackAndCompared(): void
+    {
+        eval('namespace Middag\Framework\Filesystem; function hash_file(): string { return "other"; }');
+        $filesystem = new MoodledataFilesystem();
+
+        try {
+            $filesystem->write('a.txt', 'x');
+            self::fail('A write that changed on the way must fail.');
+        } catch (ContentsChangedException) {
+            self::assertFalse($filesystem->exists('a.txt'));
+        }
     }
 
     #[Test]

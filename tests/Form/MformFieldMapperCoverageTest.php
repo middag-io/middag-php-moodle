@@ -16,6 +16,7 @@ use Middag\Framework\Form\ChoiceContext;
 use Middag\Framework\Form\Contract\EntitySourceInterface;
 use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Form\FieldFactory;
+use Middag\Framework\Translation\MissingTexts;
 use Middag\Framework\Translation\ScreenText;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Runtime\MoodleHostContext;
@@ -307,7 +308,7 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $logger = new RecordingLogger();
         RecordingLogger::$records = [];
-        $mapper = new MformFieldMapper(null, new ScreenText(new MoodleTranslator(new MoodleHostContext('local_example')), null, $logger));
+        $mapper = new MformFieldMapper(null, new ScreenText(new MoodleTranslator(new MoodleHostContext('local_example')), null, new MissingTexts($logger)));
 
         $mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
         $mapper->map($this->field(FieldType::Text, label: Translatable::of('field.title', 'local_example')));
