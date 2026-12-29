@@ -577,6 +577,107 @@ What to do: a caller that hands a ready hash passes `false`.
 With `true` the account is created with the sign-in method `nologin`. What to
 do: review accounts that were created with the parameter.
 
+### 2.0.0-rc.34
+
+Needs `middag-io/framework` 2.0.0-rc.42. Read
+[its guide](https://github.com/middag-io/middag-php-framework/blob/main/UPGRADING.md)
+first: what it says of the mail, of the redirects, of the log and of the files holds
+here, and is not repeated.
+
+#### An address of the internal network asks for the guard of the plugin
+
+The HTTP client of the container refuses an address that is not public, in IPv4 and in
+IPv6, on the first request and on each redirect. Before, only the list of the site
+(`curlsecurityblockedhosts`) decided.
+
+Who is affected: a plugin that calls a system of the internal network, in a site that
+took a range out of that list on purpose. What to do: give that system a client of its
+own, which names it. It accepts that host and no other private one:
+
+```php
+use Middag\Framework\Http\HttpClientFactory;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+
+$builder->register('local_example.erp_client', HttpClientInterface::class)
+    ->setFactory([HttpClientFactory::class, 'create'])
+    ->setArguments(['$maxRetries' => 0, '$internalHost' => 'erp.example.org']);
+```
+
+This client does not read the proxy nor the blocked hosts of Moodle, and is not
+refused inside a transaction: call it after the commit.
+
+#### An e-mail or a call to another system is refused inside a transaction
+
+It holds for `transaction()`, `executeAtomic()` and `executeGraceful()`. In Moodle the
+common case is an observer: the core has a transaction open, and `afterCommit()` does
+not run, because the library does not see how it ends. What to do: send a message to
+`moodle-adhoc://` inside the transaction, and let its handler write to the other
+system. The message is saved with the transaction of Moodle, and undone with it. When
+the library opened the transaction, `afterCommit()` works too. The text of the
+exception says which of the two it is.
+
+#### A required column that is left out of a write is refused
+
+Moodle creates a required column of short text (`TYPE="char" NOTNULL="true"`) with an
+empty default, so a row without it was saved with an empty text. Through the
+connection, a query builder or a repository it now throws `MiddagPersistenceException`
+with the name of the column. `$DB` and `DbSupport` do not change.
+
+What to do: give the value. When empty is right, write it: `'name' => ''`.
+
+#### The rules of the framework hold for the mailer of the plugin
+
+The `MailerInterface` of the container went to Moodle without them. Now a line break in
+the subject, and a page with no plain text, throw `UnsendableEmailException`; each
+message that Moodle accepted leaves one line in the log; and a `MailDestination` that the
+plugin binds is obeyed. What to do: call `text()` beside `html()`.
+
+With the mail of the site off (`$CFG->noemailever`), one warning for each message says
+that it was dropped. The sending still ends with no error.
+
+#### A plugin that did not start answers 503
+
+`Kernel::handle()`, `handleReturning()` and `handleRequest()`, and so the native router
+bridge, answered with the exception. They answer 503 with `Retry-After`, as a page or
+as the error envelope, and the cause goes to the log. The message of
+`KernelBootException` has the cause only in a command. What to do: a client that looks
+for a 500 there looks for a 503. Code that reads the cause uses `getPrevious()`.
+
+#### A plugin does not start while Moodle is installed or updated
+
+Every static call of its `Kernel` throws `KernelBootException` until the versions are
+written, also where the plugin had already started. The callbacks in `HostCallback` go on
+with their neutral value, and a `settings.php` that asks the `Kernel` catches the exception.
+
+What to do: look in `db/install.php`, `db/upgrade.php` and in the classes that they call
+for `Kernel::get()`, `Kernel::init()` and the facades. Use `$DB` and the functions of Moodle there, or
+queue an adhoc task that does the work after the update. An update that died does not
+stop the plugin for ever: Moodle says until when it holds the site.
+
+#### The line of the log has another shape
+
+One record is one line. The trace is now apart, at the end: ` [_trace={...}]`. The fields
+come before it, as `[{...}]`, and the id of the request stays when the line is cut. A line
+break that somebody typed is written as text. The origin says the way in (`cli`, `web`, `rest`) and no
+longer the network address. What to do: change what reads these lines.
+
+#### `MoodledataFilesystem` compares what it wrote
+
+Each write is read back, and one that differs throws `ContentsChangedException`.
+`write()` takes the digest of the contents as its fourth argument. It costs one more
+reading for each file. What to do: nothing. A plugin that writes many large files turns it off with
+`compareAfterWrite: false` in the constructor.
+
+#### A lost delivery is told
+
+When a process dies in the middle of a message and Moodle runs the row again, the log
+has one warning. What to do: say in the type what happens then, with `#[Delivery]`.
+
+#### Reports of errors with nowhere to go are told
+
+With `SentryErrorReporter` bound and no DSN, the log says it once for each compile of the
+container. What to do: set `SENTRY_DSN`, or take the reporter out.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
