@@ -15,6 +15,7 @@ namespace Middag\Moodle\Http\Client;
 use Closure;
 use core\files\curl_security_helper;
 use core\files\curl_security_helper_base;
+use Middag\Framework\Http\Client\DefaultDestinationGuard;
 use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Framework\Http\Client\ProxyResolvingDestinationGuardInterface;
 use Middag\Moodle\Exception\MoodleTransportException;
@@ -35,6 +36,9 @@ use Throwable;
  * the helper reports none, every address the DNS seam answers is checked again
  * as an IP literal URL and the first one is returned. The client pins it
  * through `resolve`, so DNS is not asked a second time after the check.
+ *
+ * An address that is not public ({@see DefaultDestinationGuard::isPublic()}) is
+ * refused too, whatever the list of the site says.
  *
  * With `$CFG->proxyhost` set and the host outside `$CFG->proxybypass`, the
  * proxy resolves the name: the URL is checked but there is no address to pin,
@@ -216,6 +220,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         $this->assertAllowed($url);
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            $this->assertPublic($host, $url);
             $this->remember($host, $host);
 
             return $host;
@@ -227,6 +232,7 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         }
 
         $ip = $this->checkedAddress($host, $url);
+        $this->assertPublic($ip, $url);
         $this->remember($host, $ip);
 
         return $ip;
@@ -273,6 +279,17 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
 
         if (!isset($this->pinned[$host][$packed])) {
             throw new MoodleTransportException(sprintf('The connected address "%s" is not the address checked for "%s".', $ip, $url));
+        }
+    }
+
+    /**
+     * The list of the site is what its administrator wrote, and the one of a new
+     * site has no private range of IPv6. So the ranges of the framework hold too.
+     */
+    private function assertPublic(string $ip, string $url): void
+    {
+        if (!DefaultDestinationGuard::isPublic($ip)) {
+            throw new MoodleTransportException(sprintf('The address of "%s" is not a public one, and is refused.', $url));
         }
     }
 
@@ -324,8 +341,8 @@ final class MoodleDestinationGuard implements ProxyResolvingDestinationGuardInte
         foreach ($addresses as $ip) {
             $literal = $this->withHost($url, $ip);
 
-            if ($this->securityHelper->url_is_blocked($literal)) {
-                throw new MoodleTransportException(sprintf('Host "%s" resolves to an address blocked by Moodle\'s cURL blocked hosts, refused for "%s".', $host, $url));
+            if (!DefaultDestinationGuard::isPublic($ip) || $this->securityHelper->url_is_blocked($literal)) {
+                throw new MoodleTransportException(sprintf('Host "%s" resolves to an address that is not public or is blocked by Moodle\'s cURL blocked hosts, refused for "%s".', $host, $url));
             }
         }
 

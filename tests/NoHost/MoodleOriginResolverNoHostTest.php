@@ -22,10 +22,9 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(MoodleOriginResolver::class)]
 final class MoodleOriginResolverNoHostTest extends TestCase
 {
-    public function testResolvesToSystemWithoutGetremoteaddr(): void
+    public function testResolvesToTheWayInOfThePhpProcessWithNoMoodle(): void
     {
-        // getremoteaddr() is undefined and CLI_SCRIPT is not defined by this
-        // bootstrap: the resolver degrades to the neutral system origin.
-        self::assertSame('system', (new MoodleOriginResolver())->resolve());
+        // CLI_SCRIPT is not defined by this bootstrap, so the framework answers.
+        self::assertSame('cli', (new MoodleOriginResolver())->resolve());
     }
 }

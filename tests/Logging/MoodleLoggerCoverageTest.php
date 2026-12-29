@@ -12,8 +12,16 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Logging;
 
+use DateTimeZone;
+use JsonSerializable;
+use Middag\Framework\Logging\Contract\SecretRedactorInterface;
+use Middag\Framework\Logging\LogTrace;
+use Middag\Framework\Observability\RequestId;
 use Middag\Moodle\Logging\DebuggingWriter;
+use Middag\Moodle\Logging\ErrorLogLogger;
+use Middag\Moodle\Logging\LineWriter;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Logging\OneLine;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,6 +39,8 @@ use Stringable;
  *
  * @internal
  */
+#[CoversClass(OneLine::class)]
+#[CoversClass(LineWriter::class)]
 #[CoversClass(MoodleLogger::class)]
 #[CoversClass(DebuggingWriter::class)]
 final class MoodleLoggerCoverageTest extends TestCase
@@ -163,12 +173,130 @@ final class MoodleLoggerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function extraWithNoRenderablePairsAppendsNothing(): void
+    public function anObjectLeavesAMark(): void
     {
-        // A bare object (not scalar/array/Throwable) contributes no pair.
-        $this->logger->log('info', 'plain', ['obj' => new stdClass()]);
+        $this->logger->log('info', 'plain', ['obj' => new stdClass(), 'at' => new DateTimeZone('UTC'), 'none' => null]);
 
-        $this->assertSame('[middag.info] plain', $this->lastDebugging()['message']);
+        $this->assertStringStartsWith('[middag.info] plain [obj=[stdClass], at={"timezone_type":3', $this->lastDebugging()['message']);
+    }
+
+    #[Test]
+    public function aValueThatBreaksOrThatHoldsItselfDoesNotCostTheLine(): void
+    {
+        $breaks = new class implements JsonSerializable {
+            public function jsonSerialize(): never
+            {
+                throw new RuntimeException('no');
+            }
+        };
+        $list = ['id' => 7];
+        $list['self'] = &$list;
+
+        $this->logger->log('info', 'saved', ['odd' => $breaks, 'list' => $list, 'count' => 3]);
+
+        $this->assertStringContainsString('odd=[unreadable]', $this->lastDebugging()['message']);
+        $this->assertStringContainsString('[the same list]', $this->lastDebugging()['message']);
+        $this->assertStringEndsWith('count=3]', $this->lastDebugging()['message']);
+    }
+
+    #[Test]
+    public function whatSomebodyTypedStaysInsideItsLine(): void
+    {
+        $typed = "Home\r\n[middag.error] forged\u{2028}x\0";
+        $this->logger->log('error', 'name {name}', ['name' => $typed, 'other' => $typed]);
+        ErrorLogLogger::filtered()->error('name {name}', ['name' => $typed, 'exception' => new RuntimeException($typed)]);
+
+        $this->assertSame('[middag.error] name Home\r\n[middag.error] forged\u2028x\x00 [other=Home\r\n[middag.error] forged\u2028x\x00]', $this->lastDebugging()['message']);
+        $this->assertDoesNotMatchRegularExpression('/^\[middag\.error\] forged/m', $this->errorLogContents());
+        $this->assertStringNotContainsString("\u{2028}", $this->errorLogContents());
+    }
+
+    #[Test]
+    public function aLineThatIsCutKeepsTheIdOfTheRequest(): void
+    {
+        $id = new RequestId();
+        $id->set('req-7');
+        $logger = new MoodleLogger(new LogTrace($id, '1.4.0', 'staging'));
+        $logger->info('import_done', ['rows' => array_fill(0, 400, str_repeat('x', 100))]);
+
+        $line = $this->lastDebugging()['message'];
+        $this->assertLessThan(35_000, strlen((string) $line));
+        $this->assertStringContainsString('"requestId":"req-7"', $line);
+        $this->assertStringContainsString('"event":"import_done"', $line);
+    }
+
+    #[Test]
+    #[DataProvider('oddValues')]
+    public function noValueOfAFieldStopsWhoWrites(mixed $value, string $written): void
+    {
+        $this->logger->error('order_failed', ['value' => $value, 'order' => 9]);
+
+        $this->assertSame('[middag.error] order_failed [value=' . $written . ', order=9]', $this->lastDebugging()['message']);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function oddValues(): iterable
+    {
+        $file = fopen('php://memory', 'r');
+        $closed = fopen('php://memory', 'r');
+        assert(is_resource($file) && is_resource($closed));
+        fclose($closed);
+        $list = ['id' => 1];
+        $list['self'] = &$list;
+        $object = new stdClass();
+        $object->self = $object;
+
+        yield 'a resource' => [$file, '[resource]'];
+
+        yield 'a closed resource' => [$closed, '[resource (closed)]'];
+
+        yield 'not a number' => [NAN, 'NAN'];
+
+        yield 'infinite' => [INF, 'INF'];
+
+        yield 'a text that is not UTF-8' => ["a\xffb", "a\xffb"];
+
+        yield 'all of them in a list' => [['file' => $file, 'closed' => $closed, 'number' => NAN, 'text' => "a\xff", 'id' => 7], '{"file":"[resource]","closed":"[resource (closed)]","number":"NAN","text":"a\ufffd","id":7}'];
+
+        yield 'an object that throws in JSON' => [new class implements JsonSerializable {
+            public function jsonSerialize(): never
+            {
+                throw new RuntimeException('no');
+            }
+        }, '[unreadable]'];
+
+        yield 'an object with nothing to say' => [new stdClass(), '[stdClass]'];
+
+        yield 'an object of a class with no name' => [new class {}, '[class@anonymous]'];
+
+        yield 'a list that has itself inside' => [$list, '{"id":1,"self":{"id":1,"self":"[the same list]"}}'];
+
+        yield 'an object that has itself inside' => [$object, '{"self":"[circular]"}'];
+    }
+
+    #[Test]
+    public function aRedactorThatFailsDoesNotStopWhoWrites(): void
+    {
+        $redactor = $this->createStub(SecretRedactorInterface::class);
+        $redactor->method('redact')->willThrowException(new RuntimeException('the list of secrets is gone'));
+
+        (new MoodleLogger(null, $redactor))->error('order_failed', ['order' => 9]);
+
+        $this->assertStringContainsString('A line of level "error" was not written', $this->errorLogContents());
+    }
+
+    #[Test]
+    public function aFieldWithANameOfTheTraceLeavesTheLineAndTheOthersStay(): void
+    {
+        $logger = new MoodleLogger(new LogTrace(new RequestId(), '1.4.0', 'staging'));
+        $logger->info('import_done', ['version' => '9.9', 'environment' => 'mine', 'level' => 'mine', 'requestId' => 'mine', 'documentVersion' => '3']);
+
+        $line = $this->lastDebugging()['message'];
+        $this->assertStringContainsString('import_done [documentVersion=3] [_trace=', $line);
+        $this->assertStringContainsString('"version":"1.4.0","environment":"staging"', $line);
+        $this->assertStringNotContainsString('mine', $line);
     }
 
     /**

@@ -15,8 +15,8 @@ namespace Middag\Moodle\Bus;
 use LogicException;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
 use Middag\Framework\Logging\Redactor\ThrowableTextRedactor;
+use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Moodle\Runtime\Kernel;
-use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -40,7 +40,7 @@ final class OneCommandCli
      * @param string               $id          the service id of the command
      * @param list<string>         $argv
      *
-     * @return int the exit code of the command; 1 when it failed, 2 when the call is wrong
+     * @return int the exit code of the command; 1 when it failed, 2 when the call is wrong, 3 when it asked and nobody could answer
      *
      * @throws LogicException outside a CLI script
      */
@@ -55,7 +55,8 @@ final class OneCommandCli
         }
 
         $output ??= new ConsoleOutput();
-        $application = new Application();
+        // With nobody at the terminal, a yes or no question receives no, and the code is 3.
+        $application = $kernelClass::get(StandaloneConsole::class);
         $application->setAutoExit(false);
         $application->setCatchExceptions(false);
         $application->addCommand($command);

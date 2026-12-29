@@ -15,13 +15,17 @@ namespace Middag\Moodle\Tests\Bus;
 use Middag\Framework\Bus\Context\FirstDispatchStamp;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
 use Middag\Moodle\Bus\FailedMessagesCli;
+use Middag\Moodle\Bus\LostDelivery;
 use Middag\Moodle\Bus\MoodleAdhocTransport;
 use Middag\Moodle\Bus\UnreadableRows;
 use Middag\Moodle\Tests\Bus\Fixture\HeldCommand;
 use Middag\Moodle\Tests\Bus\Fixture\HeldCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
+use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
+use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
+use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -37,6 +41,7 @@ use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
  *
  * @internal
  */
+#[CoversClass(LostDelivery::class)]
 #[CoversClass(UnreadableRows::class)]
 #[CoversClass(AbstractMessengerAdhocTask::class)]
 #[CoversClass(MoodleAdhocTransport::class)]
@@ -97,6 +102,51 @@ final class HeldDeliveryRetryTest extends QueueTestCase
 
         self::assertSame(3, HeldCommandHandler::$calls);
         self::assertSame([], $this->db->rows);
+    }
+
+    /** A type that waits for nobody runs again, and the log says once that it may have run. */
+    #[Test]
+    #[DataProvider('lostRows')]
+    public function aRowThatWasLostIsToldOnceBeforeItRunsAgain(bool $byCron, int $failDelay, int $lines): void
+    {
+        QueueComposition::install(extra: static function (ContainerBuilder $builder): void {
+            $builder->setAlias('test.async', 'messenger.transport.async')->setPublic(true);
+        });
+        $task = $this->craft(new Envelope(new QueuedCommand('a')));
+        $task->set_fail_delay($failDelay);
+        $this->db->tasks[(int) $task->get_id()] = (object) ['firststartingtime' => 100, 'timestarted' => $failDelay === 0 ? 100 : 200];
+
+        if ($byCron) {
+            $task->execute();
+            self::assertCount(1, QueuedCommandHandler::$handled);
+        } else {
+            $transport = PluginAKernel::container()->get('test.async');
+            self::assertInstanceOf(ReceiverInterface::class, $transport);
+            self::assertCount(1, [...$transport->get()]);
+        }
+
+        $told = array_values(array_filter($this->logged('warning'), static fn (string $line): bool => str_contains($line, 'may have run')));
+        self::assertCount($lines, $told);
+
+        if ($lines > 0) {
+            self::assertStringContainsString('declare it with #[Delivery]', $told[0]);
+            $line = array_values(array_filter(RecordingLogger::$records, static fn (array $record): bool => $record['message'] === $told[0]))[0];
+            self::assertSame(QueuedCommand::class, $line['context']['class']);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool, int, int}>
+     */
+    public static function lostRows(): iterable
+    {
+        yield 'by cron, lost once' => [true, 60, 1];
+
+        yield 'by cron, lost twice' => [true, 120, 0];
+
+        yield 'by cron, never lost' => [true, 0, 0];
+
+        yield 'by a tick, lost once' => [false, 60, 1];
     }
 
     /**

@@ -41,7 +41,7 @@ call on the base class throws.
 - A boot failure throws `Middag\Moodle\Exception\KernelBootException` and is remembered for
   the process. Interface callbacks and event observers wrap their body in
   `Middag\Moodle\Runtime\HostCallback`, which logs one critical line and returns the neutral
-  value; every other callback lets the exception propagate.
+  value; every other callback lets the exception propagate. A page of the plugin answers 503.
 - `Kernel::resetAll()` is for tests only and throws outside PHPUnit and Behat.
 
 ### Two plugins on one site
@@ -215,6 +215,10 @@ install. Each plugin keeps its own kernel and container in both modes.
   );
   ```
   (MDL-028, item 47).
+- **Mail of a test site.** The mail of a plugin goes to the real people in every
+  site, a test one included. To protect them, set `$CFG->divertallemailsto` (and
+  `$CFG->divertallemailsexcept` for who may receive their own), or
+  `$CFG->noemailever` to send nothing. They hold in a page and in the queue.
 - **Event bridge.** `MoodleHostEventBridge` lives in memory inside one process and
   does not reach Moodle's Hooks API or Events API. Native Moodle code uses those
   directly.

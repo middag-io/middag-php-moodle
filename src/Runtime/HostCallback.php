@@ -71,7 +71,10 @@ final class HostCallback
         }
     }
 
-    private static function report(KernelBootException $exception, ?LoggerInterface $logger): void
+    /**
+     * @internal
+     */
+    public static function report(KernelBootException $exception, ?LoggerInterface $logger, string $what = 'The kernel of {kernel} failed to boot; the callback returned its neutral value.'): void
     {
         if ($exception->isRepeat()) {
             return;
@@ -79,7 +82,7 @@ final class HostCallback
 
         $exception->markRepeated();
 
-        ($logger ?? ErrorLogLogger::filtered())->critical('The kernel of {kernel} failed to boot; the callback returned its neutral value.', [
+        ($logger ?? ErrorLogLogger::filtered())->critical($what, [
             'kernel' => $exception->kernelClass(),
             'exception' => $exception,
         ]);

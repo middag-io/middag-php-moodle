@@ -13,11 +13,15 @@ declare(strict_types=1);
 namespace Middag\Moodle\Logging;
 
 use Middag\Framework\Logging\Contract\OriginResolverInterface;
+use Middag\Framework\Logging\NullOriginResolver;
 
 /**
- * Moodle-flavored origin resolver. Returns `cli` under CLI, otherwise the
- * remote IP via Moodle's `getremoteaddr()` helper, or `system` when no
- * remote address is available.
+ * Says by which way in the work of a line began: `cli` for a script of Moodle,
+ * and `web` or `rest` for a request. The network address of who asked is data of
+ * that person and is never in the line.
+ *
+ * With no binding, the framework's own resolver also tells a work of the queue
+ * (`task`) and one that a schedule started (`cron`).
  *
  * Public surface: the consumer's composition root registers this concrete for
  * the framework `OriginResolverInterface`.
@@ -32,8 +36,6 @@ final readonly class MoodleOriginResolver implements OriginResolverInterface
             return 'cli';
         }
 
-        $ip = function_exists('getremoteaddr') ? getremoteaddr() : '';
-
-        return $ip !== '' ? 'ip:' . $ip : 'system';
+        return (new NullOriginResolver())->resolve();
     }
 }

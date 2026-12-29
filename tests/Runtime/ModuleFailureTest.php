@@ -16,6 +16,8 @@ use Closure;
 use local_other\OtherPluginModule;
 use Middag\Framework\Kernel\Bootstrap\BootIsolateFailurePolicy;
 use Middag\Framework\Kernel\Contract\BootFailurePolicyInterface;
+use Middag\Framework\Observability\Contract\ErrorReporterInterface;
+use Middag\Framework\Observability\NullErrorReporter;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Kernel;
@@ -45,6 +47,8 @@ require_once __DIR__ . '/../fixtures/local_other/OtherPluginModule.php';
 #[RunTestsInSeparateProcesses]
 final class ModuleFailureTest extends KernelTestCase
 {
+    private static int $asked = 0;
+
     /** @var list<string> */
     private array $ran = [];
 
@@ -107,6 +111,27 @@ final class ModuleFailureTest extends KernelTestCase
         yield 'in register()' => ['register'];
 
         yield 'in boot()' => ['boot'];
+    }
+
+    /** The library then says in the log when the reports of errors go nowhere. */
+    #[Test]
+    public function theStartLooksAtTheToolOfErrorsOnce(): void
+    {
+        $this->install([new FixtureModule($this->record('ours'))], static function (ContainerBuilder $builder): void {
+            $builder->register(ErrorReporterInterface::class, NullErrorReporter::class)->setFactory([self::class, 'reporter']);
+        });
+
+        PluginAKernel::init();
+        PluginAKernel::init();
+
+        self::assertSame(1, self::$asked);
+    }
+
+    public static function reporter(): NullErrorReporter
+    {
+        ++self::$asked;
+
+        return new NullErrorReporter();
     }
 
     #[Test]

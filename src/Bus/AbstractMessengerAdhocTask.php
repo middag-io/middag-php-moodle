@@ -130,6 +130,8 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
             return;
         }
 
+        LostDelivery::tell($kernel::errorLogger(), static fn (): DeliveryPolicies => $kernel::get(DeliveryPolicies::class), $envelope, $transport, $this);
+
         $receiver = new OneEnvelopeReceiver($envelope->with(new TransportMessageIdStamp($taskId)));
 
         try {

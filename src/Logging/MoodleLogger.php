@@ -13,13 +13,12 @@ declare(strict_types=1);
 namespace Middag\Moodle\Logging;
 
 use Middag\Framework\Logging\Contract\SecretRedactorInterface;
+use Middag\Framework\Logging\FailSafeLogger;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Logging\RedactingLogger;
 use Middag\Framework\Logging\Redactor\DefaultSecretRedactor;
-use Middag\Framework\Logging\TraceLogger;
 use Psr\Log\AbstractLogger;
 use Stringable;
-use Throwable;
 
 /**
  * PSR-3 logger adapter delegating to Moodle's debugging() function.
@@ -69,73 +68,9 @@ final class MoodleLogger extends AbstractLogger
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        $level_string = (string) $level;
-
-        // The context by its keys first, then the finished line, which also
-        // holds the text of an exception.
-        $context = $this->redactor->redact($context);
-        unset($context[TraceLogger::FIELD]);
-
-        if ($this->trace instanceof LogTrace) {
-            $context[TraceLogger::FIELD] = $this->trace->of((string) $message, $context);
-        }
-
-        $line = $this->format($level_string, (string) $message, $context);
-        (new RedactingLogger(new DebuggingWriter(), $this->redactor))->log($level_string, $line);
-    }
-
-    /**
-     * Format the log message with context.
-     */
-    private function format(string $level, string $message, array $context): string
-    {
-        // Interpolate {placeholder} from context (PSR-3 spec)
-        $replacements = [];
-        $used_keys = [];
-
-        foreach ($context as $key => $value) {
-            $placeholder = '{' . $key . '}';
-
-            if (str_contains($message, $placeholder) === false) {
-                continue;
-            }
-
-            if ($key === 'exception' && $value instanceof Throwable) {
-                $replacements[$placeholder] = $value->getMessage();
-                $used_keys[$key] = true;
-
-                continue;
-            }
-
-            if (is_scalar($value) || $value instanceof Stringable) {
-                $replacements[$placeholder] = (string) $value;
-                $used_keys[$key] = true;
-            }
-        }
-
-        $interpolated = strtr($message, $replacements);
-
-        // Append remaining context as key=value pairs
-        $extra = array_diff_key($context, $used_keys);
-
-        if ($extra !== []) {
-            $pairs = [];
-
-            foreach ($extra as $key => $value) {
-                if ($value instanceof Throwable) {
-                    $pairs[] = sprintf('%s=%s', $key, $value->getMessage());
-                } elseif (is_scalar($value)) {
-                    $pairs[] = sprintf('%s=%s', $key, $value);
-                } elseif (is_array($value)) {
-                    $pairs[] = sprintf('%s=%s', $key, json_encode($value, JSON_UNESCAPED_SLASHES));
-                }
-            }
-
-            if ($pairs !== []) {
-                $interpolated .= ' [' . implode(', ', $pairs) . ']';
-            }
-        }
-
-        return sprintf('[middag.%s] %s', $level, $interpolated);
+        // What is hidden, a list that contains itself and a value that breaks when
+        // it is read are of the framework, for the fields as for the finished line.
+        // No value of a field stops who writes.
+        (new FailSafeLogger(new RedactingLogger(new LineWriter($this->redactor, $this->trace), $this->redactor)))->log($level, $message, $context);
     }
 }

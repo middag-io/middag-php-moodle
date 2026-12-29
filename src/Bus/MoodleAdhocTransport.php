@@ -359,6 +359,8 @@ final class MoodleAdhocTransport implements TransportInterface
             return null;
         }
 
+        LostDelivery::tell($this->logger(), fn (): DeliveryPolicies => $this->policies ?? new DeliveryPolicies(), $envelope, $this->name, $task);
+
         return $envelope;
     }
 

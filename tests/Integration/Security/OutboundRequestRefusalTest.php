@@ -14,7 +14,7 @@ namespace Middag\Moodle\Tests\Integration\Security;
 
 use core\files\curl_security_helper;
 use local_fixtureone\app\Kernel as FixtureOne;
-use Middag\Framework\Http\Client\RequestIdHttpClient;
+use Middag\Framework\Http\Client\OutsideTransactionHttpClient;
 use Middag\Moodle\Exception\MoodleTransportException;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,8 +42,8 @@ final class OutboundRequestRefusalTest extends MoodleSiteTestCase
     public function thePluginClientRefusesTheDestination(string $url): void
     {
         $client = FixtureOne::get(HttpClientInterface::class);
-        // The guarded client, under the decorator that sends the id of the request.
-        self::assertInstanceOf(RequestIdHttpClient::class, $client);
+        // The guarded client, under the one that sends the id of the request and the one that refuses inside a transaction.
+        self::assertInstanceOf(OutsideTransactionHttpClient::class, $client);
 
         try {
             $client->request('GET', $url)->getStatusCode();

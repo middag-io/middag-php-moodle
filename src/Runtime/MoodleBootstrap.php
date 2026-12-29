@@ -37,6 +37,7 @@ use Middag\Framework\Http\Security\Contract\HostLoginPolicyInterface;
 use Middag\Framework\Http\Security\CsrfTokenVerifierInterface;
 use Middag\Framework\Http\Session\HostSessionStorage;
 use Middag\Framework\Http\Session\SessionTarget;
+use Middag\Framework\Kernel\Container\EventDispatcherRegistrar;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootstrapInterface;
 use Middag\Framework\Kernel\Contract\ComponentNameResolverInterface;
@@ -51,6 +52,7 @@ use Middag\Framework\Logging\Contract\ActorResolverInterface;
 use Middag\Framework\Logging\Contract\SecretRedactorInterface;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
+use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\ScreenText;
@@ -89,6 +91,8 @@ use Middag\Moodle\Output\Contract\ViewAdapterInterface;
 use Middag\Moodle\Output\MoodleView;
 use Middag\Moodle\Privacy\PrivacyProvider;
 use Middag\Moodle\Privacy\PrivacyProviders;
+use Middag\Moodle\Runtime\Container\FailSafeLoggerPass;
+use Middag\Moodle\Runtime\Container\FailSafeLoggerReferencesPass;
 use Middag\Moodle\Runtime\Container\MoodleCheckingPass;
 use Middag\Moodle\Runtime\Container\MoodleErrorLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
@@ -286,6 +290,8 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $builder->addCompilerPass(new MoodleHostEntryPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleHostEntryPass::PRIORITY);
         $builder->addCompilerPass(new MoodleCheckingPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleCheckingPass::PRIORITY);
         $builder->addCompilerPass(new MoodleErrorLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleErrorLoggerPass::PRIORITY);
+        $builder->addCompilerPass(new FailSafeLoggerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, FailSafeLoggerPass::PRIORITY);
+        $builder->addCompilerPass(new FailSafeLoggerReferencesPass(), PassConfig::TYPE_BEFORE_REMOVING);
         $builder->addCompilerPass(new MoodleLeftOutPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, MoodleLeftOutPass::PRIORITY);
         $builder->addCompilerPass(new MoodleListenerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
         $builder->addCompilerPass(new MoodleLogTracePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);
@@ -508,10 +514,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $dispatcher = new Reference('event_dispatcher', ContainerBuilder::NULL_ON_INVALID_REFERENCE);
 
         $builder->register(MoodleMailTransport::class, MoodleMailTransport::class)
-            ->setArguments([$dispatcher]);
+            ->setArguments([$dispatcher, new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE)]);
         $builder->setAlias(TransportInterface::class, MoodleMailTransport::class);
         $builder->register(MailerInterface::class, Mailer::class)
-            ->setArguments([new Reference(MoodleMailTransport::class), null, $dispatcher]);
+            // By the interface: the framework puts there what holds for every e-mail.
+            ->setArguments([new Reference(TransportInterface::class), null, $dispatcher]);
 
         $builder->register(MoodleTranslator::class, MoodleTranslator::class)
             ->setArguments([new Reference(HostComponentContextInterface::class)]);
@@ -592,15 +599,20 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE);
 
         $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
-            ->setArguments([new Reference(AdhocServiceInterface::class), $logger])
+            ->setArguments([new Reference(AdhocServiceInterface::class), $logger, null, new Reference(DeliveryPolicies::class)])
             ->addTag('messenger.transport_factory');
+        // Each script has its own: it adds a listener to the dispatcher of the plugin.
+        $builder->register(StandaloneConsole::class, StandaloneConsole::class)
+            ->setShared(false)
+            ->setArguments(['', new Reference(EventDispatcherRegistrar::SERVICE_ID)])
+            ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+
         if ($this->failureTable !== null) {
             $builder->register(UnreadableRows::class, UnreadableRows::class)
                 ->setArguments([$this->failureTable])
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->getDefinition(MoodleAdhocTransportFactory::class)
-                ->setArgument(2, new Reference(UnreadableRows::class))
-                ->setArgument(3, new Reference(DeliveryPolicies::class));
+                ->setArgument(2, new Reference(UnreadableRows::class));
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');

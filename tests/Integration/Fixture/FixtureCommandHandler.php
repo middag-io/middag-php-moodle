@@ -15,6 +15,8 @@ namespace Middag\Moodle\Tests\Integration\Fixture;
 use context_course;
 use context_system;
 use RuntimeException;
+use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
 
 /**
  * Records each run of a fixture command in the plugin's config, so a
@@ -51,6 +53,13 @@ final readonly class FixtureCommandHandler
             set_config('seen_' . $command->marker, json_encode($seen, JSON_THROW_ON_ERROR), $this->component);
         }
 
+        // A marker that starts with "mail" sends one, as a plugin does.
+        if (str_starts_with($command->marker, 'mail')) {
+            $mailer = ('\\' . $this->component . '\app\Kernel')::get(MailerInterface::class);
+            assert($mailer instanceof MailerInterface);
+            $mailer->send(self::email());
+        }
+
         // A marker that starts with "failonce" fails its first run, so Symfony
         // retries it through the transport.
         if (str_starts_with($command->marker, 'failonce') && count($previous) === 1) {
@@ -62,6 +71,11 @@ final readonly class FixtureCommandHandler
         if (str_starts_with($command->marker, 'failalways')) {
             throw new RuntimeException('every run of ' . $command->marker . ' fails');
         }
+    }
+
+    public static function email(): Email
+    {
+        return (new Email())->from('sender@example.org')->to('jane@example.org')->subject('Hello')->text('Plain text');
     }
 
     /**

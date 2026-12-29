@@ -42,6 +42,7 @@ use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -75,6 +76,7 @@ final class FixtureComposition
         MoodleCapabilityMap::class,
         HostComponentContextInterface::class,
         HttpClientInterface::class,
+        MailerInterface::class,
         MessageBusInterface::class,
         'messenger.transport.async',
         'messenger.transport.' . MoodleFailureTransport::NAME,

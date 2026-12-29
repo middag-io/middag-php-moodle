@@ -17,6 +17,7 @@ use core\component as core_component;
 use core_shutdown_manager;
 use LogicException;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
+use Middag\Framework\Exception\ErrorCode;
 use Middag\Framework\Exception\MiddagLifecycleViolationException;
 use Middag\Framework\Http\Contract\ResponseEmitterInterface;
 use Middag\Framework\Http\FatalErrorHandler;
@@ -40,15 +41,18 @@ use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Facade\FacadeSwapRegistry;
 use Middag\Framework\Kernel\ShutdownCleanup;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Observability\ErrorReports;
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Http\Contract\RouterInterface;
+use Middag\Moodle\Http\MoodleResponseEmitter;
 use Middag\Moodle\Http\RequestOrigin;
 use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Runtime\Container\FailSafeLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleLeftOutPass;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -56,6 +60,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -81,6 +86,12 @@ use Throwable;
  * Moodle's choice for each lifecycle point {@see HostKernelInterface} leaves
  * host-defined:
  *
+ * - while Moodle is being installed or updated the plugin does not start, not
+ *   even where it already had: every call throws {@see KernelBootException}, and
+ *   nothing is kept, so it starts when the update ends;
+ * - a page of a plugin that did not start ({@see handle()},
+ *   {@see handleReturning()} and {@see handleRequest()}) answers 503, with no
+ *   word about the cause;
  * - a boot failure: {@see init()} throws {@see KernelBootException}, which
  *   wraps the cause, and the kernel keeps it for the process, so every later
  *   call of the same plugin ({@see init()}, {@see container()}, {@see get()},
@@ -189,7 +200,8 @@ abstract class Kernel implements HostKernelInterface
             ));
         }
 
-        $service = $container->get($id);
+        // The logger that the plugin bound keeps its id, and the protected one is beside it.
+        $service = $container->get($id === LoggerInterface::class && $container->has(FailSafeLoggerPass::ID) ? FailSafeLoggerPass::ID : $id);
 
         if (!\is_object($service)) {
             throw new LogicException(sprintf('The service "%s" of %s is not an object.', $id, static::class));
@@ -373,7 +385,15 @@ abstract class Kernel implements HostKernelInterface
      */
     public static function handle(?string $baseUrl = null): void
     {
-        $instance = self::instance();
+        $request = static::request($baseUrl);
+
+        try {
+            $instance = self::instance();
+        } catch (KernelBootException $kernelBootException) {
+            (new MoodleResponseEmitter())->emit(self::unavailable($kernelBootException, $request));
+
+            return;
+        }
 
         if (!$instance->takesEntry(true)) {
             throw new LogicException(sprintf(
@@ -385,7 +405,6 @@ abstract class Kernel implements HostKernelInterface
         $emitter = static::get(ResponseEmitterInterface::class);
         $httpKernel = self::httpKernel();
         $logger = static::errorLogger();
-        $request = static::request($baseUrl);
 
         self::registerShutdownGuard();
 
@@ -555,6 +574,11 @@ abstract class Kernel implements HostKernelInterface
     {
         $plugin = self::pluginClass();
 
+        // Not kept: the process of the update goes on after it.
+        if ((new MoodleMaintenanceGate())->isUnderMaintenance()) {
+            throw KernelBootException::whileMoodleIsUpdated($plugin);
+        }
+
         if (isset(self::$instances[$plugin])) {
             return self::$instances[$plugin];
         }
@@ -619,7 +643,12 @@ abstract class Kernel implements HostKernelInterface
      */
     private static function serve(Request $request, bool $entryPoint): Response
     {
-        $instance = self::instance();
+        try {
+            $instance = self::instance();
+        } catch (KernelBootException $kernelBootException) {
+            return self::unavailable($kernelBootException, $request);
+        }
+
         $httpKernel = self::httpKernel();
         $logger = static::errorLogger();
         $isEntry = $instance->takesEntry($entryPoint);
@@ -646,6 +675,28 @@ abstract class Kernel implements HostKernelInterface
                 self::terminate($httpKernel, $request, $response, $logger);
             },
         );
+
+        return $response;
+    }
+
+    /**
+     * The answer of a plugin that did not start: 503, and nothing about the
+     * cause, which goes to the log.
+     */
+    private static function unavailable(KernelBootException $exception, Request $request): Response
+    {
+        HostCallback::report($exception, null, 'The kernel of {kernel} failed to boot; the page answered 503.');
+
+        $server = $request->server->all();
+        $isPage = !FatalErrorHandler::serverWantsJson($server) && (isset($server['HTTP_X_INERTIA']) || str_contains(strtolower((string) ($server['HTTP_ACCEPT'] ?? '')), 'text/html'));
+
+        // The envelope of every other failure.
+        $response = !$isPage
+            ? new JsonResponse(['success' => false, 'error' => ErrorCode::SERVER_ERROR, 'message' => 'Service Unavailable'])
+            : new Response('<!doctype html><meta charset="UTF-8"><title>503 — Service Unavailable</title><h1>Service Unavailable</h1><p>Try again in a few minutes.</p>');
+        $response->setStatusCode(Response::HTTP_SERVICE_UNAVAILABLE);
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Retry-After', '300');
 
         return $response;
     }
@@ -820,6 +871,7 @@ abstract class Kernel implements HostKernelInterface
             $this->container = $container;
             $this->assertFacadeBaseParameter($container, static::facadeBase());
             self::logLeftOut($container);
+            self::warnOfReportsWithoutDestination($container);
 
             $this->bindModelSlot($modelBase, $container);
             $this->bootModules($container);
@@ -847,6 +899,18 @@ abstract class Kernel implements HostKernelInterface
 
         if (\is_array($classes) && $classes !== []) {
             self::errorLoggerOf($container)->warning('[boot] Left out in production, by #[When] or #[WhenNot]: {classes}', ['classes' => implode(', ', $classes)]);
+        }
+    }
+
+    /**
+     * As the line above, once for each compile.
+     */
+    private static function warnOfReportsWithoutDestination(ContainerInterface $container): void
+    {
+        $reports = $container instanceof ContainerBuilder && $container->has(ErrorReports::class) ? $container->get(ErrorReports::class) : null;
+
+        if ($reports instanceof ErrorReports) {
+            $reports->warnWithoutDestination();
         }
     }
 

@@ -23,9 +23,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Test MoodleOriginResolver.
  *
- * Resolves a log origin label from the CLI_SCRIPT sentinel or Moodle's
- * getremoteaddr() (stubbed in tests/bootstrap.php via
- * $GLOBALS['__middag_test_remoteaddr']). The CLI branch runs isolated.
+ * Resolves a log origin label from the CLI_SCRIPT sentinel or from the
+ * framework's own resolver. The CLI branch runs isolated.
  *
  * @internal
  */
@@ -38,19 +37,11 @@ final class MoodleOriginResolverCoverageTest extends TestCase
     }
 
     #[Test]
-    public function resolvesRemoteIpWhenAvailable(): void
+    public function theNetworkAddressOfWhoAskedIsNeverInTheLine(): void
     {
         $GLOBALS['__middag_test_remoteaddr'] = '203.0.113.7';
 
-        $this->assertSame('ip:203.0.113.7', (new MoodleOriginResolver())->resolve());
-    }
-
-    #[Test]
-    public function resolvesSystemWhenNoRemoteAddress(): void
-    {
-        $GLOBALS['__middag_test_remoteaddr'] = '';
-
-        $this->assertSame('system', (new MoodleOriginResolver())->resolve());
+        $this->assertContains((new MoodleOriginResolver())->resolve(), ['cli', 'web', 'rest']);
     }
 
     #[Test]

@@ -41,7 +41,7 @@ final class RecurringCommandCli
      * @param list<string>         $argv        the script arguments, the script name first
      * @param null|OutputInterface $output      where the command writes; the console of the script by default
      *
-     * @return int 0 when it ran, 1 when it failed, 2 when the call is wrong, 3 when a run did not end and nothing was done
+     * @return int 0 when it ran, 1 when it failed, 2 when the call is wrong, 3 when nothing was done, because a run did not end or because it asked and nobody could answer
      *
      * @throws LogicException outside a CLI script
      */

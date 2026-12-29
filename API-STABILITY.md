@@ -328,6 +328,79 @@ or a unique key in the database, written in the same transaction as the effect,
 that refuses the second run. A call to another system needs an idempotency key
 that system accepts, or a check there before the call.
 
+When a row was lost with its process and runs again, the log has one warning, the
+first time: the work may have run. It comes when the row runs again, and not when
+the process dies.
+
+The reason of a work that failed for good is in the log, and not in the table of
+failures. A schedule that Moodle skips, or starts late, leaves no line: Moodle
+keeps the turns and says nothing. A time zone in a declaration is refused, because the
+cron of Moodle has the one of the site. A message has the user who asked for it only
+when the plugin binds `MoodleUserContext`.
+
+**Transactions.** `afterCommit()` runs its work when the transaction was opened by the
+library. In one that Moodle or other code opened, its end is not seen: the work
+does not run, and the log says it. Inside `transaction()`, `executeAtomic()` and
+`executeGraceful()` an e-mail and a call to another system are refused with the
+framework's `OutsideInTransactionException`, whoever opened the first transaction. A
+message for `moodle-adhoc://` is a row in the same database: it is saved with the
+transaction of Moodle and undone with it. `email_to_user()`, a client built by hand and
+the writing of a file are not seen.
+
+**Required columns.** `insert()` and an `INSERT` with its columns, through the connection
+of the library, are refused when they leave out a required column of short text.
+Moodle creates it with an empty default, so every database would save it empty.
+An empty text that the code gives is saved. `$DB` and `DbSupport` do as Moodle does.
+Not seen in a statement written by hand: a comment before the `INSERT`, the physical
+name of the table, no list of columns, `DEFAULT` as the value, and `REPLACE`.
+
+**Mail.** The framework's rules for each e-mail hold: no line break in the subject, a
+plain text beside a page, and one line in the log for each one that Moodle
+accepted, with the id of the message and the number of recipients. With
+`$CFG->noemailever` nothing is sent, and one warning says so for each message.
+The one who sends hears that it was accepted, and only the log says it was not. A
+plugin counts as production in every site: `$CFG->divertallemailsto`, with its
+`divertallemailsexcept`, and `$CFG->noemailever` are how a test site protects real people,
+in a page and in the queue. When nobody knows how a sending ended, the exception does
+not say whether to send again, and Moodle writes the `Message-ID` itself.
+
+**Log lines.** A record of `ErrorLogLogger` and `MoodleLogger` is one line: the message
+and ` [_trace={...}]` after it, which has the id of the request and stays when the
+line is cut. `MoodleLogger` writes the fields between the two, as
+`[name=value, other=value]`. `ErrorLogLogger`, which has no fields, writes an exception
+after the trace, with its cause and its stack on lines of their own. A line break
+that somebody typed is written as text. In the error log of PHP, `debugging()` of Moodle
+adds its own stack, on more lines, after the line of `MoodleLogger`. A
+value that cannot be read is `[unreadable]`, a file or another resource is
+`[resource]`, an object that has itself inside is
+`[circular]`. The origin of a line is `cli`, `web`, `rest`, `task` or `cron`, and never a network
+address. A field with a name of the trace (`level`, `requestId`, `version`,
+`environment`) leaves the line. A logger that the plugin binds is inside
+`FailSafeLogger`, so its failure does not reach who writes. A text of the plugin that
+has no translation shows its key: the log says it for the label of a field, and not
+for a text asked of the translator. No line marks the first request of a new version; each line has the version.
+
+**Reports of errors.** `SentryErrorReporter` of the framework needs `sentry/sentry`, which
+brings `guzzlehttp/psr7`. Moodle has its own copy of that library, and in one process the
+classes of the two can mix: the error answers of Moodle's router then break. So do not
+ship `sentry/sentry` as it is in the `vendor/` of a plugin. Put its packages under a prefix of the
+plugin (as PHP-Scoper does) and bind an `ErrorReporterInterface` of your own over
+them, or bind one that sends the report with the HTTP client of the container.
+
+**Scripts of a plugin.** In `RecurringCommandCli`, `DebugLogCli` and `FailedMessagesCli`, a yes or no question with
+no terminal receives no, and the script ends with 3 and names the option that confirms.
+
+**A plugin that did not start.** `Kernel::handle()`, `handleReturning()` and
+`handleRequest()` answer 503 with `Retry-After`: a page for a browser, and the error
+envelope for the rest. The cause is in the log and never in the answer. Outside a command,
+the text of `KernelBootException` has only the class of the cause. While Moodle is
+installed or updated the plugin does not start, and each call of its `Kernel` throws
+that exception, in the steps of `db/upgrade.php` too. When the reports of errors are on
+and have nowhere to go, the log says it once for each compile.
+
+**Files.** `MoodledataFilesystem::write()` reads back what it wrote, and refuses contents
+that are not the ones of the digest in its fourth argument.
+
 **Routing.** `RouteLoader` decorates the framework's loader, which reads `#[Route]`
 through Symfony's own attribute loader, so every argument of the attribute
 works as in Symfony. A `#[Route]` that declares no `methods`, and a route
@@ -546,7 +619,16 @@ peer and host verification.
   `\core\files\curl_security_helper` (`$CFG->curlsecurityblockedhosts` and
   `$CFG->curlsecurityallowedports`), then the helper of every plugin that
   returns one from its `curl_security_helper` callback. A URL any of them
-  blocks, or a plugin helper that throws, is refused.
+  blocks, or a plugin helper that throws, is refused. An address that is not
+  public (loopback, private, link-local, metadata, in IPv4 and in IPv6) is
+  refused too, also when the list of the site does not have it.
+- **An internal host.** A plugin that reaches one binds a client of its own that
+  names it, `HttpClientFactory::create(internalHost: 'erp.test')`. The client
+  of this adapter has no setting for it.
+- **One attempt.** The client never repeats a call. A plugin that wants another
+  attempt wraps the client, or binds one of `HttpClientFactory::create()`.
+- **Not inside a transaction.** Inside `transaction()`, `executeAtomic()` and
+  `executeGraceful()` a call is refused, as an e-mail is (see **Transactions**).
 - **Address pinning.** The connection goes to the address that was checked:
   the first address the helper reports for the host (`get_resolve_info()`), or,
   when it reports none, the first address of one DNS answer whose every address
@@ -576,8 +658,12 @@ peer and host verification.
   connected-address check.
 - **Redirects.** Symfony's rules, applied by `GuardedHttpClient` up to
   `max_redirects` (20 by default): a 303, or a 301 or 302 answering a `POST`,
-  becomes a body-less `GET`; a 307 or 308 keeps the method and the body, also
-  to another origin; `Authorization` and `Cookie` (and the `auth_*` options)
+  becomes a body-less `GET`. A 307 or 308 keeps the method and the body, and goes
+  on only within the same scheme, host and port: to another, a write, or a call
+  with a body, stops, because the first server had it and nobody knows whether
+  it was done (`UnknownOutcomeException::isCauseOf()`). The caller that accepts
+  another address names it in `['extra' => ['redirect_origins' => [...]]]`.
+  `Authorization` and `Cookie` (and the `auth_*` options)
   do not leave the original scheme, host and port, other headers do. A hop from
   `https` to `http` is followed. Every hop passes the destination check.
 - **Time.** `max_duration` bounds the whole call: the redirect hops of one call
@@ -610,6 +696,9 @@ fails when a test named here is renamed or removed.
 | The `XSRF-TOKEN` cookie is `Secure` when `$CFG->wwwroot` is HTTPS or `$CFG->sslproxy` is on; a response that carries it is `private` | Responses of the plugin's kernel | `tests/Http/Security/XsrfCookieTest.php::secureFollowsWwwrootAndSslproxy`, `tests/Http/Security/XsrfCookieTest.php::aPublicResponseThatSharesTheTokenLeavesPrivate` |
 | The queue never builds a class a row names unless it is a command, never unserializes, and keeps only the stamps of a closed list | `MoodleAdhocTransport` and `AbstractMessengerAdhocTask` | `tests/Bus/AbstractMessengerAdhocTaskDecodeFailureTest.php::anUndecodableRowIsLoggedWithoutPayloadAndTheTaskDoesNotRethrow`, `tests/Bus/MoodleAdhocTransportPayloadTest.php::onlyTheStampsOfTheClosedListSurvive` |
 | The outbound HTTP client refuses what Moodle's cURL security refuses, on the first request and on every redirect hop; another policy is an explicit binding of the plugin | The container's `HttpClientInterface` and its PSR-18 view | `tests/Http/Client/MoodleHttpClientBindingTest.php::theContainerBindsGuardedHttpClientAndItsPsr18View`, `tests/Http/Client/MoodleDestinationGuardTest.php::aUrlBlockedByMoodleIsRefusedOnEveryRedirectHop` |
+| The outbound HTTP client refuses an address that is not public, also when the list of the site does not have it | The container's `HttpClientInterface` and its PSR-18 view | `tests/Http/Client/MoodleDestinationGuardTest.php::anAddressThatIsNotPublicIsRefusedWhateverTheListOfTheSiteSays` |
+| A plugin that did not start says nothing about the cause in the page | `Kernel::handle()`, `handleReturning()` and `handleRequest()` | `tests/Exception/KernelBootExceptionTest.php::onlyACommandReadsTheCauseInTheText`, `tests/Runtime/KernelHandleTest.php::aPluginThatDoesNotStartAnswers503AndSaysNothingOfTheCause` |
+| A line of the log has no network address of who asked | `MoodleOriginResolver` | `tests/Logging/MoodleOriginResolverCoverageTest.php::theNetworkAddressOfWhoAskedIsNeverInTheLine` |
 | A logged failure carries no argument values and no context value outside the message | The error log line of a failed request | `tests/Logging/ErrorLogLoggerTraceTest.php::theTraceHasNoArgumentValuesAndNothingIsEchoedToThePage` |
 | The filesystem refuses a path that leaves its root, a `..` segment and a NUL byte | `MoodledataFilesystem` | `tests/Filesystem/MoodledataFilesystemTest.php::escapingTheJailIsRejected`, `tests/Filesystem/MoodledataFilesystemTest.php::rejectsParentDirectoryTraversalInTheSubdirectory`, `tests/Filesystem/MoodledataFilesystemTest.php::rejectsANullByteInTheSubdirectory` |
 

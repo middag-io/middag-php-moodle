@@ -79,8 +79,8 @@ final class TransactionManager implements TransactionManagerInterface
 
         try {
             $mark = TransactionMark::place($DB);
-            $result = $operation();
-            $this->refuseAfterAFailure($outermost);
+            $result = AfterCommit::queue($DB)->during($operation);
+            $this->refuseAfterAFailure($outermost, $mark);
             $mark->assertStands();
             $transaction->allow_commit();
         } catch (Throwable $throwable) {
@@ -127,8 +127,8 @@ final class TransactionManager implements TransactionManagerInterface
 
         try {
             $mark = TransactionMark::place($DB);
-            $result = $operation();
-            $this->refuseAfterAFailure($outermost);
+            $result = AfterCommit::queue($DB)->during($operation);
+            $this->refuseAfterAFailure($outermost, $mark);
             $mark->assertStands();
             $transaction->allow_commit();
         } catch (Throwable $throwable) {
@@ -185,14 +185,14 @@ final class TransactionManager implements TransactionManagerInterface
      *
      * @throws Throwable the first failure
      */
-    private function refuseAfterAFailure(bool $outermost): void
+    private function refuseAfterAFailure(bool $outermost, TransactionMark $mark): void
     {
         global $DB;
 
         $failure = $outermost ? FirstFailure::of($DB) : null;
 
         if ($failure instanceof Throwable) {
-            throw $failure;
+            throw $mark->explain($failure);
         }
     }
 

@@ -329,7 +329,7 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
     }
 
     #[Test]
-    public function aKernelThatFailsToBootBecomesTheSameEnvelope(): void
+    public function aKernelThatFailsToBootAnswers503InTheSameEnvelope(): void
     {
         FixtureComposition::$builders[PluginAKernel::class] = static function (): never {
             throw new RuntimeException('leak-marker-7f3a: the composition root failed');
@@ -339,8 +339,8 @@ final class RouterBridgeSupportProxyTest extends RouterBridgeTestCase
         $response = $this->proxy($this->slimRequest('GET', 'echo'), 'echo');
         $logged = $this->releaseErrorLog($log);
 
-        self::assertSame(500, $response->getStatusCode());
-        self::assertSame('{"success":false,"error":"server_error","message":"Internal Server Error"}', (string) $response->getBody());
+        self::assertSame(503, $response->getStatusCode());
+        self::assertSame('{"success":false,"error":"server_error","message":"Service Unavailable"}', (string) $response->getBody());
         $this->assertNoLeak($response);
         self::assertStringContainsString(self::LEAK_MARKER, $logged);
     }
