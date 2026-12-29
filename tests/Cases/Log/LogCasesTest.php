@@ -27,8 +27,6 @@ final class LogCasesTest extends MoodleTestCase
     protected static function known(): array
     {
         return [
-            'l24' => new Known(Outcome::Fails, 'A logger that the plugin binds is given as it is, so when its place is broken the failure reaches who writes.', [1 => ['broke']]),
-            'l29' => new Known(Outcome::Fails, 'Every line ends with the trace of the request, and no field replaces it. A field with one of its names stays in the line too, beside the others.', [1 => ['fields']]),
         ] + self::ofTheFramework('l30');
     }
 

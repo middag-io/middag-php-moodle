@@ -29,9 +29,8 @@ final class ConsoleCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('c05', 'c11') + [
+        return self::ofTheFramework('c05') + [
             'c03' => new Known(Outcome::NotHere, 'Nobody runs step 1: a command of a plugin is a file of its own, and PHP answers when there is no such file.', notRun: [1]),
-            'c04' => new Known(Outcome::Fails, 'With nobody to answer, the question takes the default that the command says, which here is a no. Nothing is erased, the command ends as one that worked, and no option is named.', [1 => ['code', 'err']]),
         ];
     }
 

@@ -57,12 +57,16 @@ final class DatabaseCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        $ended = 'Nothing is written, and the error is the one of the statement with which the server ended the transaction. No code says that the transaction ended.';
+        $known = self::ofTheFramework('d09');
 
-        return self::ofTheFramework('d09') + [
-            'd06' => new Known(Outcome::Fails, $ended, [2 => ['code']]),
-            'd07' => new Known(Outcome::Fails, $ended, [2 => ['code']]),
-        ];
+        if (getenv('DB_TYPE') === 'pgsql') {
+            // The other servers end it, and the library says so.
+            $goesOn = 'PostgreSQL does not end it: Moodle goes back to where the statement began. Nothing is written, and the error is the one of that statement.';
+            $known['d06'] = new Known(Outcome::Fails, $goesOn, [2 => ['code']]);
+            $known['d07'] = new Known(Outcome::Fails, $goesOn, [2 => ['code']]);
+        }
+
+        return $known;
     }
 
     protected function adapter(array $suite, array $case, string $path): DatabaseAdapter

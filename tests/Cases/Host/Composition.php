@@ -46,6 +46,7 @@ use ReflectionClass;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -94,7 +95,7 @@ final class Composition
         }
 
         if (($options['logger'] ?? null) instanceof LoggerInterface) {
-            $builder->set(LoggerInterface::class, $options['logger']);
+            $builder->set('cases.logger', $options['logger']);
         }
 
         if (self::writesItsPage($options)) {
@@ -138,7 +139,8 @@ final class Composition
 
         if (($options['logger'] ?? null) instanceof LoggerInterface) {
             // As a plugin that has a log of its own: bound after the defaults of the library.
-            $builder->register(LoggerInterface::class, LoggerInterface::class)->setSynthetic(true)->setPublic(true);
+            $builder->register('cases.logger')->setSynthetic(true)->setPublic(true);
+            $builder->register(LoggerInterface::class, PluginLogger::class)->setArguments([new Reference('cases.logger')])->setPublic(true);
         }
 
         $builder->register('cache.app', MoodleMucAdapter::class)->setArguments([CaseKernel::COMPONENT, 'app']);
