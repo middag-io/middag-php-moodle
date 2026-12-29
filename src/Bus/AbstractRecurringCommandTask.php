@@ -20,10 +20,10 @@ use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
 use Middag\Framework\Observability\ErrorReports;
 use Middag\Moodle\Runtime\Kernel;
-use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use stdClass;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -120,6 +120,15 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
     }
 
     /**
+     * The plugin's kernel class.
+     *
+     * @return class-string<Kernel>
+     *
+     * @api
+     */
+    abstract protected static function kernelClass(): string;
+
+    /**
      * No worker runs this work, so no event tells the tool of errors.
      *
      * @param class-string<Kernel> $kernel
@@ -132,13 +141,4 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
             // A container of another composition.
         }
     }
-
-    /**
-     * The plugin's kernel class.
-     *
-     * @return class-string<Kernel>
-     *
-     * @api
-     */
-    abstract protected static function kernelClass(): string;
 }

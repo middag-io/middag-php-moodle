@@ -105,6 +105,16 @@ final class ModuleFailureTest extends KernelTestCase
         self::assertSame('application', RecordingLogger::$records[0]['context']['owner']);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function steps(): iterable
+    {
+        yield 'in register()' => ['register'];
+
+        yield 'in boot()' => ['boot'];
+    }
+
     #[Test]
     public function aModuleThatIsOffDoesNotStartAndTheLogSaysWhyOnce(): void
     {
@@ -141,16 +151,6 @@ final class ModuleFailureTest extends KernelTestCase
 
         self::assertSame(['ours.register', 'ours.boot'], $this->ran);
         self::assertSame('critical', RecordingLogger::$records[0]['level']);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function steps(): iterable
-    {
-        yield 'in register()' => ['register'];
-
-        yield 'in boot()' => ['boot'];
     }
 
     /** The library then says in the log when the reports of errors go nowhere. */
@@ -203,8 +203,8 @@ final class ModuleFailureTest extends KernelTestCase
     }
 
     /**
-     * @param list<ModuleInterface>                  $modules
-     * @param null|Closure(ContainerBuilder): void  $extra
+     * @param list<ModuleInterface>                $modules
+     * @param null|Closure(ContainerBuilder): void $extra
      */
     private function install(array $modules, ?Closure $extra = null): void
     {

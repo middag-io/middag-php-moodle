@@ -13,23 +13,23 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus;
 
 use LogicException;
+use Middag\Framework\Observability\Contract\ErrorReporterInterface;
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
 use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\PingTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
+use Middag\Moodle\Tests\Bus\Fixture\RecordingErrorReporter;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringFixture;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPing;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPingHandler;
-use Middag\Moodle\Tests\Bus\Fixture\RecordingErrorReporter;
-use Middag\Framework\Observability\Contract\ErrorReporterInterface;
-use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Throwable;
 

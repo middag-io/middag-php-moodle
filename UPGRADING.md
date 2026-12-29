@@ -755,6 +755,13 @@ The `ErrorReporterInterface` that the plugin binds now receives the failure of a
 `AbstractRecurringCommandTask`, once, with the code `work_failed`. It received only the one of a command run by
 hand. What to do: when your own code reports these failures too, remove it, or each one arrives twice.
 
+#### Work that Moodle gave up on is kept also when nobody looks
+
+A message whose task spent the attempts of Moodle moved into the failure table only when somebody listed or
+counted the failures, and Moodle deletes the row after four weeks. Now each run of a queued message
+of the plugin moves them too: up to 50 at a time, the newest first, and once a minute in each process
+of cron. What to do: nothing. The failure table can grow without a command: look at it from time to time.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

@@ -14,11 +14,13 @@ namespace Middag\Moodle\Tests\Bus;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Moodle\Bus\AbstractMessengerAdhocTask;
+use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueuedCommandHandler;
+use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -71,6 +73,38 @@ final class AbstractMessengerAdhocTaskFailureTest extends QueueTestCase
         $task->execute();
 
         $this->assertKeptAsFailed('refused');
+    }
+
+    /** Nobody lists or counts the failures here. */
+    #[Test]
+    public function whatMoodleGaveUpOnIsKeptByTheNextWorkSomeAtATime(): void
+    {
+        $encoded = (new CommandSerializer())->encode(new Envelope(new QueuedCommand('given up')));
+
+        foreach (range(101, 101 + GivenUpTasks::BATCH) as $id) {
+            $this->db->tasks[$id] = (object) [
+                'id' => $id,
+                'component' => QueueComposition::COMPONENT,
+                'classname' => '\\' . QueueTask::class,
+                'attemptsavailable' => 0,
+                'customdata' => json_encode($encoded + ['transport' => 'async']),
+            ];
+        }
+
+        $this->dispatch(new QueuedCommand('first'))->execute();
+
+        self::assertSame(['first'], QueuedCommandHandler::$handled);
+        self::assertCount(GivenUpTasks::BATCH, $this->db->rows);
+        self::assertSame([101], array_keys($this->db->tasks), 'the newest first');
+
+        // In the same minute the queue is not read again.
+        $this->dispatch(new QueuedCommand('second'))->execute();
+        self::assertSame(1, $this->db->givenUpReads);
+
+        LiveAdhocQueue::$now += 60;
+        $this->dispatch(new QueuedCommand('third'))->execute();
+        self::assertSame([], $this->db->tasks);
+        self::assertCount(GivenUpTasks::BATCH + 1, $this->db->rows);
     }
 
     private function assertKeptAsFailed(string $value): void
