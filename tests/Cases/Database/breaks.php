@@ -61,6 +61,10 @@ if (getenv('DB_TYPE') !== 'pgsql') {
         'by' => ['d06'],
         ["{$database}/Internal/TransactionMark.php", "\$db->execute('START TRANSACTION');", ''],
     ];
+    $breaks['nobody says that the server ended the transaction'] = [
+        'by' => ['d06', 'd07'],
+        ["{$database}/Internal/TransactionMark.php", 'return new MiddagPersistenceException($ended->getMessage(), 0, $failure);', 'return $failure;'],
+    ];
 }
 
 return $breaks;

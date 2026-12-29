@@ -27,6 +27,14 @@ return [
         'by' => ['l01', 'l17'],
         ['src/Logging/LineWriter.php', "\$interpolated .= ' [' . implode(', ', \$pairs) . ']';", ''],
     ],
+    'a broken log of the plugin stops who writes' => [
+        'by' => ['l24'],
+        ['src/Runtime/Container/MoodleErrorLoggerPass.php', 'self::protectWhoWrites($container);', ''],
+    ],
+    'a field takes a name of the trace' => [
+        'by' => ['l29'],
+        ['src/Logging/LineWriter.php', 'if ($this->trace instanceof LogTrace) {', 'if (false) {'],
+    ],
     'the environment of the plugin is not in the trace' => [
         'by' => ['l29'],
         ['src/Runtime/MoodleBootstrap.php', "\$builder->setParameter(LogTrace::ENVIRONMENT_PARAMETER, \$builder->getParameter('kernel.environment'));", ''],

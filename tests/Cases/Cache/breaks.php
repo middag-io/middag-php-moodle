@@ -30,7 +30,7 @@ return [
         [$pool, "        foreach (\$ids as \$id) {\n            \$area->delete(\$this->key((string) \$id));\n        }\n", ''],
     ],
     'every entry has the same key' => [
-        'by' => ['k09', 'k12', 'k25'],
+        'by' => ['k09', 'k12', 'k21', 'k25'],
         [$pool, "return hash('sha256', \$id);", "return hash('sha256', '');"],
     ],
     'the transaction of Moodle is not seen' => [

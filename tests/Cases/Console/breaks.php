@@ -25,6 +25,14 @@ return [
         'by' => ['c02'],
         [$runner, '$output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output', '$output'],
     ],
+    'a question with nobody to answer takes its default' => [
+        'by' => ['c04'],
+        [$runner, '$kernelClass::get(StandaloneConsole::class)', 'new \Symfony\Component\Console\Application()'],
+    ],
+    'the error of a wrong call tells the whole call' => [
+        'by' => ['c11'],
+        [$runner, 'return $throwable instanceof ExceptionInterface ?', "fwrite(\STDERR, implode(' ', \$argv));\n\n            return \$throwable instanceof ExceptionInterface ?"],
+    ],
     'a person at a terminal is not heard' => [
         'by' => ['c06'],
         [$runner, 'return $application->run(new ArgvInput($argv), $output);', 'return $application->run(new ArgvInput([...$argv, \'--no-interaction\']), $output);'],
