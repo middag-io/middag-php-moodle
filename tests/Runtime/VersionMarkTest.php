@@ -53,6 +53,18 @@ final class VersionMarkTest extends KernelTestCase
         self::assertSame([], $this->start(LogTrace::UNKNOWN));
     }
 
+    #[Test]
+    public function aMarkThatCannotBeKeptStopsNothingAndIsNotSaid(): void
+    {
+        $GLOBALS['__middag_test_set_config_fails'] = true;
+
+        self::assertSame([], $this->start('2026010100'));
+        self::assertTrue(PluginAKernel::container()->has(LogTrace::class), 'the plugin started');
+
+        unset($GLOBALS['__middag_test_set_config_fails']);
+        self::assertCount(1, $this->start('2026010100'), 'the next start tries again');
+    }
+
     /** The library answers `test` for the environment under that flag. */
     protected function runsWithoutTestFlag(): bool
     {
