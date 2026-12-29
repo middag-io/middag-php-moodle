@@ -43,6 +43,7 @@ use Middag\Framework\Kernel\Module\AbstractModule;
 use Middag\Framework\Kernel\Module\ModuleLoader;
 use Middag\Framework\Kernel\ShutdownCleanup;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\ErrorReports;
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
@@ -111,6 +112,9 @@ use Throwable;
  */
 abstract class Kernel implements HostKernelInterface
 {
+    /** The setting of the plugin with the last version that started. */
+    private const string STARTED_VERSION = 'middag_started_version';
+
     /** @var array<class-string<self>, self> the booted kernel of each plugin */
     /** The value of the hidden input that `MoodleQuickForm_select` puts before a list of many. */
     private const string EMPTY_LIST = '_qf__force_multiselect_submission';
@@ -876,6 +880,7 @@ abstract class Kernel implements HostKernelInterface
             $this->assertFacadeBaseParameter($container, static::facadeBase());
             self::logLeftOut($container);
             self::warnOfReportsWithoutDestination($container);
+            self::markNewVersion($container);
 
             $this->bindModelSlot($modelBase, $container);
             $this->bootModules($container);
@@ -916,6 +921,39 @@ abstract class Kernel implements HostKernelInterface
         if ($reports instanceof ErrorReports) {
             $reports->warnWithoutDestination();
         }
+    }
+
+    /**
+     * The line `version_started`, once for each version of the plugin. The last
+     * one is a setting of the plugin: every server of the site reads it, and it
+     * stays when somebody purges the caches. A plugin whose version is not known has no mark.
+     */
+    private static function markNewVersion(ContainerInterface $container): void
+    {
+        // Moodle fails a test of the plugin that changes the database with no notice.
+        if (!$container instanceof ContainerBuilder || !$container->hasParameter(LogTrace::VERSION_PARAMETER) || self::flag('PHPUNIT_TEST')) {
+            return;
+        }
+
+        $version = $container->getParameter(LogTrace::VERSION_PARAMETER);
+        $component = static::component()->componentName();
+
+        if (!\is_string($version) || $version === LogTrace::UNKNOWN) {
+            return;
+        }
+
+        try {
+            if (get_config($component, self::STARTED_VERSION) === $version) {
+                return;
+            }
+
+            set_config(self::STARTED_VERSION, $version, $component);
+        } catch (Throwable) {
+            // A mark that cannot be kept would come back at each start.
+            return;
+        }
+
+        self::errorLoggerOf($container)->warning('version_started');
     }
 
     /**
