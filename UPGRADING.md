@@ -635,6 +635,17 @@ plugin binds is obeyed. What to do: call `text()` beside `html()`.
 With the mail of the site off (`$CFG->noemailever`), one warning for each message says
 that it was dropped. The sending still ends with no error.
 
+A plugin counts as production in every site, so the library sends to nobody else by
+itself. A test site protects the real people with the settings of Moodle, in
+`config.php`, and they hold for the mail of the plugin, in a page and in the queue:
+
+```php
+$CFG->divertallemailsto = 'team@example.org';
+$CFG->divertallemailsexcept = 'tester@example.org';
+// or, to send nothing:
+$CFG->noemailever = true;
+```
+
 #### A plugin that did not start answers 503
 
 `Kernel::handle()`, `handleReturning()` and `handleRequest()`, and so the native router
@@ -676,7 +687,36 @@ has one warning. What to do: say in the type what happens then, with `#[Delivery
 #### Reports of errors with nowhere to go are told
 
 With `SentryErrorReporter` bound and no DSN, the log says it once for each compile of the
-container. What to do: set `SENTRY_DSN`, or take the reporter out.
+container. What to do: set `SENTRY_DSN`, or take the reporter out. Read first what
+"Reports of errors" in `API-STABILITY.md` says of `sentry/sentry` inside Moodle.
+
+#### A script that asks with nobody to answer receives no
+
+`RecurringCommandCli`, `DebugLogCli` and the removal of `FailedMessagesCli` took the default
+of a yes or no question when no terminal was there, and it may be yes. The answer is now
+no, the code is 3, and the script says which option confirms. What to do: give that
+option in the schedule. `messenger:failed:remove --class-filter` asks also with `--force`: in
+a schedule, use `--force` with the ids or with `--all`.
+
+#### The logger of the plugin cannot stop who writes
+
+A logger that the plugin binds to `LoggerInterface` is inside the framework's `FailSafeLogger`. When
+it fails, a short line goes to the error log of PHP and the work goes on. What to do:
+nothing, unless your code expects the class of that logger from `LoggerInterface`: ask
+for it by its own class.
+
+#### A field with a name of the trace leaves the line
+
+`level`, `requestId`, `version` and `environment` in the fields of `MoodleLogger` leave
+the line, because the trace has them. What to do: give another name, such as
+`documentVersion`.
+
+#### A lost deadlock that your code caught says that the transaction ended
+
+On MySQL, MariaDB and SQL Server the error of the boundary is now "The database ended the
+transaction before its commit", with the failure of the statement in `getPrevious()`. It had
+only the failure. On PostgreSQL nothing changes: the server goes back to a savepoint of
+Moodle, and the error is the one of the statement. In all of them nothing is saved.
 
 ## From 2.0.0
 

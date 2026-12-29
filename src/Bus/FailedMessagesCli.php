@@ -14,6 +14,7 @@ namespace Middag\Moodle\Bus;
 
 use LogicException;
 use Middag\Framework\Bus\DependencyInjection\MessengerConsoleCommands;
+use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Moodle\Runtime\Kernel;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -21,6 +22,7 @@ use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * Runs `messenger:failed:show`, `messenger:failed:retry` and `messenger:failed:remove` over a plugin's container.
@@ -47,7 +49,7 @@ final class FailedMessagesCli
      * @param list<string>         $argv        the script arguments, the script name first
      * @param null|OutputInterface $output      where the command writes; the console of the script by default
      *
-     * @return int the exit code of the command
+     * @return int the exit code of the command; 3 when a removal asked and nobody could answer
      *
      * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
      */
@@ -55,7 +57,11 @@ final class FailedMessagesCli
     {
         CliGuard::require('FailedMessagesCli::run()');
 
-        $application = new Application('failed messages');
+        // With nobody at the terminal, a yes or no question receives no, and the code is 3.
+        // Not for a retry: with no id, Symfony refuses it where nobody can answer.
+        $application = ($argv[1] ?? '') === 'messenger:failed:retry'
+            ? new Application('failed messages')
+            : new StandaloneConsole('failed messages', new EventDispatcher());
         $application->setAutoExit(false);
 
         foreach (self::COMMANDS as $id) {

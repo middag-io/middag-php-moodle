@@ -77,6 +77,11 @@ final class LineWriter extends AbstractLogger
         // Append remaining context as key=value pairs
         $extra = array_diff_key($context, $used_keys);
 
+        // The trace has these names, and nobody has to guess which one is the application's.
+        if ($this->trace instanceof LogTrace) {
+            $extra = LogTrace::withoutItsNames($message, $extra);
+        }
+
         if ($extra !== []) {
             $pairs = [];
 

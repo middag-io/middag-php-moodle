@@ -47,6 +47,8 @@ final class TransactionLossTest extends TestCase
     /** @var list<array{resource, resource}> */
     private array $peers = [];
 
+    private ?Throwable $failure = null;
+
     protected function setUp(): void
     {
         global $DB;
@@ -116,6 +118,8 @@ final class TransactionLossTest extends TestCase
         $this->assertTrue($lost, 'This process lost the deadlock.');
         // The first failure ends the transaction, on every engine.
         $this->assertFalse($returned);
+        // Postgres goes back to the savepoint of Moodle, and ends nothing by itself.
+        $this->assertSame($family !== 'postgres', str_contains((string) $this->failure?->getMessage(), 'The database ended the transaction'), (string) $this->failure?->getMessage());
         $this->assertSame([9, 9, 0], $this->values());
         $this->assertFalse($this->db->is_transaction_started());
 
@@ -253,7 +257,9 @@ final class TransactionLossTest extends TestCase
     {
         try {
             $call();
-        } catch (dml_exception|MiddagPersistenceException) {
+        } catch (dml_exception|MiddagPersistenceException $failure) {
+            $this->failure = $failure;
+
             return false;
         }
 

@@ -93,6 +93,23 @@ final readonly class TransactionMark
     }
 
     /**
+     * What the caller hears of a transaction with a failed statement: that the
+     * server ended it, when it did, as in a lost deadlock, and the failure
+     * itself otherwise. On postgres the server ends nothing: it goes back to the
+     * savepoint of Moodle.
+     */
+    public function explain(Throwable $failure): Throwable
+    {
+        try {
+            $this->assertStands();
+        } catch (MiddagPersistenceException $ended) {
+            return new MiddagPersistenceException($ended->getMessage(), 0, $failure);
+        }
+
+        return $failure;
+    }
+
+    /**
      * After a failed statement on the mysql family: when the server ended the
      * transaction, open another one, so that what the caller still writes is
      * undone with the boundary instead of being saved alone. The mark is not
