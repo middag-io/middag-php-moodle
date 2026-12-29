@@ -377,8 +377,9 @@ value that cannot be read is `[unreadable]`, a file or another resource is
 address. A field with a name of the trace (`level`, `requestId`, `version`,
 `environment`) leaves the line. A logger that the plugin binds is inside
 `FailSafeLogger`, so its failure does not reach who writes. A text of the plugin that
-has no translation shows its key: the log says it for the label of a field, and not
-for a text asked of the translator. No line marks the first request of a new version; each line has the version.
+has no translation shows its key, and the log says it once for each version and language, for
+the label of a field and for a text asked of the translator. The first start of a new version leaves
+the line `version_started`, and each line has the version.
 
 **Reports of errors.** `SentryErrorReporter` of the framework needs `sentry/sentry`, which
 brings `guzzlehttp/psr7`. Moodle has its own copy of that library, and in one process the
