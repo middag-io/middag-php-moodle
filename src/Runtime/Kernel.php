@@ -36,6 +36,8 @@ use Middag\Framework\Kernel\Contract\BootFailurePolicyInterface;
 use Middag\Framework\Kernel\Contract\HostComponentContextInterface;
 use Middag\Framework\Kernel\Contract\HostKernelInterface;
 use Middag\Framework\Kernel\Contract\ModuleInterface;
+use Middag\Framework\Kernel\Module\AbstractModule;
+use Middag\Framework\Kernel\Module\ModuleLoader;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Facade\FacadeSwapRegistry;
@@ -519,7 +521,9 @@ abstract class Kernel implements HostKernelInterface
 
     /**
      * The plugin's modules, read from its compiled container. Each runs
-     * `register()` and then `boot()` after the slots are bound.
+     * `register()` and then `boot()` after the slots are bound. One whose
+     * `isEnabled()` is false does neither, nor does one that needs it, and the
+     * log says why.
      *
      * One that fails stops the plugin when its class is of the plugin, and is
      * left out, with a `critical` line, when it is of another plugin of the
@@ -995,8 +999,57 @@ abstract class Kernel implements HostKernelInterface
             $policy = new BootIsolateFailurePolicy(self::errorLoggerOf($container), self::modulesOfOthers($modules));
         }
 
+        $modules = self::modulesThatAreOn($modules, $container, $policy);
+
         $runner = new FrameworkContainerFactory($policy);
         $runner->bootModules($runner->registerModules($modules, $container));
+    }
+
+    /**
+     * Without the ones whose `isEnabled()` is false and the ones that need them.
+     * The boot that compiled says which, and why; a later one from the dump
+     * repeats nothing.
+     *
+     * @param list<ModuleInterface> $modules
+     *
+     * @return list<ModuleInterface>
+     */
+    private static function modulesThatAreOn(array $modules, ContainerInterface $container, BootFailurePolicyInterface $policy): array
+    {
+        $off = [];
+
+        foreach ($modules as $module) {
+            try {
+                if (!$module->isEnabled()) {
+                    $off[ModuleLoader::nameOf($module)] = $module instanceof AbstractModule ? $module->whyDisabled() : 'its isEnabled() answers false';
+                }
+            } catch (Throwable $throwable) {
+                // The plugin decides, as when the module fails in register().
+                $policy->handle($module, $throwable);
+                $off[ModuleLoader::nameOf($module)] = 'its isEnabled() failed';
+            }
+        }
+
+        // The list has no order to count on, so it is read until nothing changes.
+        do {
+            $known = \count($off);
+
+            foreach ($modules as $module) {
+                $missing = array_values(array_intersect($module->getDependencies(), array_keys($off)));
+
+                if ($missing !== []) {
+                    $off[ModuleLoader::nameOf($module)] ??= \sprintf('it needs "%s", which is off', implode('", "', $missing));
+                }
+            }
+        } while (\count($off) > $known);
+
+        if ($off !== [] && $container instanceof ContainerBuilder) {
+            self::errorLoggerOf($container)->warning('[boot] Modules that are off: {modules}', [
+                'modules' => implode('; ', array_map(static fn (string $name, string $why): string => $name . ' (' . $why . ')', array_keys($off), $off)),
+            ]);
+        }
+
+        return array_values(array_filter($modules, static fn (ModuleInterface $module): bool => !isset($off[ModuleLoader::nameOf($module)])));
     }
 
     /**

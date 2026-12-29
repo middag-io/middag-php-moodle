@@ -26,11 +26,13 @@ final readonly class OtherPluginModule implements ModuleInterface
     /**
      * @param Closure(string): void $record
      * @param list<string>          $dependencies
+     * @param null|Closure(): bool  $enabled
      */
     public function __construct(
         private string $name,
         private Closure $record,
         private array $dependencies = [],
+        private ?Closure $enabled = null,
     ) {}
 
     public function getName(): string
@@ -65,7 +67,7 @@ final readonly class OtherPluginModule implements ModuleInterface
 
     public function isEnabled(): bool
     {
-        return true;
+        return !$this->enabled instanceof Closure || ($this->enabled)();
     }
 
     public function isAvailable(): bool
