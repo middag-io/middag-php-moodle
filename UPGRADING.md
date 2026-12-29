@@ -749,6 +749,12 @@ Now it runs neither, and neither does one that needs it. The start that compiles
 `isEnabled()` answers in each module of the plugin. One that runs today and answers false stops running. A module
 over `AbstractModule` gives its reason in `whyDisabled()`, which never holds a secret.
 
+#### A recurring command that fails in cron reaches the tool of errors
+
+The `ErrorReporterInterface` that the plugin binds now receives the failure of a scheduled task over
+`AbstractRecurringCommandTask`, once, with the code `work_failed`. It received only the one of a command run by
+hand. What to do: when your own code reports these failures too, remove it, or each one arrives twice.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

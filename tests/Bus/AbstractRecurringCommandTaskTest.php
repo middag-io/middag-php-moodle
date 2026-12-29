@@ -22,6 +22,10 @@ use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringFixture;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPing;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPingHandler;
+use Middag\Moodle\Tests\Bus\Fixture\RecordingErrorReporter;
+use Middag\Framework\Observability\Contract\ErrorReporterInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
@@ -81,6 +85,29 @@ final class AbstractRecurringCommandTaskTest extends QueueTestCase
             self::fail('The task must fail.');
         } catch (RuntimeException) {
             self::assertSame($cron, $GLOBALS['USER']);
+        }
+    }
+
+    #[Test]
+    public function aFailureReachesTheToolOfErrorsOnce(): void
+    {
+        QueueComposition::install(extra: static function (ContainerBuilder $builder): void {
+            $builder->register(ErrorReporterInterface::class, RecordingErrorReporter::class);
+        });
+
+        (new PingTask())->execute();
+        self::assertSame([], RecordingErrorReporter::$reports);
+
+        RecurringPingHandler::$fail = true;
+
+        try {
+            (new PingTask())->execute();
+            self::fail('The task must fail.');
+        } catch (RuntimeException) {
+            self::assertCount(1, RecordingErrorReporter::$reports);
+            [$error, $context] = RecordingErrorReporter::$reports[0];
+            self::assertNotInstanceOf(HandlerFailedException::class, $error);
+            self::assertSame('work_failed', $context['error']['code'] ?? null);
         }
     }
 
