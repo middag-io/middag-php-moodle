@@ -334,7 +334,8 @@ the process dies.
 
 The reason of a work that failed for good is in the log, and not in the table of
 failures. A schedule that Moodle skips, or starts late, leaves no line: Moodle
-keeps the turns and says nothing. A message has the user who asked for it only
+keeps the turns and says nothing. A time zone in a declaration is refused, because the
+cron of Moodle has the one of the site. A message has the user who asked for it only
 when the plugin binds `MoodleUserContext`.
 
 **Transactions.** `afterCommit()` runs its work when the transaction was opened by the
@@ -355,8 +356,11 @@ An empty text that the code gives is saved. `$DB` and `DbSupport` do as Moodle d
 plain text beside a page, and one line in the log for each one that Moodle
 accepted, with the id of the message and the number of recipients. With
 `$CFG->noemailever` nothing is sent, and one warning says so for each message.
-`$CFG->divertallemailsto` is Moodle's, and works. The other settings of the mail
-are the ones of the site too.
+The one who sends hears that it was accepted, and only the log says it was not. A
+plugin counts as production in every site: `$CFG->divertallemailsto`, with its
+`divertallemailsexcept`, and `$CFG->noemailever` are how a test site protects real people,
+in a page and in the queue. When nobody knows how a sending ended, the exception does
+not say whether to send again, and Moodle writes the `Message-ID` itself.
 
 **Log lines.** A record of `ErrorLogLogger` and `MoodleLogger` is one line: the message
 and ` [_trace={...}]` after it, which has the id of the request and stays when the
@@ -366,7 +370,21 @@ after the trace, with its cause and its stack on lines of their own. A line brea
 that somebody typed is written as text. A
 value that cannot be read is `[unreadable]`, an object that has itself inside is
 `[circular]`. The origin of a line is `cli`, `web`, `rest`, `task` or `cron`, and never a network
-address.
+address. A field with a name of the trace (`level`, `requestId`, `version`,
+`environment`) leaves the line. A logger that the plugin binds is inside
+`FailSafeLogger`, so its failure does not reach who writes. A text of the plugin that
+has no translation shows its key: the log says it for the label of a field, and not
+for a text asked of the translator. No line marks the first request of a new version; each line has the version.
+
+**Reports of errors.** `SentryErrorReporter` of the framework needs `sentry/sentry`, which
+brings `guzzlehttp/psr7`. Moodle has its own copy of that library, and in one process the
+classes of the two can mix: the error answers of Moodle's router then break. So do not
+ship `sentry/sentry` as it is in the `vendor/` of a plugin. Put its packages under a prefix of the
+plugin (as PHP-Scoper does) and bind an `ErrorReporterInterface` of your own over
+them, or bind one that sends the report with the HTTP client of the container.
+
+**Scripts of a plugin.** In `RecurringCommandCli`, `DebugLogCli` and `FailedMessagesCli`, a yes or no question with
+no terminal receives no, and the script ends with 3 and names the option that confirms.
 
 **A plugin that did not start.** `Kernel::handle()`, `handleReturning()` and
 `handleRequest()` answer 503 with `Retry-After`: a page for a browser, and the error
