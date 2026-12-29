@@ -25,6 +25,10 @@ $site composer test:cases:break -- queue                 # breaks the library on
 $site down
 ```
 
+The set `signal` uses `sentry/sentry`, which accepts `guzzlehttp/psr7` 3, and Moodle
+loads its own copy of version 2 in the same process. So `composer.json` keeps version 2
+for the development.
+
 The plugin is copied into the site when it starts: after a change in `Host/plugin`
 or in `Host/cachestore`, take the site down and start it again. The library and the
 tests are read from this checkout.
