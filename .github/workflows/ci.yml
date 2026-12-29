@@ -282,7 +282,7 @@ jobs:
           - 1025
           - 8025
       db:
-        image: public.ecr.aws/docker/library/postgres:17
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
         env:
           POSTGRES_USER: moodle
           POSTGRES_PASSWORD: moodle
@@ -419,7 +419,7 @@ jobs:
       - name: Start php-fpm and nginx
         env:
           PHP_VERSION: ${{ matrix.php }}
-          NGINX_IMAGE: public.ecr.aws/docker/library/nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+          NGINX_IMAGE: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
         run: |
           mkdir -p "$WEB_DIR"
           fpm="$(command -v "php-fpm${PHP_VERSION}" || true)"
@@ -576,7 +576,7 @@ jobs:
       contents: read
     services:
       db:
-        image: public.ecr.aws/docker/library/postgres:17
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
         env:
           POSTGRES_USER: moodle
           POSTGRES_PASSWORD: moodle
