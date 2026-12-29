@@ -1,0 +1,8 @@
+{
+  "name": "example/schedule",
+  "autoload": {
+    "psr-4": {
+      "Middag\\Moodle\\Tests\\Cases\\Schedule\\App\\src\\": "src/"
+    }
+  }
+}

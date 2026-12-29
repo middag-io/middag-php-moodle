@@ -1,0 +1,8 @@
+{
+  "name": "example/plugin",
+  "autoload": {
+    "psr-4": {
+      "Middag\\Moodle\\Tests\\Cases\\Host\\App\\src\\": "src/"
+    }
+  }
+}

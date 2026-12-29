@@ -16,6 +16,8 @@
             <exclude>tests/NoHost</exclude>
             <!-- Real-Moodle suite: needs a site (phpunit.integration.xml). -->
             <exclude>tests/Integration</exclude>
+            <!-- The cases of middag-io/test-cases: they need a site too (tests/Cases/README.md). -->
+            <exclude>tests/Cases</exclude>
         </testsuite>
         <testsuite name="Engine probe coverage">
             <directory>tests/Integration/Engine</directory>
