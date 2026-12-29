@@ -12,7 +12,12 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Logging;
 
+use DateTimeZone;
+use JsonSerializable;
+use Middag\Framework\Logging\LogTrace;
+use Middag\Framework\Observability\RequestId;
 use Middag\Moodle\Logging\DebuggingWriter;
+use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -163,12 +168,56 @@ final class MoodleLoggerCoverageTest extends TestCase
     }
 
     #[Test]
-    public function extraWithNoRenderablePairsAppendsNothing(): void
+    public function anObjectLeavesAMark(): void
     {
-        // A bare object (not scalar/array/Throwable) contributes no pair.
-        $this->logger->log('info', 'plain', ['obj' => new stdClass()]);
+        $this->logger->log('info', 'plain', ['obj' => new stdClass(), 'at' => new DateTimeZone('UTC'), 'none' => null]);
 
-        $this->assertSame('[middag.info] plain', $this->lastDebugging()['message']);
+        $this->assertStringStartsWith('[middag.info] plain [obj=[stdClass], at={"timezone_type":3', $this->lastDebugging()['message']);
+    }
+
+    #[Test]
+    public function aValueThatBreaksOrThatHoldsItselfDoesNotCostTheLine(): void
+    {
+        $breaks = new class implements JsonSerializable {
+            public function jsonSerialize(): never
+            {
+                throw new RuntimeException('no');
+            }
+        };
+        $list = ['id' => 7];
+        $list['self'] = &$list;
+
+        $this->logger->log('info', 'saved', ['odd' => $breaks, 'list' => $list, 'count' => 3]);
+
+        $this->assertStringContainsString('odd=[unreadable]', $this->lastDebugging()['message']);
+        $this->assertStringContainsString('[the same list]', $this->lastDebugging()['message']);
+        $this->assertStringEndsWith('count=3]', $this->lastDebugging()['message']);
+    }
+
+    #[Test]
+    public function whatSomebodyTypedStaysInsideItsLine(): void
+    {
+        $typed = "Home\r\n[middag.error] forged\u{2028}x\0";
+        $this->logger->log('error', 'name {name}', ['name' => $typed, 'other' => $typed]);
+        ErrorLogLogger::filtered()->error('name {name}', ['name' => $typed, 'exception' => new RuntimeException($typed)]);
+
+        $this->assertSame('[middag.error] name Home\r\n[middag.error] forged\u2028x\x00 [other=Home\r\n[middag.error] forged\u2028x\x00]', $this->lastDebugging()['message']);
+        $this->assertDoesNotMatchRegularExpression('/^\[middag\.error\] forged/m', $this->errorLogContents());
+        $this->assertStringNotContainsString("\u{2028}", $this->errorLogContents());
+    }
+
+    #[Test]
+    public function aLineThatIsCutKeepsTheIdOfTheRequest(): void
+    {
+        $id = new RequestId();
+        $id->set('req-7');
+        $logger = new MoodleLogger(new LogTrace($id, '1.4.0', 'staging'));
+        $logger->info('import_done', ['rows' => array_fill(0, 400, str_repeat('x', 100))]);
+
+        $line = $this->lastDebugging()['message'];
+        $this->assertLessThan(35_000, strlen((string) $line));
+        $this->assertStringContainsString('"requestId":"req-7"', $line);
+        $this->assertStringContainsString('"event":"import_done"', $line);
     }
 
     /**

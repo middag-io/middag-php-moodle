@@ -64,7 +64,7 @@ final class ErrorLogLogger extends AbstractLogger
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        $line = sprintf('[middag.%s] %s', (string) $level, $this->interpolate((string) $message, $context));
+        $line = sprintf('[middag.%s] %s', (string) $level, OneLine::of($this->interpolate((string) $message, $context)));
 
         if ($this->trace instanceof LogTrace) {
             $line .= sprintf(' [%s=%s]', TraceLogger::FIELD, json_encode($this->trace->of((string) $message, $context), JSON_UNESCAPED_SLASHES));
@@ -111,7 +111,7 @@ final class ErrorLogLogger extends AbstractLogger
      */
     private function describe(Throwable $exception): string
     {
-        $text = sprintf('%s: %s in %s:%d', $exception::class, $exception->getMessage(), $exception->getFile(), $exception->getLine());
+        $text = sprintf('%s: %s in %s:%d', $exception::class, OneLine::of($exception->getMessage()), $exception->getFile(), $exception->getLine());
         $text .= "\nStack trace:\n" . $this->trace($exception);
 
         $previous = $exception->getPrevious();

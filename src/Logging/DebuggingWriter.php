@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Logging;
 
+use Middag\Framework\Logging\TraceLogger;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LogLevel;
 use Stringable;
@@ -54,7 +55,13 @@ final class DebuggingWriter extends AbstractLogger
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        $line = (string) $message;
+        $line = OneLine::of((string) $message);
+        $trace = $context[TraceLogger::FIELD] ?? null;
+
+        // After the text, which may have been cut: the id of the request stays.
+        if (is_array($trace)) {
+            $line .= sprintf(' [%s=%s]', TraceLogger::FIELD, json_encode($trace, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        }
 
         debugging($line, self::LEVEL_MAP[(string) $level] ?? DEBUG_DEVELOPER);
 
