@@ -274,7 +274,7 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
             $failure = $outermost ? FirstFailure::of($this->db) : null;
 
             if ($failure instanceof Throwable) {
-                throw $failure;
+                throw $mark->explain($failure);
             }
 
             $mark->assertStands();

@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Database;
 
 use dml_write_exception;
 use Middag\Framework\Exception\MiddagPersistenceException;
+use Middag\Moodle\Database\Internal\FirstFailure;
 use Middag\Moodle\Database\Internal\TransactionMark;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
 use moodle_database;
@@ -68,6 +69,30 @@ final class TransactionMarkTest extends TestCase
         }
 
         $this->assertFalse($transaction->committed);
+    }
+
+    #[Test]
+    #[DataProvider('failuresThatTheCodeCaught')]
+    public function aCaughtFailureWithWhichTheServerEndedTheTransactionSaysSo(bool $ended): void
+    {
+        $db = $this->db('mysql', new moodle_transaction(), losesTheSavepoint: $ended);
+        $failure = new MiddagPersistenceException('The database refused the statement.');
+
+        try {
+            (new MoodleConnectionAdapter($db, 'local_test'))->transaction(static fn () => FirstFailure::keep($db, $failure));
+            $this->fail('The boundary answered as if it had saved.');
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertSame($ended, str_contains($middagPersistenceException->getMessage(), 'The database ended the transaction'));
+            $this->assertSame($failure, $ended ? $middagPersistenceException->getPrevious() : $middagPersistenceException);
+        }
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function failuresThatTheCodeCaught(): iterable
+    {
+        yield 'the server ended it' => [true];
+
+        yield 'the transaction stands' => [false];
     }
 
     /**
