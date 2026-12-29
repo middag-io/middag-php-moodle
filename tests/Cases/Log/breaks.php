@@ -28,8 +28,16 @@ return [
         ['src/Logging/LineWriter.php', "\$interpolated .= ' [' . implode(', ', \$pairs) . ']';", ''],
     ],
     'a broken log of the plugin stops who writes' => [
-        'by' => ['l24'],
-        ['src/Runtime/Container/MoodleErrorLoggerPass.php', 'self::protectWhoWrites($container);', ''],
+        'by' => ['l24', 'aLogGivenToTheReadyContainerIsReadAndStopsNobodyWhenItBreaks'],
+        ['src/Runtime/Container/FailSafeLoggerReferencesPass.php', 'if ($value instanceof Reference && (string) $value === LoggerInterface::class) {', 'if (false) {'],
+    ],
+    'a plugin that gives its log to the ready container does not start' => [
+        'by' => ['aLogGivenToTheReadyContainerIsReadAndStopsNobodyWhenItBreaks'],
+        ['src/Runtime/Container/FailSafeLoggerPass.php', 'if ($container->hasAlias(LoggerInterface::class) || self::isDecorated($container)) {', 'if (true) {'],
+    ],
+    'the log that a script asks for is not protected' => [
+        'by' => ['aLogGivenToTheReadyContainerIsReadAndStopsNobodyWhenItBreaks'],
+        ['src/Runtime/Kernel.php', '$id === LoggerInterface::class && $container->has(FailSafeLoggerPass::ID) ? FailSafeLoggerPass::ID : $id', '$id'],
     ],
     'a field takes a name of the trace' => [
         'by' => ['l29'],
