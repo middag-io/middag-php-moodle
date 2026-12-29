@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.0.0-rc.34](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.33...v2.0.0-rc.34) (2026-12-29)
+
+
+### Features
+
+* **bus:** a lost delivery that runs again is told once ([2374356](https://github.com/middag-io/middag-php-moodle/commit/2374356740e8cb8bc4c95a6e2b97d2599521d782))
+* **bus:** a script that asks with nobody to answer receives no and ends with 3 ([fe750f7](https://github.com/middag-io/middag-php-moodle/commit/fe750f7060f3a1ad00b7007c97c34b7bb0e8ed33))
+* **bus:** the console of a script comes from the container and uses the dispatcher of the plugin ([d2b8b36](https://github.com/middag-io/middag-php-moodle/commit/d2b8b36ed08c9a5621febcc674a649ad5fb433a1))
+* **database:** a boundary says when the server ended the transaction ([98531a8](https://github.com/middag-io/middag-php-moodle/commit/98531a89e22cd7ad622ed3e04547de3234aa5d09))
+* **database:** a write that leaves out a required text is refused ([e83cc05](https://github.com/middag-io/middag-php-moodle/commit/e83cc05a48c053bf8054788f8adbf818c8b57dd9))
+* **database:** the work of a transaction says that it is inside one, whoever opened it ([1ea03cc](https://github.com/middag-io/middag-php-moodle/commit/1ea03cc8ac8ebcf5219a7ee1f7069289fa4e7851))
+* **filesystem:** a write in the data folder checks a digest and reads back what it wrote ([2636c5f](https://github.com/middag-io/middag-php-moodle/commit/2636c5fa86b00cac09d7dbc4641e047cf067a7ce))
+* **http:** the ranges of the framework hold beside the blocked hosts of the site ([07e4f59](https://github.com/middag-io/middag-php-moodle/commit/07e4f59d3357fe5ab83a42b7f978136e2cd14586))
+* **logging:** a logger of the plugin cannot stop who writes, and the trace keeps its names ([06b2809](https://github.com/middag-io/middag-php-moodle/commit/06b28093fd4da334fca3dab8bb22b3babac692ed))
+* **runtime:** a plugin that did not start answers 503, and does not start while the site is updated ([a4065f5](https://github.com/middag-io/middag-php-moodle/commit/a4065f5780181e40d90c402f8f20c2580f087ea6))
+* the adapter over the next framework candidate ([852f08f](https://github.com/middag-io/middag-php-moodle/commit/852f08f0f4272c7c9c591f6658754fb5f6402e88))
+
+
+### Bug Fixes
+
+* **bus:** the line of a lost delivery has the class and the transport in its fields ([3ed65f9](https://github.com/middag-io/middag-php-moodle/commit/3ed65f9836647fcbb0b8e56e59b1d04096cd0fdd))
+* **logging:** a number that is not one is written with no warning in PHP 8.5 ([d032248](https://github.com/middag-io/middag-php-moodle/commit/d032248be9257980e64bede3f8fd7010f1fdf6b4))
+* **logging:** a number that is not one is written with no warning in PHP 8.5 ([7951290](https://github.com/middag-io/middag-php-moodle/commit/7951290e0bdbce509225274b498a3189567b9884))
+* **logging:** a plugin that gives its logger to the ready container starts, with the logger protected ([60f5d1b](https://github.com/middag-io/middag-php-moodle/commit/60f5d1b0223765e659d032aeebaa94133d4a14ca))
+* **logging:** one record is one line, with a mark for each value and the id at its end ([1ea2aab](https://github.com/middag-io/middag-php-moodle/commit/1ea2aab618db070c18cf88bb7f00991138e23451))
+* **mail:** the rules of the framework hold for the mailer of the plugin, and a site with its mail off says it ([7b98c05](https://github.com/middag-io/middag-php-moodle/commit/7b98c05cac4206a76cc1f44121c6754240e03eb5))
+* no value of a field stops who writes to the log, and the guards of the adapter have their tests ([024856d](https://github.com/middag-io/middag-php-moodle/commit/024856db33681c8ae2b98c3e9fddc3ac92429524))
+
+
+### Documentation
+
+* **logging:** the shape of a line as it is written ([218835b](https://github.com/middag-io/middag-php-moodle/commit/218835b1325190fa5395459558fba6d4353bf8a7))
+* the mail of a test site, reports of errors and the limits of the adapter ([a60bc3f](https://github.com/middag-io/middag-php-moodle/commit/a60bc3f1c1dd1165c3253263140d4db0d57b9a89))
+* what the adapter promises and asks for in 2.0.0-rc.34 ([56b5f59](https://github.com/middag-io/middag-php-moodle/commit/56b5f5995dbc809e04b4fab78b1075cc8d751351))
+
 ## [2.0.0-rc.33](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.32...v2.0.0-rc.33) (2026-12-28)
 
 
