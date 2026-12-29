@@ -72,6 +72,21 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
     }
 
     #[Test]
+    public function aLoggerOfThePluginThatFailsDoesNotStopWhoWrites(): void
+    {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
+            $builder->register(LoggerInterface::class, ThrowingLogger::class);
+            $builder->setAlias('test.logger', LoggerInterface::class)->setPublic(true);
+        });
+        $logger = PluginAKernel::container()->get('test.logger');
+        self::assertInstanceOf(LoggerInterface::class, $logger);
+
+        $logged = ErrorLogCapture::during(static fn () => $logger->warning('order_failed'));
+
+        self::assertStringContainsString('A line of level "warning" was not written', $logged);
+    }
+
+    #[Test]
     public function aFailingLoggerNeverChangesTheResponse(): void
     {
         EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {

@@ -15,6 +15,7 @@ namespace Middag\Moodle\Runtime\Container;
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Logging\Contract\SecretRedactorInterface;
+use Middag\Framework\Logging\FailSafeLogger;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
@@ -43,8 +44,12 @@ final class MoodleErrorLoggerPass implements CompilerPassInterface
 {
     public const int PRIORITY = 50;
 
+    private const string FAIL_SAFE_ID = 'middag.moodle.fail_safe_logger';
+
     public function process(ContainerBuilder $container): void
     {
+        self::protectWhoWrites($container);
+
         if (!$container->hasDefinition(HttpKernelFactory::ERROR_LOGGER_ID) || !$container->has(LoggerInterface::class)) {
             return;
         }
@@ -67,5 +72,27 @@ final class MoodleErrorLoggerPass implements CompilerPassInterface
         if ($class !== null && is_a($class, MoodleLogger::class, true)) {
             $redacting->replaceArgument(0, new Definition(ErrorLogLogger::class, [new Reference(LogTrace::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)]));
         }
+    }
+
+    /**
+     * A logger that the plugin binds can fail, as when its place is full or gone,
+     * and that failure must not reach who writes. The one of this library does
+     * not fail.
+     */
+    private static function protectWhoWrites(ContainerBuilder $container): void
+    {
+        if (!$container->has(LoggerInterface::class)) {
+            return;
+        }
+
+        $class = $container->findDefinition(LoggerInterface::class)->getClass();
+
+        if ($class !== null && (is_a($class, MoodleLogger::class, true) || is_a($class, FailSafeLogger::class, true))) {
+            return;
+        }
+
+        $container->register(self::FAIL_SAFE_ID, FailSafeLogger::class)
+            ->setDecoratedService(LoggerInterface::class)
+            ->setArguments([new Reference(self::FAIL_SAFE_ID . '.inner')]);
     }
 }

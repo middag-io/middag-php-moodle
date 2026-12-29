@@ -224,6 +224,18 @@ final class MoodleLoggerCoverageTest extends TestCase
         $this->assertStringContainsString('"event":"import_done"', $line);
     }
 
+    #[Test]
+    public function aFieldWithANameOfTheTraceLeavesTheLineAndTheOthersStay(): void
+    {
+        $logger = new MoodleLogger(new LogTrace(new RequestId(), '1.4.0', 'staging'));
+        $logger->info('import_done', ['version' => '9.9', 'environment' => 'mine', 'level' => 'mine', 'requestId' => 'mine', 'documentVersion' => '3']);
+
+        $line = $this->lastDebugging()['message'];
+        $this->assertStringContainsString('import_done [documentVersion=3] [_trace=', $line);
+        $this->assertStringContainsString('"version":"1.4.0","environment":"staging"', $line);
+        $this->assertStringNotContainsString('mine', $line);
+    }
+
     /**
      * @param array<string, mixed> $context
      */
