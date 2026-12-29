@@ -55,7 +55,6 @@ final class LanguageCasesTest extends MoodleTestCase
     protected static function known(): array
     {
         return self::ofTheFramework('l13') + [
-            'l03 service' => new Known(Outcome::Missing, 'The key appears. The translator of Moodle writes no line about it, so nobody is told. The label of a field with the same key is told, once.', [1 => ['told'], 2 => ['told']]),
             'l21' => new Known(Outcome::NotHere, 'There is always a host here, and the hour is of the zone of the person or of the site, so nobody runs step 1. The zone that the application chose is right.', notRun: [1]),
         ];
     }
