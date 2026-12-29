@@ -1,0 +1,8 @@
+{
+  "name": "example/queue",
+  "autoload": {
+    "psr-4": {
+      "Middag\\Moodle\\Tests\\Cases\\Queue\\App\\src\\": "src/"
+    }
+  }
+}
