@@ -18,9 +18,9 @@ case "${1:-}" in
 esac
 # The versions of engines.yml.
 case "$DB_TYPE" in
-    pgsql) export DB_IMAGE=public.ecr.aws/docker/library/postgres:17 ;;
-    mysqli) export DB_IMAGE=public.ecr.aws/docker/library/mysql:8.4 ;;
-    mariadb) export DB_IMAGE=public.ecr.aws/docker/library/mariadb:11.4 ;;
+    pgsql) export DB_IMAGE=postgres:17 ;;
+    mysqli) export DB_IMAGE=mysql:8.4 ;;
+    mariadb) export DB_IMAGE=mariadb:11.4 ;;
 esac
 
 COMPOSE_PROJECT_NAME="${CASES_PROJECT:-moodle-cases}-$(echo "$version" | tr -d .)-${DB_TYPE}"

@@ -72,6 +72,8 @@
     },
     "exclude-from-classmap": [
       "/tests/fixtures/",
+      "/tests/Cases/Host/cachestore/",
+      "/tests/Cases/Host/plugin/",
       "/tests/Integration/fixtures/",
       "/tests/phpstan/",
       "/tests/stubs/"
