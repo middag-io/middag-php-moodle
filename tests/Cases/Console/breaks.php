@@ -10,6 +10,8 @@ declare(strict_types=1);
  * @license     Apache-2.0
  */
 
+use Symfony\Component\Console\Application;
+
 $runner = 'src/Bus/OneCommandCli.php';
 
 return [
@@ -27,7 +29,7 @@ return [
     ],
     'a question with nobody to answer takes its default' => [
         'by' => ['c04'],
-        [$runner, '$kernelClass::get(StandaloneConsole::class)', 'new \Symfony\Component\Console\Application()'],
+        [$runner, '$kernelClass::get(StandaloneConsole::class)', 'new \\' . Application::class . '()'],
     ],
     'the error of a wrong call tells the whole call' => [
         'by' => ['c11'],
