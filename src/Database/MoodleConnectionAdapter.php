@@ -128,6 +128,9 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
     /** The upsert the dialect writes, run as a MERGE on mssql. */
     private const string MSSQL_UPSERT = '~\A\s*INSERT\s+INTO\s+(\{\w+\})\s*\(\s*(\w+(?:\s*,\s*\w+)*)\s*\)\s*VALUES\s*(.+?)\s+ON CONFLICT \((\w+(?:, \w+)*)\) DO (?:NOTHING|UPDATE SET (\w+ = excluded\.\w+(?:, \w+ = excluded\.\w+)*))\s*\z~s';
 
+    /** The table and the columns of an INSERT that names them. */
+    private const string INSERT_COLUMNS = '~\A\s*INSERT\s+(?:IGNORE\s+)?INTO\s+\{(\w+)\}\s*\(([^()]+)\)\s*(?:VALUES|SELECT|WITH|OUTPUT)\b~i';
+
     /** Words that end a table reference instead of naming its alias. */
     private const string NOT_AN_ALIAS = 'AS|WHERE|JOIN|INNER|LEFT|RIGHT|FULL|CROSS|OUTER|APPLY|ORDER|GROUP|HAVING|UNION|EXCEPT|INTERSECT|OFFSET|ON|WITH';
 
@@ -207,7 +210,13 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function execute(string $sql, array $params = []): int
     {
-        return $this->statement(fn (): int => $this->run($sql, $params === [] ? null : $params));
+        return $this->statement(function () use ($sql, $params): int {
+            if (preg_match(self::INSERT_COLUMNS, $sql, $insert) === 1) {
+                $this->assertNoneIsLeftOut($insert[1], array_map(static fn (string $column): string => trim($column, " \t\r\n\"`[]"), explode(',', $insert[2])));
+            }
+
+            return $this->run($sql, $params === [] ? null : $params);
+        });
     }
 
     public function fetch(string $sql, array $params = []): ?array
@@ -298,7 +307,12 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
     public function insert(string $table, array $record): int
     {
-        return $this->statement(fn (): int => (int) $this->db->insert_record($this->physical($table), (object) $record));
+        return $this->statement(function () use ($table, $record): int {
+            $physical = $this->physical($table);
+            $this->assertNoneIsLeftOut($physical, array_keys($record));
+
+            return (int) $this->db->insert_record($physical, (object) $record);
+        });
     }
 
     public function update(string $table, array $record): void
@@ -383,6 +397,26 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
         }
 
         return $result;
+    }
+
+    /**
+     * Moodle creates a required column of short text with an empty default, on
+     * every database, and refuses one that the table itself declares. So the
+     * database would save nothing in the place of a value that was forgotten.
+     *
+     * @param list<int|string> $columns the ones that the statement writes
+     *
+     * @throws MiddagPersistenceException when a required one is not there
+     */
+    private function assertNoneIsLeftOut(string $table, array $columns): void
+    {
+        $written = array_map(strtolower(...), array_map(strval(...), $columns));
+
+        foreach ($this->db->get_columns($table) as $name => $column) {
+            if ($column->not_null && $column->has_default && $column->default_value === '' && !\in_array(strtolower((string) $name), $written, true)) {
+                throw new MiddagPersistenceException(sprintf('The column "%s" is required, and the write has no value for it.', $name));
+            }
+        }
     }
 
     /**
