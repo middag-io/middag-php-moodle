@@ -52,6 +52,7 @@ use Middag\Moodle\Http\Routing\MoodleRouter;
 use Middag\Moodle\Http\Security\MoodleLoginPolicy;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Middag\Moodle\Logging\MoodleLogger;
+use Middag\Moodle\Runtime\Container\FailSafeLoggerPass;
 use Middag\Moodle\Runtime\Container\MoodleLeftOutPass;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -199,7 +200,8 @@ abstract class Kernel implements HostKernelInterface
             ));
         }
 
-        $service = $container->get($id);
+        // The logger that the plugin bound keeps its id, and the protected one is beside it.
+        $service = $container->get($id === LoggerInterface::class && $container->has(FailSafeLoggerPass::ID) ? FailSafeLoggerPass::ID : $id);
 
         if (!\is_object($service)) {
             throw new LogicException(sprintf('The service "%s" of %s is not an object.', $id, static::class));

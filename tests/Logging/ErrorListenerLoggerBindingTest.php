@@ -14,6 +14,7 @@ namespace Middag\Moodle\Tests\Logging;
 
 use Middag\Framework\Http\HttpKernelFactory;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
+use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Logging\MoodleLogger;
 use Middag\Moodle\Runtime\HostCallback;
 use Middag\Moodle\Runtime\MoodleBootstrap;
@@ -28,6 +29,7 @@ use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -84,6 +86,31 @@ final class ErrorListenerLoggerBindingTest extends EntryTestCase
         $logged = ErrorLogCapture::during(static fn () => $logger->warning('order_failed'));
 
         self::assertStringContainsString('A line of level "warning" was not written', $logged);
+    }
+
+    #[Test]
+    public function aPluginThatGivesItsLoggerToTheReadyContainerStarts(): void
+    {
+        EntryComposition::install(PluginAKernel::class, 'local_plugina', static function (ContainerBuilder $builder): void {
+            $builder->register(LoggerInterface::class)->setSynthetic(true)->setPublic(true);
+        });
+        $build = FixtureComposition::$builders[PluginAKernel::class];
+        FixtureComposition::$builders[PluginAKernel::class] = static function (RouterInterface $router) use ($build): ContainerInterface {
+            $container = $build($router);
+            self::assertInstanceOf(ContainerBuilder::class, $container);
+            $container->set(LoggerInterface::class, new ThrowingLogger());
+
+            return $container;
+        };
+        $logger = PluginAKernel::get(LoggerInterface::class);
+
+        $logged = ErrorLogCapture::during(function () use ($logger): void {
+            $logger->warning('order_failed');
+            self::assertSame(500, PluginAKernel::handleRequest($this->failing())->getStatusCode());
+        });
+
+        self::assertStringContainsString('A line of level "warning" was not written', $logged);
+        self::assertStringContainsString('A line of level "critical" was not written', $logged);
     }
 
     #[Test]
