@@ -115,10 +115,10 @@ abstract class Kernel implements HostKernelInterface
     /** The setting of the plugin with the last version that started. */
     private const string STARTED_VERSION = 'middag_started_version';
 
-    /** @var array<class-string<self>, self> the booted kernel of each plugin */
     /** The value of the hidden input that `MoodleQuickForm_select` puts before a list of many. */
     private const string EMPTY_LIST = '_qf__force_multiselect_submission';
 
+    /** @var array<class-string<self>, self> the booted kernel of each plugin */
     private static array $instances = [];
 
     /** @var array<class-string<self>, MoodleHostContext> the component context of each plugin, built without a boot */
@@ -926,12 +926,14 @@ abstract class Kernel implements HostKernelInterface
     /**
      * The line `version_started`, once for each version of the plugin. The last
      * one is a setting of the plugin: every server of the site reads it, and it
-     * stays when somebody purges the caches. A plugin whose version is not known has no mark.
+     * stays when somebody purges the caches. A plugin whose version is not known has
+     * no mark, and neither has one whose version on the disk Moodle did not install:
+     * one that waits for its upgrade, or that was uninstalled and whose folder is still there.
      */
     private static function markNewVersion(ContainerInterface $container): void
     {
         // Moodle fails a test of the plugin that changes the database with no notice.
-        if (!$container instanceof ContainerBuilder || !$container->hasParameter(LogTrace::VERSION_PARAMETER) || self::flag('PHPUNIT_TEST')) {
+        if (!$container instanceof SymfonyContainerInterface || !$container->hasParameter(LogTrace::VERSION_PARAMETER) || self::flag('PHPUNIT_TEST')) {
             return;
         }
 
@@ -943,7 +945,7 @@ abstract class Kernel implements HostKernelInterface
         }
 
         try {
-            if (get_config($component, self::STARTED_VERSION) === $version) {
+            if (get_config($component, self::STARTED_VERSION) === $version || (string) get_config($component, 'version') !== $version) {
                 return;
             }
 
@@ -1055,16 +1057,23 @@ abstract class Kernel implements HostKernelInterface
     private static function modulesThatAreOn(array $modules, ContainerInterface $container, BootFailurePolicyInterface $policy): array
     {
         $off = [];
+        $listed = array_map(ModuleLoader::nameOf(...), $modules);
 
         foreach ($modules as $module) {
             try {
+                $missing = array_diff($module->getDependencies(), $listed);
+
+                if ($missing !== []) {
+                    throw new LogicException(\sprintf('The module "%s" depends on "%s", which no listed module provides.', ModuleLoader::nameOf($module), implode('", "', $missing)));
+                }
+
                 if (!$module->isEnabled()) {
                     $off[ModuleLoader::nameOf($module)] = $module instanceof AbstractModule ? $module->whyDisabled() : 'its isEnabled() answers false';
                 }
             } catch (Throwable $throwable) {
                 // The plugin decides, as when the module fails in register().
                 $policy->handle($module, $throwable);
-                $off[ModuleLoader::nameOf($module)] = 'its isEnabled() failed';
+                $off[ModuleLoader::nameOf($module)] = 'it failed';
             }
         }
 

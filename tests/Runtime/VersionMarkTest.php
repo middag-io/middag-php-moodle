@@ -16,6 +16,8 @@ use Middag\Framework\Logging\LogTrace;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Logging\ErrorLogCapture;
+use Middag\Moodle\Tests\Runtime\Fixture\DumpDirectory;
+use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -65,6 +67,34 @@ final class VersionMarkTest extends KernelTestCase
         self::assertCount(1, $this->start('2026010100'), 'the next start tries again');
     }
 
+    /** The new files are on the disk, and the upgrade did not run; or the plugin was uninstalled and its folder stayed. */
+    #[Test]
+    public function aVersionThatMoodleDidNotInstallHasNoMark(): void
+    {
+        self::assertSame([], $this->start('2026020200', installed: '2026010100'));
+        self::assertSame([], $this->start('2026020200', installed: false));
+        self::assertArrayNotHasKey('middag_started_version', $GLOBALS['__middag_test_config']);
+
+        self::assertCount(1, $this->start('2026020200'), 'after the upgrade');
+    }
+
+    /** The start before the upgrade may have written the container, so the mark does not wait for another compile. */
+    #[Test]
+    public function aStartFromTheDumpSaysItToo(): void
+    {
+        $directory = DumpDirectory::create();
+        FixtureComposition::startFromTheDump(PluginAKernel::class, 'local_plugina', $directory, static function (ContainerBuilder $builder): void {
+            $builder->setParameter(LogTrace::VERSION_PARAMETER, '2026010100');
+        });
+        $GLOBALS['__middag_test_config']['version'] = '2026010100';
+
+        try {
+            self::assertStringContainsString('version_started', ErrorLogCapture::during(PluginAKernel::init(...)));
+        } finally {
+            DumpDirectory::remove($directory);
+        }
+    }
+
     /** The library answers `test` for the environment under that flag. */
     protected function runsWithoutTestFlag(): bool
     {
@@ -74,8 +104,9 @@ final class VersionMarkTest extends KernelTestCase
     /**
      * @return list<string>
      */
-    private function start(string $version): array
+    private function start(string $version, false|string|null $installed = null): array
     {
+        $GLOBALS['__middag_test_config']['version'] = $installed ?? $version;
         // As another process: no kernel is ready.
         (new ReflectionProperty(Kernel::class, 'instances'))->setValue(null, []);
         QueueComposition::install(extra: static function (ContainerBuilder $builder) use ($version): void {

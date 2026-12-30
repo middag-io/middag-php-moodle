@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Runtime\Fixture;
 
 use Closure;
+use LogicException;
 use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Container\KernelPasses;
 use Middag\Framework\Kernel\Contract\ModuleInterface;
@@ -20,11 +21,13 @@ use Middag\Framework\Kernel\FrameworkDefaults;
 use Middag\Framework\Kernel\Version\LibraryVersionNoticeInterface;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Runtime\MoodleBootstrap;
+use Middag\Moodle\Runtime\MoodleContainerCache;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Psr\Container\ContainerInterface;
 use ReflectionMethod;
 use stdClass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Symfony\Contracts\Service\ServiceSubscriberInterface;
 
 /**
@@ -84,6 +87,30 @@ final class FixtureComposition
     public static function modulesFor(string $kernel): array
     {
         return self::$modules[$kernel] ?? [];
+    }
+
+    /**
+     * The next start of the plugin reads its container from the disk.
+     *
+     * @param class-string                         $kernel
+     * @param null|Closure(ContainerBuilder): void $extra
+     */
+    public static function startFromTheDump(string $kernel, string $component, string $directory, ?Closure $extra = null): void
+    {
+        $cache = new MoodleContainerCache($component, 'prod', false, '2026010100', $directory);
+        $cache->dump(self::compile($component, $extra));
+
+        self::$builders[$kernel] = static function (RouterInterface $router) use ($cache): ContainerInterface {
+            $container = $cache->load();
+
+            if (!$container instanceof SymfonyContainerInterface) {
+                throw new LogicException('There is no dump.');
+            }
+
+            $container->set(RouterInterface::class, $router);
+
+            return $container;
+        };
     }
 
     /**

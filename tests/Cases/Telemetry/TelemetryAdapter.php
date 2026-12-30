@@ -128,10 +128,18 @@ final class TelemetryAdapter
     public function start(array $step): array
     {
         $this->version = $step['version'];
+        // The upgrade of Moodle ran, as far as the plugin sees.
+        $installed = get_config('local_cases', 'version');
+        set_config('version', $this->version, 'local_cases');
         $this->anotherProcess();
         // The start itself writes the mark, before the request.
         $before = substr_count($this->files(), 'version_started');
-        $this->application()->handle(Request::create('/'));
+
+        try {
+            $this->application()->handle(Request::create('/'));
+        } finally {
+            set_config('version', $installed, 'local_cases');
+        }
 
         return ['marked' => substr_count($this->files(), 'version_started') > $before];
     }
