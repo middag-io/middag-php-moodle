@@ -137,16 +137,20 @@ final class MformPageTest extends MoodleSiteTestCase
      *
      * @return array<string, list<string>|string>
      */
-    private static function whatABrowserSends(string $html): array
+    public static function whatABrowserSends(string $html): array
     {
         $document = new DOMDocument();
         $document->loadHTML('<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR);
         $sent = [];
 
         foreach ($document->getElementsByTagName('input') as $input) {
-            if ($input->getAttribute('type') !== 'radio' || $input->hasAttribute('checked')) {
+            if (!in_array($input->getAttribute('type'), ['radio', 'checkbox'], true) || $input->hasAttribute('checked')) {
                 $sent[$input->getAttribute('name')] = $input->getAttribute('value');
             }
+        }
+
+        foreach ($document->getElementsByTagName('textarea') as $textarea) {
+            $sent[$textarea->getAttribute('name')] = $textarea->textContent;
         }
 
         foreach ($document->getElementsByTagName('select') as $select) {

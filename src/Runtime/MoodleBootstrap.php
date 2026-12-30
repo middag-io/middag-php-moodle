@@ -80,8 +80,8 @@ use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Exception\MoodleConfigurationException;
-use Middag\Moodle\Form\DraftFileFormResolver;
 use Middag\Moodle\Form\MformFieldMapper;
+use Middag\Moodle\Form\StandardFormResolver;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
 use Middag\Moodle\Http\Inertia\InertiaSharedProps;
@@ -553,11 +553,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 ->setArguments([
                     new Reference(EntitySourceRegistry::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
                     new Reference(ScreenText::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+                    new Reference(InputTimeZoneProviderInterface::class),
                 ]);
         }
 
-        // The file field of a Moodle form sends the number of a draft area.
-        $builder->register(DraftFileFormResolver::class, DraftFileFormResolver::class)
+        // A file, a date and a duration of a Moodle form do not come as one value.
+        $builder->register(StandardFormResolver::class, StandardFormResolver::class)
             ->setDecoratedService('argument_resolver.form')
             ->setArguments([new Reference('.inner'), new Reference(ArgumentResolverDefinitions::FORM_LOCATOR)]);
 

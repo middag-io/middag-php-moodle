@@ -865,6 +865,31 @@ task was to run.
 Needs `middag-io/framework` 2.0.0-rc.47: read its note too. A redirect to another site, on an Inertia visit, is a full
 page visit now, so a common `redirect()` to a payment page arrives.
 
+#### A date, a duration and the tags of a Moodle form are accepted
+
+A form that `MformRenderer` draws and that a controller receives as an argument refused every date, every date with its
+time, every duration and every list of tags, also when nobody touched the field. A record with a date, or with tags, did
+not even open. Now each one arrives as the form reads it:
+
+- **a date** is `2027-03-09`, and a day that does not exist is refused;
+- **a date with its time** is in the zone of the person, and carries its offset: `2027-03-09T14:35-05:00`. An hour that
+  the clock of the person skips is refused. In the hour that comes twice, it is the first one;
+- **a duration** is in seconds;
+- **the tags** are a list in which the person writes, and no longer one text box.
+
+What to do:
+
+- a date, a date with its time or a duration that is not required now has the box of Moodle that turns it on. While the
+  box is off, the field is null. Make the field required if it always has a value;
+- if your controller put the boxes together by hand before `hydrate()`, take that out;
+- a date with its time that your record holds with no offset is read in the zone that `InputTimeZoneProviderInterface`
+  gives, which is UTC until your plugin binds another. It is shown in the zone of the person.
+
+#### A form of Moodle that comes back with an error shows what was written
+
+A number that was left empty came back as 0, and saving again stored the 0. An e-mail or an address with a mistake came
+back empty. Now each field shows what the person wrote. Nothing to do.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

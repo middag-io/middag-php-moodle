@@ -241,6 +241,23 @@ abstract class FixturePageController extends AbstractController
         return new JsonResponse(['errors' => array_keys($form->errors()), 'values' => $form->validated()]);
     }
 
+    /** Shows a form with every type of field, with the values of a record when the address has them. */
+    #[Auth(login: true)]
+    #[Route('/form/every', name: 'form_every', methods: ['GET'])]
+    public function everyFieldForm(Request $request, FixtureEveryFieldForm $form): Response
+    {
+        $form->hydrate($request->query->all('held'));
+
+        return $this->showEveryFieldForm($form);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/every', name: 'form_every_save', methods: ['POST'])]
+    public function saveEveryFieldForm(FixtureEveryFieldForm $form): Response
+    {
+        return $form->isSubmittedAndValid() ? new JsonResponse($form->validated()) : $this->showEveryFieldForm($form);
+    }
+
     #[Auth(login: true)]
     #[Route('/other/nested', name: 'other_nested', methods: ['GET'])]
     public function nested(): Response
@@ -317,6 +334,17 @@ abstract class FixturePageController extends AbstractController
         $errors = $form->errors() === [] ? [] : ['X-Form-Errors' => implode(',', array_keys($form->errors()))];
 
         return new Response((new MformRenderer(new MformFieldMapper($form->sources)))->render($form)->body, 200, $errors);
+    }
+
+    private function showEveryFieldForm(FixtureEveryFieldForm $form): Response
+    {
+        global $OUTPUT, $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/every');
+        $errors = $form->errors() === [] ? [] : ['X-Form-Errors' => implode(',', array_keys($form->errors()))];
+
+        return new Response($OUTPUT->header() . (new MformRenderer(new MformFieldMapper($form->sources)))->render($form)->body . $OUTPUT->footer(), 200, $errors);
     }
 
     /**

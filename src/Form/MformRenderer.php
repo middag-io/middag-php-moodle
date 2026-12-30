@@ -58,13 +58,25 @@ final readonly class MformRenderer implements FormRendererInterface
 
         // Collect mform_element_specs from the schema in document order.
         $specs = [];
+        $times = [];
         foreach ($this->walk($form->schema()) as $item) {
             if ($item instanceof FieldInterface) {
                 $definition = $item->toDefinition();
+
+                if (TimeBoxes::has($definition->type)) {
+                    $times[$definition->name] = $definition->type;
+                }
+
                 $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
             }
             // LayoutElementInterface nodes (section / group) do not produce
             // separate mform calls here; walk() recurses into their children.
+        }
+
+        foreach ($times as $name => $type) {
+            if (array_key_exists($name, $state_values)) {
+                $state_values[$name] = $mapper->time($type, $state_values[$name]);
+            }
         }
 
         // Moodle's file field takes the number of the draft area, and shows what is in it.
@@ -139,7 +151,7 @@ final readonly class MformRenderer implements FormRendererInterface
              */
             protected function get_form_identifier(): string
             {
-                return 'middag_form';
+                return StandardFormResolver::FORM;
             }
 
             /**

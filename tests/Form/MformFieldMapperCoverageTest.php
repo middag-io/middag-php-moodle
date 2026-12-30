@@ -66,15 +66,16 @@ final class MformFieldMapperCoverageTest extends TestCase
     public static function fieldTypeProvider(): array
     {
         return [
-            'text' => [FieldType::Text, 'text', PARAM_TEXT],
-            'textarea' => [FieldType::Textarea, 'textarea', PARAM_TEXT],
+            'text' => [FieldType::Text, 'text', PARAM_RAW],
+            'textarea' => [FieldType::Textarea, 'textarea', PARAM_RAW],
             'password' => [FieldType::Password, 'passwordunmask', PARAM_RAW],
-            'email' => [FieldType::Email, 'text', PARAM_EMAIL],
-            'url' => [FieldType::Url, 'text', PARAM_URL],
-            'int' => [FieldType::Int, 'text', PARAM_INT],
-            'float' => [FieldType::Float, 'text', PARAM_FLOAT],
+            'email' => [FieldType::Email, 'text', PARAM_RAW],
+            'url' => [FieldType::Url, 'text', PARAM_RAW],
+            'int' => [FieldType::Int, 'text', PARAM_RAW],
+            'float' => [FieldType::Float, 'text', PARAM_RAW],
             'select' => [FieldType::Select, 'select', PARAM_RAW],
             'multiselect' => [FieldType::Multiselect, 'autocomplete', PARAM_RAW],
+            'tags' => [FieldType::Tags, 'autocomplete', PARAM_RAW],
             'radio' => [FieldType::Radio, 'radio', PARAM_RAW],
             'checkbox' => [FieldType::Checkbox, 'advcheckbox', PARAM_INT],
             'switch' => [FieldType::Switch, 'advcheckbox', PARAM_INT],
@@ -87,9 +88,8 @@ final class MformFieldMapperCoverageTest extends TestCase
             'static' => [FieldType::Static, 'static', null],
             'header' => [FieldType::Header, 'header', null],
             // default arm (no dedicated mform element):
-            'richtext_default' => [FieldType::Richtext, 'text', PARAM_TEXT],
-            'slider_default' => [FieldType::Slider, 'text', PARAM_TEXT],
-            'tags_default' => [FieldType::Tags, 'text', PARAM_TEXT],
+            'richtext_default' => [FieldType::Richtext, 'text', PARAM_RAW],
+            'slider_default' => [FieldType::Slider, 'text', PARAM_RAW],
         ];
     }
 
@@ -231,11 +231,30 @@ final class MformFieldMapperCoverageTest extends TestCase
     }
 
     #[Test]
-    public function durationWithoutUnitsPassesNoElementOptions(): void
+    public function aRequiredFieldOfTimeHasNoBoxThatTurnsItOff(): void
+    {
+        foreach ([FieldType::Date, FieldType::DateTime, FieldType::Duration] as $type) {
+            $this->assertSame([['optional' => true], null], [$this->mapper->map($this->field($type))->element_args, $this->mapper->map($this->field($type))->rule]);
+            $this->assertSame([['optional' => false], ['required']], [$this->mapper->map($this->field($type, required: true))->element_args, $this->mapper->map($this->field($type, required: true))->rule]);
+        }
+    }
+
+    #[Test]
+    public function aTagOfTheRecordIsInTheList(): void
+    {
+        $spec = $this->mapper->map(new FieldDefinition('tags', FieldType::Tags, 'Tags', null, null, new FieldConstraints(), [], [], []), ['one, two', 'b'], true);
+
+        $this->assertSame(['one, two' => 'one, two', 'b' => 'b'], $spec->options);
+        $this->assertSame(['one, two', 'b'], array_keys($spec->kept), 'the renderer writes the text of these as text, not as HTML');
+        $this->assertSame(['one, two', 'b'], $spec->default);
+    }
+
+    #[Test]
+    public function durationWithoutUnitsOnlySaysThatItMayStayEmpty(): void
     {
         $spec = $this->mapper->map($this->field(FieldType::Duration));
 
-        $this->assertSame([], $spec->element_args);
+        $this->assertSame(['optional' => true], $spec->element_args);
     }
 
     #[Test]
@@ -243,7 +262,7 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => [60, 3600, 86400], 'default_unit' => 3600]));
 
-        $this->assertSame(['units' => [60, 3600, 86400], 'defaultunit' => 3600], $spec->element_args);
+        $this->assertSame(['optional' => true, 'units' => [60, 3600, 86400], 'defaultunit' => 3600], $spec->element_args);
     }
 
     #[Test]
@@ -251,7 +270,7 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => ['60', 60, 0, -1, 90, 'x', 604800]]));
 
-        $this->assertSame(['units' => [60, 604800]], $spec->element_args);
+        $this->assertSame(['optional' => true, 'units' => [60, 604800]], $spec->element_args);
     }
 
     #[Test]
@@ -259,7 +278,7 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => [60, 3600], 'default_unit' => 86400]));
 
-        $this->assertSame(['units' => [60, 3600]], $spec->element_args);
+        $this->assertSame(['optional' => true, 'units' => [60, 3600]], $spec->element_args);
     }
 
     #[Test]
@@ -268,8 +287,8 @@ final class MformFieldMapperCoverageTest extends TestCase
         $known = $this->mapper->map($this->field(FieldType::Duration, attributes: ['default_unit' => 86400]));
         $unknown = $this->mapper->map($this->field(FieldType::Duration, attributes: ['default_unit' => 120]));
 
-        $this->assertSame(['defaultunit' => 86400], $known->element_args);
-        $this->assertSame([], $unknown->element_args);
+        $this->assertSame(['optional' => true, 'defaultunit' => 86400], $known->element_args);
+        $this->assertSame(['optional' => true], $unknown->element_args);
     }
 
     #[Test]
@@ -277,7 +296,7 @@ final class MformFieldMapperCoverageTest extends TestCase
     {
         $spec = $this->mapper->map($this->field(FieldType::Duration, attributes: ['units' => [90, 7200], 'default_unit' => 3600]));
 
-        $this->assertSame(['defaultunit' => 3600], $spec->element_args);
+        $this->assertSame(['optional' => true, 'defaultunit' => 3600], $spec->element_args);
     }
 
     #[Test]

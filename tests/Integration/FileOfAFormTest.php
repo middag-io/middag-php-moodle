@@ -23,10 +23,10 @@ use Middag\Framework\Form\FormValidator;
 use Middag\Framework\Form\Validation\ViolationMessages;
 use Middag\Framework\Http\ArgumentResolver\FormValueResolver;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
-use Middag\Moodle\Form\DraftFileFormResolver;
 use Middag\Moodle\Form\DraftFileValueMapper;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\MformRenderer;
+use Middag\Moodle\Form\StandardFormResolver;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Ui\Form\FileValue;
 use PHPUnit\Framework\Attributes\Test;
@@ -149,7 +149,7 @@ final class FileOfAFormTest extends MoodleSiteTestCase
             }
         };
         $forms = new ServiceLocator([$form::class => static fn (): AbstractForm => $form]);
-        $resolver = new DraftFileFormResolver(new FormValueResolver($forms), $forms);
+        $resolver = new StandardFormResolver(new FormValueResolver($forms), $forms);
         [$resolved] = $resolver->resolve(Request::create('/', 'POST', $fields), new ArgumentMetadata('form', $form::class, false, false, null));
         self::assertInstanceOf(AbstractForm::class, $resolved);
 
