@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Bus;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Privacy\StoredMessagesPlace;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Psr\Log\LoggerInterface;
@@ -68,14 +69,16 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     public const string NAME = 'failed';
 
     /**
-     * @param string      $table     the table name without the Moodle prefix
-     * @param null|string $component the plugin whose given up tasks are listed too
+     * @param string           $table     the table name without the Moodle prefix
+     * @param null|string      $component the plugin whose given up tasks are listed too
+     * @param null|QueuedTurns $turns     told of each one that moves, so the next run of its command does not wait
      */
     public function __construct(
         private string $table,
         private SerializerInterface $serializer = new CommandSerializer(),
         private ?LoggerInterface $logger = null,
         private ?string $component = null,
+        private ?QueuedTurns $turns = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -180,7 +183,7 @@ final readonly class MoodleFailureTransport implements TransportInterface, Lista
     private function takeGivenUp(): void
     {
         if ($this->component !== null) {
-            (new GivenUpTasks($this->component, $this->serializer, $this->logger ?? ErrorLogLogger::filtered()))->moveInto($this);
+            (new GivenUpTasks($this->component, $this->serializer, $this->logger ?? ErrorLogLogger::filtered(), $this->turns))->moveInto($this);
         }
     }
 

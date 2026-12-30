@@ -22,6 +22,7 @@ use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Contract\CommandInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Bus\Enum\OnLost;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
@@ -87,6 +88,7 @@ final class MoodleAdhocTransport implements TransportInterface
         private readonly ?LoggerInterface $logger = null,
         private readonly ?UnreadableRows $unreadable = null,
         private readonly ?DeliveryPolicies $policies = null,
+        private readonly ?QueuedTurns $turns = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -315,6 +317,7 @@ final class MoodleAdhocTransport implements TransportInterface
         try {
             $stamped = AdhocUserId::ofEnvelope($envelope);
         } catch (Throwable $throwable) {
+            $this->turns?->ended($envelope, $this->name);
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: %s.',
                 $this->name,
@@ -336,6 +339,7 @@ final class MoodleAdhocTransport implements TransportInterface
         }
 
         if (!AdhocUserId::agrees($stamped, $task)) {
+            $this->turns?->ended($envelope, $this->name);
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: the user of the envelope differs from the user of the task.',
                 $this->name,
@@ -350,6 +354,7 @@ final class MoodleAdhocTransport implements TransportInterface
             && LostDelivery::of($id)
         ) {
             $this->keep($task, $envelope);
+            $this->turns?->ended($envelope, $this->name);
             $this->logger()->error(sprintf(
                 'The transport "%s" held the adhoc row %d: an earlier delivery was lost, and its type waits for a person.',
                 $this->name,

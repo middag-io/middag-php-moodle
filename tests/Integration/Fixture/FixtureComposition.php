@@ -151,7 +151,7 @@ final class FixtureComposition
                 MoodleFailureTransport::NAME => new TransportOptions(dsn: 'moodle-failed://default'),
             ],
             failureTransport: MoodleFailureTransport::NAME,
-            routing: [FixtureCommand::class => ['async']],
+            routing: [FixtureCommand::class => ['async'], FixtureRecurringCommand::class => ['async']],
         ));
         WorkerServices::register($builder);
         $builder->register(FixtureCommandHandler::class, FixtureCommandHandler::class)
