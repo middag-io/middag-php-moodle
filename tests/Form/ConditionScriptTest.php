@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * middag-io/moodle — MIDDAG Moodle adapter.
+ *
+ * @author      MIDDAG <opensource@middag.io>
+ * @copyright   2026 MIDDAG (https://middag.io)
+ * @license     Apache-2.0
+ */
+
+namespace Middag\Moodle\Tests\Form;
+
+use InvalidArgumentException;
+use Middag\Moodle\Form\ConditionScript;
+use Middag\Ui\Condition\Condition;
+use Middag\Ui\Form\FieldConstraints;
+use Middag\Ui\Form\FieldDefinition;
+use Middag\Ui\Shared\Enum\ConditionOperator;
+use Middag\Ui\Shared\Enum\FieldType;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+
+/**
+ * The script that applies the conditions in a page of Moodle: it answers the
+ * cases of `middag-io/test-cases` that the server and `@middag-io/react`
+ * answer, run by Node. What it does with the page is in `MformPageTest`.
+ *
+ * @internal
+ */
+#[CoversClass(ConditionScript::class)]
+final class ConditionScriptTest extends TestCase
+{
+    /**
+     * @param list<array{0: array<string, mixed>, 1: array<string, mixed>, 2: bool}> $steps
+     */
+    #[Test]
+    #[DataProvider('cases')]
+    public function theScriptAnswersThePublicCases(array $steps): void
+    {
+        $code = ConditionScript::HOLDS . "\nconst steps = JSON.parse(process.argv[1]);\n"
+            . 'console.log(JSON.stringify(steps.map(([condition, values]) => holds(condition, values))));';
+        $node = new Process(['node', '-e', $code, json_encode(array_map(static fn (array $step): array => [$step[0], (object) $step[1]], $steps), JSON_THROW_ON_ERROR)]);
+        $node->mustRun();
+
+        self::assertSame(array_column($steps, 2), json_decode($node->getOutput(), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @return iterable<string, array{list<array{0: array<string, mixed>, 1: array<string, mixed>, 2: bool}>}>
+     */
+    public static function cases(): iterable
+    {
+        $file = dirname(__DIR__, 2) . '/vendor/middag-io/test-cases/cases/forms-cases.json';
+        $cases = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR)['cases'];
+        $found = 0;
+
+        foreach ($cases as $case) {
+            $steps = [];
+
+            foreach ($case['steps'] as $step) {
+                if ($step['op'] === 'condition') {
+                    $condition = new Condition($step['field'], ConditionOperator::from($step['is']), $step['value']);
+                    $steps[] = [ConditionScript::condition($condition), $step['values'], $step['expect']['holds']];
+                }
+            }
+
+            if ($steps !== []) {
+                ++$found;
+
+                yield $case['name'] => [$steps];
+            }
+        }
+
+        self::assertGreaterThanOrEqual(6, $found, 'the package has the cases of the conditions');
+    }
+
+    #[Test]
+    #[TestWith([FieldType::Date])]
+    #[TestWith([FieldType::DateTime])]
+    #[TestWith([FieldType::Duration])]
+    #[TestWith([FieldType::File])]
+    public function aConditionOverAFieldOfManyBoxesIsRefused(FieldType $type): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The field "note" has a condition over "since", which Moodle draws in more than one box');
+
+        ConditionScript::fields([self::field('since', $type), self::field('note', FieldType::Text, [new Condition('since', ConditionOperator::Exists, null)])], []);
+    }
+
+    #[Test]
+    public function aFormWithNoConditionHasNoScript(): void
+    {
+        self::assertSame([], ConditionScript::fields([self::field('since', FieldType::Date), self::field('note')], ['note' => 'x']));
+    }
+
+    #[Test]
+    public function theLastConditionOfAKindCountsAndAFixedFieldKeepsItsValue(): void
+    {
+        $fields = ConditionScript::fields([
+            self::field('kind', FieldType::Text, [], ['readonly' => true], 'a'),
+            self::field('note', FieldType::Text, [
+                new Condition('kind', ConditionOperator::Eq, 'a', Condition::KIND_REQUIRED_WHEN),
+                new Condition('kind', ConditionOperator::In, [1, true], Condition::KIND_REQUIRED_WHEN),
+            ]),
+        ], ['note' => 'kept']);
+
+        self::assertSame(['name' => 'kind', 'kind' => 'text', 'when' => [], 'fixed' => 'a'], $fields[0]);
+        self::assertSame(['requiredWhen' => ['field' => 'kind', 'operator' => 'in', 'value' => ['1', 'true']]], $fields[1]['when']);
+        self::assertTrue($fields[1]['held']);
+        self::assertSame(ConditionScript::row(1), $fields[1]['row']);
+    }
+
+    #[Test]
+    public function nothingOfAValueEndsTheScript(): void
+    {
+        $script = ConditionScript::for(['label' => '<!--<script></script>']);
+
+        self::assertStringNotContainsString('<!--', $script);
+        self::assertStringNotContainsString('script>', $script);
+    }
+
+    /**
+     * @param list<Condition>      $conditions
+     * @param array<string, mixed> $attributes
+     */
+    private static function field(string $name, FieldType $type = FieldType::Text, array $conditions = [], array $attributes = [], mixed $default = null): FieldDefinition
+    {
+        return new FieldDefinition($name, $type, $name, null, $default, new FieldConstraints(), $attributes, $conditions, []);
+    }
+}

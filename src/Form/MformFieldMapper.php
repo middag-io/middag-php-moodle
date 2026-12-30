@@ -79,7 +79,7 @@ final class MformFieldMapper
      */
     public function map(FieldDefinition $def, mixed $current = null, bool $given = false): MformElementSpec
     {
-        $label = $this->resolveLabel($def);
+        $label = $this->label($def);
         $isChoice = in_array($def->type, self::CHOICES, true);
         $saved = $isChoice ? ChoiceDeclaration::context($def)->saved : [];
         $isList = $def->type === FieldType::Multiselect || ($def->type === FieldType::EntityPicker
@@ -263,6 +263,37 @@ final class MformFieldMapper
     }
 
     /**
+     * A text of the library for the person who fills the form: the string of
+     * the plugin with this id, or the English one that comes with the library.
+     */
+    public function text(string $id, string $english): string
+    {
+        $text = $this->texts?->of(new Translatable($id, 'messages')) ?? $id;
+
+        return $text === $id ? $english : $text;
+    }
+
+    /**
+     * The label as Moodle writes it, which is HTML. The strings of a language
+     * come from who wrote the plugin; a value inside them can come from a person.
+     */
+    public function label(FieldDefinition $def): string
+    {
+        if ($def->label instanceof Translatable) {
+            $safe = array_map(static fn (mixed $value): mixed => is_string($value) || $value instanceof Stringable ? s((string) $value) : $value, $def->label->params);
+
+            // A mapper built by hand has no component of its own, and a label names its own.
+            return ($this->texts ?? new ScreenText(new MoodleTranslator(new MoodleHostContext('core_form'))))->of(new Translatable($def->label->key, $def->label->domain, $safe));
+        }
+
+        if (is_string($def->label) && $def->label !== '') {
+            return $def->label;
+        }
+
+        return ucfirst(str_replace('_', ' ', $def->name));
+    }
+
+    /**
      * The options of a field of choice, by value, and which of them are there
      * because the record or the form holds them. A browser that does not find
      * the value in the list chooses the first option, and the person saves
@@ -367,25 +398,5 @@ final class MformFieldMapper
         }
 
         return $options;
-    }
-
-    /**
-     * The label as Moodle writes it, which is HTML. The strings of a language
-     * come from who wrote the plugin; a value inside them can come from a person.
-     */
-    private function resolveLabel(FieldDefinition $def): string
-    {
-        if ($def->label instanceof Translatable) {
-            $safe = array_map(static fn (mixed $value): mixed => is_string($value) || $value instanceof Stringable ? s((string) $value) : $value, $def->label->params);
-
-            // A mapper built by hand has no component of its own, and a label names its own.
-            return ($this->texts ?? new ScreenText(new MoodleTranslator(new MoodleHostContext('core_form'))))->of(new Translatable($def->label->key, $def->label->domain, $safe));
-        }
-
-        if (is_string($def->label) && $def->label !== '') {
-            return $def->label;
-        }
-
-        return ucfirst(str_replace('_', ' ', $def->name));
     }
 }

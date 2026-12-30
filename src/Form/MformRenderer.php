@@ -20,10 +20,13 @@ global $CFG;
 require_once $CFG->libdir . '/formslib.php';
 // @codeCoverageIgnoreEnd
 
+use HTML_QuickForm_element;
+use Middag\Framework\Form\AbstractForm;
 use Middag\Ui\Block\Contract\LayoutElementInterface;
 use Middag\Ui\Form\Contract\FieldInterface;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Form\Contract\FormRendererInterface;
+use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Form\FieldMessage;
 use Middag\Ui\Form\FileValue;
 use Middag\Ui\Shared\Enum\RenderTarget;
@@ -35,7 +38,8 @@ use moodleform;
  *
  * Iterates the form schema, delegates field mapping to MformFieldMapper,
  * builds an anonymous moodleform subclass, captures its HTML output and
- * returns a RendererOutput::html().
+ * returns a RendererOutput::html(). The conditions of the fields go to a script
+ * of the page ({@see ConditionScript}).
  *
  * @internal
  */
@@ -58,9 +62,11 @@ final readonly class MformRenderer implements FormRendererInterface
 
         // Collect mform_element_specs from the schema in document order.
         $specs = [];
+        $definitions = [];
         foreach ($this->walk($form->schema()) as $item) {
             if ($item instanceof FieldInterface) {
                 $definition = $item->toDefinition();
+                $definitions[] = $definition;
                 $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
             }
             // LayoutElementInterface nodes (section / group) do not produce
@@ -72,15 +78,25 @@ final readonly class MformRenderer implements FormRendererInterface
 
         $state_errors = $this->errorTexts($state->errors());
 
+        $fields = ConditionScript::fields($definitions, $state_values);
+        $rows = array_filter(array_map(static fn (array $field): ?string => $field['row'] ?? null, $fields));
+        $mark = bin2hex(random_bytes(8));
+        $emptied = $fields !== [] && $form instanceof AbstractForm && method_exists($form, 'erasesHiddenFields') && $form->erasesHiddenFields() === true;
+        $notice = $emptied ? $this->notice() : '';
+
         // Build an anonymous moodleform that applies the collected specs.
-        $mform_instance = new class(null, ['specs' => $specs, 'state_values' => $state_values, 'state_errors' => $state_errors]) extends moodleform {
+        $mform_instance = new class(null, ['specs' => $specs, 'state_values' => $state_values, 'state_errors' => $state_errors, 'rows' => $rows, 'notice' => $notice], 'post', '', ['data-middag-conditions' => $mark]) extends moodleform {
+            /** The class of the row that is being added, for a field with a condition. */
+            private string $row = '';
+
             public function definition(): void
             {
                 $mform = $this->_form;
                 $params = $this->_customdata;
 
                 /** @var MformElementSpec $spec */
-                foreach ($params['specs'] as $spec) {
+                foreach ($params['specs'] as $index => $spec) {
+                    $this->row = $params['rows'][$index] ?? '';
                     $options = $spec->options;
 
                     foreach ($spec->kept as $value => $gone) {
@@ -122,6 +138,11 @@ final readonly class MformRenderer implements FormRendererInterface
                     }
                 }
 
+                if ($params['notice'] !== '') {
+                    $this->row = '';
+                    $this->add(['html', $params['notice']]);
+                }
+
                 // Apply per-field errors from form_state (already reduced to text).
                 foreach ($params['state_errors'] as $field => $msg) {
                     $mform->setElementError($field, $msg);
@@ -147,7 +168,12 @@ final readonly class MformRenderer implements FormRendererInterface
              */
             private function add(array $arguments): void
             {
-                $this->_form->addElement(...$arguments);
+                $element = $this->_form->addElement(...$arguments);
+
+                if ($this->row !== '' && $element instanceof HTML_QuickForm_element) {
+                    // Moodle writes this one on the row, and not on the control.
+                    $element->updateAttributes(['parentclass' => $this->row]);
+                }
             }
         };
 
@@ -155,7 +181,44 @@ final readonly class MformRenderer implements FormRendererInterface
         $mform_instance->display();
         $html = ob_get_clean() ?: '';
 
+        if ($fields !== []) {
+            $this->follow($mark, $fields, $definitions);
+        }
+
         return RendererOutput::html(RenderTarget::Html, $html);
+    }
+
+    /**
+     * Put the script that applies the conditions in the page.
+     *
+     * @param list<array{name: string, kind: string, when: array<string, array{field: string, operator: string, value: list<string>|string}>, fixed?: mixed, row?: string, required?: bool, held?: bool}> $fields
+     * @param list<FieldDefinition>                                                                                                                                                                       $definitions
+     */
+    private function follow(string $mark, array $fields, array $definitions): void
+    {
+        global $OUTPUT, $PAGE;
+
+        foreach ($definitions as $index => $definition) {
+            $fields[$index]['label'] = html_to_text($this->mapper->label($definition), 0, false);
+        }
+
+        // The sign that Moodle puts beside a field that is required.
+        $required = '<div class="text-danger" title="' . s(get_string('required')) . '" aria-hidden="true">' . $OUTPUT->pix_icon('req', '') . '</div>';
+
+        $PAGE->requires->js_amd_inline(ConditionScript::for(['form' => $mark, 'fields' => $fields, 'required' => $required]));
+    }
+
+    /**
+     * What the person reads before saving empties a field that is hidden. The
+     * script fills the list, and shows the notice while it has something.
+     */
+    private function notice(): string
+    {
+        return '<div data-middag-emptied aria-live="polite"><div class="alert alert-warning" hidden><strong>'
+            . s($this->mapper->text('middag_form_emptied_title', 'Saving empties fields that are not shown'))
+            . '</strong><p>'
+            . s($this->mapper->text('middag_form_emptied_text', 'Another answer hides them, and what was saved in them is taken out when you save. Change that answer back to keep it.'))
+            . '</p><ul></ul></div></div>';
     }
 
     /**

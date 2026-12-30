@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Integration;
 use context_user;
 use DOMDocument;
 use DOMElement;
+use Middag\Moodle\Tests\Integration\Fixture\Chrome;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -101,6 +102,83 @@ final class MformPageTest extends MoodleSiteTestCase
 
         $answer = $browser->post($path, ['title' => 'Corrected'] + $shown)->json();
         self::assertSame([null, []], [$answer['kind'], $answer['tags']]);
+    }
+
+    /**
+     * The page shows the fields that the answers ask for, in the form that was
+     * changed and not in the other one, and saves with nothing in a required
+     * field that is hidden.
+     */
+    #[Test]
+    public function theFieldsComeAndGoWithTheAnswers(): void
+    {
+        $browser = $this->browserAs([]);
+        $path = '/local/fixtureone/index.php/form/condition';
+        $page = $browser->get($path);
+        self::assertSame(200, $page->status, substr($page->body, 0, 600));
+        self::assertStringNotContainsString('hidden="" class="mb-3 row', $page->body, 'with no script, every field is there');
+
+        $said = Chrome::run($page->body, <<<'JS'
+            await new Promise((done) => require(['jquery'], () => setTimeout(done, 500)));
+            const forms = Array.from(document.querySelectorAll('form[data-middag-conditions]'));
+            const box = (name, form) => Array.from(form.elements).filter((one) => one.name === name || one.name.startsWith(name + '[')).pop();
+            const names = ['guardian', 'phone', 'company_name', 'size', 'since', 'code'];
+            const state = (form) => names.map((name) => {
+                const row = box(name, form).closest('.row.fitem');
+                const mark = row.querySelector('.form-label-addon .text-danger');
+                return (row.hidden ? '-' : '') + name + (!row.hidden && mark && mark.checkVisibility() ? '*' : '') + (box(name, form).disabled ? '!' : '');
+            }).join(' ');
+            const change = (name, set) => {
+                set(box(name, forms[0]));
+                box(name, forms[0]).dispatchEvent(new Event('input', {bubbles: true}));
+                box(name, forms[0]).dispatchEvent(new Event('change', {bubbles: true}));
+                return state(forms[0]);
+            };
+            const said = {forms: forms.length, start: state(forms[0])};
+            box('age', forms[0]).focus();
+            said.child = change('age', (one) => { one.value = '12'; });
+            said.focus = document.activeElement === box('age', forms[0]);
+            said.chain = change('guardian', (one) => { one.value = 'Ana'; });
+            said.adult = change('age', (one) => { one.value = '30'; });
+            said.reachable = box('guardian', forms[0]).checkVisibility();
+            said.company = change('company', (one) => { one.checked = true; });
+            said.tags = change('tags', (one) => { one.options[0].selected = true; });
+            said.kind = change('kind', (one) => { one.value = 'b'; });
+            said.other = state(forms[1]);
+            let sent = null;
+            forms[0].addEventListener('submit', (event) => { event.preventDefault(); sent = new FormData(forms[0]).has('code'); });
+            forms[0].requestSubmit();
+            said.sent = sent;
+            await wait(50);
+            said.after = state(forms[0]);
+            return said;
+            JS);
+
+        self::assertSame([
+            'forms' => 2,
+            'start' => '-guardian -phone company_name -size since code',
+            'child' => 'guardian* -phone company_name -size since code',
+            'focus' => true,
+            'chain' => 'guardian* phone company_name -size since code',
+            'adult' => '-guardian -phone company_name -size since code',
+            'reachable' => false,
+            'company' => '-guardian -phone company_name* size since code',
+            'tags' => '-guardian -phone company_name* size -since code',
+            'kind' => '-guardian -phone company_name* size -since code!',
+            'other' => '-guardian -phone company_name -size since code',
+            'sent' => true,
+            'after' => '-guardian -phone company_name* size -since code!',
+        ], $said);
+
+        $sent = ['company' => '0'] + array_filter(
+            self::whatABrowserSends($page->body),
+            static fn (string $name): bool => !str_starts_with($name, 'since'),
+            ARRAY_FILTER_USE_KEY,
+        );
+        $adult = $browser->post($path, ['age' => '30'] + $sent)->json();
+        self::assertSame([], $adult['errors']);
+        self::assertArrayNotHasKey('guardian', $adult['values']);
+        self::assertSame(['guardian'], $browser->post($path, ['age' => '12'] + $sent)->json()['errors']);
     }
 
     /**
