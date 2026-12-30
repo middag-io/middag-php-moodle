@@ -61,6 +61,8 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  * - `/form/choice` shows a record whose choices are no longer offered, and
  *   answers what the form accepts when it is sent back;
  * - `/form/file` shows a form with a file, and answers the same;
+ * - `/form/condition` shows a form whose fields come and go, twice, and answers
+ *   what it accepts;
  * - `/log/debug` says of which parts the detailed log is on;
  * - `/other/nested` handles the other plugin's `/inertia/urls` inside this
  *   request, and `/other/callback` asks the other plugin's gate for its
@@ -256,6 +258,27 @@ abstract class FixturePageController extends AbstractController
     public function saveEveryFieldForm(FixtureEveryFieldForm $form): Response
     {
         return $form->isSubmittedAndValid() ? new JsonResponse($form->validated()) : $this->showEveryFieldForm($form);
+    }
+
+    /** The same form twice, as a page with two of them has. */
+    #[Auth(login: true)]
+    #[Route('/form/condition', name: 'form_condition', methods: ['GET'])]
+    public function conditionForm(FixtureConditionForm $form): Response
+    {
+        global $OUTPUT, $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/condition');
+        $renderer = new MformRenderer(new MformFieldMapper());
+
+        return new Response($OUTPUT->header() . $renderer->render($form)->body . $renderer->render($form)->body . $OUTPUT->footer());
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/condition', name: 'form_condition_save', methods: ['POST'])]
+    public function saveConditionForm(FixtureConditionForm $form): JsonResponse
+    {
+        return new JsonResponse(['errors' => array_keys($form->errors()), 'values' => $form->validated()]);
     }
 
     #[Auth(login: true)]

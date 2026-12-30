@@ -174,6 +174,18 @@ final class EveryFieldTest extends MoodleSiteTestCase
     }
 
     #[Test]
+    public function aDayThatDoesNotExistKeepsItsYearInTheList(): void
+    {
+        $browser = $this->personIn('UTC');
+        $page = $browser->get(self::PATH . '?' . http_build_query(['held' => ['date_required' => '2060-02-10']], '', '&'));
+        $again = $browser->post(self::PATH, ['date_required[day]' => '31'] + MformPageTest::whatABrowserSends($page->body));
+
+        self::assertSame(['date_required'], self::refused($again));
+        $shown = MformPageTest::whatABrowserSends($again->body);
+        self::assertSame(['31', '2', '2060'], [$shown['date_required[day]'], $shown['date_required[month]'], $shown['date_required[year]']]);
+    }
+
+    #[Test]
     public function aNewTagCanBeWrittenAndIsSaved(): void
     {
         $browser = $this->personIn('UTC');

@@ -910,6 +910,26 @@ What to know:
 A number that was left empty came back as 0, and saving again stored the 0. An e-mail or an address with a mistake came
 back empty. Now each field shows what the person wrote. Nothing to do.
 
+#### The conditions of a field hold in a form that Moodle draws
+
+`MformRenderer` showed every field, also the ones that a condition hides, and only the server applied the conditions.
+Now the page applies the four of them: `visibleWhen`, `hiddenWhen`, `requiredWhen` and `disabledWhen`, with every
+comparison, as the page of `@middag-io/react` does. The script goes by `$PAGE->requires->js_amd_inline()`, so the page
+prints it with its footer, and the answer of a form that Moodle opens in a window has it too. With no JavaScript, the
+page shows every field, as before.
+
+What to do:
+
+- **a condition that reads a date, a date with its time, a duration or a file is refused now**, with an
+  `InvalidArgumentException` that names the two fields, when the form is drawn. Moodle draws those in more than one
+  box. Make the condition read a checkbox or a list that says the same, or draw the form with the Inertia renderer;
+- if your page has a script of its own, or a `hideIf()`, that hides the same fields, take it out;
+- a radio with no choice now comes in `validated()` as null, as every other field left empty. Before, its key was not
+  there;
+- a form that erases its hidden fields says so before the person saves, from `middag-io/framework` 2.0.0-rc.48 on. The
+  text is in English until the language file of your plugin has the strings `middag_form_emptied_title` and
+  `middag_form_emptied_text`.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
