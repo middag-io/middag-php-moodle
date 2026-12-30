@@ -85,6 +85,15 @@ final class MoodleConfigResolverTest extends TestCase
         $this->assertSame('42', $this->resolver->get('timeout'));
     }
 
+    /** What an administrator turned off is an answer, and not the default. */
+    #[Test]
+    public function zeroIsAValue(): void
+    {
+        $GLOBALS['__middag_test_config']['retries'] = '0';
+
+        $this->assertSame('0', $this->resolver->get('retries', null, '3'));
+    }
+
     #[Test]
     public function getDefaultIsEmptyString(): void
     {
