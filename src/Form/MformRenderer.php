@@ -81,7 +81,7 @@ final readonly class MformRenderer implements FormRendererInterface
         $fields = ConditionScript::fields($definitions, $state_values);
         $rows = array_filter(array_map(static fn (array $field): ?string => $field['row'] ?? null, $fields));
         $mark = bin2hex(random_bytes(8));
-        $emptied = $fields !== [] && $form instanceof AbstractForm && method_exists($form, 'erasesHiddenFields') && $form->erasesHiddenFields() === true;
+        $emptied = $fields !== [] && $form instanceof AbstractForm && $form->erasesHiddenFields();
         $notice = $emptied ? $this->notice() : '';
 
         // Build an anonymous moodleform that applies the collected specs.

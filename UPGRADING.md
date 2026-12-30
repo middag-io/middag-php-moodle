@@ -862,8 +862,16 @@ task was to run.
 
 ### 2.0.0-rc.38
 
-Needs `middag-io/framework` 2.0.0-rc.47: read its note too. A redirect to another site, on an Inertia visit, is a full
-page visit now, so a common `redirect()` to a payment page arrives.
+Needs `middag-io/framework` 2.0.0-rc.48: read its notes from 2.0.0-rc.47 on. A redirect to another site, on an Inertia
+visit, is a full page visit now, so a common `redirect()` to a payment page arrives. `props['meta']` of a form is an
+object.
+
+#### A failure of a recurring command is not repeated beside another run
+
+`messenger:failed:retry` ran it even when another run of the same command was going on. Now it repeats nothing then,
+says so and answers 3, and the message stays in the failures with the same id.
+
+What to do: a script that repeats failures reads the 3 as "try later".
 
 #### The conditions of a field hold in a form that Moodle draws
 
