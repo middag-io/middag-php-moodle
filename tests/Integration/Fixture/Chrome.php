@@ -41,6 +41,9 @@ final class Chrome
             });
             </script></body>
             HTML;
+        // The page is a file here, so what it asks the site for fails, and Moodle
+        // would open a dialog about it that takes the focus. Nothing is asked.
+        $html = preg_replace('/<head[^>]*>/', '$0<script>XMLHttpRequest.prototype.send = () => {};</script>', $html, 1);
         $file = tempnam(sys_get_temp_dir(), 'it-page-') . '.html';
         file_put_contents($file, str_contains($html, '</body>') ? str_replace('</body>', $ending, $html) : $html . $ending);
 
