@@ -2,7 +2,7 @@
 title: 'Privacy provider: a thin adapter that delegates to a repository and to tagged providers, and lets failures propagate'
 status: accepted
 date: 2026-12-04
-last-updated: 2026-12-05
+last-updated: 2026-12-30
 lang: en
 domains: [moodle, privacy]
 deciders: [leadership]
@@ -97,3 +97,4 @@ All tests live under `tests/` of `middag-io/moodle`.
 ## Amendments
 
 - **2026-12-28.** Items 3 and 4: a repository, a provider or a place that fails does not stop the others. Before, the first failure ended the request, so the data that the others hold was neither exported nor erased, and a repeat found the same failure first.
+- **2026-12-30.** The messages of the plugin are a place of personal data of the library (`middag.messages`, FW-027), registered when the plugin has a failure table. `MoodleStoredMessages` reads the adhoc tasks of the plugin first and the failure table after, in pages, so a task that moves meanwhile is found in one of them. A task that Moodle gave up on counts as failed and is erased under Moodle's own lock of the row; one that will still run is kept. Moodle's tool shows nothing of what an erasure keeps, so the export says it: each message that stays has the reason in one line. Limit: nothing in the failure table says that a message is being repeated. Tests: `tests/Bus/MoodleStoredMessagesTest`, `tests/Integration/StoredMessagesPlaceTest`, `tests/Integration/PrivacyManagerReadsMessagesTest`.

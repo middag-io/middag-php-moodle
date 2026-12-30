@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Bus;
 
 use Middag\Framework\Bus\Command\CommandSerializer;
+use Middag\Framework\Privacy\StoredMessagesPlace;
 use Middag\Moodle\Logging\ErrorLogLogger;
 use Psr\Log\LoggerInterface;
 use stdClass;
@@ -36,9 +37,10 @@ use Throwable;
  * library ships no `install.xml` and no retention. A row leaves the table when
  * its message is retried or removed: `ack()` and `reject()` delete it.
  *
- * Until then the row keeps the whole content of the message. A message carries
- * ids, never personal data or a secret; the plugin sets the retention, and
- * includes the table in its privacy provider when a payload identifies a person.
+ * Until then the row keeps the whole content of the message, never a secret, and
+ * the plugin sets the retention. The table is in the privacy tool of Moodle by
+ * itself ({@see StoredMessagesPlace}); a message that carries data of a person
+ * says whose it is.
  *
  * A row is available from its `availableat` time on: the write time plus the
  * envelope's `DelayStamp`. `get()` and `all()` read only available rows and

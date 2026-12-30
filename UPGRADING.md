@@ -789,6 +789,30 @@ the logger that the plugin binds. The label went to the default logger, which wr
 on. A purge of all the caches forgets what was said, so the lines come again after it. What to do: look for
 `A text has no translation` in the log after an update. An id that is a sentence says nothing.
 
+### 2.0.0-rc.36
+
+Needs `middag-io/framework` 2.0.0-rc.45.
+
+#### The messages of the queue are in the privacy tool
+
+A plugin with a failure table has one more place of personal data, `middag.messages`: its messages in the failure
+table and in the adhoc tasks. The export of a person has the messages that carry their data, and the name and the
+time of the ones that they only sent. A request to delete removes the ones that failed and carry their data.
+
+What to do:
+
+- a message that carries data of a person, and not only ids, implements `PersonalMessageInterface` of the
+  framework. Without it, only who sent the message is found;
+- the plugin needs a `classes/privacy/provider.php` that delegates to `PrivacyProvider`. One with a `null_provider`
+  is not asked. Declare the failure table in its `get_metadata()`;
+- if the plugin already erases that table in a provider of its own, take that part out, so the export does not show
+  each message twice. A place of the framework over the same table takes the name `middag.messages` instead;
+- every user of the site now has the plugin in the list of a request, as with any place of personal data.
+
+Two limits. **Moodle has nowhere to say what a request to delete left**, so the export says it, in each message that
+stays and why, and the log of the plugin has the numbers. **The failure table does not say that a message is being
+repeated**: do not run `messenger:failed:retry` during a request, or a message that fails again comes back.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

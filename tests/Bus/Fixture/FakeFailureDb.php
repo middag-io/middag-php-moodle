@@ -110,6 +110,13 @@ final class FakeFailureDb
      */
     public function get_records_select(string $table, string $select, array $params = [], string $sort = '', string $fields = '*', int $from = 0, int $limit = 0): array
     {
+        if ($sort === 'id ASC' && in_array($select, ['component = :component AND id > :after', 'id > :after'], true)) {
+            $rows = array_filter($table === 'task_adhoc' ? $this->tasks : $this->rows, static fn (stdClass $row): bool => $row->id > $params['after'] && ($row->component ?? null) === ($params['component'] ?? null));
+            ksort($rows);
+
+            return array_slice($rows, $from, $limit === 0 ? null : $limit, true);
+        }
+
         if ($table !== 'task_adhoc' || $select !== 'component = :component AND attemptsavailable = 0 AND id > :after' || $sort !== 'id ASC') {
             throw new LogicException('Unexpected select: ' . $table . ' ' . $select);
         }

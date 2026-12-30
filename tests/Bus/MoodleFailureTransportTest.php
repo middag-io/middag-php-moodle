@@ -152,6 +152,29 @@ final class MoodleFailureTransportTest extends TestCase
         ], $this->log);
     }
 
+    /**
+     * The task opens and the message in it does not: a retry could never run it.
+     */
+    #[Test]
+    public function aTaskWithABodyThatCannotBeReadStaysAndHoldsNoOther(): void
+    {
+        $encoded = (new CommandSerializer())->encode(new Envelope(new QueuedCommand('good')));
+        $this->db->tasks = [
+            7 => $this->givenUp(7, (string) json_encode(['body' => 'not json, of Ana', 'transport' => 'async'] + $encoded)),
+            8 => $this->givenUp(8, (string) json_encode(['transport' => 'async'])),
+            9 => $this->givenUp(9, (string) json_encode($encoded + ['transport' => 'async'])),
+        ];
+
+        $listed = iterator_to_array($this->transport('local_x')->all(), false);
+
+        self::assertSame(['good'], array_map($this->valueOf(...), $listed));
+        self::assertSame([7, 8], array_keys($this->db->tasks));
+        self::assertSame([
+            'The adhoc task 7, which Moodle gave up, stays where it is (' . MessageDecodingFailedException::class . ').',
+            'The adhoc task 8, which Moodle gave up, stays where it is (' . MessageDecodingFailedException::class . ').',
+        ], $this->log, 'the reason, and nothing of the body');
+    }
+
     #[Test]
     public function theListMovesMoreThanTheCronMovesAtATime(): void
     {
