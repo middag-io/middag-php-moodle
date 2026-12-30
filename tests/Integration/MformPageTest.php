@@ -151,6 +151,14 @@ final class MformPageTest extends MoodleSiteTestCase
             said.size = change('size', (one) => { one.checked = true; }, 'change');
             said.tags = change('tags', (one) => { one.options[0].selected = true; }, 'change');
             said.kind = change('kind', (one) => { one.value = 'b'; }, 'change');
+            // The box that turns the date on, and the ones of the date.
+            const until = () => ['until[enabled]', 'until[year]'].map((name) => forms[0].elements[name].disabled ? 'off' : 'on').join(' ');
+            const kind = (value) => { change('kind', (one) => { one.value = value; }, 'change'); return until(); };
+            said.until = [until(), kind('a')];
+            forms[0].elements['until[enabled]'].click();
+            await wait(50);
+            said.until.push(until(), kind('b'), kind('a'));
+            kind('b');
             said.story = change('story', (one) => { one.value = 'a\nb'; });
             said.other = state(forms[1]);
             let sent = null;
@@ -178,19 +186,16 @@ final class MformPageTest extends MoodleSiteTestCase
             'size' => '-guardian -phone company_name* size people* since code* -seven aged -long',
             'tags' => '-guardian -phone company_name* size people* -since code* -seven aged -long',
             'kind' => '-guardian -phone company_name* size people* -since code! -seven aged -long',
+            'until' => ['off off', 'on off', 'on on', 'off off', 'on on'],
             'story' => '-guardian -phone company_name* size people* -since code! -seven aged long',
             'other' => $start,
             'sent' => true,
             'after' => '-guardian -phone company_name* size people* -since code! -seven aged long',
         ], $said);
 
-        // What a browser sends, but for the date, which this form does not read yet.
-        $sent = ['code' => 'Z9'] + array_filter(
-            self::whatABrowserSends($page->body),
-            static fn (string $name): bool => !str_starts_with($name, 'since'),
-            ARRAY_FILTER_USE_KEY,
-        );
+        $sent = ['code' => 'Z9'] + self::whatABrowserSends($page->body);
         $adult = $browser->post($path, ['age' => '30'] + $sent)->json();
+        self::assertSame('2099-05-06', $adult['values']['since'], 'the default, in a year that Moodle does not offer');
         self::assertSame([], $adult['errors'], 'two required fields are hidden, and one of them by a radio with no choice');
         self::assertSame([], array_intersect(['guardian', 'size', 'people'], array_keys($adult['values'])));
         self::assertSame(['guardian'], $browser->post($path, ['age' => '12'] + $sent)->json()['errors']);
@@ -231,7 +236,7 @@ final class MformPageTest extends MoodleSiteTestCase
      *
      * @return array<string, list<string>|string>
      */
-    private static function whatABrowserSends(string $html): array
+    public static function whatABrowserSends(string $html): array
     {
         $document = new DOMDocument();
         $document->loadHTML('<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR);
@@ -241,6 +246,10 @@ final class MformPageTest extends MoodleSiteTestCase
             if (!in_array($input->getAttribute('type'), ['radio', 'checkbox'], true) || $input->hasAttribute('checked')) {
                 $sent[$input->getAttribute('name')] = $input->getAttribute('value');
             }
+        }
+
+        foreach ($document->getElementsByTagName('textarea') as $textarea) {
+            $sent[$textarea->getAttribute('name')] = $textarea->textContent;
         }
 
         foreach ($document->getElementsByTagName('select') as $select) {

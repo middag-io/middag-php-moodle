@@ -16,8 +16,8 @@ use Middag\Framework\Form\AbstractForm;
 use Middag\Framework\Form\Contract\FormValidatorInterface;
 use Middag\Framework\Form\FieldFactory;
 use Middag\Framework\Http\ArgumentResolver\FormValueResolver;
-use Middag\Moodle\Form\DraftFileFormResolver;
 use Middag\Moodle\Form\DraftFileValueMapper;
+use Middag\Moodle\Form\StandardFormResolver;
 use Middag\Ui\Form\FileValue;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,9 +35,9 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
  *
  * @internal
  */
-#[CoversClass(DraftFileFormResolver::class)]
+#[CoversClass(StandardFormResolver::class)]
 #[CoversClass(DraftFileValueMapper::class)]
-final class DraftFileFormResolverTest extends TestCase
+final class StandardFormResolverTest extends TestCase
 {
     private mixed $before;
 
@@ -114,7 +114,7 @@ final class DraftFileFormResolverTest extends TestCase
             }
         };
 
-        (new DraftFileFormResolver($inner, new ServiceLocator([$form::class => static fn (): AbstractForm => $form])))->resolve($request, new ArgumentMetadata('form', $form::class, false, false, null));
+        (new StandardFormResolver($inner, new ServiceLocator([$form::class => static fn (): AbstractForm => $form])))->resolve($request, new ArgumentMetadata('form', $form::class, false, false, null));
 
         $copy = $inner->received;
         self::assertInstanceOf(Request::class, $copy);
@@ -125,6 +125,32 @@ final class DraftFileFormResolverTest extends TestCase
         self::assertSame(['_route' => 'save', 'id' => 5], $copy->attributes->all());
         self::assertSame([$body, 'PATCH', '/save?tab=2', '2', '1', 'yes', 'json'], [$copy->getContent(), $copy->getMethod(), $copy->getRequestUri(), $copy->query->get('tab'), $copy->cookies->get('c'), $copy->headers->get('X-One'), $copy->getContentTypeFormat()]);
         self::assertSame('424242', $request->getPayload()->get('paper'), 'the request of the page does not change');
+    }
+
+    #[Test]
+    public function theBoxThatTurnsAFieldOfTimeOffEmptiesIt(): void
+    {
+        $day = ['day' => '9', 'month' => '3', 'year' => '2027'];
+        $ours = ['_qf__middag_form' => '1'];
+
+        self::assertSame(['2027-03-09', '2027-03-09'], $this->days(['since' => $day + ['enabled' => '1'], 'born' => $day] + $ours));
+        self::assertSame([null, '2027-03-09'], $this->days(['since' => $day, 'born' => $day] + $ours), 'the page has no JavaScript, so the browser sends the boxes');
+        self::assertSame([null, 'absent'], $this->days($ours), 'the browser does not send the boxes that are off');
+        self::assertSame(['absent', 'absent'], $this->days([]), 'who sends no form of Moodle leaves the field as it is');
+        self::assertSame(['2027-03-09', '2027-03-09'], $this->days(['since' => $day, 'born' => $day]), 'a form of the plugin itself has no such box');
+        self::assertSame(['2027-03-09', 'x'], $this->days(['since' => '2027-03-09', 'born' => 'x'] + $ours), 'one value stays as it was sent');
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     *
+     * @return list<mixed> the date that may stay empty, and the one that is required
+     */
+    private function days(array $fields): array
+    {
+        $values = $this->send($fields);
+
+        return [array_key_exists('since', $values) ? $values['since'] : 'absent', array_key_exists('born', $values) ? $values['born'] : 'absent'];
     }
 
     /**
@@ -141,11 +167,11 @@ final class DraftFileFormResolverTest extends TestCase
         return $form->state()->values();
     }
 
-    private function resolver(AbstractForm $form): DraftFileFormResolver
+    private function resolver(AbstractForm $form): StandardFormResolver
     {
         $forms = new ServiceLocator([$form::class => static fn (): AbstractForm => $form]);
 
-        return new DraftFileFormResolver(new FormValueResolver($forms), $forms);
+        return new StandardFormResolver(new FormValueResolver($forms), $forms);
     }
 
     private function form(): AbstractForm
@@ -153,7 +179,7 @@ final class DraftFileFormResolverTest extends TestCase
         return new class($this->createStub(FormValidatorInterface::class)) extends AbstractForm {
             public function schema(): array
             {
-                return [FieldFactory::text('title'), FieldFactory::file('paper'), FieldFactory::text('other')];
+                return [FieldFactory::text('title'), FieldFactory::file('paper'), FieldFactory::text('other'), FieldFactory::date('since'), FieldFactory::date('born')->required()];
             }
         };
     }

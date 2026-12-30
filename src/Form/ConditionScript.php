@@ -191,8 +191,11 @@ final class ConditionScript
                     row.style.setProperty('display', row.hidden ? 'none' : '', 'important');
                 });
                 if (when.disabledWhen) {
-                    controls(name).forEach((one) => {
-                        one.disabled = isOff;
+                    const all = controls(name);
+                    // The boxes of a date that is off stay off, as Moodle has them.
+                    const enable = all.find((one) => one.type === 'checkbox' && one.name === name + '[enabled]');
+                    all.forEach((one) => {
+                        one.disabled = isOff || Boolean(enable && one !== enable && !enable.checked);
                         off[isOff ? 'add' : 'delete'](one);
                     });
                 }

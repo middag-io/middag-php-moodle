@@ -120,7 +120,7 @@ final class RequestPayloadThroughKernelTest extends RoutedKernelTestCase
         }
 
         // It changes what a file field of Moodle sent, and the framework does the rest.
-        self::assertSame(['DraftFileFormResolver.php'], $resolvers);
+        self::assertSame(['StandardFormResolver.php'], $resolvers);
     }
 
     private function routed(): void

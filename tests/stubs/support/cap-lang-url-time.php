@@ -179,6 +179,24 @@ if (!function_exists('make_timestamp')) {
     }
 }
 
+// Stub: the calendar of the site, as the Gregorian one that Moodle comes with.
+if (!class_exists('core_calendar\type_factory', false)) {
+    eval('namespace core_calendar; class type_factory {
+        public static function get_calendar_instance(): object {
+            return new class {
+                public function get_min_year(): int { return 1900; }
+                public function get_max_year(): int { return 2050; }
+                public function timestamp_to_date_array($time, $timezone = 99): array {
+                    return ["year" => (int) (new \DateTimeImmutable("@" . $time))->setTimezone(\core_date::get_user_timezone_object())->format("Y")];
+                }
+                public function convert_to_gregorian($year, $month, $day, $hour = 0, $minute = 0): array {
+                    return isset($GLOBALS["__middag_test_calendar"]) ? $GLOBALS["__middag_test_calendar"]($year, $month, $day, $hour, $minute) : ["year" => $year, "month" => $month, "day" => $day, "hour" => $hour, "minute" => $minute];
+                }
+            };
+        }
+    }');
+}
+
 // Stub: core_date. The user time zone follows the order of
 // core_date::get_user_timezone() (lib/classes/date.php): a forced site time
 // zone ($CFG->forcetimezone other than 99) wins, then the user's own

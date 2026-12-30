@@ -32,6 +32,7 @@ use Middag\Ui\Form\FileValue;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Middag\Ui\Shared\ValueObject\RendererOutput;
 use moodleform;
+use MoodleQuickForm_group;
 
 /**
  * Moodle-native (mform) form renderer adapter.
@@ -62,15 +63,39 @@ final readonly class MformRenderer implements FormRendererInterface
 
         // Collect mform_element_specs from the schema in document order.
         $specs = [];
+        $times = [];
+        $years = [];
         $definitions = [];
         foreach ($this->walk($form->schema()) as $item) {
             if ($item instanceof FieldInterface) {
                 $definition = $item->toDefinition();
                 $definitions[] = $definition;
-                $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
+
+                if (TimeBoxes::has($definition->type)) {
+                    $times[$definition->name] = $definition->type;
+                }
+
+                $spec = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
+                $specs[] = $spec;
+
+                if (isset($times[$definition->name])) {
+                    $years[$definition->name] = $spec->default;
+                }
             }
             // LayoutElementInterface nodes (section / group) do not produce
             // separate mform calls here; walk() recurses into their children.
+        }
+
+        // A field that a condition hides has no error, also when the person sent something that cannot be read.
+        $sent = $state->errors() !== [] || isset($_POST['_qf__' . StandardFormResolver::FORM]);
+
+        foreach ($times as $name => $type) {
+            if (array_key_exists($name, $state_values)) {
+                $state_values[$name] = $mapper->time($type, $name, $state_values[$name], $sent);
+                $years[$name] = $state_values[$name] ?? TimeBoxes::monthOf($state->values()[$name]);
+            }
+
+            $years[$name] = TimeBoxes::years($type, $years[$name]);
         }
 
         // Moodle's file field takes the number of the draft area, and shows what is in it.
@@ -85,7 +110,7 @@ final readonly class MformRenderer implements FormRendererInterface
         $notice = $emptied ? $this->notice() : '';
 
         // Build an anonymous moodleform that applies the collected specs.
-        $mform_instance = new class(null, ['specs' => $specs, 'state_values' => $state_values, 'state_errors' => $state_errors, 'rows' => $rows, 'notice' => $notice], 'post', '', ['data-middag-conditions' => $mark]) extends moodleform {
+        $mform_instance = new class(null, ['specs' => $specs, 'state_values' => $state_values, 'state_errors' => $state_errors, 'rows' => $rows, 'notice' => $notice, 'years' => $years], 'post', '', ['data-middag-conditions' => $mark]) extends moodleform {
             /** The class of the row that is being added, for a field with a condition. */
             private string $row = '';
 
@@ -127,8 +152,9 @@ final readonly class MformRenderer implements FormRendererInterface
                         if ($options !== [] || in_array($spec->element, ['select', 'autocomplete'], true)) {
                             $args[] = $options;
                         }
-                        if ($spec->element_args !== []) {
-                            $args[] = $spec->element_args;
+                        $element_args = $spec->element_args + ($params['years'][$spec->name]['options'] ?? []);
+                        if ($element_args !== []) {
+                            $args[] = $element_args;
                         }
                         $this->add($args);
                     }
@@ -158,6 +184,24 @@ final readonly class MformRenderer implements FormRendererInterface
                 if ($params['state_values'] !== []) {
                     $this->set_data((object) $params['state_values']);
                 }
+
+                foreach ($params['years'] as $field => $years) {
+                    if ($years['alone'] === null) {
+                        continue;
+                    }
+
+                    /** @var MoodleQuickForm_group $boxes */
+                    $boxes = $mform->getElement($field);
+
+                    foreach ($boxes->getElements() as $box) {
+                        if ($box->getName() === 'year') {
+                            $box->addOption((string) $years['alone'], (string) $years['alone']);
+                        } elseif ($box->getName() === 'calendar') {
+                            // It finds a year by its place in the list, and would leave this field with none.
+                            $box->updateAttributes(['hidden' => 'hidden']);
+                        }
+                    }
+                }
             }
 
             /**
@@ -166,7 +210,7 @@ final readonly class MformRenderer implements FormRendererInterface
              */
             protected function get_form_identifier(): string
             {
-                return 'middag_form';
+                return StandardFormResolver::FORM;
             }
 
             /**

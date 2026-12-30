@@ -873,6 +873,44 @@ says so and answers 3, and the message stays in the failures with the same id.
 
 What to do: a script that repeats failures reads the 3 as "try later".
 
+#### A date, a duration and the tags of a Moodle form are accepted
+
+A form that `MformRenderer` draws and that a controller receives as an argument refused every date, every date with its
+time, every duration and every list of tags, also when nobody touched the field. A record with a date, or with tags, did
+not even open. Now each one arrives as the form reads it:
+
+- **a date** is `2027-03-09`, and a day that does not exist is refused;
+- **a date with its time** is in the zone of the person, and carries its offset: `2027-03-09T14:35-05:00`. An hour that
+  the clock of the person skips is refused. In the hour that comes twice, it is the first one;
+- **a duration** is in seconds;
+- **the tags** are a list in which the person writes, and no longer one text box.
+
+What to do:
+
+- a date, a date with its time or a duration that is not required now has the box of Moodle that turns it on. While the
+  box is off, the field is null. Make the field required if it always has a value;
+- if your controller put the boxes together by hand before `hydrate()`, take that out;
+- a date with its time that your record holds with no offset is read in the zone that `InputTimeZoneProviderInterface`
+  gives, which is UTC until your plugin binds another. It is shown in the zone of the person;
+- give a date as `2027-03-09`, and a date with its time as `2027-03-09T14:35`, with or without the offset, or as a
+  database gives it, `2027-03-09 14:35:00`. An object of PHP and a number of seconds work too, and a duration is a whole
+  number of seconds. Any other value, in the record or as the default, is an error that names the field: shown as empty,
+  it would be lost when the person saves.
+
+What to know:
+
+- a year that Moodle does not offer (before 1900 or after 2050) is in the list when the record has it, so a date with no
+  end, as `9999-12-31`, is saved as it was. Next to a year that is more than 200 years away from those, the button of
+  the calendar is hidden, because it would leave the field with no year;
+- the boxes of Moodle have no seconds: `14:35:27` is saved as `14:35:00`;
+- a record that holds the second of an hour that comes twice, at the end of daylight saving time, is saved with the first;
+- a required date with no value opens with today, and is saved so if nobody changes it.
+
+#### A form of Moodle that comes back with an error shows what was written
+
+A number that was left empty came back as 0, and saving again stored the 0. An e-mail or an address with a mistake came
+back empty. Now each field shows what the person wrote. Nothing to do.
+
 #### The conditions of a field hold in a form that Moodle draws
 
 `MformRenderer` showed every field, also the ones that a condition hides, and only the server applied the conditions.

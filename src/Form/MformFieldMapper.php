@@ -14,8 +14,11 @@ namespace Middag\Moodle\Form;
 
 use BackedEnum;
 use Closure;
+use InvalidArgumentException;
 use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Form\Schema\ChoiceDeclaration;
+use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
+use Middag\Framework\Shared\Date\UtcInputTimeZoneProvider;
 use Middag\Framework\Translation\ScreenText;
 use Middag\Moodle\Runtime\MoodleHostContext;
 use Middag\Moodle\Translation\MoodleTranslator;
@@ -45,7 +48,7 @@ final class MformFieldMapper
     private const array DURATION_UNITS = [1, 60, 3600, 86400, 604800];
 
     /** The types that this mapper draws with a list of options. */
-    private const array CHOICES = [FieldType::Select, FieldType::Multiselect, FieldType::Radio, FieldType::EntityPicker];
+    private const array CHOICES = [FieldType::Select, FieldType::Multiselect, FieldType::Radio, FieldType::EntityPicker, FieldType::Tags];
 
     /**
      * What Moodle's autocomplete reads. Anything else would go to the page as
@@ -63,10 +66,35 @@ final class MformFieldMapper
     ];
 
     /**
-     * @param null|EntitySourceRegistry $sources gives the name of a record that a picker holds; without it the picker shows its id
-     * @param null|ScreenText           $texts   translates the label and says in the log, once, a text that has no translation; without it the label is translated and the log says nothing
+     * @param null|EntitySourceRegistry      $sources gives the name of a record that a picker holds; without it the picker shows its id
+     * @param null|ScreenText                $texts   translates the label and says in the log, once, a text that has no translation; without it the label is translated and the log says nothing
+     * @param InputTimeZoneProviderInterface $zones   gives the zone of a date with its time that has no offset, the same one that the form reads it in
      */
-    public function __construct(private readonly ?EntitySourceRegistry $sources = null, private readonly ?ScreenText $texts = null) {}
+    public function __construct(
+        private readonly ?EntitySourceRegistry $sources = null,
+        private readonly ?ScreenText $texts = null,
+        private readonly InputTimeZoneProviderInterface $zones = new UtcInputTimeZoneProvider(),
+    ) {}
+
+    /**
+     * A value of the form as the field of time of Moodle takes it.
+     *
+     * @param bool $sent whether the person sent the value: Moodle shows again what was sent
+     *
+     * @throws InvalidArgumentException when a value of the record, or a default, cannot be read; the message names the field and never has the value
+     */
+    public function time(FieldType $type, string $field, mixed $value, bool $sent = false): mixed
+    {
+        try {
+            return TimeBoxes::show($type, $value, $this->zones->inputTimeZone());
+        } catch (InvalidArgumentException $unreadable) {
+            if ($sent) {
+                return null;
+            }
+
+            throw new InvalidArgumentException(sprintf('The field "%s" has a value that the form cannot read. %s', $field, $unreadable->getMessage()), 0, $unreadable);
+        }
+    }
 
     /**
      * Produce a MformElementSpec for the given field definition.
@@ -82,7 +110,7 @@ final class MformFieldMapper
         $label = $this->label($def);
         $isChoice = in_array($def->type, self::CHOICES, true);
         $saved = $isChoice ? ChoiceDeclaration::context($def)->saved : [];
-        $isList = $def->type === FieldType::Multiselect || ($def->type === FieldType::EntityPicker
+        $isList = in_array($def->type, [FieldType::Multiselect, FieldType::Tags], true) || ($def->type === FieldType::EntityPicker
             && (is_array($current ?? $def->default) || count($saved) > 1 || isset($def->attributes['max_items'])));
         $chosen = match (true) {
             $given || $current !== null => $current,
@@ -96,7 +124,7 @@ final class MformFieldMapper
                 element: 'text',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_TEXT,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
@@ -104,7 +132,7 @@ final class MformFieldMapper
                 element: 'textarea',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_TEXT,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
@@ -120,7 +148,7 @@ final class MformFieldMapper
                 element: 'text',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_EMAIL,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
@@ -128,7 +156,7 @@ final class MformFieldMapper
                 element: 'text',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_URL,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
@@ -136,7 +164,7 @@ final class MformFieldMapper
                 element: 'text',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_INT,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
@@ -144,7 +172,7 @@ final class MformFieldMapper
                 element: 'text',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_FLOAT,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
@@ -164,6 +192,18 @@ final class MformFieldMapper
                 label_html: $label,
                 options: $options,
                 element_args: ['multiple' => true],
+                param_type: PARAM_RAW,
+                default: $chosen,
+                rule: $def->constraints->required ? ['required'] : null,
+                kept: $kept,
+            ),
+            // Moodle has a list in which the person writes: each entry is one tag.
+            FieldType::Tags => new MformElementSpec(
+                element: 'autocomplete',
+                name: $def->name,
+                label_html: $label,
+                options: $options,
+                element_args: ['multiple' => true, 'tags' => true],
                 param_type: PARAM_RAW,
                 default: $chosen,
                 rule: $def->constraints->required ? ['required'] : null,
@@ -197,22 +237,25 @@ final class MformFieldMapper
                 element: 'date_selector',
                 name: $def->name,
                 label_html: $label,
-                default: $def->default,
+                element_args: ['optional' => !$def->constraints->required],
+                default: $this->time($def->type, $def->name, $def->default),
                 rule: $def->constraints->required ? ['required'] : null,
             ),
             FieldType::DateTime => new MformElementSpec(
                 element: 'date_time_selector',
                 name: $def->name,
                 label_html: $label,
-                default: $def->default,
+                element_args: ['optional' => !$def->constraints->required],
+                default: $this->time($def->type, $def->name, $def->default),
                 rule: $def->constraints->required ? ['required'] : null,
             ),
             FieldType::Duration => new MformElementSpec(
                 element: 'duration',
                 name: $def->name,
                 label_html: $label,
-                element_args: $this->durationOptions($def->attributes),
-                default: $def->default,
+                element_args: ['optional' => !$def->constraints->required] + $this->durationOptions($def->attributes),
+                default: $this->time($def->type, $def->name, $def->default),
+                rule: $def->constraints->required ? ['required'] : null,
             ),
             FieldType::File => new MformElementSpec(
                 element: 'filepicker',
@@ -249,13 +292,12 @@ final class MformFieldMapper
                 label_html: $label,
             ),
             // Field types without a dedicated mform element map to a plain text
-            // input (richtext, otp, slider, native_select, time, autocomplete,
-            // tags). Keeps the mapper total over the UI field-type catalog.
+            // input (richtext, otp, slider, native_select, time, autocomplete). Keeps the mapper total over the UI field-type catalog.
             default => new MformElementSpec(
                 element: 'text',
                 name: $def->name,
                 label_html: $label,
-                param_type: PARAM_TEXT,
+                param_type: PARAM_RAW,
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
