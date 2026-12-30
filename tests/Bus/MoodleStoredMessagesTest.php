@@ -15,8 +15,11 @@ namespace Middag\Moodle\Tests\Bus;
 use context;
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Framework\Privacy\Contract\PersonalDataPlaceInterface;
 use Middag\Framework\Privacy\PersonalData;
+use Middag\Framework\Privacy\PlaceErasure;
 use Middag\Framework\Privacy\StoredMessage;
+use Middag\Framework\Privacy\StoredMessageKept;
 use Middag\Framework\Privacy\StoredMessagesPlace;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Bus\MoodleStoredMessages;
@@ -31,6 +34,8 @@ use stdClass;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use TypeError;
 
 /**
  * The messages of the failure table and of the adhoc queue of the plugin, as its
@@ -156,6 +161,70 @@ final class MoodleStoredMessagesTest extends TestCase
         self::assertSame(1, $this->place()->erase(7)->erased);
         self::assertCount(1, $this->db->rows);
         self::assertCount(1, $this->db->tasks);
+    }
+
+    /** Whatever the serializer throws. */
+    #[Test]
+    public function anErrorThatIsNotOfMessengerDoesNotStopTheReading(): void
+    {
+        $this->task(1, 0);
+        $this->task(2, 0);
+        $serializer = new class implements SerializerInterface {
+            private int $calls = 0;
+
+            public function decode(array $encodedEnvelope): Envelope
+            {
+                return ++$this->calls === 1 ? throw new TypeError('a header that is not a text') : new Envelope(new GradeCommand(7, 'A'));
+            }
+
+            public function encode(Envelope $envelope): array
+            {
+                return [];
+            }
+        };
+
+        $messages = iterator_to_array((new MoodleStoredMessages(self::TABLE, 'local_plugina', $serializer))->messages(), false);
+
+        self::assertSame(['task-1', 'task-2'], array_map(static fn (StoredMessage $message): string => $message->id, $messages));
+        self::assertSame([false, true], array_map(static fn (StoredMessage $message): bool => $message->envelope instanceof Envelope, $messages));
+    }
+
+    /** Moodle has zero there in a task from before it kept the time. */
+    #[Test]
+    public function aTaskWithNoTimeOfCreationHasTheOneItWasToRunAt(): void
+    {
+        $this->task(1, 0);
+        $this->db->tasks[1]->timecreated = 0;
+        $this->db->tasks[1]->nextruntime = 1_600_000_000;
+
+        self::assertStringStartsWith('2020-09-13', $this->export(7)[0]['since']);
+    }
+
+    #[Test]
+    public function onlyTheMessagesSayWhyTheyStay(): void
+    {
+        $other = new class implements PersonalDataPlaceInterface {
+            public static function name(): string
+            {
+                return 'plugin.grades';
+            }
+
+            public function export(int|string $person): iterable
+            {
+                yield ['id' => '1', 'kept_after_erasure' => StoredMessageKept::cases()[0]->value];
+            }
+
+            public function erase(int|string $person): PlaceErasure
+            {
+                return new PlaceErasure();
+            }
+        };
+        $context = new context(3);
+        $context->instanceid = 3;
+
+        (new PersonalPlaces(new PersonalData(new ServiceLocator(['plugin.grades' => static fn (): PersonalDataPlaceInterface => $other]))))->export(3, $context);
+
+        self::assertSame([['id' => '1', 'kept_after_erasure' => StoredMessageKept::cases()[0]->value]], $GLOBALS['__middag_test_privacy_data']['3/personaldata/plugin.grades/1']);
     }
 
     #[Test]

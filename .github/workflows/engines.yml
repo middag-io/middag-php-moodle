@@ -9,6 +9,7 @@ on:
     paths:
       - 'src/Support/Db*'
       - 'src/Database/**'
+      - 'src/Bus/MoodleRecurringTurnStore.php'
       - 'tests/Integration/Engine/**'
       - '.github/workflows/engines.yml'
       - 'composer.json'
@@ -31,7 +32,8 @@ concurrency:
 # builds SQL that is executed against a fixture table and compared with the
 # expected result. Engines: PostgreSQL (pgsql), MySQL (mysqli) and MariaDB
 # (mariadb). Every engine also runs the Database suite: the framework's
-# connection kit and the affected-row counts of MoodleConnectionAdapter.
+# connection kit, the affected-row counts of MoodleConnectionAdapter, and the
+# store of the turns of queued runs.
 # SQL Server (sqlsrv, Moodle 4.5 and 5.3) runs the Database suite only; one
 # extra MySQL job runs it with a low dboptions logslow, where a counted
 # statement must be refused. Oracle is not tested.

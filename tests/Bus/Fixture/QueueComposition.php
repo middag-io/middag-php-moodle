@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Bus\Fixture;
 
+use Middag\Framework\Bus\Contract\RecurringTurnStoreInterface;
 use Middag\Framework\Bus\DependencyInjection\MessengerConfigurator;
 use Middag\Framework\Bus\DependencyInjection\MessengerDefinitions;
 use Middag\Framework\Bus\DependencyInjection\MessengerOptions;
@@ -81,6 +82,8 @@ final class QueueComposition
             $builder->register(MoodleCapabilityMap::class, MoodleCapabilityMap::class)->setArguments([[]]);
             (new MoodleBootstrap(self::COMPONENT, $failureTable, facadeBase: PluginAFacade::class))->configure($builder);
             $builder->register(LibraryVersionNoticeInterface::class, SeenLibraryVersionNotice::class);
+
+            $builder->register(RecurringTurnStoreInterface::class, MemoryTurnStore::class);
 
             if ($recordingLogger) {
                 $builder->register(LoggerInterface::class, RecordingLogger::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);

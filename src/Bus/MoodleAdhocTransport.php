@@ -22,6 +22,7 @@ use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Contract\CommandInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Bus\Enum\OnLost;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
@@ -72,7 +73,7 @@ final class MoodleAdhocTransport implements TransportInterface
     /** The custom data key that carries the transport name. */
     public const string TRANSPORT_KEY = 'transport';
 
-    /** @var array<int, adhoc_task> rows claimed by get() and not yet acked or rejected, by task id */
+    /** @var array<int, array{adhoc_task, Envelope}> rows claimed by get() and not yet acked or rejected, by task id */
     private array $claimed = [];
 
     /**
@@ -87,6 +88,7 @@ final class MoodleAdhocTransport implements TransportInterface
         private readonly ?LoggerInterface $logger = null,
         private readonly ?UnreadableRows $unreadable = null,
         private readonly ?DeliveryPolicies $policies = null,
+        private readonly ?QueuedTurns $turns = null,
     ) {}
 
     public function send(Envelope $envelope): Envelope
@@ -180,7 +182,7 @@ final class MoodleAdhocTransport implements TransportInterface
             $envelope = $this->decode($task, $id);
 
             if ($envelope instanceof Envelope) {
-                $this->claimed[$id] = $task;
+                $this->claimed[$id] = [$task, $envelope];
 
                 return [$envelope->with(new TransportMessageIdStamp($id))];
             }
@@ -210,7 +212,8 @@ final class MoodleAdhocTransport implements TransportInterface
         $claimed = $this->claimed;
         $this->claimed = [];
 
-        foreach ($claimed as $task) {
+        foreach ($claimed as [$task, $envelope]) {
+            RedeliveryByMoodle::tell($this->turns, $task, $envelope, $this->name);
             manager::adhoc_task_failed($task);
         }
     }
@@ -255,7 +258,7 @@ final class MoodleAdhocTransport implements TransportInterface
     {
         $stamp = $envelope->last(TransportMessageIdStamp::class);
         $id = $stamp instanceof TransportMessageIdStamp ? $stamp->getId() : null;
-        $task = is_int($id) ? ($this->claimed[$id] ?? null) : null;
+        $task = is_int($id) ? ($this->claimed[$id][0] ?? null) : null;
 
         if (!is_int($id) || !$task instanceof adhoc_task) {
             throw new TransportException(sprintf('The transport "%s" holds no claimed row for this envelope.', $this->name));
@@ -277,6 +280,10 @@ final class MoodleAdhocTransport implements TransportInterface
                 ? $this->unreadable?->hold($held, $this->name)
                 : $this->unreadable?->keep($task->get_custom_data_as_string(), $this->name);
         } catch (TransportException $transportException) {
+            if ($held instanceof Envelope) {
+                RedeliveryByMoodle::tell($this->turns, $task, $held, $this->name);
+            }
+
             manager::adhoc_task_failed($task);
 
             throw $transportException;
@@ -312,9 +319,14 @@ final class MoodleAdhocTransport implements TransportInterface
             return null;
         }
 
+        // The turn knows the row by the transport that it was sent to.
+        $transport = $data[self::TRANSPORT_KEY] ?? null;
+        $sentTo = is_string($transport) ? $transport : $this->name;
+
         try {
             $stamped = AdhocUserId::ofEnvelope($envelope);
         } catch (Throwable $throwable) {
+            $this->turns?->ended($envelope, $sentTo);
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: %s.',
                 $this->name,
@@ -325,7 +337,8 @@ final class MoodleAdhocTransport implements TransportInterface
             return null;
         }
 
-        if (($data[self::TRANSPORT_KEY] ?? null) !== $this->name) {
+        if ($transport !== $this->name) {
+            $this->turns?->ended($envelope, $sentTo);
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: the row belongs to another transport.',
                 $this->name,
@@ -336,6 +349,7 @@ final class MoodleAdhocTransport implements TransportInterface
         }
 
         if (!AdhocUserId::agrees($stamped, $task)) {
+            $this->turns?->ended($envelope, $this->name);
             $this->logger()->error(sprintf(
                 'The transport "%s" rejected the adhoc row %d: the user of the envelope differs from the user of the task.',
                 $this->name,
@@ -350,6 +364,7 @@ final class MoodleAdhocTransport implements TransportInterface
             && LostDelivery::of($id)
         ) {
             $this->keep($task, $envelope);
+            $this->turns?->ended($envelope, $this->name);
             $this->logger()->error(sprintf(
                 'The transport "%s" held the adhoc row %d: an earlier delivery was lost, and its type waits for a person.',
                 $this->name,

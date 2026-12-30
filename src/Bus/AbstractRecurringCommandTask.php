@@ -16,6 +16,7 @@ use core\session\manager;
 use core\task\scheduled_task;
 use LogicException;
 use Middag\Framework\Bus\Context\UserContextStamp;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
 use Middag\Framework\Observability\ErrorReports;
@@ -23,7 +24,6 @@ use Middag\Moodle\Runtime\Kernel;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use stdClass;
-use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Throwable;
@@ -35,7 +35,9 @@ use Throwable;
  * {@see kernelClass()}, and lists itself in the hand-written `db/tasks.php`
  * through {@see ScheduledTaskProjection::row()}. `execute()` finds the
  * command's declaration in the catalog and dispatches a new command on the
- * default bus; routing decides whether it runs inline or is queued.
+ * default bus; routing decides whether it runs inline or is queued. While a
+ * queued run waits or runs, the next one is skipped, with a warning
+ * ({@see QueuedTurns}).
  *
  * The command is system work and runs as no user (MDL-027, item 18): it is
  * dispatched with an explicit `UserContextStamp(null)`, so a queued command
@@ -99,7 +101,14 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
         manager::set_user($empty);
 
         try {
-            $bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));
+            // Cron has the lock of the task, which is the turn of this process.
+            $sent = $kernel::get(QueuedTurns::class)->run($declarations[0], static function () use ($bus, $declarations): void {
+                $bus->dispatch($declarations[0]->createEnvelope()->with(new UserContextStamp(null)));
+            });
+
+            if (!$sent) {
+                $kernel::errorLogger()->warning(sprintf('The recurring command %s did not run now: the run before is in the queue, or did not end.', $command));
+            }
         } catch (Throwable $throwable) {
             // No worker runs this work, so no event tells the tool of errors.
             $kernel::get(ErrorReports::class)->ofWorkWithNoWorker($throwable);

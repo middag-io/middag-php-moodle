@@ -14,6 +14,7 @@ namespace Middag\Moodle\Bus;
 
 use core\lock\lock;
 use core\lock\lock_config;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Psr\Log\LoggerInterface;
 use stdClass;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
@@ -50,6 +51,7 @@ final readonly class GivenUpTasks
         private string $component,
         private SerializerInterface $serializer,
         private LoggerInterface $logger,
+        private ?QueuedTurns $turns = null,
     ) {}
 
     /**
@@ -178,8 +180,10 @@ final readonly class GivenUpTasks
                 throw new MessageDecodingFailedException('The task does not run this message.');
             }
 
-            $failures->send($envelope->with(new SentToFailureTransportStamp((string) ($data[MoodleAdhocTransport::TRANSPORT_KEY] ?? ''))));
+            $transport = (string) ($data[MoodleAdhocTransport::TRANSPORT_KEY] ?? '');
+            $failures->send($envelope->with(new SentToFailureTransportStamp($transport)));
             $DB->delete_records('task_adhoc', ['id' => $task->id]);
+            $this->turns?->ended($envelope, $transport);
 
             return true;
         } finally {

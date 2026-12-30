@@ -18,7 +18,7 @@ return [
     ],
     'the task of Moodle starts nothing' => [
         'by' => ['t01', 't04'],
-        ['src/Bus/AbstractRecurringCommandTask.php', '$bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));', ''],
+        ['src/Bus/AbstractRecurringCommandTask.php', '$bus->dispatch($declarations[0]->createEnvelope()->with(new UserContextStamp(null)));', ''],
     ],
     'who is told to run it is not the turn of the schedule' => [
         'by' => ['t19'],

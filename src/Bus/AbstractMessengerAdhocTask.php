@@ -16,6 +16,7 @@ use core\task\adhoc_task;
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Bus\Enum\OnLost;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Bus\Worker\WorkerFactory;
 use Middag\Framework\Bus\Worker\WorkerRunOptions;
 use Middag\Framework\Bus\Worker\WorkerServices;
@@ -161,19 +162,29 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         try {
             $stamped = AdhocUserId::ofEnvelope($envelope);
         } catch (Throwable) {
+            self::turns($kernel)?->ended($envelope, $transport);
             $this->rowProblem($kernel, $taskId, sprintf('the user context id is not accepted (%s)', AdhocUserId::stampType($envelope)), $transport);
 
             return;
         }
 
         if (!AdhocUserId::agrees($stamped, $this)) {
+            self::turns($kernel)?->ended($envelope, $transport);
             $this->rowProblem($kernel, $taskId, 'the user of the envelope differs from the user of the task', $transport);
 
             return;
         }
 
         if ($this->waitsForAPerson($kernel, $envelope)) {
-            $kernel::get(UnreadableRows::class)->hold($envelope, $transport);
+            try {
+                $kernel::get(UnreadableRows::class)->hold($envelope, $transport);
+            } catch (Throwable $throwable) {
+                RedeliveryByMoodle::tell(self::turns($kernel), $this, $envelope, $transport);
+
+                throw $throwable;
+            }
+
+            self::turns($kernel)?->ended($envelope, $transport);
             $this->rowProblem($kernel, $taskId, 'an earlier delivery was lost, and its type waits for a person', $transport);
 
             return;
@@ -189,6 +200,8 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
                 new WorkerRunOptions(messageLimit: 1, stopWhenIdle: true, sleepMicroseconds: 0),
             );
         } catch (Throwable $throwable) {
+            RedeliveryByMoodle::tell(self::turns($kernel), $this, $envelope, $transport);
+
             throw $this->plumbingFailure($kernel, $envelope, $taskId, $throwable);
         }
     }
@@ -226,6 +239,18 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         }
 
         $rows->keep($this->get_custom_data_as_string(), $transport);
+    }
+
+    /**
+     * @param class-string<Kernel> $kernel
+     */
+    private static function turns(string $kernel): ?QueuedTurns
+    {
+        try {
+            return $kernel::get(QueuedTurns::class);
+        } catch (ServiceNotFoundException) {
+            return null;
+        }
     }
 
     /**

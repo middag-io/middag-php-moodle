@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Bus;
 
 use Middag\Framework\Bus\DependencyInjection\DurableFailureTransports;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Bus\Transport\DurableFailureTransportFactoryInterface;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
@@ -44,6 +45,7 @@ final readonly class MoodleFailureTransportFactory implements DurableFailureTran
         private string $table,
         private ?LoggerInterface $logger = null,
         private ?string $component = null,
+        private ?QueuedTurns $turns = null,
     ) {}
 
     public static function durableScheme(): string
@@ -57,7 +59,7 @@ final readonly class MoodleFailureTransportFactory implements DurableFailureTran
             throw new InvalidArgumentException(sprintf('The only DSN of the failure transport is "%s%s".', self::SCHEME, self::HOST));
         }
 
-        return new MoodleFailureTransport($this->table, $serializer, $this->logger, $this->component);
+        return new MoodleFailureTransport($this->table, $serializer, $this->logger, $this->component, $this->turns);
     }
 
     public function supports(#[SensitiveParameter] string $dsn, #[SensitiveParameter] array $options): bool

@@ -18,7 +18,9 @@ use core_useragent;
 use LogicException;
 use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Contract\RecurringTurnInterface;
+use Middag\Framework\Bus\Contract\RecurringTurnStoreInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
+use Middag\Framework\Bus\Schedule\QueuedTurns;
 use Middag\Framework\Cache\CacheBindings;
 use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
@@ -66,6 +68,7 @@ use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleRecurringTurn;
+use Middag\Moodle\Bus\MoodleRecurringTurnStore;
 use Middag\Moodle\Bus\MoodleStoredMessages;
 use Middag\Moodle\Bus\MoodleUserContext;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
@@ -254,6 +257,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
 
         $builder->register(RecurringTurnInterface::class, MoodleRecurringTurn::class)
             ->setArguments([$this->component]);
+
+        // With it, the framework keeps the turn of a run that goes to the queue.
+        if (self::isFree($builder, $defaults, RecurringTurnStoreInterface::class)) {
+            $builder->register(RecurringTurnStoreInterface::class, MoodleRecurringTurnStore::class)
+                ->setArguments([$this->component, new Reference(ConnectionAdapterInterface::class)]);
+        }
 
         $builder->register(LoggerInterface::class, MoodleLogger::class)
             ->setArguments([
@@ -616,7 +625,7 @@ final readonly class MoodleBootstrap implements BootstrapInterface
         $logger = new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE);
 
         $builder->register(MoodleAdhocTransportFactory::class, MoodleAdhocTransportFactory::class)
-            ->setArguments([new Reference(AdhocServiceInterface::class), $logger, null, new Reference(DeliveryPolicies::class)])
+            ->setArguments([new Reference(AdhocServiceInterface::class), $logger, null, new Reference(DeliveryPolicies::class), new Reference(QueuedTurns::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
             ->addTag('messenger.transport_factory');
         // Each script has its own: it adds a listener to the dispatcher of the plugin.
         $builder->register(StandaloneConsole::class, StandaloneConsole::class)
@@ -631,10 +640,10 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             $builder->getDefinition(MoodleAdhocTransportFactory::class)
                 ->setArgument(2, new Reference(UnreadableRows::class));
             $builder->register(GivenUpTasks::class, GivenUpTasks::class)
-                ->setArguments([$this->component, new Reference(CommandSerializer::class), new Reference(HttpKernelFactory::ERROR_LOGGER_ID)])
+                ->setArguments([$this->component, new Reference(CommandSerializer::class), new Reference(HttpKernelFactory::ERROR_LOGGER_ID), new Reference(QueuedTurns::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
-                ->setArguments([$this->failureTable, $logger, $this->component])
+                ->setArguments([$this->failureTable, $logger, $this->component, new Reference(QueuedTurns::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE)])
                 ->addTag('messenger.transport_factory');
             $builder->register(MoodleStoredMessages::class, MoodleStoredMessages::class)
                 ->setArguments([$this->failureTable, $this->component, new Reference(CommandSerializer::class)]);

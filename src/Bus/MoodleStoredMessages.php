@@ -77,7 +77,7 @@ final readonly class MoodleStoredMessages implements StoredMessagesInterface
             'task-' . $task->id,
             $data['body'] ?? null,
             $data['headers'] ?? null,
-            (int) ($task->timecreated ?? $task->nextruntime),
+            (int) (($task->timecreated ?? 0) ?: $task->nextruntime),
             $gaveUp ? StoredMessageState::Failed : StoredMessageState::Queued,
             fn (): ?bool => $this->removeTask((int) $task->id),
         );

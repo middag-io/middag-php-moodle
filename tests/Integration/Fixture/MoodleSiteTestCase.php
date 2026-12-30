@@ -114,16 +114,7 @@ abstract class MoodleSiteTestCase extends TestCase
      */
     protected static function runCron(): string
     {
-        global $CFG;
-
-        // Moodle 5.1+ keeps admin/cli/ outside public/, next to config.php.
-        $script = $CFG->dirroot . '/admin/cli/adhoc_task.php';
-
-        if (!is_file($script)) {
-            $script = dirname($CFG->dirroot) . '/admin/cli/adhoc_task.php';
-        }
-
-        $command = [PHP_BINARY, $script, '--execute'];
+        $command = [PHP_BINARY, self::moodleScript('adhoc_task.php'), '--execute'];
         $pipes = [];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
@@ -132,6 +123,19 @@ abstract class MoodleSiteTestCase extends TestCase
         self::assertSame(0, $status, (string) $output);
 
         return (string) $output;
+    }
+
+    /**
+     * The path of a script of Moodle: 5.1 and newer keep admin/cli/ outside
+     * public/, next to config.php.
+     */
+    protected static function moodleScript(string $name): string
+    {
+        global $CFG;
+
+        $script = $CFG->dirroot . '/admin/cli/' . $name;
+
+        return is_file($script) ? $script : dirname($CFG->dirroot) . '/admin/cli/' . $name;
     }
 
     /**

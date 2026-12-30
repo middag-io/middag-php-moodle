@@ -834,6 +834,32 @@ outside a transaction left the one of Moodle open after such a refusal, and now 
 "Ana <3" arrived. `MoodleMailTransport` escapes the text before it hands it over. What to do: if your code escapes the
 text of an `Email` by hand, take that out, or `&lt;` arrives written like that. The subject and the HTML do not change.
 
+### 2.0.0-rc.37
+
+Needs `middag-io/framework` 2.0.0-rc.46: read its notes too. One of them changes what `sum()` and `avg()` of the
+query builder give.
+
+#### A recurring command that goes to the queue has one run at a time
+
+The turn of a recurring command ended when the command was sent to the queue, so the next one was sent while the one
+before waited there or ran. Now the next one is skipped, with a warning in the log, until the work ends, fails for the
+last time, or gives no news for the total time of its type, 24 hours at the most. `run_recurring.php` answers 3 in that
+time, as it does over a run of cron.
+
+What to do:
+
+- nothing, in most plugins. The turn is a setting of the plugin, `middag_turn_` and the id of the command, and Moodle
+  takes it out with the plugin;
+- a command that must start again while the one before runs: let it dispatch the work, in one message for each part;
+- see that cron runs the ad hoc tasks. When it does not, the command waits up to those 24 hours;
+- a copy of the site made while a run was in the queue has that run and its turn. If you empty the queue of the copy,
+  the command waits there until the time of the turn.
+
+#### A task with no time of creation has a date in the privacy tool
+
+Moodle has zero there in an ad hoc task from before it kept the time, and the export said 1970. Now it says when the
+task was to run.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
