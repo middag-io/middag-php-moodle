@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.0-rc.37](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.36...v2.0.0-rc.37) (2026-12-30)
+
+
+### Bug Fixes
+
+* **bus:** give a recurring command that goes to the queue one run at a time ([ba9cc58](https://github.com/middag-io/middag-php-moodle/commit/ba9cc5822ecaa9bff319734f12c007d5f18df220))
+* **bus:** keep the turn on a site that logs its queries ([83fab6c](https://github.com/middag-io/middag-php-moodle/commit/83fab6c5ef0cf626e463be289e17bc09d6c72743))
+* **bus:** tell the turn about the rows that a tick refuses or gives back ([6b2bf58](https://github.com/middag-io/middag-php-moodle/commit/6b2bf58ab762753ba20845372b377085c63cc57c))
+
 ## [2.0.0-rc.36](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.35...v2.0.0-rc.36) (2026-12-30)
 
 
