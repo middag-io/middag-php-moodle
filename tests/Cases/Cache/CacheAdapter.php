@@ -393,8 +393,8 @@ final class CacheAdapter
 
         $seconds = array_map(static fn (string $id): int => unserialize(Store::$entries[$id]['value'])['e'] - CaseClock::$now, $this->entries($step['area']));
 
-        if (count($seconds) !== $step['entries']) {
-            throw new LogicException('An entry is not there.');
+        if (count($seconds) !== $step['entries'] || min($seconds) < $period * (1 - $this->suite['spread'])) {
+            throw new LogicException('An entry is not there, or ends sooner than the cases say: ' . json_encode($seconds));
         }
 
         return [

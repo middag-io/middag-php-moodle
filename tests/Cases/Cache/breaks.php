@@ -21,6 +21,10 @@ return [
         'by' => ['k31'],
         [$pool, '$expires = $lifetime > 0 ? $this->now() + $lifetime : 0;', '$expires = $lifetime > 0 ? $this->now() + 2 * $lifetime : 0;'],
     ],
+    'an entry lasts half of what was asked' => [
+        'by' => ['k31'],
+        [$pool, '$expires = $lifetime > 0 ? $this->now() + $lifetime : 0;', '$expires = $lifetime > 0 ? $this->now() + intdiv($lifetime, 2) : 0;'],
+    ],
     'the time is the one of the machine' => [
         'by' => ['k04'],
         [$pool, '$this->clock instanceof ClockInterface ? $this->clock->now()->getTimestamp() : time()', 'time()'],
