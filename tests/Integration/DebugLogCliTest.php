@@ -49,7 +49,7 @@ final class DebugLogCliTest extends MoodleSiteTestCase
     /**
      * @return array{int, string}
      */
-    protected static function script(string ...$arguments): array
+    private static function script(string ...$arguments): array
     {
         global $CFG;
 
