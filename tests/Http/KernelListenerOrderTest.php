@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Http;
 
 use Middag\Framework\Http\EventListener\ControllerLifecycleListener;
+use Middag\Framework\Http\EventListener\InertiaResponseListener;
 use Middag\Framework\Http\EventListener\RouteAccessListener;
 use Middag\Framework\Http\EventListener\RouteMiddlewareListener;
 use Middag\Framework\Http\Security\CsrfTokenShareListener;
@@ -35,7 +36,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * listeners of `kernel.controller` run in the framework's order (gate 128,
  * token share 118, route middleware 64) and the adapter's pre-handle and the
  * framework's lifecycle listeners follow at 40. No adapter listener sits at 64
- * or above, and none runs before the gate. Outside `kernel.controller` the
+ * or above, and none runs before the gate. The framework may note there which
+ * action the route has, which decides nothing. Outside `kernel.controller` the
  * adapter has four listeners that decide no access: the authenticator marks
  * the request its kernel handles as the main request, the API listener marks an
  * API route as JSON, the flash listener merges Moodle's notification queue into
@@ -139,7 +141,8 @@ final class KernelListenerOrderTest extends EntryTestCase
         foreach ($dispatcher->getListeners(KernelEvents::CONTROLLER) as $listener) {
             $object = $listener[0] ?? null;
 
-            if (\is_object($object)) {
+            // It only notes the action, and may do so before the gate.
+            if (\is_object($object) && !$object instanceof InertiaResponseListener) {
                 $order[$object::class] ??= $dispatcher->getListenerPriority(KernelEvents::CONTROLLER, $listener);
             }
         }
