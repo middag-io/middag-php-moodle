@@ -109,7 +109,7 @@ final class NotificationSupportCoverageTest extends TestCase
     #[Test]
     public function testSendMarksAnHtmlBodyAsFormatHtml(): void
     {
-        // When fullMessage IS the HTML version → FORMAT_HTML.
+        // When fullMessage IS the HTML version (sendSimple convention) → FORMAT_HTML.
         $dto = new NotificationDto(
             component: 'local_example',
             name: 'alert',

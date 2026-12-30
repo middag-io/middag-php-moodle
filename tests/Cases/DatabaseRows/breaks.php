@@ -13,7 +13,7 @@ declare(strict_types=1);
 return [
     'a repeated key is an error as any other' => [
         'by' => ['r03'],
-        ['src/Database/MoodleConnectionAdapter.php', 'return is_string($text) && preg_match(', 'return false && preg_match('],
+        ['src/Database/Internal/DatabaseRefusal.php', 'return is_string($text) && preg_match(', 'return false && preg_match('],
     ],
     'the index of a table is never unique' => [
         'by' => ['r03'],

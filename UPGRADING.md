@@ -825,12 +825,14 @@ What to do: if your controller changed the number of the draft area by hand befo
 
 `transaction()` and `TransactionManager` give a `MiddagPersistenceException` (or its `MiddagDuplicateRecordException`)
 when the database refuses the commit. Before, the exception of Moodle came out. What to do: code that catches
-`dml_exception` around one of them catches `MiddagPersistenceException`; the one of Moodle is in `getPrevious()`.
+`dml_exception` around one of them catches `MiddagPersistenceException`; the one of Moodle is in `getPrevious()`. A single `execute()`
+outside a transaction left the one of Moodle open after such a refusal, and now it does not.
 
-#### The text of a simple notification has no HTML
+#### The text of an e-mail arrives as it was written
 
-`NotificationSupport::sendSimple()` sent the HTML as the text of the e-mail too. Now the text is the plain version of it.
-Nothing to do.
+`email_to_user()` reads the text of a message as HTML, so "Ana <ana@example.org>" arrived as "Ana", and nothing after
+"Ana <3" arrived. `MoodleMailTransport` escapes the text before it hands it over. What to do: if your code escapes the
+text of an `Email` by hand, take that out, or `&lt;` arrives written like that. The subject and the HTML do not change.
 
 ## From 2.0.0
 

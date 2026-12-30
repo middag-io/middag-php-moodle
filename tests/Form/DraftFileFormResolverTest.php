@@ -26,6 +26,7 @@ use stdClass;
 use stored_file;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 
 /**
@@ -90,6 +91,38 @@ final class DraftFileFormResolverTest extends TestCase
         self::assertSame([], $this->send(['paper' => '424242'], 'GET'));
         self::assertSame([], [...$this->resolver($this->form())->resolve(Request::create('/', 'POST'), new ArgumentMetadata('other', stdClass::class, false, false, null))]);
         self::assertArrayNotHasKey('__middag_test_area_files_calls', $GLOBALS);
+    }
+
+    #[Test]
+    public function theRestOfTheRequestIsTheSameInTheCopy(): void
+    {
+        $GLOBALS['__middag_test_area_files'] = [$this->file(91, 'old.pdf')];
+        $body = '{"title":"A","paper":"424242","list":[1,{"a":null}]}';
+        $request = Request::create('/save?tab=2', 'PATCH', [], ['c' => '1'], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ONE' => 'yes'], $body);
+        $request->attributes->add(['_route' => 'save', 'id' => 5]);
+        $form = $this->form();
+        $inner = new class implements ValueResolverInterface {
+            public ?Request $received = null;
+
+            public function resolve(Request $request, ArgumentMetadata $argument): iterable
+            {
+                $this->received = $request;
+
+                return [];
+            }
+        };
+
+        (new DraftFileFormResolver($inner, new ServiceLocator([$form::class => static fn (): AbstractForm => $form])))->resolve($request, new ArgumentMetadata('form', $form::class, false, false, null));
+
+        $copy = $inner->received;
+        self::assertInstanceOf(Request::class, $copy);
+        self::assertNotSame($request, $copy);
+        $sent = $copy->getPayload()->all();
+        self::assertInstanceOf(FileValue::class, $sent['paper']);
+        self::assertSame(['title' => 'A', 'list' => [1, ['a' => null]]], array_diff_key($sent, ['paper' => 0]));
+        self::assertSame(['_route' => 'save', 'id' => 5], $copy->attributes->all());
+        self::assertSame([$body, 'PATCH', '/save?tab=2', '2', '1', 'yes', 'json'], [$copy->getContent(), $copy->getMethod(), $copy->getRequestUri(), $copy->query->get('tab'), $copy->cookies->get('c'), $copy->headers->get('X-One'), $copy->getContentTypeFormat()]);
+        self::assertSame('424242', $request->getPayload()->get('paper'), 'the request of the page does not change');
     }
 
     /**

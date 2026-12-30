@@ -27,7 +27,7 @@ $breaks = [
     ],
     'a repeated key is an error as any other' => [
         'by' => ['d24'],
-        ["{$database}/MoodleConnectionAdapter.php", 'return is_string($text) && preg_match(', 'return false && preg_match('],
+        ["{$database}/Internal/DatabaseRefusal.php", 'return is_string($text) && preg_match(', 'return false && preg_match('],
     ],
     'a change always says that it found one row' => [
         'by' => ['d08', 'd09'],
@@ -43,7 +43,7 @@ $breaks = [
     ],
     'the error has the text of the database' => [
         'by' => ['theErrorOfTheDatabaseIsNotInTheMessageNorInTheLog'],
-        ["{$database}/MoodleConnectionAdapter.php", "throw new MiddagPersistenceException('The database refused the statement.', 0, \$exception);", 'throw new MiddagPersistenceException((string) ($exception->debuginfo ?? null), 0, $exception);'],
+        ["{$database}/Internal/DatabaseRefusal.php", 'new MiddagPersistenceException($message, 0, $exception)', 'new MiddagPersistenceException((string) ($exception->debuginfo ?? null), 0, $exception)'],
     ],
     'the version that is recorded is not read' => [
         'by' => ['m01', 'm07'],

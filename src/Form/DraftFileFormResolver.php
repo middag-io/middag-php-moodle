@@ -18,7 +18,6 @@ use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Form\FileValue;
 use Middag\Ui\Shared\Enum\FieldType;
 use Psr\Container\ContainerInterface;
-use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
@@ -61,8 +60,7 @@ final readonly class DraftFileFormResolver implements ValueResolverInterface
         $files = $form instanceof FormInterface ? $this->filesOf($form, $sent) : [];
 
         if ($files !== []) {
-            $request = clone $request;
-            $request->request = new InputBag(array_replace($sent, $files));
+            $request = $request->duplicate(request: array_replace($sent, $files));
         }
 
         return $this->inner->resolve($request, $argument);

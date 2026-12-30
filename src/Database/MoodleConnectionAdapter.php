@@ -853,11 +853,20 @@ final readonly class MoodleConnectionAdapter implements ConnectionAdapterInterfa
 
         try {
             $result = $count();
-            $transaction->allow_commit();
+            DatabaseRefusal::commit($transaction);
 
             return $result;
         } catch (Throwable $throwable) {
-            $this->db->rollback_delegated_transaction($transaction, $throwable);
+            try {
+                $this->db->rollback_delegated_transaction($transaction, $throwable);
+            } catch (Throwable) {
+                // The first failure is below, as in transaction().
+            }
+
+            // Moodle leaves its transaction open when the commit is refused.
+            if ($this->db->is_transaction_started()) {
+                $this->db->force_transaction_rollback();
+            }
 
             throw $throwable;
         }

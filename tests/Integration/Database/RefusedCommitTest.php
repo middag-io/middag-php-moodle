@@ -19,6 +19,7 @@ use Middag\Moodle\Database\MoodleConnectionAdapter;
 use Middag\Moodle\Database\TransactionManager;
 use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -26,12 +27,13 @@ use Throwable;
 /**
  * A commit that the database refuses is an error of the library, with no text of
  * the database in the message (DB-09). PostgreSQL checks a deferred key only at
- * the commit.
+ * the commit, so the engines workflow leaves this group out on the others.
  *
  * @internal
  */
 #[CoversClass(MoodleConnectionAdapter::class)]
 #[CoversClass(TransactionManager::class)]
+#[Group('postgres-only')]
 final class RefusedCommitTest extends TestCase
 {
     private const string TABLE = 'middag_kit_deferred';
@@ -74,6 +76,34 @@ final class RefusedCommitTest extends TestCase
 
             throw $failure;
         });
+    }
+
+    #[Test]
+    public function aWriteWithNoTransactionAroundItGivesOurErrorAndLeavesNoneOpen(): void
+    {
+        $connection = new MoodleConnectionAdapter($this->db, 'local_fixtureone');
+        $write = 'INSERT INTO {' . self::TABLE . '} (id, email) VALUES (:id, :email)';
+        $connection->execute($write, ['id' => 1, 'email' => 'ana@example.org']);
+
+        try {
+            $connection->execute($write, ['id' => 2, 'email' => 'ana@example.org']);
+            self::fail('The commit was not refused.');
+        } catch (MiddagDuplicateRecordException $failure) {
+            self::assertInstanceOf(dml_exception::class, $failure->getPrevious());
+            self::assertStringNotContainsString('ana', $failure->getMessage());
+        }
+
+        self::assertFalse($this->db->is_transaction_started());
+        self::assertSame(1, $this->db->count_records(self::TABLE));
+
+        $ran = false;
+        $connection->transaction(static function () use ($connection, $write, &$ran): void {
+            $connection->execute($write, ['id' => 3, 'email' => 'bia@example.org']);
+            (new TransactionManager())->afterCommit(static function () use (&$ran): void {
+                $ran = true;
+            });
+        });
+        self::assertTrue($ran, 'the next transaction ends as any other');
     }
 
     /**

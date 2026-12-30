@@ -56,8 +56,8 @@ class NotificationSupport
 
             $msg->subject = $notification->subject;
             $msg->fullmessage = $notification->fullMessage;
-            // fullMessage is HTML only when it IS the HTML version, both fields
-            // with the same markup.
+            // fullMessage is HTML only when it IS the HTML version (the
+            // sendSimple() convention, where both fields carry the same markup).
             // A caller following the DTO contract — plain text in fullMessage,
             // distinct HTML in fullMessageHtml — must be FORMAT_PLAIN, or a
             // FORMAT_HTML-aware reader runs it through format_text() and mangles
@@ -97,7 +97,7 @@ class NotificationSupport
      * @param string      $component   the plugin component, such as `local_example`
      * @param int         $useridTo    recipient user ID
      * @param string      $subject     notification subject line
-     * @param string      $messageHtml HTML content; who reads no HTML gets its plain text
+     * @param string      $messageHtml HTML content (used as both full and HTML message)
      * @param null|string $contextUrl  optional URL to link to
      *
      * @return null|int message ID on success, null on failure
@@ -114,7 +114,7 @@ class NotificationSupport
             name: static::defaultMessageName(),
             useridTo: $useridTo,
             subject: $subject,
-            fullMessage: HtmlWriterSupport::htmlToText($messageHtml),
+            fullMessage: $messageHtml,
             fullMessageHtml: $messageHtml,
             contextUrl: $contextUrl,
         );
