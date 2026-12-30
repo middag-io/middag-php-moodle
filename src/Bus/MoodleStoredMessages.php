@@ -22,8 +22,6 @@ use Middag\Framework\Privacy\StoredMessage;
 use Middag\Framework\Privacy\StoredMessagesPlace;
 use Middag\Framework\Privacy\StoredMessageState;
 use stdClass;
-use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Throwable;
 
@@ -96,9 +94,7 @@ final readonly class MoodleStoredMessages implements StoredMessagesInterface
             $envelope = null;
         }
 
-        $opened = $envelope instanceof Envelope && !$envelope->getMessage() instanceof MessageDecodingFailedException;
-
-        return new StoredMessage($id, $opened ? $envelope : null, new DateTimeImmutable('@' . $since), $state, $remove);
+        return new StoredMessage($id, $envelope, new DateTimeImmutable('@' . $since), $state, $remove);
     }
 
     /**

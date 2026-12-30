@@ -174,8 +174,7 @@ final readonly class GivenUpTasks
             $envelope = $this->serializer->decode(['body' => $data['body'] ?? null, 'headers' => $data['headers'] ?? null]);
 
             // What the task would refuse to run does not become runnable by a retry.
-            if ($envelope->getMessage() instanceof MessageDecodingFailedException
-                || !AdhocUserId::agreesWithOwner(AdhocUserId::ofEnvelope($envelope), $task->userid ?? null)) {
+            if (!AdhocUserId::agreesWithOwner(AdhocUserId::ofEnvelope($envelope), $task->userid ?? null)) {
                 throw new MessageDecodingFailedException('The task does not run this message.');
             }
 
