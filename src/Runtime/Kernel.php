@@ -945,13 +945,15 @@ abstract class Kernel implements HostKernelInterface
         }
 
         try {
-            if (get_config($component, self::STARTED_VERSION) === $version || (string) get_config($component, 'version') !== $version) {
+            // The version of the lines may be one that the plugin declares, so what
+            // Moodle installed is compared with the file. It is read only when there is a mark to make.
+            if (get_config($component, self::STARTED_VERSION) === $version || (string) get_config($component, 'version') !== MoodleContainerCache::diskVersion($component)) {
                 return;
             }
 
             set_config(self::STARTED_VERSION, $version, $component);
         } catch (Throwable) {
-            // A mark that cannot be kept would come back at each start.
+            // A mark that cannot be kept would come back at each start. A folder with no version.php has none.
             return;
         }
 

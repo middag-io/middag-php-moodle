@@ -72,7 +72,7 @@ final readonly class GivenUpTasks
      * Some of them, the oldest first, for the cron. A row that stays does not
      * count as one that moved, and the next look goes on from where this one
      * stopped reading, so the ones that stay never hide the others. The log has
-     * how many stay, once a day in the site.
+     * how many of the ones it read stay, once a day in the site.
      */
     public function moveSomeInto(SenderInterface $failures): void
     {
@@ -124,7 +124,7 @@ final readonly class GivenUpTasks
         }
 
         set_config(self::TOLD_AT, (string) $now, $this->component);
-        $this->logger->error(sprintf('%d adhoc tasks that Moodle gave up could not move into the failures and stay where they are. List the failures, and the log has a line for each one.', $stay));
+        $this->logger->error(sprintf('At least %d adhoc tasks that Moodle gave up could not move into the failures and stay where they are. List the failures, and the log has a line for each one.', $stay));
     }
 
     /**

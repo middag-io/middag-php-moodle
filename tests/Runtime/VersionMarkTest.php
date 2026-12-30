@@ -36,17 +36,46 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 #[RunTestsInSeparateProcesses]
 final class VersionMarkTest extends KernelTestCase
 {
+    private string $plugin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->plugin = DumpDirectory::create();
+        $GLOBALS['__middag_test_component_dirs'] = ['local_plugina' => $this->plugin];
+        $this->onDisk('2026010100');
+        $GLOBALS['__middag_test_config']['version'] = '2026010100';
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__middag_test_component_dirs']);
+        DumpDirectory::remove($this->plugin);
+        parent::tearDown();
+    }
+
+    /** The version is one that the plugin declares, and not the number that Moodle installs. */
     #[Test]
     public function eachVersionIsSaidOnceAlsoInAnotherProcess(): void
     {
-        $lines = $this->start('2026010100');
+        $lines = $this->start('1.5.0');
         self::assertCount(1, $lines);
         self::assertStringContainsString('[middag.warning]', $lines[0]);
-        self::assertStringContainsString('2026010100', $lines[0]);
+        self::assertStringContainsString('1.5.0', $lines[0]);
 
-        self::assertSame([], $this->start('2026010100'));
-        self::assertCount(1, $this->start('2026020200'));
-        self::assertSame([], $this->start('2026020200'));
+        self::assertSame([], $this->start('1.5.0'));
+        self::assertCount(1, $this->start('1.6.0'));
+        self::assertSame([], $this->start('1.6.0'));
+    }
+
+    /** A plugin that declares none has the number of its version.php. */
+    #[Test]
+    public function theNumberOfMoodleIsTheVersionWhenThePluginDeclaresNone(): void
+    {
+        $lines = $this->start(null);
+        self::assertCount(1, $lines);
+        self::assertStringContainsString('2026010100', $lines[0]);
+        self::assertSame([], $this->start(null));
     }
 
     #[Test]
@@ -71,11 +100,14 @@ final class VersionMarkTest extends KernelTestCase
     #[Test]
     public function aVersionThatMoodleDidNotInstallHasNoMark(): void
     {
-        self::assertSame([], $this->start('2026020200', installed: '2026010100'));
-        self::assertSame([], $this->start('2026020200', installed: false));
+        $this->onDisk('2026020200');
+        self::assertSame([], $this->start('1.5.0'));
+        unset($GLOBALS['__middag_test_config']['version']);
+        self::assertSame([], $this->start('1.5.0'));
         self::assertArrayNotHasKey('middag_started_version', $GLOBALS['__middag_test_config']);
 
-        self::assertCount(1, $this->start('2026020200'), 'after the upgrade');
+        $GLOBALS['__middag_test_config']['version'] = '2026020200';
+        self::assertCount(1, $this->start('1.5.0'), 'after the upgrade');
     }
 
     /** The start before the upgrade may have written the container, so the mark does not wait for another compile. */
@@ -86,7 +118,6 @@ final class VersionMarkTest extends KernelTestCase
         FixtureComposition::startFromTheDump(PluginAKernel::class, 'local_plugina', $directory, static function (ContainerBuilder $builder): void {
             $builder->setParameter(LogTrace::VERSION_PARAMETER, '2026010100');
         });
-        $GLOBALS['__middag_test_config']['version'] = '2026010100';
 
         try {
             self::assertStringContainsString('version_started', ErrorLogCapture::during(PluginAKernel::init(...)));
@@ -101,16 +132,24 @@ final class VersionMarkTest extends KernelTestCase
         return true;
     }
 
+    private function onDisk(string $version): void
+    {
+        file_put_contents($this->plugin . '/version.php', "<?php \$plugin->version = {$version};");
+    }
+
     /**
+     * @param null|string $version what the plugin declares
+     *
      * @return list<string>
      */
-    private function start(string $version, false|string|null $installed = null): array
+    private function start(?string $version): array
     {
-        $GLOBALS['__middag_test_config']['version'] = $installed ?? $version;
         // As another process: no kernel is ready.
         (new ReflectionProperty(Kernel::class, 'instances'))->setValue(null, []);
         QueueComposition::install(extra: static function (ContainerBuilder $builder) use ($version): void {
-            $builder->setParameter(LogTrace::VERSION_PARAMETER, $version);
+            if ($version !== null) {
+                $builder->setParameter(LogTrace::VERSION_PARAMETER, $version);
+            }
         }, recordingLogger: false);
 
         return array_values(array_filter(

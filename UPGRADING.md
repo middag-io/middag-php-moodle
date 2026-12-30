@@ -768,8 +768,8 @@ hand. What to do: when your own code reports these failures too, remove it, or e
 A message whose task spent the attempts of Moodle moved into the failure table only when somebody listed or
 counted the failures, and Moodle deletes the row after four weeks. Now each run of a queued message
 of the plugin moves them too: up to 50 at a time, the oldest first, and once a minute in each process
-of cron. One that cannot be read stays where it is and holds no other back; the log has how many, in one `error` a
-day, and listing the failures writes a line for each. What to do: nothing. The failure table can grow without a
+of cron. One that cannot be read stays where it is and holds no other back; the log has at least how many, as one look
+reads up to 500 rows, in one `error` a day, and listing the failures writes a line for each. What to do: nothing. The failure table can grow without a
 command: look at it from time to time.
 
 #### The first start of a new version leaves a line in the log

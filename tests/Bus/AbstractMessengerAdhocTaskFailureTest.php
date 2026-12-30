@@ -120,7 +120,7 @@ final class AbstractMessengerAdhocTaskFailureTest extends QueueTestCase
         self::assertCount($isTold ? 1 : 0, $lines);
 
         if ($isTold) {
-            self::assertStringStartsWith('100 adhoc tasks', $lines[0]);
+            self::assertStringStartsWith('At least 100 adhoc tasks', $lines[0]);
             LiveAdhocQueue::$now += 86_400;
             $this->aMinuteLater();
             self::assertCount(2, $this->loggedByTheTask('error'), 'the next day says it again');
