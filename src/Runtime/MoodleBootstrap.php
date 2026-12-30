@@ -24,6 +24,7 @@ use Middag\Framework\Database\AfterCommitQueue;
 use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
 use Middag\Framework\Database\Contract\TransactionManagerInterface;
 use Middag\Framework\Form\EntitySourceRegistry;
+use Middag\Framework\Http\ArgumentResolver\ArgumentResolverDefinitions;
 use Middag\Framework\Http\Client\DestinationGuardInterface;
 use Middag\Framework\Http\Client\GuardedHttpClient;
 use Middag\Framework\Http\Client\RequestIdHttpClient;
@@ -76,6 +77,7 @@ use Middag\Moodle\Database\TransactionManager;
 use Middag\Moodle\Domain\Task\AdhocService;
 use Middag\Moodle\Domain\Task\Contract\AdhocServiceInterface;
 use Middag\Moodle\Exception\MoodleConfigurationException;
+use Middag\Moodle\Form\DraftFileFormResolver;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Http\Client\MoodleDestinationGuard;
 use Middag\Moodle\Http\Contract\RouterInterface;
@@ -544,6 +546,11 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                     new Reference(ScreenText::class, ContainerBuilder::NULL_ON_INVALID_REFERENCE),
                 ]);
         }
+
+        // The file field of a Moodle form sends the number of a draft area.
+        $builder->register(DraftFileFormResolver::class, DraftFileFormResolver::class)
+            ->setDecoratedService('argument_resolver.form')
+            ->setArguments([new Reference('.inner'), new Reference(ArgumentResolverDefinitions::FORM_LOCATOR)]);
 
         // The violation key map is a private service under its class id; a
         // plugin swaps it by redefining that id in its composition root.

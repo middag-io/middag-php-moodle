@@ -98,7 +98,9 @@ final readonly class MoodleStoredMessages implements StoredMessagesInterface
     }
 
     /**
-     * Under the lock that Moodle and {@see GivenUpTasks} take on the row.
+     * Under the lock that Moodle and {@see GivenUpTasks} take on the row. Moodle
+     * gives a task its attempts back without that lock, when the same one is
+     * queued again, so the statement asks for the state too.
      */
     private function removeTask(int $id): ?bool
     {
@@ -109,18 +111,24 @@ final readonly class MoodleStoredMessages implements StoredMessagesInterface
         }
 
         try {
-            return $this->remove('task_adhoc', $id);
+            return $this->remove('task_adhoc', $id, 'attemptsavailable = 0');
         } finally {
             $lock->release();
         }
     }
 
-    private function remove(string $table, int $id): ?bool
+    private function remove(string $table, int $id, string $state = '1 = 1'): ?bool
     {
         global $DB;
 
-        // delete_records() does not say whether there was a row.
-        return $DB->get_record($table, ['id' => $id]) instanceof stdClass ? (bool) $DB->delete_records($table, ['id' => $id]) : null;
+        // Moodle does not say how many rows a deletion found.
+        if (!$DB->record_exists($table, ['id' => $id])) {
+            return null;
+        }
+
+        $DB->delete_records_select($table, 'id = :id AND ' . $state, ['id' => $id]);
+
+        return $DB->get_record($table, ['id' => $id]) === false;
     }
 
     /**

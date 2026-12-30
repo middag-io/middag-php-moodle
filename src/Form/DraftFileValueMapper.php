@@ -86,6 +86,20 @@ final class DraftFileValueMapper
     }
 
     /**
+     * The file of a field that takes one. Moodle keeps the last one that was
+     * chosen, which has the highest id.
+     *
+     * @internal
+     */
+    public function newestOf(int $draftItemId): ?FileValue
+    {
+        $files = $this->fromDraftArea($draftItemId);
+        usort($files, static fn (FileValue $a, FileValue $b): int => (int) $b->id <=> (int) $a->id);
+
+        return $files[0] ?? null;
+    }
+
+    /**
      * Copies a stored file area into a new draft area and builds its wire values.
      *
      * Use it to fill an edit form: the values carry the new draft itemid, so the
@@ -144,7 +158,7 @@ final class DraftFileValueMapper
             throw $this->invalid($field, 'The file values carry different upload tokens.');
         }
 
-        $draftItemId = $this->parseToken($tokens[0]);
+        $draftItemId = self::parseToken($tokens[0]);
 
         if ($draftItemId === null) {
             throw $this->invalid($field, 'The upload token is not a draft area reference.');
@@ -200,6 +214,25 @@ final class DraftFileValueMapper
         FileSupport::saveDraftArea($draftItemId, $contextId, $component, $fileArea, $itemId, $options);
 
         return true;
+    }
+
+    /**
+     * Parses a canonical positive decimal string that fits a PHP int.
+     *
+     * Rejects the empty string, signs, spaces, leading zeros, decimals,
+     * exponents and values above PHP_INT_MAX.
+     *
+     * @internal
+     */
+    public static function parseToken(mixed $token): ?int
+    {
+        if (!is_string($token) || $token === '' || strlen($token) > self::MAX_TOKEN_LENGTH || !ctype_digit($token) || $token[0] === '0') {
+            return null;
+        }
+
+        $itemId = (int) $token;
+
+        return (string) $itemId === $token ? $itemId : null;
     }
 
     /**
@@ -264,23 +297,6 @@ final class DraftFileValueMapper
         }
 
         return $entries;
-    }
-
-    /**
-     * Parses a canonical positive decimal string that fits a PHP int.
-     *
-     * Rejects the empty string, signs, spaces, leading zeros, decimals,
-     * exponents and values above PHP_INT_MAX.
-     */
-    private function parseToken(string $token): ?int
-    {
-        if ($token === '' || strlen($token) > self::MAX_TOKEN_LENGTH || !ctype_digit($token) || $token[0] === '0') {
-            return null;
-        }
-
-        $itemId = (int) $token;
-
-        return (string) $itemId === $token ? $itemId : null;
     }
 
     private function invalid(?string $field, string $message): MiddagValidationException

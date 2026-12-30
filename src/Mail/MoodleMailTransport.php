@@ -111,6 +111,8 @@ final class MoodleMailTransport extends AbstractHostTransport
         $replyToName = $replyTo === [] ? '' : $replyTo[0]->getName();
         $html = $this->text($email->getHtmlBody());
         $text = $this->text($email->getTextBody()) ?? html_entity_decode(strip_tags((string) $html), ENT_QUOTES);
+        // email_to_user() reads the text as HTML, and takes "<ana@example.org>" for a tag.
+        $text = htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE);
         $subject = (string) $email->getSubject();
 
         try {

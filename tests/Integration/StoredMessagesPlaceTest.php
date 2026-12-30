@@ -20,6 +20,7 @@ use Middag\Framework\Privacy\StoredMessagesPlace;
 use Middag\Moodle\Bus\MoodleFailureTransport;
 use Middag\Moodle\Bus\MoodleStoredMessages;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureGradeCommand;
+use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Messenger\Envelope;
 
 /**
@@ -40,6 +41,31 @@ final class StoredMessagesPlaceTest extends PersonalDataPlaceConformanceTestCase
     protected function tearDown(): void
     {
         $this->clear();
+    }
+
+    /**
+     * Moodle gives a task its attempts back when the same one is queued again.
+     */
+    #[Test]
+    public function aTaskThatMoodleRevivedAfterTheReadingStays(): void
+    {
+        global $DB;
+
+        $data = (new CommandSerializer())->encode(new Envelope(new FixtureGradeCommand(900_007, 'A'))) + ['transport' => 'async'];
+        $id = (int) $DB->insert_record('task_adhoc', ['component' => 'local_fixtureone', 'classname' => '\local_fixtureone\task\queue_task', 'nextruntime' => time(), 'timecreated' => time(), 'attemptsavailable' => 0, 'customdata' => json_encode($data)]);
+
+        try {
+            [$message] = iterator_to_array((new MoodleStoredMessages(self::TABLE, 'local_fixtureone', new CommandSerializer()))->messages(), false);
+            $DB->set_field('task_adhoc', 'attemptsavailable', 12, ['id' => $id]);
+            self::assertFalse($message->remove());
+            self::assertTrue($DB->record_exists('task_adhoc', ['id' => $id]));
+
+            $DB->set_field('task_adhoc', 'attemptsavailable', 0, ['id' => $id]);
+            self::assertTrue($message->remove());
+            self::assertNull($message->remove());
+        } finally {
+            $DB->delete_records('task_adhoc', ['id' => $id]);
+        }
     }
 
     protected function createPlace(): PersonalDataPlaceInterface

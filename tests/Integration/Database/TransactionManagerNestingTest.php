@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Integration\Database;
 
 use dml_transaction_exception;
+use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\TransactionManager;
 use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -193,8 +194,8 @@ final class TransactionManagerNestingTest extends TestCase
                 $this->db->start_delegated_transaction();
             });
             $this->fail('The outer boundary committed over a leaked inner transaction.');
-        } catch (dml_transaction_exception $dmltransactionexception) {
-            $this->assertStringContainsString('Invalid transaction commit attempt', (string) $dmltransactionexception->debuginfo);
+        } catch (MiddagPersistenceException $middagPersistenceException) {
+            $this->assertInstanceOf(dml_transaction_exception::class, $middagPersistenceException->getPrevious());
         }
 
         $this->assertFalse($this->db->is_transaction_started(), 'The outermost boundary leaves no transaction open.');

@@ -302,7 +302,8 @@ jobs:
         run: vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Ports --exclude-group=mail-sink --testdox
 
       # The framework's connection kit and the affected-row counts. Every
-      # case runs on every engine, sqlsrv included.
+      # case runs on every engine, sqlsrv included, but the group of what only
+      # PostgreSQL has: a check that the server leaves for the commit.
       - name: Run the connection kit and the affected-row counts
         if: matrix.logslow == ''
         working-directory: lib
@@ -310,6 +311,7 @@ jobs:
           MIDDAG_MOODLE_ROOT: ${{ github.workspace }}/moodle
         run: >-
           vendor/bin/phpunit --configuration=phpunit.integration.xml --testsuite=Database --testdox
+          ${{ matrix.db != 'pgsql' && '--exclude-group=postgres-only' || '' }}
 
       - name: Run the query-log guard with a low logslow
         if: matrix.logslow != ''

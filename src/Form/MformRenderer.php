@@ -25,6 +25,7 @@ use Middag\Ui\Form\Contract\FieldInterface;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Form\Contract\FormRendererInterface;
 use Middag\Ui\Form\FieldMessage;
+use Middag\Ui\Form\FileValue;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Middag\Ui\Shared\ValueObject\RendererOutput;
 use moodleform;
@@ -65,6 +66,9 @@ final readonly class MformRenderer implements FormRendererInterface
             // LayoutElementInterface nodes (section / group) do not produce
             // separate mform calls here; walk() recurses into their children.
         }
+
+        // Moodle's file field takes the number of the draft area, and shows what is in it.
+        $state_values = array_map(static fn (mixed $value): mixed => $value instanceof FileValue ? (int) $value->uploadToken : $value, $state_values);
 
         $state_errors = $this->errorTexts($state->errors());
 
