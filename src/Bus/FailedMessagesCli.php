@@ -47,7 +47,7 @@ final class FailedMessagesCli
      * @param list<string>         $argv        the script arguments, the script name first
      * @param null|OutputInterface $output      where the command writes; the console of the script by default
      *
-     * @return int the exit code of the command; 2 when the call is wrong, 3 when a removal asked and nobody could answer
+     * @return int the exit code of the command; 2 when the call is wrong, 3 when a removal asked and nobody could answer, or when another run of the recurring command did not end
      *
      * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
      */

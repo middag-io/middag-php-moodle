@@ -45,6 +45,8 @@ final class DraftFileFormResolverTest extends TestCase
     {
         $this->before = $GLOBALS['USER'] ?? null;
         $GLOBALS['USER'] = (object) ['id' => 7];
+        // Another test of the process may have left them.
+        unset($GLOBALS['__middag_test_area_files'], $GLOBALS['__middag_test_area_files_calls']);
     }
 
     protected function tearDown(): void
