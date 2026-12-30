@@ -21,6 +21,10 @@ return [
         'by' => ['f35'],
         [$store, '$this->inner->write($path, $contents, $replace, $sha256);', '$this->inner->write($path, $contents, false, $sha256);'],
     ],
+    'the digest that the sender says is not given to the store' => [
+        'by' => ['f06'],
+        [$store, '$this->inner->write($path, $contents, $replace, $sha256);', '$this->inner->write($path, $contents, $replace);'],
+    ],
     'what was written is not compared' => [
         'by' => ['f05'],
         [$store, 'bool $compareAfterWrite = true', 'bool $compareAfterWrite = false'],

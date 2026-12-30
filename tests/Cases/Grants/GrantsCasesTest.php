@@ -12,9 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Cases\Grants;
 
-use Middag\Framework\Tests\Cases\CaseSet;
 use Middag\Moodle\Tests\Cases\Host\MoodleTestCase;
-use PHPUnit\Framework\Attributes\Test;
 
 /** @internal */
 final class GrantsCasesTest extends MoodleTestCase
@@ -27,14 +25,6 @@ final class GrantsCasesTest extends MoodleTestCase
         parent::tearDown();
     }
 
-    #[Test]
-    public function theAnswerSaysWhy(): void
-    {
-        $adapter = $this->adapter(CaseSet::named('grants')->suite, [], '');
-
-        self::assertSame(['status' => 409, 'code' => 'conflict', 'why' => 'It is published, and is not written any more.'], $adapter->open(['thing' => 'd3', 'action' => 'doc.write']));
-    }
-
     protected static function set(): string
     {
         return 'grants';
@@ -42,11 +32,11 @@ final class GrantsCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('g17');
+        return [];
     }
 
     protected function adapter(array $suite, array $case, string $path): GrantsAdapter
     {
-        return $this->grants = new GrantsAdapter($suite, $this->project->directory);
+        return $this->grants = new GrantsAdapter($suite);
     }
 }

@@ -373,6 +373,37 @@ final class CacheAdapter
         return ['answers' => $answers, 'waited_for_cache' => Store::$waited];
     }
 
+    /**
+     * Entries that are made at the same moment, and when each one ends. The pool
+     * writes the hour beside the value: a store of Moodle has no period for one entry.
+     *
+     * @param array<string, mixed> $step
+     *
+     * @return array<string, mixed>
+     */
+    public function spread(array $step): array
+    {
+        $period = $this->suite['areas'][$step['area']]['seconds'];
+
+        for ($entry = 0; $entry < $step['entries']; ++$entry) {
+            $made = ['id' => "e{$entry}", 'customer' => 'a', 'value' => 'made'] + $step;
+            $this->write($made);
+            $this->read($made);
+        }
+
+        $seconds = array_map(static fn (string $id): int => unserialize(Store::$entries[$id]['value'])['e'] - CaseClock::$now, $this->entries($step['area']));
+
+        if (count($seconds) !== $step['entries'] || min($seconds) < $period * (1 - $this->suite['spread'])) {
+            throw new LogicException('An entry is not there, or ends sooner than the cases say: ' . json_encode($seconds));
+        }
+
+        return [
+            'ends_together' => count(array_unique($seconds)) === 1,
+            // An entry with no end has zero for its hour.
+            'over_the_period' => count(array_filter($seconds, static fn (int $kept): bool => $kept <= 0 || $kept > $period)),
+        ];
+    }
+
     /** @param array<string, mixed> $step */
     private function remember(Services $services, array $step, ?callable $afterTheSource = null): mixed
     {

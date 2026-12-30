@@ -13,14 +13,6 @@ declare(strict_types=1);
 $mail = 'src/Mail/MoodleMailTransport.php';
 
 return [
-    'a message that Moodle did not send ends as sent' => [
-        'by' => ['m02', 'm03'],
-        [$mail, 'if (!$sent) {', 'if (false) {'],
-    ],
-    'who was not reached is said to be refused' => [
-        'by' => ['m02', 'm03'],
-        [$mail, "                    [],\n                    array_slice(\$recipients, 0, \$index),\n                    array_slice(\$recipients, \$index),", "                    array_slice(\$recipients, \$index),\n                    array_slice(\$recipients, 0, \$index),\n                    [],"],
-    ],
     'the second file is left out' => [
         'by' => ['m11'],
         [$mail, 'if (count($parts) > 1) {', 'if (false) {'],

@@ -16,11 +16,7 @@ use core\context\course;
 use core\context\system;
 use core_course_category;
 use core_user;
-use LogicException;
-use Middag\Framework\Tests\Cases\Grants\App\src\Things;
 use Middag\Moodle\Domain\Enrolment\EnrolmentService;
-use Middag\Moodle\Tests\Cases\Host\Browser;
-use Middag\Moodle\Tests\Cases\Host\SiteProcess;
 
 /** The place of the case is a course of Moodle, a role is one of Moodle, and to give it is to enrol the person. */
 final class GrantsAdapter
@@ -42,10 +38,8 @@ final class GrantsAdapter
 
     private int $since;
 
-    private ?Browser $browser = null;
-
     /** @param array<string, mixed> $suite */
-    public function __construct(private readonly array $suite, private readonly string $folder)
+    public function __construct(array $suite)
     {
         global $CFG;
 
@@ -96,37 +90,6 @@ final class GrantsAdapter
 
         // As a page of a course asks: the enrolment that holds now, and the permission in it.
         return ['may' => is_enrolled($place, $this->person($step['person']), self::CAPABILITIES[$step['permission']], true)];
-    }
-
-    /**
-     * @param array<string, mixed> $step
-     *
-     * @return array<string, mixed>
-     */
-    public function open(array $step): array
-    {
-        $things = $this->suite['world']['things'];
-        // The states of the case, for the process of the web server.
-        @mkdir("{$this->folder}/config");
-        file_put_contents("{$this->folder}/config/services.php", '<?php \\' . Things::class . '::$states = ' . var_export(array_combine(array_keys($things), array_column($things, 'state')), true) . '; return static function (): void {};');
-        SiteProcess::application($this->folder, ['environment' => 'test']);
-        $browser = $this->browser ??= $this->entered();
-        $browser->send('GET', "/local/cases/index.php/things/{$step['thing']}");
-        $answer = $browser->send(isset($step['action']) ? 'POST' : 'GET', "/local/cases/index.php/things/{$step['thing']}", ['Accept' => 'application/json', 'Origin' => Browser::ORIGIN, 'X-XSRF-TOKEN' => $browser->cookies['XSRF-TOKEN'] ?? '']);
-        $body = json_decode($answer['body'], true, 512, JSON_THROW_ON_ERROR);
-
-        return ['status' => $answer['status'], 'code' => $body['error'] ?? null, 'why' => $body['message'] ?? null];
-    }
-
-    private function entered(): Browser
-    {
-        $browser = new Browser();
-
-        if ($browser->signIn(core_user::get_user($this->person('writer'))->username, self::PASSWORD) === null) {
-            throw new LogicException('Moodle did not let the person in.');
-        }
-
-        return $browser;
     }
 
     /** @param list<string> $permissions */

@@ -37,7 +37,7 @@ final class CacheCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('k06', 'k22');
+        return [];
     }
 
     /** The pool of the plugin is an area of the cache of Moodle, with the clock of the case. */

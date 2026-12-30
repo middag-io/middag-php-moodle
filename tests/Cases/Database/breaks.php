@@ -30,7 +30,7 @@ $breaks = [
         ["{$database}/Internal/DatabaseRefusal.php", 'return is_string($text) && preg_match(', 'return false && preg_match('],
     ],
     'a change always says that it found one row' => [
-        'by' => ['d08', 'd09'],
+        'by' => ['d08'],
         ["{$database}/MoodleConnectionAdapter.php", 'return $this->inTransaction($count);', 'return max(1, $this->inTransaction($count));'],
     ],
     'what waits for the commit runs at once' => [

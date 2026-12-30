@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 return [
     'the version of the plugin is not in the line' => [
-        'by' => ['t04', 't05'],
+        'by' => ['t05'],
         ['src/Runtime/MoodleBootstrap.php', "'%' . LogTrace::VERSION_PARAMETER . '%',", 'LogTrace::UNKNOWN,'],
     ],
     'a new version leaves no mark' => [

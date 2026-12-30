@@ -860,6 +860,11 @@ What to do:
 Moodle has zero there in an ad hoc task from before it kept the time, and the export said 1970. Now it says when the
 task was to run.
 
+### 2.0.0-rc.38
+
+Needs `middag-io/framework` 2.0.0-rc.47: read its note too. A redirect to another site, on an Inertia visit, is a full
+page visit now, so a common `redirect()` to a payment page arrives.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

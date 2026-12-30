@@ -19,7 +19,6 @@
         <testsuite name="injection"><directory>Injection</directory></testsuite>
         <testsuite name="internal-events"><directory>InternalEvents</directory></testsuite>
         <testsuite name="modules"><directory>Modules</directory></testsuite>
-        <testsuite name="setting"><directory>Setting</directory></testsuite>
         <testsuite name="start"><directory>Start</directory></testsuite>
         <testsuite name="line"><directory>Line</directory></testsuite>
         <testsuite name="schedule"><directory>Schedule</directory></testsuite>

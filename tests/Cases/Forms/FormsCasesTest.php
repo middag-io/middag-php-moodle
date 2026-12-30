@@ -25,7 +25,7 @@ final class FormsCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('c07');
+        return [];
     }
 
     protected function adapter(array $suite, array $case, string $path): FormsAdapter

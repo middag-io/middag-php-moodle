@@ -57,7 +57,7 @@ final class DatabaseCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        $known = self::ofTheFramework('d09');
+        $known = [];
 
         if (getenv('DB_TYPE') === 'pgsql') {
             // The other servers end it, and the library says so.

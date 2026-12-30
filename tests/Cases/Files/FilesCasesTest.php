@@ -27,7 +27,7 @@ final class FilesCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('f02', 'f23');
+        return [];
     }
 
     /** The store of a plugin, in the folder of the data of the site. Here that folder is the one of the case. */

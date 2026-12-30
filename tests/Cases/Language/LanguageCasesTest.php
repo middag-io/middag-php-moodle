@@ -54,7 +54,7 @@ final class LanguageCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('l13') + [
+        return [
             'l21' => new Known(Outcome::NotHere, 'There is always a host here, and the hour is of the zone of the person or of the site, so nobody runs step 1. The zone that the application chose is right.', notRun: [1]),
         ];
     }

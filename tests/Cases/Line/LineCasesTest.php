@@ -40,7 +40,7 @@ final class LineCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('w10');
+        return [];
     }
 
     protected function adapter(array $suite, array $case, string $path): LineAdapter

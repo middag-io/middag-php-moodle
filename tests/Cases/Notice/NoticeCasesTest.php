@@ -27,7 +27,7 @@ final class NoticeCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('r04', 'r17') + [
+        return self::ofTheFramework('r04') + [
             'r19' => new Known(Outcome::NotHere, 'The library has no limit of requests inside Moodle: the one of the framework is of an application with no host. The signature refuses it.', [1 => ['status']]),
         ];
     }
