@@ -754,8 +754,9 @@ them too asks `isEnabled()` there. Each start asks `isEnabled()` again, and the 
 container is compiled.
 
 A module that needs one that is in no list of the plugin now fails the start, as `ModuleLoader` of the framework
-does; one of another plugin is only left out. What to do: list the module, or take the name out of
-`getDependencies()`.
+does; one of another plugin is only left out. The whole plugin stops, not only that module: every page of it
+answers `503`. The names are compared letter by letter, so `Billing` does not find `billing`. What to do: list
+the module, take the name out of `getDependencies()`, or write it as the other module does.
 
 #### A recurring command that fails in cron reaches the tool of errors
 
