@@ -32,6 +32,7 @@ use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Shared\Util\Environment;
 use Middag\Moodle\Http\Security\MoodleAuthenticator;
 use Middag\Moodle\Runtime\MoodleContainerCache;
+use Middag\Moodle\Runtime\MoodleEnvironmentHint;
 use Middag\Moodle\Security\MoodleCapabilityMap;
 use Middag\Moodle\Tests\Integration\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Integration\Fixture\FixturePageController;
@@ -367,6 +368,10 @@ final class TwoPluginsOneProcessTest extends MoodleSiteTestCase
         $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
         self::assertSame(0, proc_close($process), (string) $output);
         self::assertStringEndsWith('booted', trim((string) $output));
+
+        // The boot reads the environment of Moodle before the dump key. This
+        // process may have booted no plugin yet, and the key needs the same.
+        MoodleEnvironmentHint::report();
 
         $one = new MoodleContainerCache('local_fixtureone', Environment::getEnvironment(), MoodleContainerCache::debug());
         $two = new MoodleContainerCache('local_fixturetwo', Environment::getEnvironment(), MoodleContainerCache::debug());
