@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.0.0-rc.38](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.37...v2.0.0-rc.38) (2026-12-30)
+
+
+### Features
+
+* **form:** apply the conditions of a field in the page that Moodle draws ([3eee30f](https://github.com/middag-io/middag-php-moodle/commit/3eee30f8ab9331a00ecfd8b051cd3b469c398ff8))
+* **form:** apply the conditions of a field in the page that Moodle draws ([049875d](https://github.com/middag-io/middag-php-moodle/commit/049875db877ba7de76d0df33f7141f94f165a2bd))
+* **http:** need the framework 2.0.0-rc.48 ([f291fad](https://github.com/middag-io/middag-php-moodle/commit/f291fadc1ba74b4bfd2d4f435ef545f2f69cefac))
+* **http:** need the framework that keeps a notice for the page that shows it ([1226a17](https://github.com/middag-io/middag-php-moodle/commit/1226a17ac952bf2e8c851909a323676d5a2458e6))
+
+
+### Bug Fixes
+
+* **form:** accept the date, the duration and the tags of a Moodle form ([19e5cc4](https://github.com/middag-io/middag-php-moodle/commit/19e5cc447d3a34ec2f08f587bdadf7f840c25fcd))
+* **form:** accept the date, the duration and the tags of a Moodle form ([2068234](https://github.com/middag-io/middag-php-moodle/commit/2068234a1dd7224ae5ea49510e9b5bbe51a439d5))
+* **form:** keep a year that Moodle does not offer, and never show an unreadable value as empty ([cf79984](https://github.com/middag-io/middag-php-moodle/commit/cf79984eb4a8449bae0da8cbba458e142795147b))
+* **form:** keep what was typed when a hidden field cannot be read, and hide a calendar that loses the year ([4a19ceb](https://github.com/middag-io/middag-php-moodle/commit/4a19cebe73f8aa459d8fce66ffdb1256f3d8386e))
+* **form:** read a radio with no choice, and hide the title of a section ([cbbf397](https://github.com/middag-io/middag-php-moodle/commit/cbbf397895247c26c5f447fbc5a876324ae80d14))
+
+
+### Refactoring
+
+* **http:** leave the waiting notices to the framework ([3a5ec87](https://github.com/middag-io/middag-php-moodle/commit/3a5ec878bc61b27782e584573b99fa7601a907ec))
+
 ## [2.0.0-rc.37](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.36...v2.0.0-rc.37) (2026-12-30)
 
 
