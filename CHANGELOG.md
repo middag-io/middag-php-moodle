@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.0.0-rc.35](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.34...v2.0.0-rc.35) (2026-12-30)
+
+
+### Features
+
+* **runtime:** a module that is off does not start, and the log says why ([af89b64](https://github.com/middag-io/middag-php-moodle/commit/af89b64df204f82b6f9b1ce823bd45d060ed3471))
+* **runtime:** the first start of a new version leaves one line in the log ([d5a70cf](https://github.com/middag-io/middag-php-moodle/commit/d5a70cff82b854b5b025935bb3d2218dd71b2c06))
+
+
+### Bug Fixes
+
+* **bus:** a message that cannot move no longer hides the ones that Moodle gave up on before it ([3355a9c](https://github.com/middag-io/middag-php-moodle/commit/3355a9c9cf7dad0ac06dd8f70e2d51c89b63ec28))
+* **bus:** the command that repeats a failed message uses the console of the library, as the others do ([ad7e1f6](https://github.com/middag-io/middag-php-moodle/commit/ad7e1f641aebc6c113551956f8cf76e306c6a64a))
+* **bus:** the failure of a recurring command in cron reaches the tool of errors ([58de76f](https://github.com/middag-io/middag-php-moodle/commit/58de76f5ebbf107d931b27849b5f82b7650cffc3))
+* **bus:** work that Moodle gave up on is kept also when nobody lists the failures ([ca57201](https://github.com/middag-io/middag-php-moodle/commit/ca5720173bb3340c0aede44b281d2f5b9be9b4f9))
+* **runtime:** mark a version when Moodle installed it, and stop a module that needs one that is not listed ([6e5c382](https://github.com/middag-io/middag-php-moodle/commit/6e5c382a8fe028d4013f0411137940216d3dd49e))
+* **runtime:** mark the version that a plugin declares, once Moodle installed its files ([a20634a](https://github.com/middag-io/middag-php-moodle/commit/a20634a959a26e98617f13e63020175d1b29ec74))
+* six corrections of the scope of the 2.0.0 ([e403539](https://github.com/middag-io/middag-php-moodle/commit/e4035398d4ea62c49c82ae45124fd4dfa4aa5f25))
+* **translation:** a text that no language has is said in the log also when a service asks for it ([15b4c73](https://github.com/middag-io/middag-php-moodle/commit/15b4c7333a1a2745e269df506eb3bad5f5d4bca1))
+
+
+### Documentation
+
+* **logging:** a late pass of the plugin binds a logger with no protection ([9937487](https://github.com/middag-io/middag-php-moodle/commit/9937487a4f1894326a2023fbdadd0f7291cd136d))
+* say what goes on in a module that is off and what a purge of the caches repeats ([86a8bd9](https://github.com/middag-io/middag-php-moodle/commit/86a8bd95c88f4e90100620bf5b45c710959addf6))
+* say what the log has of a missing text and of a new version ([eb78ff8](https://github.com/middag-io/middag-php-moodle/commit/eb78ff81558782a89f7389d5279a85b40683e833))
+
 ## [2.0.0-rc.34](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.33...v2.0.0-rc.34) (2026-12-29)
 
 
