@@ -31,7 +31,7 @@ final class VersionSkewCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('k09');
+        return [];
     }
 
     protected function adapter(array $suite, array $case, string $path): VersionSkewAdapter

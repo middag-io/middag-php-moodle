@@ -29,7 +29,7 @@ final class TelemetryCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('t04');
+        return [];
     }
 
     protected function adapter(array $suite, array $case, string $path): TelemetryAdapter

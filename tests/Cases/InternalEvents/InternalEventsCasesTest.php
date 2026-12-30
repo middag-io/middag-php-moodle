@@ -26,7 +26,7 @@ final class InternalEventsCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('s13');
+        return [];
     }
 
     protected function adjust(ContainerBuilder $builder, string $projectDir): void

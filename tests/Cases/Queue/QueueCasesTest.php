@@ -58,7 +58,6 @@ final class QueueCasesTest extends MoodleTestCase
 
         return [
             'q46' => new Known(Outcome::Fails, "{$later} Moodle also counts the tries, and gives twelve, so after the fourth the job still waits.", [3 => ['warned', 'may_have_happened'], 10 => ['skip']]),
-            'q49' => new Known(Outcome::Fails, $later, [5 => ['may_have_happened']]),
             'q50' => new Known(Outcome::Fails, $later, [9 => ['may_have_happened']]),
         ];
     }

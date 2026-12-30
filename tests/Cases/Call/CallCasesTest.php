@@ -71,7 +71,7 @@ final class CallCasesTest extends MoodleTestCase
     {
         $again = 'The client that a plugin receives makes each call once: it repeats nothing, with a key or without. Work that has to be tried again goes to the queue.';
 
-        return self::ofTheFramework('h34', 'h36', 'h37') + [
+        return [
             'h07' => new Known(Outcome::Missing, $again, [1 => ['code', 'spent_ms', 'tries']]),
             'h15' => new Known(Outcome::Missing, 'The client has no place for the name of a service inside. A plugin that needs one binds a client of its own, with the guard of the framework and that name.', [1 => ['outcome', 'code', 'arrived']]),
             'h16' => new Known(Outcome::Missing, 'With no place for the name that is trusted, there is no trust that could open the others.', notRun: [1]),

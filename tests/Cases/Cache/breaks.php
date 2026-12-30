@@ -14,8 +14,12 @@ $pool = 'src/Cache/MoodleMucAdapter.php';
 
 return [
     'an entry has no period' => [
-        'by' => ['k04', 'k16', 'k17'],
+        'by' => ['k04', 'k16', 'k17', 'k33'],
         [$pool, 'if ($expires > 0 && $expires <= $this->now()) {', 'if (false) {'],
+    ],
+    'an entry lasts longer than was asked' => [
+        'by' => ['k31'],
+        [$pool, '$expires = $lifetime > 0 ? $this->now() + $lifetime : 0;', '$expires = $lifetime > 0 ? $this->now() + 2 * $lifetime : 0;'],
     ],
     'the time is the one of the machine' => [
         'by' => ['k04'],
