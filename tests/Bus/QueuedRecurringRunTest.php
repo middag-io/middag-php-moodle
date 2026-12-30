@@ -208,9 +208,97 @@ final class QueuedRecurringRunTest extends QueueTestCase
         yield 'one day at the most' => [61_440, 86_400];
     }
 
-    private function turnIsTaken(): void
+    /** The row of another queue of the plugin, with the same class of task. */
+    #[Test]
+    #[DataProvider('users')]
+    public function theTurnEndsWithARowOfAnotherTransportThatATickRefuses(int|string|null $user): void
     {
-        MemoryTurnStore::$turns = [self::ID => json_encode(['number' => '0123456789abcdef', 'until' => time() + 60, 'in' => ['async']], JSON_THROW_ON_ERROR)];
+        $this->turnIsTaken('other');
+        $this->craft($this->envelope(new QueuedCommand('x'), $user), transport: 'other');
+
+        self::assertSame([], [...$this->tick()->get()]);
+        self::assertSame([], MemoryTurnStore::$turns);
+    }
+
+    /**
+     * @return iterable<string, array{null|int|string}>
+     */
+    public static function users(): iterable
+    {
+        yield 'nobody' => [null];
+
+        yield 'an id that is not accepted' => ['not-an-id'];
+    }
+
+    #[Test]
+    #[DataProvider('attempts')]
+    public function aRowThatATickGivesBackTellsTheTurn(int $attempts, bool $ends): void
+    {
+        $this->turnIsTaken();
+        $this->craft($this->envelope(new QueuedCommand('x')))->set_attempts_available($attempts);
+        $transport = $this->tick();
+        self::assertCount(1, [...$transport->get()]);
+
+        $transport->releaseUnacked();
+
+        $this->assertTurn($ends);
+    }
+
+    #[Test]
+    #[DataProvider('attempts')]
+    public function aRowThatCouldNotBeHeldTellsTheTurn(int $attempts, bool $ends): void
+    {
+        foreach ([true, false] as $byCron) {
+            $this->turnIsTaken();
+            $task = $this->craft($this->envelope(new HeldCommand()));
+            $task->set_attempts_available($attempts);
+            $this->db->tasks[(int) $task->get_id()] = (object) ['id' => $task->get_id(), 'firststartingtime' => 100, 'timestarted' => 200, 'component' => 'another', 'attemptsavailable' => $attempts];
+            $this->db->failInsert = true;
+
+            try {
+                $byCron ? $task->execute() : [...$this->tick()->get()];
+                self::fail('The row must go back to Moodle.');
+            } catch (TransportException) {
+                $this->assertTurn($ends);
+            }
+
+            unset(LiveAdhocQueue::$rows[(int) $task->get_id()]);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{int, bool}>
+     */
+    public static function attempts(): iterable
+    {
+        yield 'the last attempt' => [1, true];
+
+        yield 'one of many' => [12, false];
+    }
+
+    private function tick(): MoodleAdhocTransport
+    {
+        $transport = PluginAKernel::container()->get('test.async');
+        self::assertInstanceOf(MoodleAdhocTransport::class, $transport);
+
+        return $transport;
+    }
+
+    private function assertTurn(bool $ended): void
+    {
+        if ($ended) {
+            self::assertSame([], MemoryTurnStore::$turns);
+
+            return;
+        }
+
+        $until = json_decode(MemoryTurnStore::$turns[self::ID] ?? 'null', true)['until'] ?? 0;
+        self::assertEqualsWithDelta(time() + 86_400 + 60, $until, 5);
+    }
+
+    private function turnIsTaken(string $transport = 'async'): void
+    {
+        MemoryTurnStore::$turns = [self::ID => json_encode(['number' => '0123456789abcdef', 'until' => time() + 60, 'in' => [$transport]], JSON_THROW_ON_ERROR)];
     }
 
     private function envelope(object $command, int|string|null $user = null): Envelope

@@ -63,11 +63,6 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
     /** Between two looks at what Moodle gave up on, in one process of cron. */
     private const int GIVEN_UP_SECONDS = 60;
 
-    /** What Moodle waits before it runs a failed row again: this, then twice as long each time. */
-    private const int FIRST_DELAY = 60;
-
-    private const int LONGEST_DELAY = 86_400;
-
     /** @var array<class-string<Kernel>, int> */
     private static array $lookedAt = [];
 
@@ -181,7 +176,14 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         }
 
         if ($this->waitsForAPerson($kernel, $envelope)) {
-            $kernel::get(UnreadableRows::class)->hold($envelope, $transport);
+            try {
+                $kernel::get(UnreadableRows::class)->hold($envelope, $transport);
+            } catch (Throwable $throwable) {
+                RedeliveryByMoodle::tell(self::turns($kernel), $this, $envelope, $transport);
+
+                throw $throwable;
+            }
+
             self::turns($kernel)?->ended($envelope, $transport);
             $this->rowProblem($kernel, $taskId, 'an earlier delivery was lost, and its type waits for a person', $transport);
 
@@ -198,7 +200,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
                 new WorkerRunOptions(messageLimit: 1, stopWhenIdle: true, sleepMicroseconds: 0),
             );
         } catch (Throwable $throwable) {
-            $this->tellTheTurn($kernel, $envelope, $transport);
+            RedeliveryByMoodle::tell(self::turns($kernel), $this, $envelope, $transport);
 
             throw $this->plumbingFailure($kernel, $envelope, $taskId, $throwable);
         }
@@ -237,24 +239,6 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
         }
 
         $rows->keep($this->get_custom_data_as_string(), $transport);
-    }
-
-    /**
-     * What throws here goes back to the queue of Moodle, that runs it again
-     * after its delay, or never when this was the last attempt.
-     *
-     * @param class-string<Kernel> $kernel
-     */
-    private function tellTheTurn(string $kernel, Envelope $envelope, string $transport): void
-    {
-        if ($this->get_attempts_available() === 1) {
-            self::turns($kernel)?->ended($envelope, $transport);
-
-            return;
-        }
-
-        $delay = (int) $this->get_fail_delay();
-        self::turns($kernel)?->goesOn($envelope, $delay === 0 ? self::FIRST_DELAY : min(self::LONGEST_DELAY, 2 * $delay));
     }
 
     /**
