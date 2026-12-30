@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Form;
 
+use InvalidArgumentException;
 use Middag\Framework\Form\AbstractForm;
 use Middag\Framework\Form\Contract\FormValidatorInterface;
 use Middag\Framework\Form\FieldFactory;
@@ -195,6 +196,42 @@ final class MformRendererCoverageTest extends TestCase
         $this->assertSame([['autocomplete', 'owner', 'Owner', []]], moodleform::$shown?->elements);
     }
 
+    /**
+     * The same in a real Moodle is in `tests/Integration/EveryFieldTest`.
+     */
+    #[Test]
+    public function aYearThatMoodleDoesNotOfferIsInTheList(): void
+    {
+        $form = $this->timeForm(
+            new FormState(['near' => '2060-01-01', 'far' => '9999-12-31', 'inside' => '2027-03-09', 'refused' => '2060-02-31'], ['refused' => 'no such day']),
+            FieldFactory::date('near'),
+            FieldFactory::date('far'),
+            FieldFactory::date('inside'),
+            FieldFactory::date('refused'),
+            FieldFactory::date('by_default')->default('1000-01-01'),
+        );
+        (new MformRenderer(new MformFieldMapper()))->render($form);
+        $shown = moodleform::$shown;
+
+        $options = [];
+
+        foreach ($shown->elements as [, $name, , $given]) {
+            $options[$name] = array_diff_key($given, ['optional' => 0]);
+        }
+
+        self::assertSame(['near' => ['stopyear' => 2060], 'far' => [], 'inside' => [], 'refused' => ['stopyear' => 2060], 'by_default' => []], $options);
+        self::assertSame(['far' => ['year 9999 9999'], 'by_default' => ['year 1000 1000']], $shown->years);
+    }
+
+    #[Test]
+    public function aValueOfTheRecordThatCannotBeReadNamesTheField(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^The field "starts" has a value that the form cannot read\. Give a date as/');
+
+        (new MformRenderer(new MformFieldMapper()))->render($this->timeForm(new FormState(['starts' => '09/03/2027']), FieldFactory::date('starts')));
+    }
+
     #[Test]
     public function rendersEmptyFormWithoutValuesOrErrors(): void
     {
@@ -272,6 +309,15 @@ final class MformRendererCoverageTest extends TestCase
                 return $this->erases;
             }
         };
+    }
+
+    private function timeForm(FormState $state, FieldInterface ...$fields): FormInterface
+    {
+        $form = self::createStub(FormInterface::class);
+        $form->method('schema')->willReturn(array_values($fields));
+        $form->method('state')->willReturn($state);
+
+        return $form;
     }
 
     private function renderState(FormState $state): string
