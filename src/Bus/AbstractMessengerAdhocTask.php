@@ -84,7 +84,7 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
     /**
      * Moodle deletes after four weeks a row that spent its attempts, so it goes
      * to the failure table also when nobody lists the failures. One look in a
-     * minute, because each one reads the queue.
+     * minute, because each one reads the queue. Nothing here fails the task.
      *
      * @param class-string<Kernel> $kernel
      */
@@ -102,6 +102,9 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
             $kernel::get(UnreadableRows::class)->takeGivenUp($kernel::get(GivenUpTasks::class));
         } catch (ServiceNotFoundException) {
             // A plugin with no failure table of this library.
+        } catch (Throwable $throwable) {
+            // The message of this task is done: failing here, Moodle would run it again.
+            $kernel::errorLogger()->error(sprintf('What Moodle gave up on was not kept (%s). The next run of the queue tries again.', $throwable::class));
         }
     }
 

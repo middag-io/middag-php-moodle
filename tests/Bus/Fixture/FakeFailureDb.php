@@ -104,19 +104,19 @@ final class FakeFailureDb
     }
 
     /**
-     * @param array<string, string> $params
+     * @param array{component: string, after: int} $params
      *
      * @return array<int, stdClass>
      */
     public function get_records_select(string $table, string $select, array $params = [], string $sort = '', string $fields = '*', int $from = 0, int $limit = 0): array
     {
-        if ($table !== 'task_adhoc' || $select !== 'component = :component AND attemptsavailable = 0' || $sort !== 'id DESC') {
+        if ($table !== 'task_adhoc' || $select !== 'component = :component AND attemptsavailable = 0 AND id > :after' || $sort !== 'id ASC') {
             throw new LogicException('Unexpected select: ' . $table . ' ' . $select);
         }
 
         ++$this->givenUpReads;
-        $tasks = array_filter($this->tasks, static fn (stdClass $task): bool => ($task->component ?? null) === $params['component'] && (int) $task->attemptsavailable === 0);
-        krsort($tasks);
+        $tasks = array_filter($this->tasks, static fn (stdClass $task): bool => ($task->component ?? null) === $params['component'] && (int) $task->attemptsavailable === 0 && $task->id > $params['after']);
+        ksort($tasks);
 
         return array_slice($tasks, $from, $limit === 0 ? null : $limit, true);
     }

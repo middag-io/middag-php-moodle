@@ -69,7 +69,7 @@ final readonly class UnreadableRows
      */
     public function takeGivenUp(GivenUpTasks $tasks): void
     {
-        $tasks->moveInto(new MoodleFailureTransport($this->table), GivenUpTasks::BATCH);
+        $tasks->moveSomeInto(new MoodleFailureTransport($this->table));
     }
 
     /**

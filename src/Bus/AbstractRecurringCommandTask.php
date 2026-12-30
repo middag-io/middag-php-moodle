@@ -23,7 +23,6 @@ use Middag\Moodle\Runtime\Kernel;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use stdClass;
-use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -102,7 +101,8 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
         try {
             $bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));
         } catch (Throwable $throwable) {
-            self::report($kernel, $throwable);
+            // No worker runs this work, so no event tells the tool of errors.
+            $kernel::get(ErrorReports::class)->ofWorkWithNoWorker($throwable);
 
             $wrapped = $throwable instanceof HandlerFailedException ? $throwable->getWrappedExceptions() : [];
             $cause = count($wrapped) === 1 ? reset($wrapped) : $throwable;
@@ -127,18 +127,4 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
      * @api
      */
     abstract protected static function kernelClass(): string;
-
-    /**
-     * No worker runs this work, so no event tells the tool of errors.
-     *
-     * @param class-string<Kernel> $kernel
-     */
-    private static function report(string $kernel, Throwable $throwable): void
-    {
-        try {
-            $kernel::get(ErrorReports::class)->ofWorkWithNoWorker($throwable);
-        } catch (ServiceNotFoundException) {
-            // A container of another composition.
-        }
-    }
 }
