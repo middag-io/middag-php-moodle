@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.0-rc.36](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.35...v2.0.0-rc.36) (2026-12-30)
+
+
+### Features
+
+* **privacy:** need the framework that reads the stored messages ([905f11e](https://github.com/middag-io/middag-php-moodle/commit/905f11e3a0f30ba96869934a0b8e68dee557cb78))
+* **privacy:** put the stored messages in the privacy tool of Moodle ([3e99021](https://github.com/middag-io/middag-php-moodle/commit/3e9902199759ca615eeb179cddce33e6a5c79079))
+* **privacy:** put the stored messages in the privacy tool of the host ([cc1eae1](https://github.com/middag-io/middag-php-moodle/commit/cc1eae186763e103b94a45a8ad993cef0637a09e))
+
+
+### Bug Fixes
+
+* **database:** give our error for a lone write whose commit is refused ([c377c32](https://github.com/middag-io/middag-php-moodle/commit/c377c328325a310f56269afe152d2f068148ec4e))
+* **form:** accept the file of a Moodle form, and correct the refused commit and the text of an e-mail ([cfc6512](https://github.com/middag-io/middag-php-moodle/commit/cfc6512fa236e447cbcd959fffc1dd6988fe90e2))
+* **form:** accept the file of a Moodle form, and give our error for a refused commit ([f92812a](https://github.com/middag-io/middag-php-moodle/commit/f92812a2b72b240a33e3e1dbd35d12136b8db526))
+
+
+### Documentation
+
+* **upgrading:** say that a module missing from the list stops the whole plugin ([3d019af](https://github.com/middag-io/middag-php-moodle/commit/3d019afa05ad98d4732b9004d5ccca2ca8f500b1))
+
 ## [2.0.0-rc.35](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.34...v2.0.0-rc.35) (2026-12-30)
 
 
