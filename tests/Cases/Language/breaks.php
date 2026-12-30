@@ -17,6 +17,10 @@ return [
         'by' => ['l03'],
         [$translator, 'if (!$this->has($id, $domain, $locale)) {', 'if (false) {'],
     ],
+    'nobody is told of a key that no language has' => [
+        'by' => ['l03'],
+        [$translator, '$this->missing?->nowhere(', '$this->missing?->reset(); [] === ('],
+    ],
     'no value enters the text' => [
         'by' => ['l04', 'l05', 'l07'],
         [$translator, '$a->{$this->propertyName((string) $name)} = ', '$a->{"no {$name}"} = '],

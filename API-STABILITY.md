@@ -379,8 +379,14 @@ address. A field with a name of the trace (`level`, `requestId`, `version`,
 `FailSafeLogger`, so its failure does not reach who writes. That is for one bound in the
 composition, or by a compiler pass with a priority of -14 or more: a later pass, when no
 logger was bound before it, registers one with no protection. A text of the plugin that
-has no translation shows its key: the log says it for the label of a field, and not
-for a text asked of the translator. No line marks the first request of a new version; each line has the version.
+has no translation shows its key, and the log says it once for each version and language, for
+the label of a field and for a text asked of the translator; a purge of all the caches makes it say them again.
+The first start of a version that Moodle installed leaves the line `version_started`, and each line has the version.
+With `-vv`, `messenger:failed:retry` and `messenger:failed:show` write the fields of the message as they are.
+
+**Modules.** One whose `isEnabled()` answers false, and one that needs it, runs neither `register()` nor `boot()`. Its
+handlers, scheduled tasks and routes go on, so one that has to stop them asks `isEnabled()` there. Each start
+asks it again, and the log says which are off only when the container is compiled. One that needs a module that no list has fails the start.
 
 **Reports of errors.** `SentryErrorReporter` of the framework needs `sentry/sentry`, which
 brings `guzzlehttp/psr7`. Moodle has its own copy of that library, and in one process the

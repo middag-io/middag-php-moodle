@@ -39,8 +39,11 @@ use Middag\Framework\Kernel\Contract\ModuleInterface;
 use Middag\Framework\Kernel\Facade\AbstractFacade;
 use Middag\Framework\Kernel\Facade\FacadeSwapPass;
 use Middag\Framework\Kernel\Facade\FacadeSwapRegistry;
+use Middag\Framework\Kernel\Module\AbstractModule;
+use Middag\Framework\Kernel\Module\ModuleLoader;
 use Middag\Framework\Kernel\ShutdownCleanup;
 use Middag\Framework\Kernel\Version\LibraryVersionGuard;
+use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\ErrorReports;
 use Middag\Framework\Persistence\Model;
 use Middag\Framework\Persistence\OwnsModelSlot;
@@ -109,10 +112,13 @@ use Throwable;
  */
 abstract class Kernel implements HostKernelInterface
 {
-    /** @var array<class-string<self>, self> the booted kernel of each plugin */
+    /** The setting of the plugin with the last version that started. */
+    private const string STARTED_VERSION = 'middag_started_version';
+
     /** The value of the hidden input that `MoodleQuickForm_select` puts before a list of many. */
     private const string EMPTY_LIST = '_qf__force_multiselect_submission';
 
+    /** @var array<class-string<self>, self> the booted kernel of each plugin */
     private static array $instances = [];
 
     /** @var array<class-string<self>, MoodleHostContext> the component context of each plugin, built without a boot */
@@ -519,7 +525,9 @@ abstract class Kernel implements HostKernelInterface
 
     /**
      * The plugin's modules, read from its compiled container. Each runs
-     * `register()` and then `boot()` after the slots are bound.
+     * `register()` and then `boot()` after the slots are bound. One whose
+     * `isEnabled()` is false does neither, nor does one that needs it, and the
+     * log says why.
      *
      * One that fails stops the plugin when its class is of the plugin, and is
      * left out, with a `critical` line, when it is of another plugin of the
@@ -872,6 +880,7 @@ abstract class Kernel implements HostKernelInterface
             $this->assertFacadeBaseParameter($container, static::facadeBase());
             self::logLeftOut($container);
             self::warnOfReportsWithoutDestination($container);
+            self::markNewVersion($container);
 
             $this->bindModelSlot($modelBase, $container);
             $this->bootModules($container);
@@ -912,6 +921,43 @@ abstract class Kernel implements HostKernelInterface
         if ($reports instanceof ErrorReports) {
             $reports->warnWithoutDestination();
         }
+    }
+
+    /**
+     * The line `version_started`, once for each version of the plugin. The last
+     * one is a setting of the plugin: every server of the site reads it, and it
+     * stays when somebody purges the caches. A plugin whose version is not known has
+     * no mark, and neither has one whose version on the disk Moodle did not install:
+     * one that waits for its upgrade, or that was uninstalled and whose folder is still there.
+     */
+    private static function markNewVersion(ContainerInterface $container): void
+    {
+        // Moodle fails a test of the plugin that changes the database with no notice.
+        if (!$container instanceof SymfonyContainerInterface || !$container->hasParameter(LogTrace::VERSION_PARAMETER) || self::flag('PHPUNIT_TEST')) {
+            return;
+        }
+
+        $version = $container->getParameter(LogTrace::VERSION_PARAMETER);
+        $component = static::component()->componentName();
+
+        if (!\is_string($version) || $version === LogTrace::UNKNOWN) {
+            return;
+        }
+
+        try {
+            // The version of the lines may be one that the plugin declares, so what
+            // Moodle installed is compared with the file. It is read only when there is a mark to make.
+            if (get_config($component, self::STARTED_VERSION) === $version || (string) get_config($component, 'version') !== MoodleContainerCache::diskVersion($component)) {
+                return;
+            }
+
+            set_config(self::STARTED_VERSION, $version, $component);
+        } catch (Throwable) {
+            // A mark that cannot be kept would come back at each start. A folder with no version.php has none.
+            return;
+        }
+
+        self::errorLoggerOf($container)->warning('version_started');
     }
 
     /**
@@ -995,8 +1041,64 @@ abstract class Kernel implements HostKernelInterface
             $policy = new BootIsolateFailurePolicy(self::errorLoggerOf($container), self::modulesOfOthers($modules));
         }
 
+        $modules = self::modulesThatAreOn($modules, $container, $policy);
+
         $runner = new FrameworkContainerFactory($policy);
         $runner->bootModules($runner->registerModules($modules, $container));
+    }
+
+    /**
+     * Without the ones whose `isEnabled()` is false and the ones that need them.
+     * The boot that compiled says which, and why; a later one from the dump
+     * repeats nothing.
+     *
+     * @param list<ModuleInterface> $modules
+     *
+     * @return list<ModuleInterface>
+     */
+    private static function modulesThatAreOn(array $modules, ContainerInterface $container, BootFailurePolicyInterface $policy): array
+    {
+        $off = [];
+        $listed = array_map(ModuleLoader::nameOf(...), $modules);
+
+        foreach ($modules as $module) {
+            try {
+                $missing = array_diff($module->getDependencies(), $listed);
+
+                if ($missing !== []) {
+                    throw new LogicException(\sprintf('The module "%s" depends on "%s", which no listed module provides.', ModuleLoader::nameOf($module), implode('", "', $missing)));
+                }
+
+                if (!$module->isEnabled()) {
+                    $off[ModuleLoader::nameOf($module)] = $module instanceof AbstractModule ? $module->whyDisabled() : 'its isEnabled() answers false';
+                }
+            } catch (Throwable $throwable) {
+                // The plugin decides, as when the module fails in register().
+                $policy->handle($module, $throwable);
+                $off[ModuleLoader::nameOf($module)] = 'it failed';
+            }
+        }
+
+        // The list has no order to count on, so it is read until nothing changes.
+        do {
+            $known = \count($off);
+
+            foreach ($modules as $module) {
+                $missing = array_values(array_intersect($module->getDependencies(), array_keys($off)));
+
+                if ($missing !== []) {
+                    $off[ModuleLoader::nameOf($module)] ??= \sprintf('it needs "%s", which is off', implode('", "', $missing));
+                }
+            }
+        } while (\count($off) > $known);
+
+        if ($off !== [] && $container instanceof ContainerBuilder) {
+            self::errorLoggerOf($container)->warning('[boot] Modules that are off: {modules}', [
+                'modules' => implode('; ', array_map(static fn (string $name, string $why): string => $name . ' (' . $why . ')', array_keys($off), $off)),
+            ]);
+        }
+
+        return array_values(array_filter($modules, static fn (ModuleInterface $module): bool => !isset($off[ModuleLoader::nameOf($module)])));
     }
 
     /**

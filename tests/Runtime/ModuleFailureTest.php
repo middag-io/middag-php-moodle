@@ -15,23 +15,28 @@ namespace Middag\Moodle\Tests\Runtime;
 use Closure;
 use local_other\OtherPluginModule;
 use Middag\Framework\Kernel\Bootstrap\BootIsolateFailurePolicy;
+use Middag\Framework\Kernel\Container\HostVisibilityPass;
 use Middag\Framework\Kernel\Contract\BootFailurePolicyInterface;
+use Middag\Framework\Kernel\Contract\ModuleInterface;
 use Middag\Framework\Observability\Contract\ErrorReporterInterface;
 use Middag\Framework\Observability\NullErrorReporter;
 use Middag\Moodle\Exception\KernelBootException;
 use Middag\Moodle\Runtime\Container\MoodleHostEntryPass;
 use Middag\Moodle\Runtime\Kernel;
 use Middag\Moodle\Tests\Logging\ErrorLogCapture;
+use Middag\Moodle\Tests\Runtime\Fixture\DumpDirectory;
 use Middag\Moodle\Tests\Runtime\Fixture\EntryComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureComposition;
 use Middag\Moodle\Tests\Runtime\Fixture\FixtureModule;
 use Middag\Moodle\Tests\Runtime\Fixture\KernelTestCase;
 use Middag\Moodle\Tests\Runtime\Fixture\PluginAKernel;
 use Middag\Moodle\Tests\Runtime\Fixture\RecordingLogger;
+use Middag\Moodle\Tests\Runtime\Fixture\SwitchModule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -113,6 +118,81 @@ final class ModuleFailureTest extends KernelTestCase
         yield 'in boot()' => ['boot'];
     }
 
+    #[Test]
+    public function aModuleThatIsOffDoesNotStartAndTheLogSaysWhyOnce(): void
+    {
+        $this->install([
+            new SwitchModule('stock_report', $this->record('stock_report'), needs: ['stock']),
+            new SwitchModule('stock', $this->record('stock'), needs: ['shop']),
+            new SwitchModule('shop', $this->record('shop'), why: 'no currency was chosen'),
+            new SwitchModule('silent', $this->record('silent'), why: ''),
+            new FixtureModule($this->record('ours')),
+        ]);
+
+        PluginAKernel::init();
+
+        self::assertSame(['ours.register', 'ours.boot'], $this->ran);
+        $lines = array_values(array_filter(RecordingLogger::$records, static fn (array $line): bool => str_contains((string) $line['message'], 'Modules that are off')));
+        self::assertCount(1, $lines);
+        self::assertSame('warning', $lines[0]['level']);
+        self::assertSame(
+            'shop (no currency was chosen); silent (its isEnabled() answers false); stock (it needs "shop", which is off); stock_report (it needs "stock", which is off)',
+            $lines[0]['context']['modules'],
+        );
+    }
+
+    /** A start from the dump asks each module again, and does not say again which are off. */
+    #[Test]
+    public function aStartFromTheDumpDoesNotSayAgainWhichAreOff(): void
+    {
+        $directory = DumpDirectory::create();
+        FixtureComposition::startFromTheDump(PluginAKernel::class, 'local_plugina', $directory, static function (ContainerBuilder $builder): void {
+            $builder->register(LoggerInterface::class, RecordingLogger::class)->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
+        });
+        FixtureComposition::$modules[PluginAKernel::class] = [
+            new SwitchModule('shop', $this->record('shop'), why: 'no currency was chosen'),
+            new FixtureModule($this->record('ours')),
+        ];
+
+        try {
+            PluginAKernel::init();
+        } finally {
+            DumpDirectory::remove($directory);
+        }
+
+        self::assertSame(['ours.register', 'ours.boot'], $this->ran);
+        self::assertSame([], array_filter(RecordingLogger::$records, static fn (array $line): bool => str_contains((string) $line['message'], 'Modules that are off')));
+    }
+
+    #[Test]
+    public function aModuleThatNeedsOneThatIsNotListedFails(): void
+    {
+        $this->install([
+            new OtherPluginModule('shop_report', $this->record('shop_report'), ['shop']),
+            new FixtureModule($this->record('ours')),
+        ]);
+
+        PluginAKernel::init();
+
+        self::assertSame(['ours.register', 'ours.boot'], $this->ran);
+        self::assertStringContainsString('The module "shop_report" depends on "shop", which no listed module provides.', (string) RecordingLogger::$records[0]['context']['message']);
+    }
+
+    #[Test]
+    public function aModuleThatCannotSayIfItIsOnFailsAsInRegister(): void
+    {
+        $this->install([
+            new OtherPluginModule('shop', $this->record('shop'), enabled: static fn (): bool => throw new RuntimeException('shop broke')),
+            new OtherPluginModule('shop_report', $this->record('shop_report'), ['shop']),
+            new FixtureModule($this->record('ours')),
+        ]);
+
+        PluginAKernel::init();
+
+        self::assertSame(['ours.register', 'ours.boot'], $this->ran);
+        self::assertSame('critical', RecordingLogger::$records[0]['level']);
+    }
+
     /** The library then says in the log when the reports of errors go nowhere. */
     #[Test]
     public function theStartLooksAtTheToolOfErrorsOnce(): void
@@ -163,8 +243,8 @@ final class ModuleFailureTest extends KernelTestCase
     }
 
     /**
-     * @param list<FixtureModule|OtherPluginModule> $modules
-     * @param null|Closure(ContainerBuilder): void  $extra
+     * @param list<ModuleInterface>                $modules
+     * @param null|Closure(ContainerBuilder): void $extra
      */
     private function install(array $modules, ?Closure $extra = null): void
     {

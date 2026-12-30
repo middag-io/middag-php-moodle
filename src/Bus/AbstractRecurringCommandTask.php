@@ -18,6 +18,7 @@ use LogicException;
 use Middag\Framework\Bus\Context\UserContextStamp;
 use Middag\Framework\Bus\Schedule\RecurringCommandCatalog;
 use Middag\Framework\Bus\Schedule\RecurringCommandDeclaration;
+use Middag\Framework\Observability\ErrorReports;
 use Middag\Moodle\Runtime\Kernel;
 use Psr\Log\LogLevel;
 use RuntimeException;
@@ -100,6 +101,9 @@ abstract class AbstractRecurringCommandTask extends scheduled_task
         try {
             $bus->dispatch(new Envelope($declarations[0]->createCommand(), [new UserContextStamp(null)]));
         } catch (Throwable $throwable) {
+            // No worker runs this work, so no event tells the tool of errors.
+            $kernel::get(ErrorReports::class)->ofWorkWithNoWorker($throwable);
+
             $wrapped = $throwable instanceof HandlerFailedException ? $throwable->getWrappedExceptions() : [];
             $cause = count($wrapped) === 1 ? reset($wrapped) : $throwable;
             $reference = TaskFailure::record($kernel::errorLogger(), LogLevel::ERROR, sprintf('The recurring command %s failed (%s).', $command, $cause::class), $cause);

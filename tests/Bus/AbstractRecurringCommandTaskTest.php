@@ -13,12 +13,14 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Bus;
 
 use LogicException;
+use Middag\Framework\Observability\Contract\ErrorReporterInterface;
 use Middag\Moodle\Bus\AbstractRecurringCommandTask;
 use Middag\Moodle\Bus\TaskFailure;
 use Middag\Moodle\Tests\Bus\Fixture\LiveAdhocQueue;
 use Middag\Moodle\Tests\Bus\Fixture\PingTask;
 use Middag\Moodle\Tests\Bus\Fixture\QueueComposition;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTestCase;
+use Middag\Moodle\Tests\Bus\Fixture\RecordingErrorReporter;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringFixture;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPing;
 use Middag\Moodle\Tests\Bus\Fixture\RecurringPingHandler;
@@ -26,6 +28,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Throwable;
 
@@ -81,6 +85,29 @@ final class AbstractRecurringCommandTaskTest extends QueueTestCase
             self::fail('The task must fail.');
         } catch (RuntimeException) {
             self::assertSame($cron, $GLOBALS['USER']);
+        }
+    }
+
+    #[Test]
+    public function aFailureReachesTheToolOfErrorsOnce(): void
+    {
+        QueueComposition::install(extra: static function (ContainerBuilder $builder): void {
+            $builder->register(ErrorReporterInterface::class, RecordingErrorReporter::class);
+        });
+
+        (new PingTask())->execute();
+        self::assertSame([], RecordingErrorReporter::$reports);
+
+        RecurringPingHandler::$fail = true;
+
+        try {
+            (new PingTask())->execute();
+            self::fail('The task must fail.');
+        } catch (RuntimeException) {
+            self::assertCount(1, RecordingErrorReporter::$reports);
+            [$error, $context] = RecordingErrorReporter::$reports[0];
+            self::assertNotInstanceOf(HandlerFailedException::class, $error);
+            self::assertSame('work_failed', $context['error']['code'] ?? null);
         }
     }
 

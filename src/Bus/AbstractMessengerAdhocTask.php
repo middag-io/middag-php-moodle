@@ -59,7 +59,56 @@ use Throwable;
  */
 abstract class AbstractMessengerAdhocTask extends adhoc_task
 {
+    /** Between two looks at what Moodle gave up on, in one process of cron. */
+    private const int GIVEN_UP_SECONDS = 60;
+
+    /** @var array<class-string<Kernel>, int> */
+    private static array $lookedAt = [];
+
     final public function execute(): void
+    {
+        $this->runMessage();
+        self::keepGivenUp(static::kernelClass());
+    }
+
+    /**
+     * The plugin's kernel class: a task is a "system" callback, is not gated
+     * and reaches services only through ids tagged `middag.host_entry`.
+     *
+     * @return class-string<Kernel>
+     *
+     * @api
+     */
+    abstract protected static function kernelClass(): string;
+
+    /**
+     * Moodle deletes after four weeks a row that spent its attempts, so it goes
+     * to the failure table also when nobody lists the failures. One look in a
+     * minute, because each one reads the queue. Nothing here fails the task.
+     *
+     * @param class-string<Kernel> $kernel
+     */
+    private static function keepGivenUp(string $kernel): void
+    {
+        $now = MoodleClock::time();
+
+        if ($now - (self::$lookedAt[$kernel] ?? 0) < self::GIVEN_UP_SECONDS) {
+            return;
+        }
+
+        self::$lookedAt[$kernel] = $now;
+
+        try {
+            $kernel::get(UnreadableRows::class)->takeGivenUp($kernel::get(GivenUpTasks::class));
+        } catch (ServiceNotFoundException) {
+            // A plugin with no failure table of this library.
+        } catch (Throwable $throwable) {
+            // The message of this task is done: failing here, Moodle would run it again.
+            $kernel::errorLogger()->error(sprintf('What Moodle gave up on was not kept (%s). The next run of the queue tries again.', $throwable::class));
+        }
+    }
+
+    private function runMessage(): void
     {
         $kernel = static::kernelClass();
         $taskId = (int) $this->get_id();
@@ -143,16 +192,6 @@ abstract class AbstractMessengerAdhocTask extends adhoc_task
             throw $this->plumbingFailure($kernel, $envelope, $taskId, $throwable);
         }
     }
-
-    /**
-     * The plugin's kernel class: a task is a "system" callback, is not gated
-     * and reaches services only through ids tagged `middag.host_entry`.
-     *
-     * @return class-string<Kernel>
-     *
-     * @api
-     */
-    abstract protected static function kernelClass(): string;
 
     /**
      * An earlier run of this row died, or could not hand the message on. A plugin with no failure table of this library

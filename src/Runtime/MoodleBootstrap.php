@@ -16,6 +16,7 @@ use core\exception\require_login_exception;
 use core\exception\required_capability_exception;
 use core_useragent;
 use LogicException;
+use Middag\Framework\Bus\Command\CommandSerializer;
 use Middag\Framework\Bus\Contract\RecurringTurnInterface;
 use Middag\Framework\Bus\DeliveryPolicies;
 use Middag\Framework\Cache\CacheBindings;
@@ -54,9 +55,12 @@ use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
 use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
+use Middag\Framework\Translation\MissingTexts;
 use Middag\Framework\Translation\Resolver\ViolationKeyMap;
 use Middag\Framework\Translation\ScreenText;
+use Middag\Framework\Translation\StandaloneTranslator;
 use Middag\Framework\Translation\TranslationProbeInterface;
+use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleRecurringTurn;
@@ -520,8 +524,12 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             // By the interface: the framework puts there what holds for every e-mail.
             ->setArguments([new Reference(TransportInterface::class), null, $dispatcher]);
 
+        StandaloneTranslator::registerMissingTexts($builder);
+        $builder->findDefinition(MissingTexts::class)
+            // The default logger writes a warning only on a site with debug on.
+            ->setArgument(0, new Reference(HttpKernelFactory::ERROR_LOGGER_ID, ContainerBuilder::NULL_ON_INVALID_REFERENCE));
         $builder->register(MoodleTranslator::class, MoodleTranslator::class)
-            ->setArguments([new Reference(HostComponentContextInterface::class)]);
+            ->setArguments([new Reference(HostComponentContextInterface::class), new Reference(MissingTexts::class)]);
         $builder->setAlias(TranslatorInterface::class, MoodleTranslator::class);
         $builder->setAlias(TranslationProbeInterface::class, MoodleTranslator::class);
         // The mapper of a Moodle form: autowiring gives the plugin one that
@@ -613,6 +621,9 @@ final readonly class MoodleBootstrap implements BootstrapInterface
                 ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->getDefinition(MoodleAdhocTransportFactory::class)
                 ->setArgument(2, new Reference(UnreadableRows::class));
+            $builder->register(GivenUpTasks::class, GivenUpTasks::class)
+                ->setArguments([$this->component, new Reference(CommandSerializer::class), new Reference(HttpKernelFactory::ERROR_LOGGER_ID)])
+                ->addTag(HostVisibilityPass::HOST_ENTRY_TAG);
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');

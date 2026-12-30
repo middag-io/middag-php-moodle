@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Cases\Telemetry;
 
-use Middag\Framework\Tests\Cases\Known;
-use Middag\Framework\Tests\Cases\Outcome;
 use Middag\Moodle\Tests\Cases\Host\MoodleTestCase;
 
 /** @internal */
@@ -31,9 +29,7 @@ final class TelemetryCasesTest extends MoodleTestCase
 
     protected static function known(): array
     {
-        return self::ofTheFramework('t04') + [
-            't05' => new Known(Outcome::Missing, 'Only the start of an application with no host marks a new version. In Moodle nothing writes it. The lines have the new one.', [1 => ['marked'], 4 => ['marked']]),
-        ];
+        return self::ofTheFramework('t04');
     }
 
     protected function adapter(array $suite, array $case, string $path): TelemetryAdapter

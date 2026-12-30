@@ -53,6 +53,8 @@ final class TelemetryAdapter
         CaseClock::$now = 0;
         // Which parts have debug on is in the cache of the site.
         cache::make('local_cases', 'app')->purge();
+        // And the last version that started is a setting of the plugin.
+        unset_config('middag_started_version', 'local_cases');
         ini_set('error_log', $project->directory . '/php.log');
     }
 
@@ -127,11 +129,11 @@ final class TelemetryAdapter
     {
         $this->version = $step['version'];
         $this->anotherProcess();
-        $marks = $this->written(function (): void {
-            $this->application()->handle(Request::create('/'));
-        });
+        // The start itself writes the mark, before the request.
+        $before = substr_count($this->files(), 'version_started');
+        $this->application()->handle(Request::create('/'));
 
-        return ['marked' => array_filter($marks, static fn (string $line): bool => str_contains($line, 'version_started')) !== []];
+        return ['marked' => substr_count($this->files(), 'version_started') > $before];
     }
 
     /** What one says to the application, the next one finds only in what the library keeps. */

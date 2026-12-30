@@ -732,6 +732,62 @@ transaction before its commit", with the failure of the statement in `getPreviou
 only the failure. On PostgreSQL nothing changes: the server goes back to a savepoint of
 Moodle, and the error is the one of the statement. In all of them nothing is saved.
 
+### 2.0.0-rc.35
+
+#### `messenger:failed:retry` uses the console of the library
+
+The command uses the console of the library, as the others do. A call that is wrong, such as
+an option that does not exist, now ends with 2, where it ended with 1. What to do: a script
+that reads the exit code learns the 2. A retry of all the messages, with `--force` and no id,
+goes on working with nobody at the terminal. With `-vv`, `messenger:failed:retry` and `messenger:failed:show`
+write the fields of the message as they are, so do not keep that output where others read it.
+
+#### A module that is off does not start
+
+A module of `Kernel::modules()` whose `isEnabled()` answers false ran `register()` and `boot()` all the same.
+Now it runs neither, and neither does one that needs it. The start that compiles the container writes one
+`warning`, `[boot] Modules that are off`, with each name and its reason. What to do: look at what
+`isEnabled()` answers in each module of the plugin. One that runs today and answers false stops running. A module
+over `AbstractModule` gives its reason in `whyDisabled()`, which never holds a secret. Only `register()` and
+`boot()` stop: the handlers, the scheduled tasks and the routes of the module go on, so one that has to stop
+them too asks `isEnabled()` there. Each start asks `isEnabled()` again, and the log says it only when the
+container is compiled.
+
+A module that needs one that is in no list of the plugin now fails the start, as `ModuleLoader` of the framework
+does; one of another plugin is only left out. What to do: list the module, or take the name out of
+`getDependencies()`.
+
+#### A recurring command that fails in cron reaches the tool of errors
+
+The `ErrorReporterInterface` that the plugin binds now receives the failure of a scheduled task over
+`AbstractRecurringCommandTask`, once, with the code `work_failed`. It received only the one of a command run by
+hand. What to do: when your own code reports these failures too, remove it, or each one arrives twice.
+
+#### Work that Moodle gave up on is kept also when nobody looks
+
+A message whose task spent the attempts of Moodle moved into the failure table only when somebody listed or
+counted the failures, and Moodle deletes the row after four weeks. Now each run of a queued message
+of the plugin moves them too: up to 50 at a time, the oldest first, and once a minute in each process
+of cron. One that cannot be read stays where it is and holds no other back; the log has at least how many, as one look
+reads up to 500 rows, in one `error` a day, and listing the failures writes a line for each. What to do: nothing. The failure table can grow without a
+command: look at it from time to time.
+
+#### The first start of a new version leaves a line in the log
+
+The plugin writes `version_started` when it starts, once for each version that Moodle installed, after the upgrade,
+as a `warning` in the error log of PHP or in the logger that the plugin binds. The last version is kept in the
+setting `middag_started_version` of the plugin, so a purge of the caches does not repeat the line. Moodle removes it with the
+plugin. What to do: nothing. An alert on every `warning` leaves this one out. Under `PHPUNIT_TEST` nothing is
+written.
+
+#### A text that no language has is said in the log also when a service asks for it
+
+The key shows and the page goes on, as before. Now `MoodleTranslator` says it in the log, as the label of a
+field already did: once for each version of the plugin and each language. Both go to the error log of PHP, or to
+the logger that the plugin binds. The label went to the default logger, which writes a `warning` only on a site with debug
+on. A purge of all the caches forgets what was said, so the lines come again after it. What to do: look for
+`A text has no translation` in the log after an update. An id that is a sentence says nothing.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the
