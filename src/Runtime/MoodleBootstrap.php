@@ -53,6 +53,7 @@ use Middag\Framework\Logging\Contract\ActorResolverInterface;
 use Middag\Framework\Logging\Contract\SecretRedactorInterface;
 use Middag\Framework\Logging\LogTrace;
 use Middag\Framework\Observability\RequestId;
+use Middag\Framework\Privacy\StoredMessagesPlace;
 use Middag\Framework\Runtime\Internal\StandaloneConsole;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
 use Middag\Framework\Translation\MissingTexts;
@@ -64,6 +65,7 @@ use Middag\Moodle\Bus\GivenUpTasks;
 use Middag\Moodle\Bus\MoodleAdhocTransportFactory;
 use Middag\Moodle\Bus\MoodleFailureTransportFactory;
 use Middag\Moodle\Bus\MoodleRecurringTurn;
+use Middag\Moodle\Bus\MoodleStoredMessages;
 use Middag\Moodle\Bus\MoodleUserContext;
 use Middag\Moodle\Bus\MoodleUserContextMiddleware;
 use Middag\Moodle\Bus\UnreadableRows;
@@ -627,6 +629,9 @@ final readonly class MoodleBootstrap implements BootstrapInterface
             $builder->register(MoodleFailureTransportFactory::class, MoodleFailureTransportFactory::class)
                 ->setArguments([$this->failureTable, $logger, $this->component])
                 ->addTag('messenger.transport_factory');
+            $builder->register(MoodleStoredMessages::class, MoodleStoredMessages::class)
+                ->setArguments([$this->failureTable, $this->component, new Reference(CommandSerializer::class)]);
+            StoredMessagesPlace::register($builder, new Reference(MoodleStoredMessages::class));
         }
 
         $builder->register('messenger.middleware.' . MoodleUserContextMiddleware::ID, MoodleUserContextMiddleware::class);
