@@ -86,9 +86,12 @@ final readonly class MformRenderer implements FormRendererInterface
             // separate mform calls here; walk() recurses into their children.
         }
 
+        // A field that a condition hides has no error, also when the person sent something that cannot be read.
+        $sent = $state->errors() !== [] || isset($_POST['_qf__' . StandardFormResolver::FORM]);
+
         foreach ($times as $name => $type) {
             if (array_key_exists($name, $state_values)) {
-                $state_values[$name] = $mapper->time($type, $name, $state_values[$name], isset($state->errors()[$name]));
+                $state_values[$name] = $mapper->time($type, $name, $state_values[$name], $sent);
                 $years[$name] = $state_values[$name] ?? TimeBoxes::monthOf($state->values()[$name]);
             }
 
@@ -193,6 +196,9 @@ final readonly class MformRenderer implements FormRendererInterface
                     foreach ($boxes->getElements() as $box) {
                         if ($box->getName() === 'year') {
                             $box->addOption((string) $years['alone'], (string) $years['alone']);
+                        } elseif ($box->getName() === 'calendar') {
+                            // It finds a year by its place in the list, and would leave this field with none.
+                            $box->updateAttributes(['hidden' => 'hidden']);
                         }
                     }
                 }

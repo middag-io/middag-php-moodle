@@ -18,6 +18,7 @@ use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Form\Field\GenericField;
 use Middag\Framework\Form\Field\SelectField;
 use Middag\Framework\Form\FieldFactory;
+use Middag\Ui\Shared\Enum\ConditionOperator;
 use Middag\Ui\Shared\Enum\FieldType;
 
 /**
@@ -56,6 +57,7 @@ final class FixtureEveryFieldForm extends AbstractForm
             FieldFactory::date('date_required')->required(),
             FieldFactory::datetime('datetime_required')->required(),
             FieldFactory::duration('duration_required')->required(),
+            FieldFactory::datetime('hidden_moment')->required()->visibleWhen('text', ConditionOperator::Eq, 'show'),
         ];
     }
 }

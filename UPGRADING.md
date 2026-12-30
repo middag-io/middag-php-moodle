@@ -900,7 +900,8 @@ What to do:
 What to know:
 
 - a year that Moodle does not offer (before 1900 or after 2050) is in the list when the record has it, so a date with no
-  end, as `9999-12-31`, is saved as it was;
+  end, as `9999-12-31`, is saved as it was. Next to a year that is more than 200 years away from those, the button of
+  the calendar is hidden, because it would leave the field with no year;
 - the boxes of Moodle have no seconds: `14:35:27` is saved as `14:35:00`;
 - a record that holds the second of an hour that comes twice, at the end of daylight saving time, is saved with the first;
 - a required date with no value opens with today, and is saved so if nobody changes it.

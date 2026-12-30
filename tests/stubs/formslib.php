@@ -39,7 +39,7 @@ if (!class_exists('MoodleQuickForm', false)) {
         /** @var array<string, mixed> */
         public array $elementErrors = [];
 
-        /** @var array<string, list<string>> the options that were added to the year of a date, by field */
+        /** @var array<string, list<string>> what was changed in the boxes of a date, by field */
         public array $years = [];
 
         public function addElement(mixed ...$args): mixed
@@ -49,7 +49,7 @@ if (!class_exists('MoodleQuickForm', false)) {
             return $args;
         }
 
-        /** The boxes of a date: the day and the year. */
+        /** The boxes of a date: the day, the year and the button of the calendar. */
         public function getElement(string $name): object
         {
             $box = fn (string $part): object => new class($this, $name, $part) {
@@ -64,9 +64,14 @@ if (!class_exists('MoodleQuickForm', false)) {
                 {
                     $this->form->years[$this->field][] = $this->part . ' ' . $text . ' ' . $value;
                 }
+
+                public function updateAttributes(array $attributes): void
+                {
+                    $this->form->years[$this->field][] = $this->part . ' ' . implode(' ', array_keys($attributes));
+                }
             };
 
-            return new class([$box('day'), $box('year')]) {
+            return new class([$box('day'), $box('year'), $box('calendar')]) {
                 public function __construct(private array $boxes) {}
 
                 public function getElements(): array

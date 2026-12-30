@@ -16,6 +16,7 @@ use DateTimeImmutable;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\StandardFormResolver;
 use Middag\Moodle\Form\TimeBoxes;
+use Middag\Moodle\Tests\Integration\Fixture\Chrome;
 use Middag\Moodle\Tests\Integration\Fixture\HttpAnswer;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use Middag\Moodle\Tests\Integration\Fixture\SiteBrowser;
@@ -183,6 +184,33 @@ final class EveryFieldTest extends MoodleSiteTestCase
         self::assertSame(['date_required'], self::refused($again));
         $shown = MformPageTest::whatABrowserSends($again->body);
         self::assertSame(['31', '2', '2060'], [$shown['date_required[day]'], $shown['date_required[month]'], $shown['date_required[year]']]);
+    }
+
+    #[Test]
+    public function anHourThatDoesNotExistInAFieldThatIsHiddenLosesNothing(): void
+    {
+        $browser = $this->personIn('America/New_York');
+        $skipped = ['day' => '14', 'month' => '3', 'year' => '2027', 'hour' => '2', 'minute' => '30'];
+        $typed = ['email' => 'nope', 'text' => 'kept'] + self::TYPED;
+        $again = $browser->post(self::PATH, self::over(['hidden_moment' => $skipped] + $typed, $this->sentUntouched($browser)));
+
+        self::assertSame([200, ['email']], [$again->status, self::refused($again)]);
+        self::assertShown(array_diff_key($typed, ['password' => 0]) + ['hidden_moment' => $skipped], $again->body);
+    }
+
+    /**
+     * The calendar of Moodle finds a year by its place in the list.
+     */
+    #[Test]
+    public function theCalendarIsHiddenWhenItWouldLoseTheYear(): void
+    {
+        $page = $this->personIn('UTC')->get(self::PATH . '?' . http_build_query(['held' => ['date' => '9999-12-31', 'date_required' => '2099-12-31']], '', '&'));
+
+        self::assertSame([false, true, '9999'], Chrome::run($page->body, <<<'JS'
+            await new Promise((done) => require(['jquery'], () => setTimeout(done, 500)));
+            const {elements} = document.querySelector('form[data-middag-conditions]');
+            return [elements['date[calendar]'].checkVisibility(), elements['date_required[calendar]'].checkVisibility(), elements['date[year]'].value];
+            JS));
     }
 
     #[Test]

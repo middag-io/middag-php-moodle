@@ -220,7 +220,7 @@ final class MformRendererCoverageTest extends TestCase
         }
 
         self::assertSame(['near' => ['stopyear' => 2060], 'far' => [], 'inside' => [], 'refused' => ['stopyear' => 2060], 'by_default' => []], $options);
-        self::assertSame(['far' => ['year 9999 9999'], 'by_default' => ['year 1000 1000']], $shown->years);
+        self::assertSame(['far' => ['year 9999 9999', 'calendar hidden'], 'by_default' => ['year 1000 1000', 'calendar hidden']], $shown->years);
     }
 
     #[Test]
@@ -230,6 +230,27 @@ final class MformRendererCoverageTest extends TestCase
         $this->expectExceptionMessageMatches('/^The field "starts" has a value that the form cannot read\. Give a date as/');
 
         (new MformRenderer(new MformFieldMapper()))->render($this->timeForm(new FormState(['starts' => '09/03/2027']), FieldFactory::date('starts')));
+    }
+
+    /**
+     * A field that a condition hides is not validated, so it has no error of its own.
+     */
+    #[Test]
+    public function whatThePersonSentAndCannotBeReadIsNotAnErrorOfTheRecord(): void
+    {
+        $renderer = new MformRenderer(new MformFieldMapper());
+        $values = ['hidden_one' => '2027-03-14T02:30 America/New_York'];
+        $field = FieldFactory::datetime('hidden_one');
+
+        self::assertStringContainsString('rendered', $renderer->render($this->timeForm(new FormState($values, ['email' => 'no']), $field))->body);
+
+        $_POST['_qf__middag_form'] = '1';
+
+        try {
+            self::assertStringContainsString('rendered', $renderer->render($this->timeForm(new FormState($values), $field))->body);
+        } finally {
+            unset($_POST['_qf__middag_form']);
+        }
     }
 
     #[Test]

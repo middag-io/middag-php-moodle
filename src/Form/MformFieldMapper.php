@@ -79,16 +79,16 @@ final class MformFieldMapper
     /**
      * A value of the form as the field of time of Moodle takes it.
      *
-     * @param bool $refused whether the form refused the value: the person sent it, and Moodle shows again what was sent
+     * @param bool $sent whether the person sent the value: Moodle shows again what was sent
      *
      * @throws InvalidArgumentException when a value of the record, or a default, cannot be read; the message names the field and never has the value
      */
-    public function time(FieldType $type, string $field, mixed $value, bool $refused = false): mixed
+    public function time(FieldType $type, string $field, mixed $value, bool $sent = false): mixed
     {
         try {
             return TimeBoxes::show($type, $value, $this->zones->inputTimeZone());
         } catch (InvalidArgumentException $unreadable) {
-            if ($refused) {
+            if ($sent) {
                 return null;
             }
 
