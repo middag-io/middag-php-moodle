@@ -28,6 +28,7 @@ use Psr\Log\NullLogger;
 use stdClass;
 use Stringable;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
@@ -131,6 +132,37 @@ final class MoodleFailureTransportTest extends TestCase
         self::assertCount(1, $found);
         self::assertSame('async', $found[0]->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName());
         self::assertSame([8], array_keys($this->db->tasks));
+    }
+
+    #[Test]
+    public function eachTaskThatStaysHasItsLineWithItsReason(): void
+    {
+        $encoded = (new CommandSerializer())->encode(new Envelope(new QueuedCommand('of 5'), [new UserContextStamp(5)]));
+        $this->db->tasks = [
+            7 => $this->givenUp(7, '{not json'),
+            8 => $this->givenUp(8, (string) json_encode($encoded + ['transport' => 'async']), 9),
+        ];
+
+        iterator_to_array($this->transport('local_x')->all(), false);
+
+        self::assertSame([7, 8], array_keys($this->db->tasks));
+        self::assertSame([
+            'The adhoc task 7, which Moodle gave up, stays where it is (JsonException).',
+            'The adhoc task 8, which Moodle gave up, stays where it is (' . MessageDecodingFailedException::class . ').',
+        ], $this->log);
+    }
+
+    #[Test]
+    public function theListMovesMoreThanTheCronMovesAtATime(): void
+    {
+        $data = (string) json_encode((new CommandSerializer())->encode(new Envelope(new QueuedCommand('given up'))) + ['transport' => 'async']);
+
+        foreach (range(1, GivenUpTasks::BATCH + 1) as $id) {
+            $this->db->tasks[$id] = $this->givenUp($id, $data);
+        }
+
+        self::assertCount(GivenUpTasks::BATCH + 1, iterator_to_array($this->transport('local_x')->all(), false));
+        self::assertSame([], $this->db->tasks);
     }
 
     #[Test]
@@ -325,7 +357,19 @@ final class MoodleFailureTransportTest extends TestCase
         self::assertSame(1, $transport->getMessageCount(), 'a row that waits for its delay is not counted, as all() does not list it');
     }
 
-    private function transport(): MoodleFailureTransport
+    private function givenUp(int $id, string $data, ?int $owner = null): stdClass
+    {
+        return (object) [
+            'id' => $id,
+            'component' => 'local_x',
+            'classname' => QueueTask::class,
+            'attemptsavailable' => 0,
+            'userid' => $owner,
+            'customdata' => $data,
+        ];
+    }
+
+    private function transport(?string $component = null): MoodleFailureTransport
     {
         $log = &$this->log;
         $logger = new class($log) extends AbstractLogger {
@@ -338,7 +382,7 @@ final class MoodleFailureTransportTest extends TestCase
             }
         };
 
-        return new MoodleFailureTransport('local_x_failed', new CommandSerializer(), $logger);
+        return new MoodleFailureTransport('local_x_failed', new CommandSerializer(), $logger, component: $component);
     }
 
     private function emptyTransport(): MoodleFailureTransport
