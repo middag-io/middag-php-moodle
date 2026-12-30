@@ -17,6 +17,7 @@ use core_date;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use InvalidArgumentException;
 use Middag\Framework\Shared\Date\IsoDateGrammar;
 use Middag\Ui\Shared\Enum\FieldType;
 
@@ -34,6 +35,9 @@ use Middag\Ui\Shared\Enum\FieldType;
  */
 final class TimeBoxes
 {
+    /** How far a year may be from the ones that Moodle offers for the list to have all of them up to it. */
+    private const int NEAR = 200;
+
     private const array TYPES = [FieldType::Date, FieldType::DateTime, FieldType::Duration];
 
     public static function has(FieldType $type): bool
@@ -83,15 +87,23 @@ final class TimeBoxes
     }
 
     /**
-     * A value of the form as the field of Moodle takes it. A value that is not a
-     * date shows as no date.
+     * A value of the form as the field of Moodle takes it.
+     *
+     * A date with its time may also be as a database gives it
+     * (`2027-03-09 14:35:00`).
      *
      * @param DateTimeZone $zone the one of a date with its time that has no offset
      *
      * @return null|array{number: int, timeunit: int, enabled: int}|int|string
+     *
+     * @throws InvalidArgumentException when the value cannot be read: shown as empty, it would be lost when the person saves
      */
     public static function show(FieldType $type, mixed $value, DateTimeZone $zone): array|int|string|null
     {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
         if (is_int($value) || (is_string($value) && is_numeric($value))) {
             return match (true) {
                 (int) $value !== 0 => $value,
@@ -102,21 +114,79 @@ final class TimeBoxes
         }
 
         if ($type === FieldType::Duration) {
-            return null;
+            throw new InvalidArgumentException('Give a duration in seconds, as a whole number.');
         }
 
+        $value = is_string($value) ? self::asIso($value) : $value;
         $moment = $value instanceof DateTimeInterface ? DateTimeImmutable::createFromInterface($value) : null;
 
         if ($type === FieldType::Date) {
             // A day is the same day for everyone, so it is the start of that day for this person.
-            $day = $moment?->format('Y-m-d') ?? (is_string($value) ? substr($value, 0, 10) : null);
+            $day = $moment?->format('Y-m-d') ?? (IsoDateGrammar::read($value, new DateTimeZone('UTC')) === null ? null : substr($value, 0, 10));
             $moment = IsoDateGrammar::read($day, core_date::get_user_timezone_object())['instant'] ?? null;
         } else {
             $moment ??= IsoDateGrammar::read($value, $zone)['instant'] ?? null;
         }
 
+        if ($moment === null) {
+            throw new InvalidArgumentException($type === FieldType::Date
+                ? 'Give a date as "2027-03-09", as an object of PHP or as a number of seconds.'
+                : 'Give a date with its time as "2027-03-09T14:35", with or without the offset, as "2027-03-09 14:35:00", as an object of PHP or as a number of seconds. An hour that the clock of the zone skips needs the offset.');
+        }
+
         // The first second of 1970 is a zero too.
-        return $moment === null ? null : ($moment->getTimestamp() ?: 1);
+        return $moment->getTimestamp() ?: 1;
+    }
+
+    /**
+     * The years that the field offers, when the one that it shows is not in the
+     * list of Moodle. Without it the browser takes the first year of the list, and
+     * the person saves another date without seeing it.
+     *
+     * A year that is near makes the list longer. One that is far, as the 9999 of a
+     * date with no end, goes in the list alone.
+     *
+     * @param mixed $shown what {@see self::show()} gave
+     *
+     * @return array{options: array{startyear?: int, stopyear?: int}, alone: null|int}
+     */
+    public static function years(FieldType $type, mixed $shown): array
+    {
+        if ($type === FieldType::Duration || !is_numeric($shown)) {
+            return ['options' => [], 'alone' => null];
+        }
+
+        $calendar = type_factory::get_calendar_instance();
+        // 99 is the zone of the person.
+        $year = (int) $calendar->timestamp_to_date_array((int) $shown, 99)['year'];
+        [$first, $last] = [(int) $calendar->get_min_year(), (int) $calendar->get_max_year()];
+
+        return match (true) {
+            $year >= $first && $year <= $last => ['options' => [], 'alone' => null],
+            $year < $first - self::NEAR || $year > $last + self::NEAR => ['options' => [], 'alone' => $year],
+            $year < $first => ['options' => ['startyear' => $year], 'alone' => null],
+            default => ['options' => ['stopyear' => $year], 'alone' => null],
+        };
+    }
+
+    /** The start of the month of a text whose day does not exist, for {@see self::years()} to have its year. */
+    public static function monthOf(mixed $value): ?int
+    {
+        $month = is_string($value) ? IsoDateGrammar::read(substr($value, 0, 7) . '-01', core_date::get_user_timezone_object()) : null;
+
+        return $month === null ? null : $month['instant']->getTimestamp();
+    }
+
+    /** The text of a database with the shape of ISO: `2027-03-09 14:35:00`, also with the short offset of PostgreSQL. */
+    private static function asIso(string $value): string
+    {
+        if (preg_match('/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([+-]\d{2}(?::\d{2})?)?$/D', $value, $match) !== 1) {
+            return $value;
+        }
+
+        $offset = $match[3] ?? '';
+
+        return $match[1] . 'T' . $match[2] . (strlen($offset) === 3 ? $offset . ':00' : $offset);
     }
 
     /**

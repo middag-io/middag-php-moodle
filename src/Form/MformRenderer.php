@@ -29,6 +29,7 @@ use Middag\Ui\Form\FileValue;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use Middag\Ui\Shared\ValueObject\RendererOutput;
 use moodleform;
+use MoodleQuickForm_group;
 
 /**
  * Moodle-native (mform) form renderer adapter.
@@ -59,6 +60,7 @@ final readonly class MformRenderer implements FormRendererInterface
         // Collect mform_element_specs from the schema in document order.
         $specs = [];
         $times = [];
+        $years = [];
         foreach ($this->walk($form->schema()) as $item) {
             if ($item instanceof FieldInterface) {
                 $definition = $item->toDefinition();
@@ -67,7 +69,12 @@ final readonly class MformRenderer implements FormRendererInterface
                     $times[$definition->name] = $definition->type;
                 }
 
-                $specs[] = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
+                $spec = $mapper->map($definition, $state_values[$definition->name] ?? null, array_key_exists($definition->name, $state_values));
+                $specs[] = $spec;
+
+                if (isset($times[$definition->name])) {
+                    $years[$definition->name] = $spec->default;
+                }
             }
             // LayoutElementInterface nodes (section / group) do not produce
             // separate mform calls here; walk() recurses into their children.
@@ -75,8 +82,11 @@ final readonly class MformRenderer implements FormRendererInterface
 
         foreach ($times as $name => $type) {
             if (array_key_exists($name, $state_values)) {
-                $state_values[$name] = $mapper->time($type, $state_values[$name]);
+                $state_values[$name] = $mapper->time($type, $name, $state_values[$name], isset($state->errors()[$name]));
+                $years[$name] = $state_values[$name] ?? TimeBoxes::monthOf($state->values()[$name]);
             }
+
+            $years[$name] = TimeBoxes::years($type, $years[$name]);
         }
 
         // Moodle's file field takes the number of the draft area, and shows what is in it.
@@ -85,7 +95,7 @@ final readonly class MformRenderer implements FormRendererInterface
         $state_errors = $this->errorTexts($state->errors());
 
         // Build an anonymous moodleform that applies the collected specs.
-        $mform_instance = new class(null, ['specs' => $specs, 'state_values' => $state_values, 'state_errors' => $state_errors]) extends moodleform {
+        $mform_instance = new class(null, ['specs' => $specs, 'state_values' => $state_values, 'state_errors' => $state_errors, 'years' => $years]) extends moodleform {
             public function definition(): void
             {
                 $mform = $this->_form;
@@ -117,8 +127,9 @@ final readonly class MformRenderer implements FormRendererInterface
                         if ($options !== [] || in_array($spec->element, ['select', 'autocomplete'], true)) {
                             $args[] = $options;
                         }
-                        if ($spec->element_args !== []) {
-                            $args[] = $spec->element_args;
+                        $element_args = $spec->element_args + ($params['years'][$spec->name]['options'] ?? []);
+                        if ($element_args !== []) {
+                            $args[] = $element_args;
                         }
                         $this->add($args);
                     }
@@ -142,6 +153,21 @@ final readonly class MformRenderer implements FormRendererInterface
                 // Populate existing values.
                 if ($params['state_values'] !== []) {
                     $this->set_data((object) $params['state_values']);
+                }
+
+                foreach ($params['years'] as $field => $years) {
+                    if ($years['alone'] === null) {
+                        continue;
+                    }
+
+                    /** @var MoodleQuickForm_group $boxes */
+                    $boxes = $mform->getElement($field);
+
+                    foreach ($boxes->getElements() as $box) {
+                        if ($box->getName() === 'year') {
+                            $box->addOption((string) $years['alone'], (string) $years['alone']);
+                        }
+                    }
                 }
             }
 

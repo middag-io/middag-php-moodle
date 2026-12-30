@@ -891,7 +891,19 @@ What to do:
   box is off, the field is null. Make the field required if it always has a value;
 - if your controller put the boxes together by hand before `hydrate()`, take that out;
 - a date with its time that your record holds with no offset is read in the zone that `InputTimeZoneProviderInterface`
-  gives, which is UTC until your plugin binds another. It is shown in the zone of the person.
+  gives, which is UTC until your plugin binds another. It is shown in the zone of the person;
+- give a date as `2027-03-09`, and a date with its time as `2027-03-09T14:35`, with or without the offset, or as a
+  database gives it, `2027-03-09 14:35:00`. An object of PHP and a number of seconds work too, and a duration is a whole
+  number of seconds. Any other value, in the record or as the default, is an error that names the field: shown as empty,
+  it would be lost when the person saves.
+
+What to know:
+
+- a year that Moodle does not offer (before 1900 or after 2050) is in the list when the record has it, so a date with no
+  end, as `9999-12-31`, is saved as it was;
+- the boxes of Moodle have no seconds: `14:35:27` is saved as `14:35:00`;
+- a record that holds the second of an hour that comes twice, at the end of daylight saving time, is saved with the first;
+- a required date with no value opens with today, and is saved so if nobody changes it.
 
 #### A form of Moodle that comes back with an error shows what was written
 

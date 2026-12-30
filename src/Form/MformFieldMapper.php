@@ -14,6 +14,7 @@ namespace Middag\Moodle\Form;
 
 use BackedEnum;
 use Closure;
+use InvalidArgumentException;
 use Middag\Framework\Form\EntitySourceRegistry;
 use Middag\Framework\Form\Schema\ChoiceDeclaration;
 use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
@@ -75,10 +76,24 @@ final class MformFieldMapper
         private readonly InputTimeZoneProviderInterface $zones = new UtcInputTimeZoneProvider(),
     ) {}
 
-    /** A value of the form as the field of time of Moodle takes it. */
-    public function time(FieldType $type, mixed $value): mixed
+    /**
+     * A value of the form as the field of time of Moodle takes it.
+     *
+     * @param bool $refused whether the form refused the value: the person sent it, and Moodle shows again what was sent
+     *
+     * @throws InvalidArgumentException when a value of the record, or a default, cannot be read; the message names the field and never has the value
+     */
+    public function time(FieldType $type, string $field, mixed $value, bool $refused = false): mixed
     {
-        return TimeBoxes::show($type, $value, $this->zones->inputTimeZone());
+        try {
+            return TimeBoxes::show($type, $value, $this->zones->inputTimeZone());
+        } catch (InvalidArgumentException $unreadable) {
+            if ($refused) {
+                return null;
+            }
+
+            throw new InvalidArgumentException(sprintf('The field "%s" has a value that the form cannot read. %s', $field, $unreadable->getMessage()), 0, $unreadable);
+        }
     }
 
     /**
@@ -223,7 +238,7 @@ final class MformFieldMapper
                 name: $def->name,
                 label_html: $label,
                 element_args: ['optional' => !$def->constraints->required],
-                default: $this->time($def->type, $def->default),
+                default: $this->time($def->type, $def->name, $def->default),
                 rule: $def->constraints->required ? ['required'] : null,
             ),
             FieldType::DateTime => new MformElementSpec(
@@ -231,7 +246,7 @@ final class MformFieldMapper
                 name: $def->name,
                 label_html: $label,
                 element_args: ['optional' => !$def->constraints->required],
-                default: $this->time($def->type, $def->default),
+                default: $this->time($def->type, $def->name, $def->default),
                 rule: $def->constraints->required ? ['required'] : null,
             ),
             FieldType::Duration => new MformElementSpec(
@@ -239,7 +254,7 @@ final class MformFieldMapper
                 name: $def->name,
                 label_html: $label,
                 element_args: ['optional' => !$def->constraints->required] + $this->durationOptions($def->attributes),
-                default: $this->time($def->type, $def->default),
+                default: $this->time($def->type, $def->name, $def->default),
                 rule: $def->constraints->required ? ['required'] : null,
             ),
             FieldType::File => new MformElementSpec(

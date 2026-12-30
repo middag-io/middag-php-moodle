@@ -14,6 +14,10 @@ namespace Middag\Moodle\Tests\Form;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
+use Middag\Framework\Form\FieldFactory;
+use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
+use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\TimeBoxes;
 use Middag\Ui\Shared\Enum\FieldType;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -137,14 +141,113 @@ final class TimeBoxesTest extends TestCase
 
         yield 'no date' => [FieldType::Date, null, null];
 
-        yield 'what is not a date' => [FieldType::DateTime, 'tomorrow', null];
+        yield 'nothing written' => [FieldType::DateTime, '', null];
 
-        yield 'a list' => [FieldType::Date, ['x'], null];
+        yield 'a moment as a database gives it' => [FieldType::DateTime, '2027-03-09 19:05:00', $start + 50700];
+
+        yield 'the same, with a fraction and the short offset' => [FieldType::DateTime, '2027-03-09 14:05:00.5-05', $start + 50700];
+
+        yield 'the day of it' => [FieldType::Date, '2027-03-09 23:30:00', $start];
 
         yield 'a duration' => [FieldType::Duration, 7200, 7200];
 
         yield 'no time, which is a value' => [FieldType::Duration, 0, ['number' => 0, 'timeunit' => 60, 'enabled' => 1]];
 
         yield 'no duration' => [FieldType::Duration, null, null];
+    }
+
+    #[Test]
+    #[DataProvider('unreadable')]
+    public function aValueThatCannotBeReadIsAnErrorAndNotAnEmptyField(FieldType $type, mixed $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        TimeBoxes::show($type, $value, new DateTimeZone('America/New_York'));
+    }
+
+    /**
+     * @return iterable<string, array{FieldType, mixed}>
+     */
+    public static function unreadable(): iterable
+    {
+        yield 'words' => [FieldType::DateTime, 'tomorrow'];
+
+        yield 'slashes' => [FieldType::Date, '09/03/2027'];
+
+        yield 'a date and something else' => [FieldType::Date, '2027-03-09x'];
+
+        yield 'a day that does not exist' => [FieldType::Date, '2027-02-31 10:00:00'];
+
+        yield 'a list' => [FieldType::Date, ['x']];
+
+        yield 'an hour that the clock skips' => [FieldType::DateTime, '2027-03-14 02:30:00'];
+
+        yield 'a duration in words' => [FieldType::Duration, 'abc'];
+    }
+
+    /**
+     * @param array{options: array<string, int>, alone: null|int} $years
+     */
+    #[Test]
+    #[DataProvider('years')]
+    public function theYearOfTheRecordIsInTheList(FieldType $type, string $value, array $years): void
+    {
+        self::assertSame($years, TimeBoxes::years($type, TimeBoxes::show($type, $value, new DateTimeZone('UTC'))));
+    }
+
+    /**
+     * @return iterable<string, array{FieldType, string, array{options: array<string, int>, alone: null|int}}>
+     */
+    public static function years(): iterable
+    {
+        $none = ['options' => [], 'alone' => null];
+
+        yield 'the first one of Moodle' => [FieldType::Date, '1900-01-01', $none];
+
+        yield 'the last one of Moodle' => [FieldType::Date, '2050-12-31', $none];
+
+        yield 'one before' => [FieldType::Date, '1899-12-31', ['options' => ['startyear' => 1899], 'alone' => null]];
+
+        yield 'one after' => [FieldType::Date, '2060-01-01', ['options' => ['stopyear' => 2060], 'alone' => null]];
+
+        yield 'the year for the person, and not in UTC' => [FieldType::DateTime, '2051-01-01T02:00Z', $none];
+
+        yield 'the last one that is near' => [FieldType::Date, '2250-01-01', ['options' => ['stopyear' => 2250], 'alone' => null]];
+
+        yield 'far ahead' => [FieldType::Date, '9999-12-31', ['options' => [], 'alone' => 9999]];
+
+        yield 'far behind' => [FieldType::Date, '1000-01-01', ['options' => [], 'alone' => 1000]];
+
+        yield 'a duration' => [FieldType::Duration, '99999999999', $none];
+
+        yield 'no date' => [FieldType::Date, '', $none];
+    }
+
+    #[Test]
+    public function aTimeWithNoOffsetIsInTheZoneThatThePluginGives(): void
+    {
+        $zones = self::createStub(InputTimeZoneProviderInterface::class);
+        $zones->method('inputTimeZone')->willReturn(new DateTimeZone('Asia/Tokyo'));
+        $mapper = new MformFieldMapper(zones: $zones);
+        $moment = (new DateTimeImmutable('2027-03-09T14:35+09:00'))->getTimestamp();
+
+        self::assertSame($moment, $mapper->time(FieldType::DateTime, 'starts_at', '2027-03-09T14:35'));
+        self::assertSame($moment, $mapper->map(FieldFactory::datetime('starts_at')->default('2027-03-09T14:35')->toDefinition())->default);
+    }
+
+    #[Test]
+    public function theMessageNamesTheFieldAndNotTheValue(): void
+    {
+        $mapper = new MformFieldMapper();
+
+        try {
+            $mapper->time(FieldType::Date, 'starts_on', '09/03/2027');
+            self::fail('it was read');
+        } catch (InvalidArgumentException $error) {
+            self::assertStringContainsString('"starts_on"', $error->getMessage());
+            self::assertStringContainsString('"2027-03-09"', $error->getMessage());
+            self::assertStringNotContainsString('09/03/2027', $error->getMessage());
+        }
+
+        self::assertNull($mapper->time(FieldType::Date, 'starts_on', '09/03/2027', true), 'what a person sent is shown again by Moodle');
     }
 }

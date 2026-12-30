@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
+use DateTimeImmutable;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\StandardFormResolver;
 use Middag\Moodle\Form\TimeBoxes;
@@ -139,6 +140,70 @@ final class EveryFieldTest extends MoodleSiteTestCase
         foreach (['duration' => 0, 'duration_required' => 7200, 'int' => 0] + $held as $name => $value) {
             self::assertSame($value, $values[$name], $name);
         }
+    }
+
+    /**
+     * Moodle offers the years from 1900 to 2050, and a browser takes the first
+     * one when the year of the record is not there.
+     */
+    #[Test]
+    public function aYearThatMoodleDoesNotOfferIsKept(): void
+    {
+        $browser = $this->personIn('America/New_York');
+
+        foreach ([['1899-12-31', '1899-06-15T10:20-05:00'], ['2051-06-15', '2099-12-31T18:59-05:00'], ['9999-12-31', '9999-12-31T10:00-05:00'], ['1000-01-01', '2051-01-01T00:00-05:00']] as [$date, $moment]) {
+            $held = ['date' => $date, 'date_required' => $date, 'datetime' => $moment, 'datetime_required' => $moment];
+            $page = $browser->get(self::PATH . '?' . http_build_query(['held' => $held], '', '&'));
+            self::assertSame(200, $page->status, substr($page->body, 0, 400));
+            $sent = MformPageTest::whatABrowserSends($page->body);
+            $values = $browser->post(self::PATH, $sent)->json();
+
+            foreach (['date', 'date_required'] as $name) {
+                self::assertSame($date, $values[$name], $name);
+            }
+
+            // An offset may change with the year: the same moment is what counts.
+            foreach (['datetime', 'datetime_required'] as $name) {
+                self::assertSame((new DateTimeImmutable($moment))->getTimestamp(), (new DateTimeImmutable((string) $values[$name]))->getTimestamp(), $name . ' ' . $moment);
+            }
+
+            $again = $browser->post(self::PATH, ['email' => 'nope'] + $sent);
+            self::assertSame(['email'], self::refused($again));
+            self::assertSame(substr($date, 0, 4), sprintf('%04d', MformPageTest::whatABrowserSends($again->body)['date[year]']), 'after a refusal');
+        }
+    }
+
+    #[Test]
+    public function aNewTagCanBeWrittenAndIsSaved(): void
+    {
+        $browser = $this->personIn('UTC');
+        $page = $browser->get(self::PATH);
+        // How Moodle tells each list whether the person may write in it.
+        self::assertMatchesRegularExpression('/enhance\(\s*"#id_tags",\s*(?:true|1),/', $page->body);
+        self::assertDoesNotMatchRegularExpression('/enhance\(\s*"#id_multiselect",\s*(?:true|1),/', $page->body);
+
+        $values = $browser->post(self::PATH, ['tags' => ['<b>new</b>, "one"']] + MformPageTest::whatABrowserSends($page->body))->json();
+        self::assertSame(['<b>new</b>, "one"'], $values['tags']);
+    }
+
+    #[Test]
+    public function aDateAsADatabaseGivesItIsRead(): void
+    {
+        $browser = $this->personIn('America/New_York');
+        $held = ['date' => '2027-03-09 00:00:00', 'datetime' => '2027-03-09 14:35:00'];
+        $page = $browser->get(self::PATH . '?' . http_build_query(['held' => $held], '', '&'));
+        $values = $browser->post(self::PATH, MformPageTest::whatABrowserSends($page->body))->json();
+
+        self::assertSame(['2027-03-09', '2027-03-09T09:35-05:00'], [$values['date'], $values['datetime']], 'the time is in the zone of the plugin, UTC here');
+    }
+
+    #[Test]
+    public function aValueOfTheRecordThatCannotBeReadIsAnErrorThatNamesTheField(): void
+    {
+        $page = $this->personIn('America/New_York')->get(self::PATH . '?' . http_build_query(['held' => ['date_required' => '09/03/2027']], '', '&'));
+
+        self::assertSame(500, $page->status);
+        self::assertStringNotContainsString('date_required[year]', $page->body);
     }
 
     private function personIn(string $zone): SiteBrowser
