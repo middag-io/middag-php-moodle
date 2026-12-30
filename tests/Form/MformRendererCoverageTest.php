@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Form;
 
+use Middag\Framework\Form\AbstractForm;
+use Middag\Framework\Form\Contract\FormValidatorInterface;
 use Middag\Framework\Form\FieldFactory;
 use Middag\Moodle\Form\MformFieldMapper;
 use Middag\Moodle\Form\MformRenderer;
@@ -23,6 +25,7 @@ use Middag\Ui\Form\FieldConstraints;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Form\FieldMessage;
 use Middag\Ui\Form\FormState;
+use Middag\Ui\Shared\Enum\ConditionOperator;
 use Middag\Ui\Shared\Enum\FieldType;
 use Middag\Ui\Shared\Enum\RenderTarget;
 use moodleform;
@@ -96,6 +99,33 @@ final class MformRendererCoverageTest extends TestCase
     }
 
     #[Test]
+    public function aFieldWithAConditionTakesTheScriptToThePage(): void
+    {
+        [$scripts, $html] = $this->pageOf($this->conditionForm(true, false));
+
+        $this->assertCount(1, $scripts);
+        $this->assertStringContainsString('"row":"middag-field-1"', $scripts[0]);
+        $this->assertStringContainsString('"label":"text:Name"', $scripts[0]);
+        $this->assertSame([], $html);
+    }
+
+    #[Test]
+    public function aFormThatErasesItsHiddenFieldsSaysIt(): void
+    {
+        [, $html] = $this->pageOf($this->conditionForm(true, true));
+
+        $this->assertCount(1, $html);
+        $this->assertStringStartsWith('<div data-middag-emptied aria-live="polite">', $html[0][1]);
+        $this->assertStringContainsString('Saving empties fields that are not shown', $html[0][1]);
+    }
+
+    #[Test]
+    public function aFormWithNoConditionHasNoScriptAndNoNotice(): void
+    {
+        $this->assertSame([[], []], $this->pageOf($this->conditionForm(false, true)));
+    }
+
+    #[Test]
     public function showsTheMessageOfAStructuredFieldMessage(): void
     {
         $state = new FormState([], [
@@ -146,6 +176,7 @@ final class MformRendererCoverageTest extends TestCase
         $this->assertSame([
             ['select', 'kind', 'Kind', ['a' => 'A', '<b>old</b>' => '&lt;b&gt;old&lt;/b&gt;' . $gone]],
             ['autocomplete', 'owner', 'Owner', [9 => '9']],
+            ['html', '<input type="hidden" name="size" value="">'],
             ['radio', 'size', 'Size', 'Small', 's'],
             ['radio', 'size', '', 'Large', 'l'],
             ['radio', 'size', '', 'xl' . $gone, 'xl'],
@@ -182,6 +213,65 @@ final class MformRendererCoverageTest extends TestCase
     public function implementsFormRendererInterface(): void
     {
         $this->assertInstanceOf(FormRendererInterface::class, new MformRenderer(new MformFieldMapper()));
+    }
+
+    /**
+     * The scripts that go to the page of a form, and what the form has that is not a field.
+     *
+     * @return array{list<string>, list<array<int, mixed>>}
+     */
+    private function pageOf(FormInterface $form): array
+    {
+        $page = $GLOBALS['PAGE'] ?? null;
+        $output = $GLOBALS['OUTPUT'] ?? null;
+        $requires = new class {
+            /** @var list<string> */
+            public array $scripts = [];
+
+            public function js_amd_inline(string $code): void
+            {
+                $this->scripts[] = $code;
+            }
+        };
+        $GLOBALS['PAGE'] = (object) ['requires' => $requires];
+        $GLOBALS['OUTPUT'] = new class {
+            public function pix_icon(string $pix, string $alt): string
+            {
+                return '<i class="' . $pix . '"></i>' . $alt;
+            }
+        };
+
+        try {
+            (new MformRenderer(new MformFieldMapper()))->render($form);
+        } finally {
+            $GLOBALS['PAGE'] = $page;
+            $GLOBALS['OUTPUT'] = $output;
+        }
+
+        return [$requires->scripts, array_values(array_filter(moodleform::$shown->elements ?? [], static fn (array $element): bool => $element[0] === 'html'))];
+    }
+
+    /** A form as the ones of a plugin, on a framework that asks whether the hidden fields are erased. */
+    private function conditionForm(bool $conditional, bool $erases): FormInterface
+    {
+        return new class($this->createStub(FormValidatorInterface::class), $conditional, $erases) extends AbstractForm {
+            public function __construct(FormValidatorInterface $validator, private readonly bool $conditional, private readonly bool $erases)
+            {
+                parent::__construct($validator);
+            }
+
+            public function schema(): array
+            {
+                $name = FieldFactory::text('name');
+
+                return [FieldFactory::checkbox('company'), $this->conditional ? $name->visibleWhen('company', ConditionOperator::Truthy, null) : $name];
+            }
+
+            public function erasesHiddenFields(): bool
+            {
+                return $this->erases;
+            }
+        };
     }
 
     private function renderState(FormState $state): string

@@ -165,6 +165,7 @@ final class FixtureComposition
         $facades = FrameworkDefaults::register($builder, $hookFacades, false);
         $builder->register(FixtureFileForm::class, FixtureFileForm::class)->setAutowired(true)->setAutoconfigured(true);
         $builder->register(FixtureChoiceForm::class, FixtureChoiceForm::class)->setAutowired(true)->setAutoconfigured(true);
+        $builder->register(FixtureConditionForm::class, FixtureConditionForm::class)->setAutowired(true)->setAutoconfigured(true);
         $builder->register(FixtureStudentSource::class, FixtureStudentSource::class);
         $builder->register(EntitySourceRegistry::class, EntitySourceRegistry::class)
             ->addMethodCall('register', ['fixture/students', new Reference(FixtureStudentSource::class)]);

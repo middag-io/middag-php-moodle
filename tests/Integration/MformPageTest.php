@@ -15,6 +15,7 @@ namespace Middag\Moodle\Tests\Integration;
 use context_user;
 use DOMDocument;
 use DOMElement;
+use Middag\Moodle\Tests\Integration\Fixture\Chrome;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -104,6 +105,99 @@ final class MformPageTest extends MoodleSiteTestCase
     }
 
     /**
+     * The page shows the fields that the answers ask for, in the form that was
+     * changed and not in the other one, and saves with nothing in a required
+     * field that is hidden.
+     */
+    #[Test]
+    public function theFieldsComeAndGoWithTheAnswers(): void
+    {
+        $browser = $this->browserAs([]);
+        $path = '/local/fixtureone/index.php/form/condition';
+        $page = $browser->get($path);
+        self::assertSame(200, $page->status, substr($page->body, 0, 600));
+        self::assertStringNotContainsString('hidden="" class="mb-3 row', $page->body, 'with no script, every field is there');
+
+        $said = Chrome::run($page->body, <<<'JS'
+            await new Promise((done) => require(['jquery'], () => setTimeout(done, 500)));
+            const forms = Array.from(document.querySelectorAll('form[data-middag-conditions]'));
+            const box = (name, form) => Array.from(form.elements).filter((one) => one.name === name || one.name.startsWith(name + '[')).pop();
+            const names = ['guardian', 'phone', 'company_name', 'size', 'people', 'since', 'code', 'seven', 'aged', 'long'];
+            const state = (form) => names.map((name) => {
+                const one = box(name, form);
+                const row = one.closest('.row.fitem');
+                const mark = row.querySelector('.form-label-addon .text-danger');
+                const marked = !row.hidden && mark && mark.checkVisibility();
+                const told = one.getAttribute('aria-required') === 'true';
+                return (row.hidden ? '-' : '') + name + (marked ? '*' : '') + (!row.hidden && told !== Boolean(marked) ? '?' : '') + (one.disabled ? '!' : '');
+            }).join(' ');
+            // A box of text tells each letter by one event, and a list tells its choice by the other.
+            const change = (name, set, event = 'input') => {
+                set(box(name, forms[0]));
+                box(name, forms[0]).dispatchEvent(new Event(event, {bubbles: true}));
+                return state(forms[0]);
+            };
+            const title = () => Array.from(forms[0].querySelectorAll('fieldset[id="id_more"] > :not(.fcontainer)')).some((one) => one.checkVisibility());
+            const said = {forms: forms.length, start: state(forms[0]), title: title()};
+            box('age', forms[0]).focus();
+            said.child = change('age', (one) => { one.value = '12'; });
+            said.noTitle = title();
+            said.focus = document.activeElement === box('age', forms[0]);
+            said.chain = change('guardian', (one) => { one.value = 'Ana'; });
+            said.seven = change('age', (one) => { one.value = '07'; });
+            said.adult = change('age', (one) => { one.value = '30'; });
+            said.reachable = box('guardian', forms[0]).checkVisibility();
+            said.company = change('company', (one) => { one.checked = true; }, 'change');
+            said.size = change('size', (one) => { one.checked = true; }, 'change');
+            said.tags = change('tags', (one) => { one.options[0].selected = true; }, 'change');
+            said.kind = change('kind', (one) => { one.value = 'b'; }, 'change');
+            said.story = change('story', (one) => { one.value = 'a\nb'; });
+            said.other = state(forms[1]);
+            let sent = null;
+            forms[0].addEventListener('submit', (event) => { event.preventDefault(); sent = new FormData(forms[0]).has('code'); });
+            forms[0].requestSubmit();
+            said.sent = sent;
+            await wait(50);
+            said.after = state(forms[0]);
+            return said;
+            JS);
+
+        $start = '-guardian -phone company_name -size -people since code* -seven -aged -long';
+        self::assertSame([
+            'forms' => 2,
+            'start' => $start,
+            'title' => true,
+            'child' => 'guardian* -phone company_name -size -people since code* -seven aged -long',
+            'noTitle' => false,
+            'focus' => true,
+            'chain' => 'guardian* phone company_name -size -people since code* -seven aged -long',
+            'seven' => 'guardian* phone company_name -size -people since code* seven aged -long',
+            'adult' => '-guardian -phone company_name -size -people since code* -seven aged -long',
+            'reachable' => false,
+            'company' => '-guardian -phone company_name* size -people since code* -seven aged -long',
+            'size' => '-guardian -phone company_name* size people* since code* -seven aged -long',
+            'tags' => '-guardian -phone company_name* size people* -since code* -seven aged -long',
+            'kind' => '-guardian -phone company_name* size people* -since code! -seven aged -long',
+            'story' => '-guardian -phone company_name* size people* -since code! -seven aged long',
+            'other' => $start,
+            'sent' => true,
+            'after' => '-guardian -phone company_name* size people* -since code! -seven aged long',
+        ], $said);
+
+        // What a browser sends, but for the date, which this form does not read yet.
+        $sent = ['code' => 'Z9'] + array_filter(
+            self::whatABrowserSends($page->body),
+            static fn (string $name): bool => !str_starts_with($name, 'since'),
+            ARRAY_FILTER_USE_KEY,
+        );
+        $adult = $browser->post($path, ['age' => '30'] + $sent)->json();
+        self::assertSame([], $adult['errors'], 'two required fields are hidden, and one of them by a radio with no choice');
+        self::assertSame([], array_intersect(['guardian', 'size', 'people'], array_keys($adult['values'])));
+        self::assertSame(['guardian'], $browser->post($path, ['age' => '12'] + $sent)->json()['errors']);
+        self::assertSame(['people'], $browser->post($path, ['age' => '30', 'company' => '1', 'company_name' => 'X', 'size' => 'l'] + $sent)->json()['errors']);
+    }
+
+    /**
      * The page has the number of a draft area in the file field from the start,
      * so it is sent with a file in it and without one (FORM-01).
      */
@@ -144,7 +238,7 @@ final class MformPageTest extends MoodleSiteTestCase
         $sent = [];
 
         foreach ($document->getElementsByTagName('input') as $input) {
-            if ($input->getAttribute('type') !== 'radio' || $input->hasAttribute('checked')) {
+            if (!in_array($input->getAttribute('type'), ['radio', 'checkbox'], true) || $input->hasAttribute('checked')) {
                 $sent[$input->getAttribute('name')] = $input->getAttribute('value');
             }
         }
