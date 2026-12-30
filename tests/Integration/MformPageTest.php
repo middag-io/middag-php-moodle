@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Integration;
 
+use context_user;
 use DOMDocument;
 use DOMElement;
 use Middag\Moodle\Tests\Integration\Fixture\MoodleSiteTestCase;
@@ -100,6 +101,34 @@ final class MformPageTest extends MoodleSiteTestCase
 
         $answer = $browser->post($path, ['title' => 'Corrected'] + $shown)->json();
         self::assertSame([null, []], [$answer['kind'], $answer['tags']]);
+    }
+
+    /**
+     * The page has the number of a draft area in the file field from the start,
+     * so it is sent with a file in it and without one (FORM-01).
+     */
+    #[Test]
+    public function aFileIsOptionalAndTheOneThatWasChosenArrives(): void
+    {
+        $user = $this->userWith([]);
+        $browser = $this->browserForUser($user);
+        $path = '/local/fixtureone/index.php/form/file';
+        $sent = ['title' => 'A'] + self::whatABrowserSends($browser->get($path)->body);
+        self::assertGreaterThan(0, (int) ($sent['paper'] ?? 0));
+
+        self::assertSame(['errors' => [], 'values' => ['title' => 'A', 'paper' => null]], $browser->post($path, $sent)->json());
+
+        get_file_storage()->create_file_from_string([
+            'contextid' => context_user::instance($user->id)->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => (int) $sent['paper'],
+            'filepath' => '/',
+            'filename' => 'paper.pdf',
+        ], 'content');
+
+        $answer = $browser->post($path, $sent)->json();
+        self::assertSame([[], 'paper.pdf', $sent['paper']], [$answer['errors'], $answer['values']['paper']['name'] ?? null, $answer['values']['paper']['uploadToken'] ?? null]);
     }
 
     /**

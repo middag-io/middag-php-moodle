@@ -807,11 +807,30 @@ What to do:
   is not asked. Declare the failure table in its `get_metadata()`;
 - if the plugin already erases that table in a provider of its own, take that part out, so the export does not show
   each message twice. A place of the framework over the same table takes the name `middag.messages` instead;
+- a plugin that keeps its failures in a transport of its own, with no failure table, does not get this place: its adhoc
+  tasks stay out of the privacy tool. Declare a place of your own over them;
 - every user of the site now has the plugin in the list of a request, as with any place of personal data.
 
 Two limits. **Moodle has nowhere to say what a request to delete left**, so the export says it, in each message that
 stays and why, and the log of the plugin has the numbers. **The failure table does not say that a message is being
 repeated**: do not run `messenger:failed:retry` during a request, or a message that fails again comes back.
+
+#### A form of Moodle with a file is accepted
+
+A form that a controller receives as an argument, drawn by `MformRenderer`, refused every file, and also a field left
+empty. Now the field has a `FileValue`, or null with no file, and `DraftFileValueMapper::saveToFileArea()` stores it.
+What to do: if your controller changed the number of the draft area by hand before `hydrate()`, take that out.
+
+#### A refused commit is an error of the library
+
+`transaction()` and `TransactionManager` give a `MiddagPersistenceException` (or its `MiddagDuplicateRecordException`)
+when the database refuses the commit. Before, the exception of Moodle came out. What to do: code that catches
+`dml_exception` around one of them catches `MiddagPersistenceException`; the one of Moodle is in `getPrevious()`.
+
+#### The text of a simple notification has no HTML
+
+`NotificationSupport::sendSimple()` sent the HTML as the text of the e-mail too. Now the text is the plain version of it.
+Nothing to do.
 
 ## From 2.0.0
 

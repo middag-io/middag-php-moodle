@@ -109,7 +109,7 @@ final class RequestPayloadThroughKernelTest extends RoutedKernelTestCase
     }
 
     #[Test]
-    public function theAdapterShipsNoValueResolverOfItsOwn(): void
+    public function theOnlyValueResolverOfTheAdapterGoesAroundTheOneOfTheFramework(): void
     {
         $resolvers = [];
 
@@ -119,7 +119,8 @@ final class RequestPayloadThroughKernelTest extends RoutedKernelTestCase
             }
         }
 
-        self::assertSame([], $resolvers);
+        // It changes what a file field of Moodle sent, and the framework does the rest.
+        self::assertSame(['DraftFileFormResolver.php'], $resolvers);
     }
 
     private function routed(): void

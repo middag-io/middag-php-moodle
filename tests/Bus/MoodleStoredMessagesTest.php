@@ -103,6 +103,17 @@ final class MoodleStoredMessagesTest extends TestCase
     }
 
     #[Test]
+    public function aTaskThatGetsItsAttemptsBackMeanwhileStays(): void
+    {
+        $this->task(3, 0);
+        [$message] = iterator_to_array((new MoodleStoredMessages(self::TABLE, 'local_plugina', new CommandSerializer()))->messages(), false);
+        $this->db->tasks[3]->attemptsavailable = 12;
+
+        self::assertFalse($message->remove());
+        self::assertArrayHasKey(3, $this->db->tasks);
+    }
+
+    #[Test]
     public function aFailureThatIsGoneIsNeitherErasedNorKept(): void
     {
         (new MoodleFailureTransport(self::TABLE))->send(new Envelope(new GradeCommand(7, 'A')));

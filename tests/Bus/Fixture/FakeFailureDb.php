@@ -173,6 +173,28 @@ final class FakeFailureDb
         return true;
     }
 
+    /**
+     * @param array<string, int> $params
+     */
+    public function delete_records_select(string $table, string $select, ?array $params = null): bool
+    {
+        $id = $params['id'] ?? 0;
+
+        if ($table === 'task_adhoc' && str_contains($select, 'attemptsavailable = 0') && (int) ($this->tasks[$id]->attemptsavailable ?? 0) !== 0) {
+            return true;
+        }
+
+        return $this->delete_records($table, ['id' => $id]);
+    }
+
+    /**
+     * @param array<string, int> $conditions
+     */
+    public function record_exists(string $table, array $conditions): bool
+    {
+        return isset(($table === 'task_adhoc' ? $this->tasks : $this->rows)[$conditions['id']]);
+    }
+
     /** A row the serializer cannot decode. */
     public function addPoison(): int
     {

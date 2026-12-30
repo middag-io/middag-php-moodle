@@ -60,6 +60,7 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  *   with a value and a field error, on Moodle's own formslib;
  * - `/form/choice` shows a record whose choices are no longer offered, and
  *   answers what the form accepts when it is sent back;
+ * - `/form/file` shows a form with a file, and answers the same;
  * - `/log/debug` says of which parts the detailed log is on;
  * - `/other/nested` handles the other plugin's `/inertia/urls` inside this
  *   request, and `/other/callback` asks the other plugin's gate for its
@@ -219,6 +220,25 @@ abstract class FixturePageController extends AbstractController
     public function saveChoiceForm(FixtureChoiceForm $form): Response
     {
         return $form->isSubmittedAndValid() ? new JsonResponse($form->validated()) : $this->showChoiceForm($form);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/file', name: 'form_file', methods: ['GET'])]
+    public function fileForm(FixtureFileForm $form): Response
+    {
+        global $PAGE;
+
+        $PAGE->set_context(context_system::instance());
+        $PAGE->set_url('/local/' . substr(static::component(), 6) . '/index.php/form/file');
+
+        return new Response((new MformRenderer(new MformFieldMapper()))->render($form)->body);
+    }
+
+    #[Auth(login: true)]
+    #[Route('/form/file', name: 'form_file_save', methods: ['POST'])]
+    public function saveFileForm(FixtureFileForm $form): JsonResponse
+    {
+        return new JsonResponse(['errors' => array_keys($form->errors()), 'values' => $form->validated()]);
     }
 
     #[Auth(login: true)]

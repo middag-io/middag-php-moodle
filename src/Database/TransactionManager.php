@@ -15,6 +15,7 @@ namespace Middag\Moodle\Database;
 use core\exception\moodle_exception;
 use Exception;
 use Middag\Framework\Database\Contract\TransactionManagerInterface;
+use Middag\Moodle\Database\Internal\DatabaseRefusal;
 use Middag\Moodle\Database\Internal\FirstFailure;
 use Middag\Moodle\Database\Internal\TransactionMark;
 use Middag\Moodle\Support\DbSupport;
@@ -33,9 +34,8 @@ use Throwable;
  * transaction, and its rollback rolls back nothing on its own: it marks the
  * whole transaction for rollback and rethrows the same Throwable. The
  * enclosing transaction is then doomed. Its later commit, even when the caller
- * caught the inner failure and the outer operation returned, throws
- * `dml_transaction_exception` ("Tried to commit transaction after lower level
- * rollback"), and nothing written in either boundary is kept. Treat an inner
+ * caught the inner failure and the outer operation returned, throws that
+ * failure, and nothing written in either boundary is kept. Treat an inner
  * failure as fatal to the enclosing transaction and do not catch it to go on.
  *
  * The outermost boundary leaves no transaction open and does nothing to a
@@ -51,8 +51,9 @@ use Throwable;
  *
  * `executeGraceful()` returns the Throwable only at the outermost boundary,
  * once Moodle's transaction is fully unwound; nested, it rethrows. A doomed
- * outermost graceful boundary therefore returns the commit's
- * `dml_transaction_exception`, not the inner failure, after the rollback. The
+ * outermost graceful boundary therefore returns the first inner failure, after
+ * the rollback. A commit that the database refuses gives a
+ * `MiddagPersistenceException`, with the exception of Moodle in `previous`. The
  * operation must not return a Throwable: the boundary would commit and return
  * it, and the caller would read a committed write as a failure. An operation
  * that has a Throwable to report throws it.
@@ -82,7 +83,7 @@ final class TransactionManager implements TransactionManagerInterface
             $result = AfterCommit::queue($DB)->during($operation);
             $this->refuseAfterAFailure($outermost, $mark);
             $mark->assertStands();
-            $transaction->allow_commit();
+            DatabaseRefusal::commit($transaction);
         } catch (Throwable $throwable) {
             $queue?->rollback();
 
@@ -130,7 +131,7 @@ final class TransactionManager implements TransactionManagerInterface
             $result = AfterCommit::queue($DB)->during($operation);
             $this->refuseAfterAFailure($outermost, $mark);
             $mark->assertStands();
-            $transaction->allow_commit();
+            DatabaseRefusal::commit($transaction);
         } catch (Throwable $throwable) {
             $queue?->rollback();
 
