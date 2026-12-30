@@ -176,6 +176,7 @@ final class MformRendererCoverageTest extends TestCase
         $this->assertSame([
             ['select', 'kind', 'Kind', ['a' => 'A', '<b>old</b>' => '&lt;b&gt;old&lt;/b&gt;' . $gone]],
             ['autocomplete', 'owner', 'Owner', [9 => '9']],
+            ['html', '<input type="hidden" name="size" value="">'],
             ['radio', 'size', 'Size', 'Small', 's'],
             ['radio', 'size', '', 'Large', 'l'],
             ['radio', 'size', '', 'xl' . $gone, 'xl'],

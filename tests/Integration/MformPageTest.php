@@ -122,28 +122,36 @@ final class MformPageTest extends MoodleSiteTestCase
             await new Promise((done) => require(['jquery'], () => setTimeout(done, 500)));
             const forms = Array.from(document.querySelectorAll('form[data-middag-conditions]'));
             const box = (name, form) => Array.from(form.elements).filter((one) => one.name === name || one.name.startsWith(name + '[')).pop();
-            const names = ['guardian', 'phone', 'company_name', 'size', 'since', 'code'];
+            const names = ['guardian', 'phone', 'company_name', 'size', 'people', 'since', 'code', 'seven', 'aged', 'long'];
             const state = (form) => names.map((name) => {
-                const row = box(name, form).closest('.row.fitem');
+                const one = box(name, form);
+                const row = one.closest('.row.fitem');
                 const mark = row.querySelector('.form-label-addon .text-danger');
-                return (row.hidden ? '-' : '') + name + (!row.hidden && mark && mark.checkVisibility() ? '*' : '') + (box(name, form).disabled ? '!' : '');
+                const marked = !row.hidden && mark && mark.checkVisibility();
+                const told = one.getAttribute('aria-required') === 'true';
+                return (row.hidden ? '-' : '') + name + (marked ? '*' : '') + (!row.hidden && told !== Boolean(marked) ? '?' : '') + (one.disabled ? '!' : '');
             }).join(' ');
-            const change = (name, set) => {
+            // A box of text tells each letter by one event, and a list tells its choice by the other.
+            const change = (name, set, event = 'input') => {
                 set(box(name, forms[0]));
-                box(name, forms[0]).dispatchEvent(new Event('input', {bubbles: true}));
-                box(name, forms[0]).dispatchEvent(new Event('change', {bubbles: true}));
+                box(name, forms[0]).dispatchEvent(new Event(event, {bubbles: true}));
                 return state(forms[0]);
             };
-            const said = {forms: forms.length, start: state(forms[0])};
+            const title = () => Array.from(forms[0].querySelectorAll('fieldset[id="id_more"] > :not(.fcontainer)')).some((one) => one.checkVisibility());
+            const said = {forms: forms.length, start: state(forms[0]), title: title()};
             box('age', forms[0]).focus();
             said.child = change('age', (one) => { one.value = '12'; });
+            said.noTitle = title();
             said.focus = document.activeElement === box('age', forms[0]);
             said.chain = change('guardian', (one) => { one.value = 'Ana'; });
+            said.seven = change('age', (one) => { one.value = '07'; });
             said.adult = change('age', (one) => { one.value = '30'; });
             said.reachable = box('guardian', forms[0]).checkVisibility();
-            said.company = change('company', (one) => { one.checked = true; });
-            said.tags = change('tags', (one) => { one.options[0].selected = true; });
-            said.kind = change('kind', (one) => { one.value = 'b'; });
+            said.company = change('company', (one) => { one.checked = true; }, 'change');
+            said.size = change('size', (one) => { one.checked = true; }, 'change');
+            said.tags = change('tags', (one) => { one.options[0].selected = true; }, 'change');
+            said.kind = change('kind', (one) => { one.value = 'b'; }, 'change');
+            said.story = change('story', (one) => { one.value = 'a\nb'; });
             said.other = state(forms[1]);
             let sent = null;
             forms[0].addEventListener('submit', (event) => { event.preventDefault(); sent = new FormData(forms[0]).has('code'); });
@@ -154,31 +162,39 @@ final class MformPageTest extends MoodleSiteTestCase
             return said;
             JS);
 
+        $start = '-guardian -phone company_name -size -people since code* -seven -aged -long';
         self::assertSame([
             'forms' => 2,
-            'start' => '-guardian -phone company_name -size since code',
-            'child' => 'guardian* -phone company_name -size since code',
+            'start' => $start,
+            'title' => true,
+            'child' => 'guardian* -phone company_name -size -people since code* -seven aged -long',
+            'noTitle' => false,
             'focus' => true,
-            'chain' => 'guardian* phone company_name -size since code',
-            'adult' => '-guardian -phone company_name -size since code',
+            'chain' => 'guardian* phone company_name -size -people since code* -seven aged -long',
+            'seven' => 'guardian* phone company_name -size -people since code* seven aged -long',
+            'adult' => '-guardian -phone company_name -size -people since code* -seven aged -long',
             'reachable' => false,
-            'company' => '-guardian -phone company_name* size since code',
-            'tags' => '-guardian -phone company_name* size -since code',
-            'kind' => '-guardian -phone company_name* size -since code!',
-            'other' => '-guardian -phone company_name -size since code',
+            'company' => '-guardian -phone company_name* size -people since code* -seven aged -long',
+            'size' => '-guardian -phone company_name* size people* since code* -seven aged -long',
+            'tags' => '-guardian -phone company_name* size people* -since code* -seven aged -long',
+            'kind' => '-guardian -phone company_name* size people* -since code! -seven aged -long',
+            'story' => '-guardian -phone company_name* size people* -since code! -seven aged long',
+            'other' => $start,
             'sent' => true,
-            'after' => '-guardian -phone company_name* size -since code!',
+            'after' => '-guardian -phone company_name* size people* -since code! -seven aged long',
         ], $said);
 
-        $sent = ['company' => '0'] + array_filter(
+        // What a browser sends, but for the date, which this form does not read yet.
+        $sent = ['code' => 'Z9'] + array_filter(
             self::whatABrowserSends($page->body),
             static fn (string $name): bool => !str_starts_with($name, 'since'),
             ARRAY_FILTER_USE_KEY,
         );
         $adult = $browser->post($path, ['age' => '30'] + $sent)->json();
-        self::assertSame([], $adult['errors']);
-        self::assertArrayNotHasKey('guardian', $adult['values']);
+        self::assertSame([], $adult['errors'], 'two required fields are hidden, and one of them by a radio with no choice');
+        self::assertSame([], array_intersect(['guardian', 'size', 'people'], array_keys($adult['values'])));
         self::assertSame(['guardian'], $browser->post($path, ['age' => '12'] + $sent)->json()['errors']);
+        self::assertSame(['people'], $browser->post($path, ['age' => '30', 'company' => '1', 'company_name' => 'X', 'size' => 'l'] + $sent)->json()['errors']);
     }
 
     /**
@@ -222,7 +238,7 @@ final class MformPageTest extends MoodleSiteTestCase
         $sent = [];
 
         foreach ($document->getElementsByTagName('input') as $input) {
-            if ($input->getAttribute('type') !== 'radio' || $input->hasAttribute('checked')) {
+            if (!in_array($input->getAttribute('type'), ['radio', 'checkbox'], true) || $input->hasAttribute('checked')) {
                 $sent[$input->getAttribute('name')] = $input->getAttribute('value');
             }
         }

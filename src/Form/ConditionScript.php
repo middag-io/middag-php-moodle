@@ -15,6 +15,7 @@ namespace Middag\Moodle\Form;
 use InvalidArgumentException;
 use Middag\Framework\Form\ConditionEvaluator;
 use Middag\Framework\Form\FieldVisibility;
+use Middag\Framework\Form\Schema\ChoiceDeclaration;
 use Middag\Ui\Condition\Condition;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Shared\Enum\FieldType;
@@ -109,7 +110,8 @@ final class ConditionScript
                 return list ? Array.from(list.selectedOptions, (one) => one.value).filter((one) => one !== '') : [];
             }
             const chosen = all.some((one) => one.type === 'radio') ? all.find((one) => one.type === 'radio' && one.checked) : all[0];
-            const text = chosen ? chosen.value : '';
+            // A browser sends the end of a line as two characters.
+            const text = chosen ? chosen.value.replace(/\r?\n/g, '\r\n') : '';
             if (kind !== 'number' && kind !== 'integer') {
                 return text;
             }
@@ -149,9 +151,10 @@ final class ConditionScript
             return {hidden: first, now: values(first)};
         };
 
-        const rows = ({name, row}) => Array.from(form.querySelectorAll('.' + row)).concat(
+        const rows = ({name, kind, row}) => Array.from(form.querySelectorAll(kind === 'section'
             // The header of a section holds the fields below it, so only its title leaves.
-            Array.from(form.querySelectorAll('fieldset[name="' + CSS.escape(name) + '"] > :not(.fcontainer)')));
+            ? 'fieldset[id="id_' + name + '"] > :not(.fcontainer)'
+            : '.' + row));
 
         const mark = (field, required) => {
             rows(field).slice(0, 1).forEach((row) => {
@@ -184,6 +187,8 @@ final class ConditionScript
                 const isOff = Boolean(when.disabledWhen) && holds(when.disabledWhen, now);
                 rows(field).forEach((row) => {
                     row.hidden = hidden.has(name);
+                    // A class of the theme that lays the row out is stronger than `hidden`.
+                    row.style.setProperty('display', row.hidden ? 'none' : '', 'important');
                 });
                 if (when.disabledWhen) {
                     controls(name).forEach((one) => {
@@ -267,7 +272,12 @@ final class ConditionScript
             $one = ['name' => $field->name, 'kind' => self::kind($field, $held[$field->name] ?? null), 'when' => $when];
 
             if (FieldVisibility::isFixed($field)) {
-                $one['fixed'] = $field->default ?? '';
+                $one['fixed'] = $field->default ?? match ($one['kind']) {
+                    'flag' => false,
+                    'integer', 'number' => null,
+                    'list' => [],
+                    default => '',
+                };
             }
 
             if ($when !== []) {
@@ -328,7 +338,8 @@ final class ConditionScript
             FieldType::Int => 'integer',
             FieldType::Float, FieldType::Slider => 'number',
             FieldType::Multiselect => 'list',
-            FieldType::EntityPicker => is_array($held ?? $field->default) || isset($field->attributes['max_items']) ? 'list' : 'text',
+            FieldType::Header => 'section',
+            FieldType::EntityPicker => is_array($held ?? $field->default) || count(ChoiceDeclaration::context($field)->saved) > 1 || isset($field->attributes['max_items']) ? 'list' : 'text',
             default => 'text',
         };
     }

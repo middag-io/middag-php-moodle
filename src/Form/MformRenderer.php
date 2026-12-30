@@ -107,6 +107,12 @@ final readonly class MformRenderer implements FormRendererInterface
                     if ($spec->element === 'radio') {
                         // Moodle has one element for each option.
                         $label = $spec->label_html;
+                        // A browser sends nothing of a radio with no choice, and the server would not
+                        // know that it is empty: a field that depends on it would seem to be shown.
+                        if ($options !== []) {
+                            $this->add(['html', '<input type="hidden" name="' . s($spec->name) . '" value="">']);
+                        }
+
                         foreach ($options as $value => $text) {
                             $this->add(['radio', $spec->name, $label, $text, $value]);
                             $label = '';

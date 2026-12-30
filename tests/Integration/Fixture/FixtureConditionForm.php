@@ -31,10 +31,16 @@ final class FixtureConditionForm extends AbstractForm
             FieldFactory::checkbox('company')->label('Company'),
             FieldFactory::text('company_name')->label('Company name')->requiredWhen('company', ConditionOperator::Truthy, null),
             FieldFactory::radio('size')->label('Size')->options(['s' => 'Small', 'l' => 'Large'])->hiddenWhen('company', ConditionOperator::Falsy, null),
+            FieldFactory::text('people')->label('People')->required()->visibleWhen('size', ConditionOperator::Eq, 'l'),
             FieldFactory::multiselect('tags')->label('Tags')->options(['x' => 'X', 'y' => 'Y']),
             FieldFactory::date('since')->label('Since')->visibleWhen('tags', ConditionOperator::Empty, null),
             FieldFactory::select('kind')->label('Kind')->options(['a' => 'A', 'b' => 'B', 'c' => 'C']),
-            FieldFactory::text('code')->label('Code')->disabledWhen('kind', ConditionOperator::In, ['b', 'c']),
+            FieldFactory::text('code')->label('Code')->required()->disabledWhen('kind', ConditionOperator::In, ['b', 'c']),
+            FieldFactory::text('seven')->label('Seven')->visibleWhen('age', ConditionOperator::Eq, 7),
+            FieldFactory::text('aged')->label('Aged')->visibleWhen('age', ConditionOperator::Exists, null),
+            FieldFactory::textarea('story')->label('Story'),
+            FieldFactory::text('long')->label('Long')->visibleWhen('story', ConditionOperator::Matches, '^[^]{4}$'),
+            FieldFactory::header('more')->label('More')->hiddenWhen('age', ConditionOperator::Eq, 12),
         ];
     }
 }

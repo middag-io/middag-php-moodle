@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Form;
 
 use InvalidArgumentException;
+use Middag\Framework\Form\FieldFactory;
 use Middag\Moodle\Form\ConditionScript;
 use Middag\Ui\Condition\Condition;
 use Middag\Ui\Form\FieldConstraints;
@@ -114,6 +115,35 @@ final class ConditionScriptTest extends TestCase
         self::assertSame(['requiredWhen' => ['field' => 'kind', 'operator' => 'in', 'value' => ['1', 'true']]], $fields[1]['when']);
         self::assertTrue($fields[1]['held']);
         self::assertSame(ConditionScript::row(1), $fields[1]['row']);
+    }
+
+    #[Test]
+    public function aNumberWithSpacesIsANumber(): void
+    {
+        $this->theScriptAnswersThePublicCases([[ConditionScript::condition(new Condition('age', ConditionOperator::Gt, 4)), ['age' => ' 5 '], true]]);
+    }
+
+    #[Test]
+    public function aFixedFieldWithNoValueIsEmptyAsOneOfItsType(): void
+    {
+        $types = [FieldType::Checkbox, FieldType::Int, FieldType::Float, FieldType::Multiselect, FieldType::Text];
+        $fields = array_map(static fn (FieldType $type): FieldDefinition => self::field('f_' . $type->value, $type, [], ['readonly' => true]), $types);
+        $fields[] = self::field('note', FieldType::Text, [new Condition('f_int', ConditionOperator::Exists, null)]);
+
+        self::assertSame([false, null, null, [], ''], array_slice(array_map(static fn (array $field): mixed => $field['fixed'] ?? null, ConditionScript::fields($fields, [])), 0, 5));
+    }
+
+    #[Test]
+    public function aPickerWithManySavedRecordsIsAList(): void
+    {
+        $kinds = [];
+
+        foreach ([[11], [11, 12]] as $saved) {
+            $picker = FieldFactory::entityPicker('student')->source('fixture/students')->saved(...$saved)->toDefinition();
+            $kinds[] = ConditionScript::fields([$picker, self::field('note', FieldType::Text, [new Condition('student', ConditionOperator::Exists, null)])], [])[0]['kind'];
+        }
+
+        self::assertSame(['text', 'list'], $kinds);
     }
 
     #[Test]

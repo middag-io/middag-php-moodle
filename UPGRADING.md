@@ -879,6 +879,8 @@ What to do:
   `InvalidArgumentException` that names the two fields, when the form is drawn. Moodle draws those in more than one
   box. Make the condition read a checkbox or a list that says the same, or draw the form with the Inertia renderer;
 - if your page has a script of its own, or a `hideIf()`, that hides the same fields, take it out;
+- a radio with no choice now comes in `validated()` as null, as every other field left empty. Before, its key was not
+  there;
 - a form that erases its hidden fields says so before the person saves, from `middag-io/framework` 2.0.0-rc.48 on. The
   text is in English until the language file of your plugin has the strings `middag_form_emptied_title` and
   `middag_form_emptied_text`.
