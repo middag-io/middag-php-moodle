@@ -853,9 +853,7 @@ What to do:
 - a command that must start again while the one before runs: let it dispatch the work, in one message for each part;
 - see that cron runs the ad hoc tasks. When it does not, the command waits up to those 24 hours;
 - a copy of the site made while a run was in the queue has that run and its turn. If you empty the queue of the copy,
-  the command waits there until the time of the turn;
-- on a site with `logall` in the options of the database, the turn is not kept: Moodle writes each statement in a
-  table, and the count of the changed rows is lost. The log says so, and the command runs with no turn, as before.
+  the command waits there until the time of the turn.
 
 #### A task with no time of creation has a date in the privacy tool
 

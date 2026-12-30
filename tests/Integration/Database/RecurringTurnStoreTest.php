@@ -16,7 +16,9 @@ use Middag\Framework\Bus\Conformance\RecurringTurnStoreConformanceTestCase;
 use Middag\Framework\Bus\Contract\RecurringTurnStoreInterface;
 use Middag\Moodle\Bus\MoodleRecurringTurnStore;
 use Middag\Moodle\Database\MoodleConnectionAdapter;
+use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -74,6 +76,52 @@ final class RecurringTurnStoreTest extends RecurringTurnStoreConformanceTestCase
         self::assertFalse($store->swap('ffffffff', 'A', 'b'));
         self::assertTrue($store->swap('ffffffff', 'a', 'a'), 'the same text');
         self::assertFalse($store->swap('ffffffff', 'b', 'b'));
+    }
+
+    /**
+     * Moodle writes the queries of such a site in a table, between the statement
+     * and the count of its rows. The turn that was there before counts too.
+     *
+     * @param array<string, bool|float> $options
+     */
+    #[Test]
+    #[DataProvider('logs')]
+    public function aSiteThatLogsItsQueriesChangesAndEndsTheTurn(array $options): void
+    {
+        global $CFG, $DB;
+
+        $this->createStore()->swap('ffffffff', null, 'before');
+        $site = $DB;
+        $last = (int) $DB->get_field_sql('SELECT MAX(id) FROM {log_queries}');
+
+        try {
+            $DB = moodle_database::get_driver_instance($CFG->dbtype, $CFG->dblibrary);
+            $DB->connect($CFG->dbhost, $CFG->dbuser, $CFG->dbpass, $CFG->dbname, $CFG->prefix, $options + $CFG->dboptions);
+            $store = $this->createStore();
+
+            self::assertFalse($store->swap('ffffffff', 'another', null));
+            self::assertTrue($store->swap('ffffffff', 'before', 'after'));
+            self::assertSame('after', $store->get('ffffffff'));
+            self::assertTrue($store->swap('ffffffff', 'after', null));
+            self::assertNull($store->get('ffffffff'));
+            self::assertTrue($store->swap('ffffffff', null, 'next'));
+            self::assertFalse($store->swap('ffffffff', null, 'late'));
+            self::assertGreaterThan($last, (int) $DB->get_field_sql('SELECT MAX(id) FROM {log_queries}'), 'the site does log');
+        } finally {
+            $DB->dispose();
+            $DB = $site;
+            $DB->delete_records_select('log_queries', 'id > ?', [$last]);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<string, bool|float>}>
+     */
+    public static function logs(): iterable
+    {
+        yield 'every query' => [['logall' => true]];
+
+        yield 'the slow ones, and all are' => [['logslow' => 0.0000001]];
     }
 
     protected function createStore(): RecurringTurnStoreInterface

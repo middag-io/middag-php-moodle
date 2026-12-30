@@ -22,7 +22,8 @@ use Middag\Framework\Database\Contract\ConnectionAdapterInterface;
  * plugin.
  *
  * It reads and writes the table of the settings, and not `get_config()`: that
- * one answers from a cache.
+ * one answers from a cache. A change locks the row before it compares, so it
+ * counts no rows, which a site that logs its queries cannot do.
  *
  * @internal
  */
@@ -31,8 +32,6 @@ final readonly class MoodleRecurringTurnStore implements RecurringTurnStoreInter
     private const string TABLE = 'config_plugins';
 
     private const string PREFIX = 'middag_turn_';
-
-    private const string ROW = 'plugin = :plugin AND name = :name';
 
     public function __construct(private string $component, private ConnectionAdapterInterface $connection) {}
 
@@ -50,23 +49,25 @@ final readonly class MoodleRecurringTurnStore implements RecurringTurnStoreInter
 
     public function swap(string $id, ?string $from, ?string $to): bool
     {
-        // MySQL counts no row for a value that stays the same.
-        if ($from === $to) {
-            return $this->get($id) === $from;
-        }
-
         if ($from === null) {
-            return $this->create($id, (string) $to);
+            return $to === null ? $this->get($id) === null : $this->create($id, $to);
         }
 
-        global $DB;
+        return (bool) $this->connection->transaction(function () use ($id, $from, $to): bool {
+            global $DB;
 
-        $same = self::ROW . ' AND ' . $DB->sql_equal($DB->sql_compare_text('value', 4000), ':kept');
-        $params = $this->row($id) + ['kept' => $from];
+            if ($this->locked($id) !== $from) {
+                return false;
+            }
 
-        return $to === null
-            ? $this->connection->execute('DELETE FROM {' . self::TABLE . '} WHERE ' . $same, $params) === 1
-            : $this->connection->execute('UPDATE {' . self::TABLE . '} SET value = :next WHERE ' . $same, ['next' => $to] + $params) === 1;
+            if ($to === null) {
+                $DB->delete_records(self::TABLE, $this->row($id));
+            } elseif ($to !== $from) {
+                $DB->set_field(self::TABLE, 'value', $to, $this->row($id));
+            }
+
+            return true;
+        });
     }
 
     /**
@@ -79,7 +80,7 @@ final readonly class MoodleRecurringTurnStore implements RecurringTurnStoreInter
         try {
             $DB->insert_record(self::TABLE, $this->row($id) + ['value' => $value], false);
         } catch (dml_exception $exception) {
-            if ($this->get($id) === null) {
+            if ($this->connection->transaction(fn (): ?string => $this->locked($id)) === null) {
                 throw $exception;
             }
 
@@ -87,6 +88,20 @@ final readonly class MoodleRecurringTurnStore implements RecurringTurnStoreInter
         }
 
         return true;
+    }
+
+    /**
+     * What is kept now, also when the transaction around began before it was
+     * written, and nobody else changes it until the transaction ends.
+     */
+    private function locked(string $id): ?string
+    {
+        $row = $this->connection->fetch(
+            'SELECT value FROM {' . self::TABLE . '} WHERE plugin = :plugin AND name = :name' . $this->connection->dialect()->lockClause('update'),
+            $this->row($id),
+        );
+
+        return $row === null ? null : (string) $row['value'];
     }
 
     /**
