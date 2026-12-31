@@ -300,6 +300,17 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     }
 
     #[Test]
+    public function twoIndexesOverTheSameColumnsAreNotToldApart(): void
+    {
+        $this->dbman->expects($this->never())->method('drop_index');
+
+        $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('has an index over (b, a) and another over (a, b)');
+
+        $this->withTheIndexOver(['a', 'b'], ['b', 'a'])->dropIndex('mdl_items', 'ix', ['b', 'a']);
+    }
+
+    #[Test]
     public function dropIndexWrapsAFailureOfTheDatabase(): void
     {
         $this->dbman->method('drop_index')->willThrowException(new RuntimeException('x'));
@@ -423,11 +434,11 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     /**
      * @param list<string> $columns
      */
-    private function withTheIndexOver(array $columns): XmldbSchemaAdapter
+    private function withTheIndexOver(array ...$columns): XmldbSchemaAdapter
     {
         $this->dbman->method('table_exists')->willReturn(true);
         $db = $this->createMock(moodle_database::class);
-        $db->method('get_indexes')->willReturn(['mdl_item_ix' => ['unique' => false, 'columns' => $columns]]);
+        $db->method('get_indexes')->willReturn(array_map(static fn (array $one): array => ['unique' => false, 'columns' => $one], $columns));
 
         return new XmldbSchemaAdapter($this->dbman, $db);
     }

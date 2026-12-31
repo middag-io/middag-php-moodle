@@ -65,7 +65,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
                     $this->mapType($column['type']),
                     $this->precision($column),
                     null,
-                    ($column['notnull'] ?? false) ? XMLDB_NOTNULL : null,
+                    $this->isNotNull($column) ? XMLDB_NOTNULL : null,
                     ($column['sequence'] ?? false) ? XMLDB_SEQUENCE : null,
                     $column['default'] ?? null,
                 );
@@ -118,7 +118,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
                 $this->mapType($column['type']),
                 $this->precision($column),
                 null,
-                ($column['notnull'] ?? false) ? XMLDB_NOTNULL : null,
+                $this->isNotNull($column) ? XMLDB_NOTNULL : null,
                 ($column['sequence'] ?? false) ? XMLDB_SEQUENCE : null,
                 $column['default'] ?? null,
             );
@@ -198,7 +198,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
      *
      * @param list<string> $fields
      *
-     * @throws MiddagPersistenceException when no column is given, or when the database fails
+     * @throws MiddagPersistenceException when no column is given, when another index covers the same columns in another order, or when the database fails
      */
     public function dropIndex(string $tableName, string $indexName, array $fields): void
     {
@@ -206,9 +206,20 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             throw new MiddagPersistenceException(sprintf('Moodle finds an index by its columns: pass the ones of "%s" on "%s" in $fields.', $indexName, $tableName));
         }
 
-        // Moodle's index_exists() does not look at the order of the columns.
         if (!$this->indexExistsOnColumns($tableName, $fields)) {
             return;
+        }
+
+        // Moodle does not look at the order of the columns, and drops the first that it finds.
+        foreach ($this->indexesOf($tableName) as $columns) {
+            if ($columns !== $fields && count($columns) === count($fields) && array_diff($columns, $fields) === []) {
+                throw new MiddagPersistenceException(sprintf(
+                    'The table "%s" has an index over (%s) and another over (%s), and Moodle cannot tell one from the other: nothing was dropped.',
+                    $tableName,
+                    implode(', ', $fields),
+                    implode(', ', $columns),
+                ));
+            }
         }
 
         try {
@@ -244,27 +255,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
      */
     public function indexExistsOnColumns(string $tableName, array $columns): bool
     {
-        if ($columns === [] || !$this->tableExists($tableName)) {
-            return false;
-        }
-
-        try {
-            $indexes = $this->connection()->get_indexes($tableName);
-        } catch (Throwable $throwable) {
-            throw new MiddagPersistenceException(
-                'Failed to read indexes of ' . $tableName . ': ' . $throwable->getMessage(),
-                0,
-                $throwable,
-            );
-        }
-
-        foreach ($indexes as $index) {
-            if (array_values($index['columns'] ?? []) === $columns) {
-                return true;
-            }
-        }
-
-        return false;
+        return $columns !== [] && $this->tableExists($tableName) && in_array($columns, $this->indexesOf($tableName), true);
     }
 
     /**
@@ -318,6 +309,36 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             'binary', 'blob' => XMLDB_TYPE_BINARY,
             default => throw new MiddagPersistenceException('Unknown column type: ' . $type),
         };
+    }
+
+    /**
+     * The ordered columns of every live index of the table.
+     *
+     * @return list<list<string>>
+     */
+    private function indexesOf(string $tableName): array
+    {
+        try {
+            $indexes = $this->connection()->get_indexes($tableName);
+        } catch (Throwable $throwable) {
+            throw new MiddagPersistenceException(
+                'Failed to read indexes of ' . $tableName . ': ' . $throwable->getMessage(),
+                0,
+                $throwable,
+            );
+        }
+
+        return array_values(array_map(static fn (array $index): array => array_values($index['columns'] ?? []), $indexes));
+    }
+
+    /**
+     * A sequence never holds a null, and SQL Server refuses one that may.
+     *
+     * @param array<string, mixed> $column
+     */
+    private function isNotNull(array $column): bool
+    {
+        return ($column['notnull'] ?? false) || ($column['sequence'] ?? false);
     }
 
     /**
