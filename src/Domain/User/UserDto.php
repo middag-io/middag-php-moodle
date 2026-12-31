@@ -18,7 +18,7 @@ namespace Middag\Moodle\Domain\User;
  * Contains only the most commonly needed user fields, avoiding
  * the full 59-property user entity when only basic info is required.
  *
- * @api
+ * @internal
  */
 final readonly class UserDto
 {

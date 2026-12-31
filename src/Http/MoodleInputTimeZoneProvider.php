@@ -33,12 +33,10 @@ use Middag\Framework\Shared\Contract\InputTimeZoneProviderInterface;
  * read in that zone, and a calendar date becomes 00:00 there. The request
  * never chooses the zone.
  *
- * The adapter does not bind it: `MoodleBootstrap::configure()` leaves the
- * framework default (UTC) in place, and the plugin's composition root binds
- * this class to `InputTimeZoneProviderInterface` when it wants the user's time
- * zone.
+ * `MoodleBootstrap::configure()` binds it to `InputTimeZoneProviderInterface`,
+ * unless the plugin binds its own.
  *
- * @api
+ * @internal
  */
 final readonly class MoodleInputTimeZoneProvider implements InputTimeZoneProviderInterface
 {

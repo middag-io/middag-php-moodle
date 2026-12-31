@@ -19,10 +19,10 @@ use navigation_node;
 /**
  * Adapter that provides View rendering using Moodle's native $PAGE and $OUTPUT.
  *
- * Public surface: the consumer's composition root registers this concrete for the
- * `@api` {@see ViewAdapterInterface}.
+ * `MoodleBootstrap::configure()` binds it to {@see ViewAdapterInterface}, which is
+ * the type a plugin asks for.
  *
- * @api
+ * @internal
  */
 final class MoodleView implements ViewAdapterInterface
 {

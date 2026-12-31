@@ -360,7 +360,7 @@ public function getOptions(): array;      // ['failureTable' => ?string]
 
 ### Environment
 
-The adapter reports Moodle's raw hints to the framework's `Environment`, which maps them (FW-022). The adapter does not map and does not read a plugin configuration key. `MoodleEnvironmentHint::report()` (`@api`) calls `Environment::reportHostHint()` when a plugin's kernel is created, before the build, so `ServiceDiscovery`, `#[When]` and the dump key read the same `Environment::getEnvironment()`.
+The adapter reports Moodle's raw hints to the framework's `Environment`, which maps them (FW-022). The adapter does not map and does not read a plugin configuration key. `MoodleEnvironmentHint::report()` (`@internal`) calls `Environment::reportHostHint()` when a plugin's kernel is created, before the build, so `ServiceDiscovery`, `#[When]` and the dump key read the same `Environment::getEnvironment()`.
 
 | Moodle signal | Raw hint |
 |---|---|
@@ -585,3 +585,4 @@ Versions: 7.4 is `symfony/dependency-injection`, `symfony/http-kernel` and `symf
 - **2026-12-29.** A plugin that did not start answers 503 from `handle()`, `handleReturning()` and `handleRequest()`, with `Retry-After` and no word about the cause: a page when the browser asks for HTML or for an Inertia visit, the error envelope otherwise. Before, the exception reached Moodle, which prints its text to the visitor. For the same reason the text of `KernelBootException` has the cause only in a command. One critical line for each failure, as in a callback. Tests: `KernelHandleTest`, `KernelBootExceptionTest`.
 - **2026-12-29.** While Moodle is installed or updated, every call of the plugin's `Kernel` throws `KernelBootException`, also where it had started. It is not kept, so the same process starts the plugin after the update, and it writes no line. `MoodleMaintenanceGate` says when: during the first install; or while `$CFG->upgraderunning`, which is a time, is not past, or the process is the one of an update with no maintenance (`CLI_UPGRADE_RUNNING`), as long as a version is still to be written. The last condition is there because Moodle reads the settings of the plugins at the end of an update, before it takes the mark away. Test: `MoodleMaintenanceGateCoverageTest`, `KernelHandleTest::whileMoodleIsUpdatedThePluginDoesNotStartAndStartsAfterIt`.
 - **2026-12-29.** The first compile calls `ErrorReports::warnWithoutDestination()`, so a plugin with the reports on and no destination says it in the log. A warm boot does not repeat it. Test: `ModuleFailureTest::theStartLooksAtTheToolOfErrorsOnce`.
+- **2026-12-31.** `MoodleEnvironmentHint` is `@internal`: only the kernel calls it, and a plugin asks the framework's `Environment`.

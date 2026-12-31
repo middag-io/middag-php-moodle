@@ -42,8 +42,8 @@ definitions (`Definition/`) and admin settings types (`Settings/`).
 | `Form/` | `MformRenderer`, `MformFieldMapper`, `MformElementSpec`, `DraftFileValueMapper` |
 | `Http/` | `MoodleResponseEmitter` (host emitter), `MoodleExceptionRenderer`, `Controller/{AbstractController,AbstractApiController}`, `Contract/{MoodleControllerInterface,RouterInterface}`, `Routing/` (router, loader, URL generator), `Security/` (authenticator, sesskey verifier, login policy, `XSRF-TOKEN` cookie), `Session/` (host session storage and flash), `Inertia/`, `Client/MoodleDestinationGuard` |
 | `Logging/` | `MoodleLogger` (PSR-3), `ErrorLogLogger`, `MoodleActorResolver`, `MoodleOriginResolver` |
-| `Mail/` | `MoodleMailTransport` (Symfony mailer transport over `email_to_user()`) |
-| `Output/` | `MoodleView`, `MoodleRenderer`, `AbstractBlock`, `NavbarService`, `Widget`, `Table/` |
+| `Mail/` | `MoodleMailTransport` (`@internal`, Symfony mailer transport over `email_to_user()`) |
+| `Output/` | `MoodleView` (`@internal`), `MoodleRenderer`, `AbstractBlock`, `NavbarService`, `Widget`, `Table/` |
 | `Persistence/` | `UpgradeHelper`, `VersionTracker`, `Query/SqlGenerator` |
 | `Privacy/` | `PrivacyProvider` (stateless delegate) and `Contract/` |
 | `Runtime/` | `Kernel` (abstract, one instance per plugin class), `MoodleBootstrap`, `MoodleContainerCache`, `ContainerFactory`, `HostCallback`, `MoodleHostContext`, `MoodleComponentNameResolver`, `MoodleMaintenanceGate`, `MoodleLibraryVersionCheck`, `Container/` (compiler passes), `Loader/{FacadeLoader,MoodleHookfileLoader}` |

@@ -54,7 +54,7 @@ use Symfony\Component\Mime\Part\File;
  * leaves one warning in the log. With `$CFG->divertallemailsto`, Moodle itself
  * sends it to the address of the site.
  *
- * @api
+ * @internal
  */
 final class MoodleMailTransport extends AbstractHostTransport
 {

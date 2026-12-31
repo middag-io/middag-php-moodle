@@ -51,7 +51,7 @@ final class MoodleSessionStorage extends PhpBridgeSessionStorage implements Host
 
     /**
      * @param string                      $component the plugin's component, such as `local_example`
-     * @param null|MoodleHostSessionState $host      what Moodle says about its session
+     * @param null|MoodleHostSessionState $host      what Moodle says about its session; @internal
      */
     public function __construct(string $component, ?MoodleHostSessionState $host = null)
     {
