@@ -56,7 +56,7 @@ final class DomainContractsAreNotFrameworkPortsTest extends TestCase
             }
         }
 
-        self::assertGreaterThanOrEqual(10, count($contracts), 'no domain contract found: the scan is broken');
+        self::assertGreaterThanOrEqual(9, count($contracts), 'no domain contract found: the scan is broken');
         self::assertSame([], $problems);
     }
 

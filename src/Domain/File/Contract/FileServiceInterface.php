@@ -17,7 +17,7 @@ use stored_file;
 /**
  * File service contract — typed file operations with access validation.
  *
- * Composes file_support + context_support + capability_support into a single API
+ * Composes `FileSupport`, `ContextSupport` and `CapabilitySupport` into a single API
  * for file operations that respect Moodle's context and capability model.
  *
  * @api

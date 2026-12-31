@@ -63,10 +63,8 @@ final class PreferenceSupport
             $user = $userid ?? null;
             $result = get_user_preferences(null, null, $user);
 
-            // get_user_preferences(null, ...) returns a plain array (never a
-            // stdClass), so the old is_object() check made this always return
-            // null. Convert the array — stripping the internal _lastloaded
-            // cache-freshness key so it does not leak as a fake preference.
+            // get_user_preferences(null, ...) returns an array, and `_lastloaded`
+            // is a mark of its cache, not a preference.
             if (is_array($result)) {
                 unset($result['_lastloaded']);
 

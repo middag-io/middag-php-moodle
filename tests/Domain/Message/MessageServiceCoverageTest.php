@@ -202,7 +202,7 @@ final class MessageServiceCoverageTest extends TestCase
         $file = new stored_file(['filename' => 'report.pdf', 'content' => 'PDF-BYTES']);
 
         $service = new MessageService('local_example');
-        $service->email($this->makeUser(21), $this->makeUser(2), 'Subject', 'Body', 5, [$file]);
+        $service->email($this->makeUser(21), $this->makeUser(2), 'Subject', 'Body', [$file]);
 
         $sent = $GLOBALS['__middag_test_emails'][0];
         self::assertSame('report.pdf', $sent['attachname']);
@@ -216,7 +216,7 @@ final class MessageServiceCoverageTest extends TestCase
         $GLOBALS['__middag_test_message_course_record'] = (object) ['id' => 1, 'fullname' => 'Course One'];
 
         $service = new MessageService('local_example');
-        $service->email($this->makeUser(22), $this->makeUser(2), 'Subject', 'Body', 0, []);
+        $service->email($this->makeUser(22), $this->makeUser(2), 'Subject', 'Body', []);
 
         $sent = $GLOBALS['__middag_test_emails'][0];
         self::assertSame('', $sent['attachment']);

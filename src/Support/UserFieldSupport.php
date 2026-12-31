@@ -108,7 +108,7 @@ final class UserFieldSupport
      * Returns field options for admin UI selects.
      *
      * Includes standard user fields plus all custom profile fields.
-     * Profile field keys use the legacy format `profilefield_{id}`.
+     * Profile field keys use the format `profilefield_{id}`.
      *
      * @param bool $includeEmail whether to include the core 'email' field
      *

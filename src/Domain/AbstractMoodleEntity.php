@@ -179,16 +179,6 @@ abstract class AbstractMoodleEntity implements EntityInterface
     }
 
     /**
-     * Returns the entity as stdClass (alias for to_record).
-     *
-     * @return stdClass
-     */
-    public function asStdClass(): stdClass
-    {
-        return $this->toRecord();
-    }
-
-    /**
      * Get the entity unique identifier.
      */
     public function getId(): ?int
@@ -253,7 +243,7 @@ abstract class AbstractMoodleEntity implements EntityInterface
     }
 
     /**
-     * Implementation for entity_interface.
+     * The properties that may leave, by name.
      *
      * @return array<string, mixed>
      */

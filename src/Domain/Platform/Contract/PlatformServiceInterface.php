@@ -18,7 +18,7 @@ use Middag\Moodle\Domain\Platform\PluginDto;
 /**
  * Platform service contract — centralized Moodle version and feature checks.
  *
- * Composes version_support + check_support + plugin_support into a single API
+ * Composes `VersionSupport`, `CheckSupport` and `PluginSupport` into a single API
  * for version-gated feature decisions. Core to the framework's promise:
  * "don't worry about Moodle updates".
  *

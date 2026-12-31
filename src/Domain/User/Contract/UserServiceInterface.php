@@ -14,16 +14,17 @@ namespace Middag\Moodle\Domain\User\Contract;
 
 use core\exception\coding_exception;
 use core\exception\moodle_exception;
+use Middag\Moodle\Support\UserSupport;
 use stdClass;
 
 /**
  * Contract for User Management Service.
  *
  * This service provides orchestration logic for user lifecycle operations.
- * For simple user lookups (get_user, get_user_by_email, etc.), use the
+ * For simple user lookups (`getUser()`, `getUserByEmail()`), use the
  * Support layer directly: Middag\Moodle\Support\UserSupport
  *
- * @see user_support For direct user lookups and profile field operations
+ * @see UserSupport for direct user lookups and profile field operations
  *
  * @api
  */

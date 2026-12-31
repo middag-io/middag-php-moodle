@@ -101,13 +101,13 @@ abstract class AbstractController extends FrameworkAbstractController implements
     /** The course module of the enrolment check, with {@see self::$course}. */
     protected mixed $cm = null;
 
-    // --- Forms (from former interacts_with_forms) ---
+    // --- Forms ---
 
     protected object|string|null $form = null;
 
     protected mixed $formparams = null;
 
-    // --- Page (from former interacts_with_page) ---
+    // --- Page ---
 
     /** @var null|context Stores the Moodle context */
     protected ?context $context = null;
@@ -273,7 +273,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
     }
 
     // =========================================================================
-    // Forms (inlined from former interacts_with_forms)
+    // Forms
     // =========================================================================
 
     /**
@@ -321,7 +321,7 @@ abstract class AbstractController extends FrameworkAbstractController implements
     }
 
     // =========================================================================
-    // Page (inlined from former interacts_with_page)
+    // Page
     // =========================================================================
 
     /**

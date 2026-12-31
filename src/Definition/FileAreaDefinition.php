@@ -29,7 +29,7 @@ final readonly class FileAreaDefinition implements DefinitionInterface
     /**
      * @param string       $name            area name without extension prefix (e.g. 'attachments')
      * @param ContextLevel $contextLevel    context level for this area
-     * @param null|string  $handler         FQCN of a file_area_handler_interface implementation (null = default handler)
+     * @param null|string  $handler         class of the handler (null = default handler)
      * @param bool         $supportsPreview whether this area supports file preview/thumbnails
      * @param string       $description     human-readable description
      * @param null|string  $minMoodle       minimum Moodle version (null = no minimum)

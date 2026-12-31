@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Database\Schema;
 
 use database_manager;
+use InvalidArgumentException;
 use Middag\Framework\Database\Contract\SchemaBuilderAdapterInterface;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use moodle_database;
@@ -190,17 +191,23 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
         }
     }
 
+    /**
+     * Moodle finds an index by its columns, and not by its name, so here the
+     * columns are needed.
+     *
+     * @param list<string> $fields
+     *
+     * @throws InvalidArgumentException when no column is given
+     */
     public function dropIndex(string $tableName, string $indexName, array $fields = []): void
     {
+        if ($fields === []) {
+            throw new InvalidArgumentException(sprintf('Moodle finds an index by its columns: pass the ones of "%s" on "%s" in $fields.', $indexName, $tableName));
+        }
+
         try {
             $table = new xmldb_table($tableName);
-            // Moodle resolves the physical index via find_index_name(), which
-            // matches on the field-set — the xmldb_index name is arbitrary and
-            // NOT the auto-generated DB identifier. A name-only xmldb_index makes
-            // find_index_name() fail, so drop_index() throws and the index
-            // survives. Fall back to [$index_name] only when the caller could
-            // not supply fields (single-column legacy usage).
-            $idx = new xmldb_index($indexName, XMLDB_INDEX_NOTUNIQUE, $fields !== [] ? $fields : [$indexName]);
+            $idx = new xmldb_index($indexName, XMLDB_INDEX_NOTUNIQUE, $fields);
             $this->dbman->drop_index($table, $idx);
         } catch (Throwable $throwable) {
             throw new MiddagPersistenceException(
@@ -257,9 +264,8 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
     /**
      * Live indexes of `$table_name` that include `$column_name`.
      *
-     * Without a usable connection the answer is "none", which keeps the old
-     * behaviour: the drop is attempted and whatever the database says comes
-     * back as a MiddagPersistenceException.
+     * Without a usable connection the answer is "none": the drop is attempted
+     * and whatever the database says comes back as a MiddagPersistenceException.
      *
      * @return array<string, array{unique?: bool, columns?: list<string>}>
      */

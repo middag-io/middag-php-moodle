@@ -951,6 +951,16 @@ They go on working, with no promise: they may change in any release.
 `Settings\AbstractSetting` stays public, and is not an extension point in `2.0.0`: declare a setting with the classes of
 `Settings\Type`. The parameter `$host` of `MoodleSessionStorage` is internal.
 
+#### Breaks
+
+- `email()` of `MessageServiceInterface` and `MessageService` has no `$courseid`: `$attachments` is now the fifth argument.
+  To find the calls, search the plugin for `email(` on that service. Take the fifth argument out when it is the course: an
+  integer there now throws a `TypeError`. A class of yours that implements the interface needs the new signature too.
+- `AbstractMoodleEntity::asStdClass()` left: use `toRecord()`.
+- `dropIndex()` on Moodle throws when `$fields` is empty: pass the columns of the index.
+- The minutes of a `Settings\Type\Time` setting have the key `{key}_minutes`, with no plugin name in it: save the setting again.
+- The fields `native_select` and `autocomplete` of a Moodle form are lists: a value that is not in the options is refused.
+
 ## From 2.0.0
 
 Each MAJOR release after `2.0.0` adds an entry here: what changed in the

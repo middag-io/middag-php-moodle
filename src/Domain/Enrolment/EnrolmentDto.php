@@ -17,7 +17,7 @@ use Middag\Moodle\Domain\Enrolment\Enum\EnrolmentStatus;
 /**
  * Composed enrolment data — user + course + enrolment state.
  *
- * Returned by enrolment_service to provide a complete, typed view
+ * Returned by `EnrolmentService` to provide a complete, typed view
  * of a user's enrolment without requiring callers to compose
  * multiple supports manually.
  *

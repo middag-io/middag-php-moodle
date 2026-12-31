@@ -32,9 +32,7 @@ use Throwable;
  * (the Throwable path). So a single-key read yields the value when present,
  * `null` when the key was never set, and `false` only on error — letting a
  * caller safely write `ConfigSupport::get($k) ?? $default`. The boolean mutators
- * return `false` on failure. (An earlier rule collapsed both absent and
- * error into `false`; it was superseded because the normalisation restores the
- * distinction its own consumers assumed via `?? default`.)
+ * return `false` on failure.
  *
  * @api
  */

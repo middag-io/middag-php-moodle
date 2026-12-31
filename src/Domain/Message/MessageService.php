@@ -92,12 +92,11 @@ final readonly class MessageService implements MessageServiceInterface
      * @param mixed              $to          Recipient descriptor (user or address)
      * @param string             $subject     Email subject
      * @param string             $text        Email body (HTML)
-     * @param int                $courseid    Unused; kept for the contract's signature
      * @param null|stored_file[] $attachments Optional attachment list
      *
      * @throws EmailNotSentException when Moodle's mailer refuses the message
      */
-    public function email(mixed $from, mixed $to, string $subject, string $text, int $courseid = 0, ?array $attachments = null): void
+    public function email(mixed $from, mixed $to, string $subject, string $text, ?array $attachments = null): void
     {
         $attachment = '';
         $attachname = '';
@@ -167,7 +166,7 @@ final readonly class MessageService implements MessageServiceInterface
 
         $course = CourseSupport::getCourse($courseid);
 
-        [$text, , $subject] = $this->substitute($this->prepareText($course?->asStdClass(), $to), $text, $subject);
+        [$text, , $subject] = $this->substitute($this->prepareText($course?->toRecord(), $to), $text, $subject);
 
         // Moodle shows the small text of a notification as plain text.
         $message = $this->build($from, $to, $subject, $text, HtmlWriterSupport::htmlToText($text), $course?->getId() ?? $courseid);

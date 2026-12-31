@@ -36,8 +36,7 @@ final readonly class ScheduledTaskProjection
      * `disabled` is a column of Moodle's own task table and means nothing
      * elsewhere. Keeping it here also keeps it where the decision is made:
      * `db/tasks.php` is the file an installation edits, and a task switched off
-     * by hand there must stay off across a plugin upgrade — before this it was
-     * fixed at 0, so the row re-enabled it on every build.
+     * by hand there must stay off across a plugin upgrade.
      *
      * `blocking` deliberately gets no such argument. Moodle removed
      * `task_scheduled.blocking` in 4.4 (MDL-67667) and ignores the value, so a
