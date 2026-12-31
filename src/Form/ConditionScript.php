@@ -109,8 +109,9 @@ final class ConditionScript
                 return list ? Array.from(list.selectedOptions, (one) => one.value).filter((one) => one !== '') : [];
             }
             const chosen = all.some((one) => one.type === 'radio') ? all.find((one) => one.type === 'radio' && one.checked) : all[0];
-            // A browser sends the end of a line as two characters.
-            const text = chosen ? chosen.value.replace(/\r?\n/g, '\r\n') : '';
+            // A browser sends the end of a line as two characters, and the server
+            // reads it as one in a text of many lines, which is also how it is here.
+            const text = !chosen ? '' : (chosen.type === 'textarea' ? chosen.value : chosen.value.replace(/\r?\n/g, '\r\n'));
             if (kind !== 'number' && kind !== 'integer') {
                 return text;
             }

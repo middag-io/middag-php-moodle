@@ -53,6 +53,7 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
  *   notification queue;
  * - POST `/counter` changes state (a counter in the plugin config), so a
  *   refused request is seen to have no side effect;
+ * - `/body/limit` says how large a form may be;
  * - `/api/hello` is the route the native router bridge reaches on Moodle 5.1+;
  * - `/inertia/urls` generates each plugin's index route through the Inertia
  *   URL generator the serving plugin wrote;
@@ -329,6 +330,14 @@ abstract class FixturePageController extends AbstractController
         set_config(self::COUNTER_KEY, self::counter(static::component()) + 1, static::component());
 
         return new Response('incremented');
+    }
+
+    /** How large a form may be here, which the PHP of the command line does not know. */
+    #[Auth(login: true)]
+    #[Route('/body/limit', name: 'body_limit', methods: ['GET'])]
+    public function bodyLimit(): JsonResponse
+    {
+        return new JsonResponse(['bytes' => ini_parse_quantity((string) ini_get('post_max_size'))]);
     }
 
     /**

@@ -40,7 +40,7 @@ final class FixtureConditionForm extends AbstractForm
             FieldFactory::text('seven')->label('Seven')->visibleWhen('age', ConditionOperator::Eq, 7),
             FieldFactory::text('aged')->label('Aged')->visibleWhen('age', ConditionOperator::Exists, null),
             FieldFactory::textarea('story')->label('Story'),
-            FieldFactory::text('long')->label('Long')->visibleWhen('story', ConditionOperator::Matches, '^[^]{4}$'),
+            FieldFactory::text('long')->label('Long')->visibleWhen('story', ConditionOperator::Matches, '^[^]{3}$'),
             FieldFactory::header('more')->label('More')->hiddenWhen('age', ConditionOperator::Eq, 12),
         ];
     }

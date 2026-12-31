@@ -17,6 +17,7 @@ use Middag\Framework\Http\ArgumentResolver\FormValueResolver;
 use Middag\Ui\Form\Contract\FormInterface;
 use Middag\Ui\Shared\Enum\FieldType;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
@@ -62,8 +63,14 @@ final readonly class StandardFormResolver implements ValueResolverInterface
             return $this->inner->resolve($request, $argument);
         }
 
+        try {
+            $sent = $request->getPayload()->all();
+        } catch (JsonException) {
+            // The resolver of the framework reads the body again, and says why it is refused.
+            return $this->inner->resolve($request, $argument);
+        }
+
         $form = $this->forms->get($type);
-        $sent = $request->getPayload()->all();
         $values = $form instanceof FormInterface ? $this->valuesOf($form, $sent) : [];
 
         if ($values !== []) {

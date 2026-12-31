@@ -61,6 +61,7 @@ final class EveryFieldTest extends MoodleSiteTestCase
 
         self::assertEqualsCanonicalizing([...array_diff(array_column(FieldType::cases(), 'value'), self::SHOWN_ONLY), 'date_required', 'datetime_required', 'duration_required'], array_keys($values), 'every type is here');
         $read = [
+            'textarea' => "one\ntwo",
             'checkbox' => true, 'switch' => true, 'int' => 7, 'float' => 1.5, 'slider' => 3, 'file' => null,
             'date' => '2027-03-09', 'date_required' => '2027-03-09',
             'datetime' => '2027-03-09T14:35-05:00', 'datetime_required' => '2027-07-09T14:35-04:00',
@@ -71,7 +72,7 @@ final class EveryFieldTest extends MoodleSiteTestCase
             self::assertSame($value, $values[$name], $name);
         }
 
-        foreach (['text', 'textarea', 'richtext', 'password', 'otp', 'email', 'url', 'select', 'native_select', 'radio', 'time', 'autocomplete', 'hidden', 'multiselect', 'tags'] as $name) {
+        foreach (['text', 'richtext', 'password', 'otp', 'email', 'url', 'select', 'native_select', 'radio', 'time', 'autocomplete', 'hidden', 'multiselect', 'tags'] as $name) {
             self::assertSame(self::TYPED[$name], $values[$name], $name);
         }
     }
