@@ -305,7 +305,7 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
         $this->dbman->expects($this->never())->method('drop_index');
 
         $this->expectException(MiddagPersistenceException::class);
-        $this->expectExceptionMessage('has an index over (b, a) and another over (a, b)');
+        $this->expectExceptionMessage('"mdl_item_0_ix" (a, b) and "mdl_item_1_ix" (b, a). Moodle cannot tell them apart, so nothing was dropped. Drop the one over (b, a) by its name');
 
         $this->withTheIndexOver(['a', 'b'], ['b', 'a'])->dropIndex('mdl_items', 'ix', ['b', 'a']);
     }
@@ -438,7 +438,10 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     {
         $this->dbman->method('table_exists')->willReturn(true);
         $db = $this->createMock(moodle_database::class);
-        $db->method('get_indexes')->willReturn(array_map(static fn (array $one): array => ['unique' => false, 'columns' => $one], $columns));
+        $db->method('get_indexes')->willReturn(array_combine(
+            array_map(static fn (int $place): string => 'mdl_item_' . $place . '_ix', array_keys($columns)),
+            array_map(static fn (array $one): array => ['unique' => false, 'columns' => $one], $columns),
+        ));
 
         return new XmldbSchemaAdapter($this->dbman, $db);
     }

@@ -211,15 +211,18 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
         }
 
         // Moodle does not look at the order of the columns, and drops the first that it finds.
-        foreach ($this->indexesOf($tableName) as $columns) {
-            if ($columns !== $fields && count($columns) === count($fields) && array_diff($columns, $fields) === []) {
-                throw new MiddagPersistenceException(sprintf(
-                    'The table "%s" has an index over (%s) and another over (%s), and Moodle cannot tell one from the other: nothing was dropped.',
-                    $tableName,
-                    implode(', ', $fields),
-                    implode(', ', $columns),
-                ));
-            }
+        $alike = array_filter(
+            $this->indexesOf($tableName),
+            static fn (array $columns): bool => count($columns) === count($fields) && array_diff($columns, $fields) === [],
+        );
+
+        if (count(array_unique($alike, SORT_REGULAR)) > 1) {
+            throw new MiddagPersistenceException(sprintf(
+                'The table "%s" has indexes over the same columns in another order: %s. Moodle cannot tell them apart, so nothing was dropped. Drop the one over (%s) by its name, with the SQL of the database, and run this again.',
+                $tableName,
+                implode(' and ', array_map(static fn (string $name, array $columns): string => sprintf('"%s" (%s)', $name, implode(', ', $columns)), array_keys($alike), $alike)),
+                implode(', ', $fields),
+            ));
         }
 
         try {
@@ -312,9 +315,9 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
     }
 
     /**
-     * The ordered columns of every live index of the table.
+     * The ordered columns of every live index of the table, by the name in the database.
      *
-     * @return list<list<string>>
+     * @return array<string, list<string>>
      */
     private function indexesOf(string $tableName): array
     {
@@ -328,7 +331,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             );
         }
 
-        return array_values(array_map(static fn (array $index): array => array_values($index['columns'] ?? []), $indexes));
+        return array_map(static fn (array $index): array => array_values($index['columns'] ?? []), $indexes);
     }
 
     /**
