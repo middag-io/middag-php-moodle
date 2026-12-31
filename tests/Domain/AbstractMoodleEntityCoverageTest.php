@@ -252,9 +252,6 @@ final class AbstractMoodleEntityCoverageTest extends TestCase
         self::assertSame(0, $record->timemodified);
         // Static property must be excluded.
         self::assertObjectNotHasProperty('ignored', $record);
-
-        $alias = $entity->asStdClass();
-        self::assertEquals($record, $alias);
     }
 
     #[Test]

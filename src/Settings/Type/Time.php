@@ -36,9 +36,12 @@ final class Time extends AbstractSetting
 
     public function toMoodleSetting(string $extension, string $plugin): admin_setting
     {
+        $hour = $this->resolveConfigName($extension);
+
         return new admin_setting_configtime(
-            $plugin . '/' . $this->resolveConfigName($extension),
-            $plugin . '/' . $this->resolveConfigName($extension) . '_' . $this->minutesName,
+            $plugin . '/' . $hour,
+            // Moodle takes the plugin from the first name only, and saves this one as it comes.
+            $hour . '_' . $this->minutesName,
             LangSupport::getString($this->resolveLabel($extension, $plugin), $plugin),
             LangSupport::getString($this->resolveDescription($extension, $plugin), $plugin),
             $this->default,

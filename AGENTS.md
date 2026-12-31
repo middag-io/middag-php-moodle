@@ -50,7 +50,7 @@ definitions (`Definition/`) and admin settings types (`Settings/`).
 | `Security/` | `MoodleCapabilityChecker`, `MoodleCapabilityMap`, `Enum/`, `ValueObject/` |
 | `Settings/` | Settings as code: `AbstractSetting`, `Page`, `SettingsNamingPolicy`, `SettingsResolver`, `Enum/`, and `Type/` with the DSL classes that mirror Moodle's `admin_setting_*` types |
 | `Shared/` | Closed vocabulary: `Enum/`, `Util/` only |
-| `Support/` | Stateless Moodle API wrappers named `*Support`, the `Moodle` static aggregator and `CrudConventionResolver` |
+| `Support/` | Stateless Moodle API wrappers named `*Support` and the `Moodle` static aggregator |
 | `Translation/` | `MoodleTranslator` (Symfony `TranslatorInterface` and the framework's `TranslationProbeInterface` over Moodle strings) |
 | `WebService/` | `AbstractExternal` (Moodle external API base) |
 

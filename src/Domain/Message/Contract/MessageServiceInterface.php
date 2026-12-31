@@ -12,10 +12,11 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Domain\Message\Contract;
 
+use Middag\Moodle\Domain\Message\MessageService;
 use Middag\Moodle\Exception\EmailNotSentException;
 
 /**
- * Public contract for the message_service facade.
+ * What {@see MessageService} offers.
  *
  * Extensions depend ONLY on this interface — never on the core implementation.
  * No Moodle/Core dependencies are allowed inside this contract.
@@ -34,7 +35,6 @@ interface MessageServiceInterface
      * @param mixed      $to          Recipient descriptor (user or address)
      * @param string     $subject     Email subject
      * @param string     $text        Email body
-     * @param int        $courseid    Course context for messaging (unused by the Moodle implementation)
      * @param null|array $attachments Optional list of attachments
      *
      * @throws EmailNotSentException when the host mailer refuses the message
@@ -44,7 +44,6 @@ interface MessageServiceInterface
         mixed $to,
         string $subject,
         string $text,
-        int $courseid = SITEID,
         ?array $attachments = null
     ): void;
 

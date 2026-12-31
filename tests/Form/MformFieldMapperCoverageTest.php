@@ -74,6 +74,8 @@ final class MformFieldMapperCoverageTest extends TestCase
             'int' => [FieldType::Int, 'text', PARAM_RAW],
             'float' => [FieldType::Float, 'text', PARAM_RAW],
             'select' => [FieldType::Select, 'select', PARAM_RAW],
+            'native_select' => [FieldType::NativeSelect, 'select', PARAM_RAW],
+            'autocomplete' => [FieldType::Autocomplete, 'autocomplete', PARAM_RAW],
             'multiselect' => [FieldType::Multiselect, 'autocomplete', PARAM_RAW],
             'tags' => [FieldType::Tags, 'autocomplete', PARAM_RAW],
             'radio' => [FieldType::Radio, 'radio', PARAM_RAW],
@@ -89,6 +91,8 @@ final class MformFieldMapperCoverageTest extends TestCase
             'header' => [FieldType::Header, 'header', null],
             // default arm (no dedicated mform element):
             'richtext_default' => [FieldType::Richtext, 'text', PARAM_RAW],
+            'otp_default' => [FieldType::Otp, 'text', PARAM_RAW],
+            'time_default' => [FieldType::Time, 'text', PARAM_RAW],
             'slider_default' => [FieldType::Slider, 'text', PARAM_RAW],
         ];
     }
@@ -245,7 +249,7 @@ final class MformFieldMapperCoverageTest extends TestCase
         $spec = $this->mapper->map(new FieldDefinition('tags', FieldType::Tags, 'Tags', null, null, new FieldConstraints(), [], [], []), ['one, two', 'b'], true);
 
         $this->assertSame(['one, two' => 'one, two', 'b' => 'b'], $spec->options);
-        $this->assertSame(['one, two', 'b'], array_keys($spec->kept), 'the renderer writes the text of these as text, not as HTML');
+        $this->assertSame(['one, two' => false, 'b' => false], $spec->kept, 'the renderer writes the text of these as text, and says of none that it is not available');
         $this->assertSame(['one, two', 'b'], $spec->default);
     }
 

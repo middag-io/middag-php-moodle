@@ -18,11 +18,9 @@ namespace Middag\Moodle\Support;
  * Each method returns a fresh instance of the corresponding Support class.
  * Use this as the canonical entrypoint for Moodle platform APIs:
  *
- *   Moodle::db()->get_record(...)
- *   Moodle::user()->get_user($id)
- *   Moodle::config()->get('middag_key')
- *
- * Plugin shim `{component}\facade\moodle` aliases this class.
+ *   Moodle::db()->getRecord(...)
+ *   Moodle::user()->getUser($id)
+ *   Moodle::config()->get('local_example', 'key')
  *
  * @api
  */

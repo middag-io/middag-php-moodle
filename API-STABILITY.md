@@ -105,7 +105,7 @@ internal HTTP / kernel / support plumbing — including `Http\Routing\MoodleRout
 which the kernel builds and hands out as `Http\Contract\RouterInterface`; depend
 on the interface instead.
 
-`Support\CrudConventionResolver` remains an internal wiring/convention helper. `Support\RouterBridgeSupport` is `@api`:
+`Support\RouterBridgeSupport` is `@api`:
 route proxy classes call it to forward Moodle's native router requests to the
 kernel. Static `db/*.php` generation belongs to internal development tooling;
 it is not runtime API of this adapter.
@@ -268,7 +268,6 @@ What applies in this repository:
 - **Symfony types in `@api` signatures** (`Request`, `Response`, the routing and
   messenger types) are part of the contract within the declared Symfony range
   (`^7.4 || ^8.1`).
-- The next MAJOR (`3.0`) accepts Symfony 7.4 beside 8.x.
 - **A Moodle release can motivate a MAJOR.** The end of PHP security support is
   not the only trigger: a Moodle release that changes an API this adapter wraps
   can motivate the next MAJOR of the open-source family. The MINOR adds the
@@ -469,6 +468,16 @@ rendered by `renderForm()`, never by `render()`, which appends only a
 `processFormSubmission()` and `processFormCancel()` speak the `moodleform` API
 and refuse a framework form with a `coding_exception` that says how to read
 it.
+
+**Fields of a Moodle form.** `select` and `native_select` are a list of Moodle, and
+`multiselect`, `autocomplete`, `entity_picker` and `tags` are its autocomplete. A field that may stay
+empty needs an option with the value `''`: without it the browser sends the first one. Two limits:
+
+- `richtext`, `otp`, `slider` and `time` are a box of text, because Moodle's forms have no element
+  that the library uses for them.
+- A condition cannot read a `date`, a `datetime`, a `duration` or a `file`, which Moodle draws in more
+  than one box. The form is refused when it is drawn, and the message says what to do: make the
+  condition read a checkbox or a list that says the same, or draw the form with the Inertia renderer.
 
 **CSRF.** The framework's access gate verifies the Moodle sesskey on every
 request whose method is not `GET`, `HEAD` or `OPTIONS`, before the action runs.
@@ -836,11 +845,10 @@ development dependencies, so those subclasses are compared like any other.
 
 ## Support
 
-Fixes go to the latest MINOR of the current MAJOR, as PATCH releases. When the
-next MAJOR ships, the last MINOR of the previous MAJOR receives critical and
-high severity security fixes only, from an `N.x` branch opened at the cut, for 6
-months or until the end of life of the PHP or host version that motivated the
-new MAJOR, whichever comes first. Support starts at `2.0.0`.
+Fixes go to the latest MINOR of the current MAJOR, as PATCH releases. What a
+previous MAJOR receives after the next one ships, and for how long, is in
+[Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
+Support starts at `2.0.0`.
 
 ## The public surface
 

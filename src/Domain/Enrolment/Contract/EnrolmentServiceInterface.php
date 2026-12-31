@@ -17,7 +17,7 @@ use Middag\Moodle\Domain\Enrolment\EnrolmentDto;
 /**
  * Enrolment service contract — typed enrolment operations.
  *
- * Composes enrol_support + user_support + course_support + role_support
+ * Composes `EnrolSupport`, `UserSupport`, `CourseSupport` and `RoleSupport`
  * into a single, cohesive API. Eliminates the need for extensions to
  * manually compose 4 supports for common enrolment operations.
  *

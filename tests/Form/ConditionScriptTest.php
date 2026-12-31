@@ -89,9 +89,21 @@ final class ConditionScriptTest extends TestCase
     public function aConditionOverAFieldOfManyBoxesIsRefused(FieldType $type): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The field "note" has a condition over "since", which Moodle draws in more than one box');
+        $this->expectExceptionMessage('The field "note" has a condition over "since", which Moodle draws in more than one box (' . $type->value . '). Make the condition read a checkbox or a list that says the same, or draw this form with the Inertia renderer.');
 
         ConditionScript::fields([self::field('since', $type), self::field('note', FieldType::Text, [new Condition('since', ConditionOperator::Exists, null)])], []);
+    }
+
+    #[Test]
+    #[TestWith([FieldType::Tags, null, 'list'])]
+    #[TestWith([FieldType::Autocomplete, 'a', 'text'])]
+    #[TestWith([FieldType::Autocomplete, ['a', 'b'], 'list'])]
+    #[TestWith([FieldType::NativeSelect, 'a', 'text'])]
+    public function aFieldOfManyIsReadAsAList(FieldType $type, mixed $held, string $kind): void
+    {
+        $fields = ConditionScript::fields([self::field('many', $type), self::field('note', FieldType::Text, [new Condition('many', ConditionOperator::Empty, null)])], ['many' => $held]);
+
+        self::assertSame($kind, $fields[0]['kind']);
     }
 
     #[Test]

@@ -17,7 +17,7 @@ use Middag\Framework\Shared\Dto\AbstractDto;
 /**
  * Immutable DTO representing a Moodle event class for listing/filtering.
  *
- * Hydrated by event_support when scanning plugin and core events.
+ * Filled by `EventSupport` when scanning plugin and core events.
  *
  * @api
  */

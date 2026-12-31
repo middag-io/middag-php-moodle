@@ -77,7 +77,7 @@ final class AdhocUserId
     /**
      * Whether the stamped user agrees with the user of the task. The adapter
      * queues tasks without a user, so a task without one agrees with any
-     * stamp; a task queued with a user (an earlier release) agrees only with
+     * stamp; a task that other code queued with a user agrees only with
      * that user, and a message with no stamped user agrees with any task.
      */
     public static function agrees(?int $stamped, adhoc_task $task): bool

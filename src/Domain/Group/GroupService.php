@@ -21,8 +21,8 @@ use Middag\Moodle\Support\GroupSupport;
  * Group membership service — typed group operations composing GroupSupport.
  *
  * Moodle-specific service: the vocabulary and return types are Moodle-native.
- * Owns the ensure-membership orchestration that used to live in
- * GroupSupport::addUserInGroup; GroupSupport keeps only the primitives.
+ * Creates the group when it does not exist, and then adds the person;
+ * GroupSupport has only the primitives.
  * Extensions consume via facade or DI (never instantiate directly).
  *
  * @api

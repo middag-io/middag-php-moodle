@@ -37,8 +37,7 @@ use Stringable;
  *
  * The error_log() fallback ensures that critical failures (boot errors,
  * infrastructure failures) are never silently lost in production where
- * Moodle's debug mode is typically disabled. This is an interim solution
- * until a file-based logger is implemented.
+ * Moodle's debug mode is typically disabled.
  *
  * With a {@see LogTrace}, each line ends with what it says: the id of the
  * request, the version and the environment of the plugin, and the event.

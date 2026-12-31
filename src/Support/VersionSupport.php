@@ -333,19 +333,6 @@ final class VersionSupport
         }
 
         self::$bootstrapped = true;
-
-        self::registerAliases();
-    }
-
-    /**
-     * Registers class aliases for Moodle version compatibility.
-     */
-    private static function registerAliases(): void
-    {
-        // Example: Handle core class renames between Moodle versions.
-        // if (self::at_least('4.4') && !class_exists('some_old_class')) {
-        //     class_alias('some_new_class', 'some_old_class');
-        // }
     }
 
     /**

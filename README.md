@@ -171,6 +171,10 @@ install. Each plugin keeps its own kernel and container in both modes.
   `NavigationRegistryInterface` of `middag-io/ui` that the consumer binds in its
   container; no library ships an implementation. Without one, the prop is an
   empty tree.
+- **Redirects.** Return the redirect answer of the library (`redirect()` or
+  `redirectToRoute()` of the controller). Do not call the global `redirect()` of
+  Moodle in a module: it ends the request before the library can send an Inertia
+  visit to another site.
 - **Refusals.** In a browser, a capability refusal shows Moodle's permission
   page and a missing login redirects to the Moodle login page; an Inertia visit
   that needs the login gets `409` with `X-Inertia-Location`; a logged-in caller

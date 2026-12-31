@@ -31,7 +31,6 @@ enum MessagePermission: string
     {
         // Moodle's message permission bitmask constants (lib/messagelib.php):
         // MESSAGE_DISALLOWED = 0x4, MESSAGE_PERMITTED = 0x8, MESSAGE_FORCED = 0xc.
-        // (The old 1/2/0 mapping collided with MESSAGE_DEFAULT_LOGGEDIN/LOGGEDOFF.)
         return match ($this) {
             self::Forced => 0xC, // MESSAGE_FORCED
             self::Permitted => 0x8, // MESSAGE_PERMITTED

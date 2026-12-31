@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Database\Schema;
 
 use database_manager;
+use InvalidArgumentException;
 use Middag\Framework\Database\Contract\SchemaBuilderAdapterInterface;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\Schema\XmldbSchemaAdapter;
@@ -243,9 +244,12 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     }
 
     #[Test]
-    public function dropIndexDelegates(): void
+    public function dropIndexWithNoFieldsAsksForThem(): void
     {
-        $this->dbman->expects($this->once())->method('drop_index');
+        $this->dbman->expects($this->never())->method('drop_index');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('pass the ones of "ix" on "mdl_items" in $fields');
 
         $this->adapter->dropIndex('mdl_items', 'ix');
     }
@@ -270,28 +274,13 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     }
 
     #[Test]
-    public function dropIndexFallsBackToNameAsFieldWhenNoFieldsGiven(): void
-    {
-        $captured = null;
-        $this->dbman->expects($this->once())->method('drop_index')
-            ->willReturnCallback(function ($table, $index) use (&$captured): void {
-                $captured = $index;
-            });
-
-        $this->adapter->dropIndex('mdl_items', 'ix');
-
-        self::assertInstanceOf(xmldb_index::class, $captured);
-        self::assertSame([XMLDB_INDEX_NOTUNIQUE, ['ix']], $captured->ctor_args);
-    }
-
-    #[Test]
     public function dropIndexWrapsFailures(): void
     {
         $this->dbman->method('drop_index')->willThrowException(new RuntimeException('x'));
 
         $this->expectException(MiddagPersistenceException::class);
 
-        $this->adapter->dropIndex('mdl_items', 'ix');
+        $this->adapter->dropIndex('mdl_items', 'ix', ['ix']);
     }
 
     #[Test]
