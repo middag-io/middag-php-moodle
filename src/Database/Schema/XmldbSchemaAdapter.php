@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Database\Schema;
 
 use database_manager;
-use InvalidArgumentException;
 use Middag\Framework\Database\Contract\SchemaBuilderAdapterInterface;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use moodle_database;
@@ -72,7 +71,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
                 );
             }
 
-            foreach ($descriptor['keys'] ?? [] as $key) {
+            foreach ($this->keys($descriptor) as $key) {
                 $table->add_key(
                     $key['name'],
                     $this->mapKeyType($key['type']),
@@ -192,17 +191,24 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
     }
 
     /**
-     * Moodle finds an index by its columns, and not by its name, so here the
-     * columns are needed.
+     * Moodle gives its own name to each index and finds it by the columns. So the
+     * columns, in their order, say which index leaves, and `$indexName` is ignored:
+     * a wrong name cannot be noticed here. An index that does not exist is not an
+     * error, and a failure of the database is one.
      *
      * @param list<string> $fields
      *
-     * @throws InvalidArgumentException when no column is given
+     * @throws MiddagPersistenceException when no column is given, or when the database fails
      */
-    public function dropIndex(string $tableName, string $indexName, array $fields = []): void
+    public function dropIndex(string $tableName, string $indexName, array $fields): void
     {
         if ($fields === []) {
-            throw new InvalidArgumentException(sprintf('Moodle finds an index by its columns: pass the ones of "%s" on "%s" in $fields.', $indexName, $tableName));
+            throw new MiddagPersistenceException(sprintf('Moodle finds an index by its columns: pass the ones of "%s" on "%s" in $fields.', $indexName, $tableName));
+        }
+
+        // Moodle's index_exists() does not look at the order of the columns.
+        if (!$this->indexExistsOnColumns($tableName, $fields)) {
+            return;
         }
 
         try {
@@ -315,6 +321,31 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
     }
 
     /**
+     * The keys of the table. As on the other databases, a sequence is the primary
+     * key when the descriptor names none: Moodle refuses a sequence with no key.
+     *
+     * @param array<string, mixed> $descriptor
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function keys(array $descriptor): array
+    {
+        $keys = array_values($descriptor['keys'] ?? []);
+
+        if (in_array('primary', array_column($keys, 'type'), true)) {
+            return $keys;
+        }
+
+        foreach ($descriptor['columns'] ?? [] as $column) {
+            if ($column['sequence'] ?? false) {
+                return [['name' => 'primary', 'type' => 'primary', 'fields' => [$column['name']]], ...$keys];
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
      * The XMLDB precision of a column: what the descriptor says, or what a type
      * that carries none needs.
      *
@@ -330,7 +361,7 @@ final readonly class XmldbSchemaAdapter implements SchemaBuilderAdapterInterface
             'decimal', 'numeric' => ($length ?? 10) . ',' . ($column['decimals'] ?? 2),
             'boolean', 'bool' => $length ?? 1,
             'smallint' => $length ?? 4,
-            'integer' => $length ?? 10,
+            'int', 'integer' => $length ?? 10,
             'bigint' => $length ?? 18,
             'varchar' => $length ?? 255,
             'date' => $length ?? 10,

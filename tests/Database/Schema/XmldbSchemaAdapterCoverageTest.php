@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Middag\Moodle\Tests\Database\Schema;
 
 use database_manager;
-use InvalidArgumentException;
 use Middag\Framework\Database\Contract\SchemaBuilderAdapterInterface;
 use Middag\Framework\Exception\MiddagPersistenceException;
 use Middag\Moodle\Database\Schema\XmldbSchemaAdapter;
@@ -21,10 +20,12 @@ use moodle_database;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use xmldb_index;
+use xmldb_table;
 
 /**
  * Test XmldbSchemaAdapter.
@@ -74,6 +75,23 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
                 ['name' => 'ix_n', 'type' => 'x', 'fields' => ['body']],
             ],
         ]);
+    }
+
+    /** As on the other databases, which need no key for it either. */
+    #[Test]
+    public function aSequenceIsThePrimaryKeyWhenNoneIsNamed(): void
+    {
+        $tables = [];
+        $this->dbman->method('create_table')->willReturnCallback(static function (xmldb_table $table) use (&$tables): void {
+            $tables[] = $table;
+        });
+        $id = ['name' => 'id', 'type' => 'bigint', 'sequence' => true];
+
+        $this->adapter->createTable(['name' => 'mdl_a', 'columns' => [$id, ['name' => 'owner', 'type' => 'int']]]);
+        $this->adapter->createTable(['name' => 'mdl_b', 'columns' => [$id], 'keys' => [['name' => 'pk', 'type' => 'primary', 'fields' => ['id']]]]);
+        $this->adapter->createTable(['name' => 'mdl_c', 'columns' => [['name' => 'owner', 'type' => 'int']]]);
+
+        self::assertSame([['primary'], ['pk'], []], array_map(static fn (xmldb_table $table): array => array_column($table->keys, 0), $tables));
     }
 
     #[Test]
@@ -248,39 +266,48 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
     {
         $this->dbman->expects($this->never())->method('drop_index');
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(MiddagPersistenceException::class);
         $this->expectExceptionMessage('pass the ones of "ix" on "mdl_items" in $fields');
 
-        $this->adapter->dropIndex('mdl_items', 'ix');
+        $this->adapter->dropIndex('mdl_items', 'ix', []);
     }
 
     #[Test]
-    public function dropIndexPassesFieldsToXmldbIndexSoMoodleCanLocateIt(): void
+    public function dropIndexGivesTheColumnsToMoodleWhichFindsTheIndexByThem(): void
     {
-        // Regression: Moodle resolves the physical index by field-set
-        // (find_index_name), not by the xmldb_index name. A name-only index
-        // silently fails to drop and a dependent column drop then blows up on
-        // Postgres. The adapter must forward $fields onto the xmldb_index.
         $captured = null;
         $this->dbman->expects($this->once())->method('drop_index')
             ->willReturnCallback(function ($table, $index) use (&$captured): void {
                 $captured = $index;
             });
 
-        $this->adapter->dropIndex('mdl_middag_audit_log', 'userid', ['userid']);
+        $this->withTheIndexOver(['userid'])->dropIndex('mdl_items', 'any_name', ['userid']);
 
         self::assertInstanceOf(xmldb_index::class, $captured);
         self::assertSame([XMLDB_INDEX_NOTUNIQUE, ['userid']], $captured->ctor_args);
     }
 
+    /** Moodle alone would take the index over the same columns in another order. */
     #[Test]
-    public function dropIndexWrapsFailures(): void
+    #[TestWith([['ghost']])]
+    #[TestWith([['b', 'a']])]
+    #[TestWith([['a']])]
+    public function anIndexThatDoesNotExistIsNotAnError(array $fields): void
+    {
+        $this->dbman->expects($this->never())->method('drop_index');
+
+        $this->withTheIndexOver(['a', 'b'])->dropIndex('mdl_items', 'ix', $fields);
+    }
+
+    #[Test]
+    public function dropIndexWrapsAFailureOfTheDatabase(): void
     {
         $this->dbman->method('drop_index')->willThrowException(new RuntimeException('x'));
 
         $this->expectException(MiddagPersistenceException::class);
+        $this->expectExceptionMessage('Failed to drop index ix from mdl_items: x');
 
-        $this->adapter->dropIndex('mdl_items', 'ix', ['ix']);
+        $this->withTheIndexOver(['a'])->dropIndex('mdl_items', 'ix', ['a']);
     }
 
     #[Test]
@@ -366,6 +393,8 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
      */
     public static function typesOfTheOtherHosts(): iterable
     {
+        yield 'int' => ['int', XMLDB_TYPE_INTEGER, '10'];
+
         yield 'integer' => ['integer', XMLDB_TYPE_INTEGER, '10'];
 
         yield 'bigint' => ['bigint', XMLDB_TYPE_INTEGER, '18'];
@@ -389,5 +418,17 @@ final class XmldbSchemaAdapterCoverageTest extends TestCase
         yield 'numeric' => ['numeric', XMLDB_TYPE_NUMBER, '10,2'];
 
         yield 'blob' => ['blob', XMLDB_TYPE_BINARY, null];
+    }
+
+    /**
+     * @param list<string> $columns
+     */
+    private function withTheIndexOver(array $columns): XmldbSchemaAdapter
+    {
+        $this->dbman->method('table_exists')->willReturn(true);
+        $db = $this->createMock(moodle_database::class);
+        $db->method('get_indexes')->willReturn(['mdl_item_ix' => ['unique' => false, 'columns' => $columns]]);
+
+        return new XmldbSchemaAdapter($this->dbman, $db);
     }
 }
