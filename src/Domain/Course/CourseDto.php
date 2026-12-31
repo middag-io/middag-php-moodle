@@ -18,7 +18,7 @@ namespace Middag\Moodle\Domain\Course;
  * Contains only the most commonly needed course fields, avoiding
  * the full 28-property course entity when only basic info is required.
  *
- * @api
+ * @internal
  */
 final readonly class CourseDto
 {

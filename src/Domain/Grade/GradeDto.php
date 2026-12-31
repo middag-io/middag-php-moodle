@@ -17,7 +17,7 @@ use Middag\Framework\Shared\Dto\AbstractDto;
 /**
  * Grade projection for a user in a course.
  *
- * @api
+ * @internal
  */
 final class GradeDto extends AbstractDto
 {

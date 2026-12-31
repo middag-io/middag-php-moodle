@@ -270,8 +270,8 @@ class of yours that implements the interface adds it.
 
 #### A time typed without an offset is read in the user's time zone
 
-`MoodleBootstrap` binds `MoodleInputTimeZoneProvider`; the zone was UTC unless
-the plugin bound it. `$CFG->forcetimezone` wins. What to do: check times that a
+`MoodleBootstrap` binds the time zone of the user; the zone was UTC unless
+the plugin bound another. `$CFG->forcetimezone` wins. What to do: check times that a
 screen or a program sends without an offset. A binding of the plugin stays. To
 keep UTC, register `UtcInputTimeZoneProvider` under
 `InputTimeZoneProviderInterface`.
@@ -501,7 +501,7 @@ declares a place: list its tables in the metadata.
 
 #### A failed e-mail says who did not get it
 
-`MoodleMailTransport` throws `RefusedRecipientsException`, with `refused`,
+The mailer throws `RefusedRecipientsException`, with `refused`,
 `delivered` and `unknown`. Its text has no address and no subject. It has
 Symfony's `TransportExceptionInterface`, and is not Symfony's
 `TransportException`. What to do: catch the interface, and read the lists in
@@ -831,7 +831,7 @@ outside a transaction left the one of Moodle open after such a refusal, and now 
 #### The text of an e-mail arrives as it was written
 
 `email_to_user()` reads the text of a message as HTML, so "Ana <ana@example.org>" arrived as "Ana", and nothing after
-"Ana <3" arrived. `MoodleMailTransport` escapes the text before it hands it over. What to do: if your code escapes the
+"Ana <3" arrived. The library escapes the text before it hands it over. What to do: if your code escapes the
 text of an `Email` by hand, take that out, or `&lt;` arrives written like that. The subject and the HTML do not change.
 
 ### 2.0.0-rc.37
@@ -930,6 +930,26 @@ What to do:
 - a form that erases its hidden fields says so before the person saves, from `middag-io/framework` 2.0.0-rc.48 on. The
   text is in English until the language file of your plugin has the strings `middag_form_emptied_title` and
   `middag_form_emptied_text`.
+
+### 2.0.0-rc.39
+
+#### Eight types are internal
+
+They go on working, with no promise: they may change in any release.
+
+| Type | What to use |
+| --- | --- |
+| `Mail\MoodleMailTransport` | `MailerInterface` of Symfony |
+| `Http\MoodleInputTimeZoneProvider` | `InputTimeZoneProviderInterface` of the framework |
+| `Output\MoodleView` | `Output\Contract\ViewAdapterInterface` |
+| `Runtime\MoodleEnvironmentHint` | `Environment` of the framework |
+| `Domain\Course\CourseDto`, `Domain\User\UserDto` | `Course`, `User`, or a class of the plugin |
+| `Domain\Grade\GradeDto`, `Domain\CustomField\CustomFieldValueDto` | A class of the plugin: nothing in the library returned them |
+
+`MoodleBootstrap::configure()` binds the first three. What to do: take their names out of the code of the plugin.
+
+`Settings\AbstractSetting` stays public, and is not an extension point in `2.0.0`: declare a setting with the classes of
+`Settings\Type`. The parameter `$host` of `MoodleSessionStorage` is internal.
 
 ## From 2.0.0
 

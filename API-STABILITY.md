@@ -35,7 +35,8 @@ an experimental port (`Runtime\Kernel`, `Runtime\Loader\FacadeLoader`,
 fails on an `@experimental` tag anywhere in `src/`.
 
 The public surface is the set of `@api`-annotated types: the adapter's
-consumer-facing API — the `Domain\*` entities, DTOs and enums; the domain
+consumer-facing API — the `Domain\*` entities, DTOs and enums (except `CourseDto`, `UserDto`,
+`GradeDto` and `CustomFieldValueDto`, which nothing in the library returns yet); the domain
 `Contract/` service interfaces; the `Settings\*` and `Definition\*` builders; the
 `Security` value objects, plus `Security\Enum\CapabilityRisk` and `Security\Enum\CapabilityType`; the `Privacy` provider
 contracts and `Privacy\PrivacyProvider`; `Output\MoodleRenderer`,
@@ -59,23 +60,23 @@ no composition root: each plugin declares its own `Kernel` over the base
 `Runtime\MoodleBootstrap` and loads or dumps it with `Runtime\MoodleContainerCache`.
 A consumer therefore *has* to name the host-bridge concretes it registers or
 instantiates at boot, so those are `@api` — `Runtime\MoodleBootstrap`, `Runtime\MoodleContainerCache`,
-`Runtime\HostCallback`, `Runtime\MoodleEnvironmentHint`,
+`Runtime\HostCallback`,
 `Runtime\MoodleLibraryVersionCheck`, `Runtime\MoodleDatarootCodeCheck`, `Runtime\MoodleStartCheck`,
 `Exception\KernelBootException`,
 `Bus\MoodleUserContext`, `Bus\MoodleHostEventBridge`,
 `Bus\AbstractMessengerAdhocTask`, `Bus\AbstractRecurringCommandTask`,
 `Bus\ScheduledTaskProjection`, `Bus\MoodleFailureTransport`, `Bus\FailedMessagesCli`, `Bus\RecurringCommandCli`,
-`Logging\MoodleLogger`, `Logging\DebugLogCli`, `Http\MoodleInputTimeZoneProvider`,
+`Logging\MoodleLogger`, `Logging\DebugLogCli`,
 the domain services (`Domain\User\UserService`, `Domain\Enrolment\EnrolmentService`,
 `Domain\Message\MessageService`, `Domain\Group\GroupService`,
 `Domain\File\FileService`, `Domain\Platform\PlatformService`,
 `Domain\Task\AdhocService`, `Domain\Task\ScheduledService`),
 `Logging\MoodleActorResolver`, `Logging\MoodleOriginResolver`,
-`Translation\MoodleTranslator`, `Output\MoodleView`,
+`Translation\MoodleTranslator`,
 `Database\Schema\XmldbSchemaAdapter`, `Persistence\VersionTracker`,
 `Persistence\Query\SqlGenerator`, `Persistence\UpgradeHelper`,
 `Runtime\MoodleHostContext`, `Runtime\Loader\MoodleHookfileLoader`,
-`Bus\MoodleAdhocTransport`, `Mail\MoodleMailTransport`, `Filesystem\MoodledataFilesystem`,
+`Bus\MoodleAdhocTransport`, `Filesystem\MoodledataFilesystem`,
 `Shared\Enum\TextFormat`, `Shared\Util\Debug`,
 `Settings\SettingsResolver`,
 `Support\DiBridgeSupport` (the composition root lists the services it exports
@@ -96,7 +97,10 @@ register by name the services you use. Classes such as
 
 What stays `@internal` is the wiring a consumer never names: the remaining
 host-bridge concretes (`MoodleConnectionAdapter`, `MoodleSqlDialect`,
-`MoodleConfigResolver`, `MoodleMaintenanceGate`), and the
+`MoodleConfigResolver`, `MoodleMaintenanceGate`), what `MoodleBootstrap` and the kernel
+connect by themselves (`MoodleMailTransport`, `MoodleInputTimeZoneProvider`, `MoodleView`
+and `MoodleEnvironmentHint`: ask for `MailerInterface`, `InputTimeZoneProviderInterface`,
+`ViewAdapterInterface` and the framework's `Environment`), and the
 internal HTTP / kernel / support plumbing — including `Http\Routing\MoodleRouter`,
 which the kernel builds and hands out as `Http\Contract\RouterInterface`; depend
 on the interface instead.
@@ -119,12 +123,15 @@ it is not runtime API of this adapter.
 - **Extension points carry the full promise.** The classes open to extension
   are the abstract bases (the controller bases,
   `Domain\AbstractMoodleEntity`, `WebService\AbstractExternal` and the other
-  `Abstract*` types) and three host wrappers extended in production:
+  `Abstract*` types, except `Settings\AbstractSetting`) and three host wrappers extended in production:
   `Support\SettingsSupport`, `Support\NotificationSupport` and
   `Support\ThemeSupport`. Their overridable signatures change only in a
   MAJOR. `Runtime\Kernel` is extended too, by each plugin's
   `final class Kernel`, and is `@api`: its overridable signatures change
   only in a MAJOR, as the other extension points'.
+- **`Settings\AbstractSetting` is not an extension point in `2.0.0`.** It is
+  public so that a signature can receive any setting. Its abstract method is
+  `@internal`: use the classes of `Settings\Type`.
 - **`Output\AbstractBlock`.** A subclass must implement `setTitle(): void`
   (assign `$this->title`) and `processContent(): array` (return the template
   data), may override the `TEMPLATE` constant and declare its own constructor,
@@ -164,7 +171,8 @@ it is not runtime API of this adapter.
   contract: callers may pass named arguments, so renaming a parameter is a
   breaking change. They are camelCase. Moodle ids keep Moodle's one-word
   spelling (`$userid`, `$courseid`, `$contextid`, `$cmid`) and are not renamed
-  to camelCase.
+  to camelCase. The one exception is a parameter that its docblock marks
+  `@internal`, such as `$host` of `MoodleSessionStorage`: it is not promised.
   Before 2.0.0, the first parameter of `AbstractController::renderFromWidget()`
   was renamed from `$vueComponent` to `$widget`: a caller that passes it by
   name uses the new name.
@@ -244,15 +252,23 @@ What applies in this repository:
   [Deprecation](#deprecation). The one rare exception is in
   [Extending](#extending). The one normative copy of the family policy is
   [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility).
+- **The result is part of the promise,** as the name and the shape of a type
+  are: what a piece answers, its default, what it saves, and what it refuses or
+  accepts. The words of a message, the speed and a new field are not.
+- **An improvement that changes a result arrives turned off,** in a MINOR, and
+  the release note says how to turn it on. It becomes the default only in a
+  MAJOR. What only adds needs no option. A limit that is written here is the
+  result of today, so to lift it is an improvement.
+- **The correction of a defect or of a security failure does not wait.** It
+  holds for everybody at once, and the release note says it. A security failure
+  never waits, also when it was a written limit.
 - These rules restate the normative [Versioning and compatibility](https://docs.middag.dev/libraries/reference/versioning-and-compatibility) and [Platform](https://docs.middag.dev/libraries/reference/platform) pages; where they differ, the hub pages win.
 - **Support follows upstream.** Symfony support follows upstream: a Symfony line is supported while Symfony maintains it. The Symfony range does not narrow within `2.x`: a Symfony 8.x minor line that Symfony no longer maintains stays installable from the range, but it is unsupported and CI does not run it. The Moodle range follows the host rule below.
 - **Dependency floors.** A platform floor (the lowest PHP version or the lowest Symfony line) rises only in a MAJOR. Support for a new PHP version or a new Symfony LTS line is added in a MINOR, once CI runs it. Any other dependency floor (the lowest version a library accepts of a dependency, sibling libraries included) rises only in a MINOR of that library, never in a PATCH.
 - **Symfony types in `@api` signatures** (`Request`, `Response`, the routing and
   messenger types) are part of the contract within the declared Symfony range
   (`^7.4 || ^8.1`).
-- The next MAJOR (`3.0`) raises the Symfony floor to the next Symfony LTS line
-  once it is released, and drops the PHP versions that no longer receive
-  security support.
+- The next MAJOR (`3.0`) accepts Symfony 7.4 beside 8.x.
 - **A Moodle release can motivate a MAJOR.** The end of PHP security support is
   not the only trigger: a Moodle release that changes an API this adapter wraps
   can motivate the next MAJOR of the open-source family. The MINOR adds the
@@ -913,10 +929,8 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Domain\Context\Enum\ContextLevel`
 - `Middag\Moodle\Domain\Course\Category`
 - `Middag\Moodle\Domain\Course\Course`
-- `Middag\Moodle\Domain\Course\CourseDto`
 - `Middag\Moodle\Domain\Course\CourseModule`
 - `Middag\Moodle\Domain\Course\Enum\CourseVisibility`
-- `Middag\Moodle\Domain\CustomField\CustomFieldValueDto`
 - `Middag\Moodle\Domain\Enrolment\Contract\EnrolmentServiceInterface`
 - `Middag\Moodle\Domain\Enrolment\Enrol`
 - `Middag\Moodle\Domain\Enrolment\EnrolmentDto`
@@ -934,7 +948,6 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Domain\Grade\Enum\GradeDisplayType`
 - `Middag\Moodle\Domain\Grade\Enum\GradeType`
 - `Middag\Moodle\Domain\Grade\Grade`
-- `Middag\Moodle\Domain\Grade\GradeDto`
 - `Middag\Moodle\Domain\Grade\GradeItem`
 - `Middag\Moodle\Domain\Group\Cohort`
 - `Middag\Moodle\Domain\Group\CohortMemberDto`
@@ -973,7 +986,6 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Domain\User\Contract\UserServiceInterface`
 - `Middag\Moodle\Domain\User\Enum\UserVisibility`
 - `Middag\Moodle\Domain\User\User`
-- `Middag\Moodle\Domain\User\UserDto`
 - `Middag\Moodle\Domain\User\UserProfileField`
 - `Middag\Moodle\Domain\User\UserProfileFieldDataDto`
 - `Middag\Moodle\Domain\User\UserService`
@@ -1002,7 +1014,6 @@ after the bootstrap configuration and declares the area in its own `db/caches.ph
 - `Middag\Moodle\Http\Controller\AbstractApiController`
 - `Middag\Moodle\Http\Controller\AbstractController`
 - `Middag\Moodle\Http\Contract\RouterInterface`
-- `Middag\Moodle\Http\MoodleInputTimeZoneProvider`
 - `Middag\Moodle\Http\Routing\MoodleUrlResolver`
 - `Middag\Moodle\Http\MoodleResponseEmitter`
 - `Middag\Moodle\Http\Security\MoodleAuthenticator`
@@ -1049,9 +1060,9 @@ the tag.
 
 ### Mail
 
-- `Middag\Moodle\Mail\MoodleMailTransport`
+No public type: a plugin asks for `MailerInterface`. What it can count on:
 
-`MoodleMailTransport` is a `final` Symfony mailer transport over
+`MoodleMailTransport` (`@internal`) is a Symfony mailer transport over
 `email_to_user()`, bound by `MoodleBootstrap::configure()` with a `MailerInterface`
 over it. It sends one `email_to_user()` call per To recipient and refuses, before
 anything is sent and with a `TransportException`, a Cc, a Bcc, an envelope-only
@@ -1069,7 +1080,6 @@ attachment name drops any directory part. A `false` result of
 - `Middag\Moodle\Output\AbstractBlock`
 - `Middag\Moodle\Output\Contract\ViewAdapterInterface`
 - `Middag\Moodle\Output\MoodleRenderer`
-- `Middag\Moodle\Output\MoodleView`
 - `Middag\Moodle\Output\NavbarService`
 - `Middag\Moodle\Output\Table\UsersFilterset`
 - `Middag\Moodle\Output\Table\UsersTable`
@@ -1096,7 +1106,6 @@ attachment name drops any directory part. A `false` result of
 - `Middag\Moodle\Runtime\MoodleBootstrap`
 - `Middag\Moodle\Runtime\MoodleContainerCache`
 - `Middag\Moodle\Runtime\MoodleDatarootCodeCheck`
-- `Middag\Moodle\Runtime\MoodleEnvironmentHint`
 - `Middag\Moodle\Runtime\MoodleLibraryVersionCheck`
 - `Middag\Moodle\Runtime\MoodleStartCheck`
 - `Middag\Moodle\Runtime\MoodleHostContext`
@@ -1328,7 +1337,7 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
 | `UserContextResolverInterface` | A | `Middag\Moodle\Bus\MoodleUserContext` | `@api`, `final` |
 | Symfony `TranslatorInterface` and `TranslationProbeInterface` | A | `Middag\Moodle\Translation\MoodleTranslator` | `@api`, `final` |
 | Symfony cache `AdapterInterface` | A | `Middag\Moodle\Cache\MoodleMucAdapter` | `@api`, `final` |
-| Symfony mailer `TransportInterface` (through `AbstractHostTransport`) | A | `Middag\Moodle\Mail\MoodleMailTransport` | `@api`, `final` |
+| Symfony mailer `TransportInterface` (through `AbstractHostTransport`) | A | `Middag\Moodle\Mail\MoodleMailTransport` | `@internal`, `final` |
 | Symfony `HttpClientInterface` (the framework's `GuardedHttpClient`, with a `DestinationGuardInterface`) | A | `Middag\Moodle\Http\Client\MoodleDestinationGuard` | `@internal`, `final` |
 | `SchemaBuilderAdapterInterface` | B | `Middag\Moodle\Database\Schema\XmldbSchemaAdapter` | `@api`, `final` |
 | `HostLoginPolicyInterface` | B | `Middag\Moodle\Http\Security\MoodleLoginPolicy` | `@internal`, `final` |
@@ -1341,7 +1350,7 @@ Moodle concrete. The class of each port, and so its promise, is the framework's
 | `HostKernelInterface` | E | `Middag\Moodle\Runtime\Kernel` | `@api`, abstract |
 | `ActorResolverInterface` | C | `Middag\Moodle\Logging\MoodleActorResolver` | `@api`, `final` |
 | `OriginResolverInterface` | C | `Middag\Moodle\Logging\MoodleOriginResolver` | `@api`, `final` |
-| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (bound by `configure()` unless the plugin binds its own, MDL-028 item 47) | `@api`, `final` |
+| `InputTimeZoneProviderInterface` | C | `Middag\Moodle\Http\MoodleInputTimeZoneProvider` (bound by `configure()` unless the plugin binds its own, MDL-028 item 47) | `@internal`, `final` |
 | Symfony Messenger `TransportInterface` | C | `Middag\Moodle\Bus\MoodleAdhocTransport`, `Middag\Moodle\Bus\MoodleFailureTransport` | `@api`, `final` |
 
 Each A and B row runs the framework's conformance kit in this repository's

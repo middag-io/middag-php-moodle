@@ -51,3 +51,4 @@ The Moodle host domain is surface of this adapter. Each Moodle subsystem the ada
 ## Amendments
 
 - **2026-12-06.** The `@experimental` tier is retired. middag-io/framework 2.0.0-rc.14 promotes every port to `@api` and drops its own experimental tier, so the four adapter types that implemented an experimental port (`Runtime\Kernel`, `Runtime\Loader\FacadeLoader`, `Runtime\MoodleComponentNameResolver`, `Database\TransactionManager`) are `@api`. A type now carries exactly one of `@api` or `@internal`; the closed list of experimental types and its test are removed, and `NoExperimentalTagTest` refuses the tag in `src/`.
+- **2026-12-31.** `CourseDto`, `UserDto`, `GradeDto` and `CustomFieldValueDto` opt out with `@internal`: nothing in the library returns or receives one yet. Each becomes `@api` with the function that returns it.

@@ -23,7 +23,7 @@ use Middag\Framework\Shared\Util\Environment;
  * maps the hint after `PHPUNIT_TEST`, `MIDDAG_ENV` and `APP_ENV`; the
  * adapter never maps.
  *
- * @api
+ * @internal
  */
 final class MoodleEnvironmentHint
 {

@@ -15,10 +15,10 @@ namespace Middag\Moodle\Domain\CustomField;
 /**
  * Typed custom field value — wraps Moodle's customfield_data with field metadata.
  *
- * Replaces raw arrays returned by custom_field_support with a typed, queryable object.
  * Each instance represents one field's value for a specific entity instance.
+ * Nothing in the library returns one yet.
  *
- * @api
+ * @internal
  */
 final readonly class CustomFieldValueDto
 {

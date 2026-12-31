@@ -18,6 +18,9 @@ use Middag\Moodle\Support\LangSupport;
 /**
  * Base class for all admin settings.
  *
+ * It is public so that a signature can receive any setting. It is not a point of
+ * extension in 2.0.0: use the classes of `Settings\Type`.
+ *
  * @api
  */
 abstract class AbstractSetting

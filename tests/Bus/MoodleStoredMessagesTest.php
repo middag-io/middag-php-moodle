@@ -28,6 +28,7 @@ use Middag\Moodle\Tests\Bus\Fixture\FakeFailureDb;
 use Middag\Moodle\Tests\Bus\Fixture\GradeCommand;
 use Middag\Moodle\Tests\Bus\Fixture\QueueTask;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -241,6 +242,56 @@ final class MoodleStoredMessagesTest extends TestCase
         self::assertSame(GradeCommand::class, $item['message']);
         self::assertStringContainsString('stays after a request to delete your data: you only sent it', $item['kept_because']);
         self::assertStringNotContainsString('secret of 8', (string) json_encode($item));
+    }
+
+    #[Test]
+    #[DataProvider('reasons')]
+    public function aReasonIsExplainedAndAnUnknownOneDoesNotStopTheExport(string $reason, ?string $explanation): void
+    {
+        $messages = new class($reason) implements PersonalDataPlaceInterface {
+            public function __construct(private readonly string $reason) {}
+
+            public static function name(): string
+            {
+                return StoredMessagesPlace::name();
+            }
+
+            public function export(int|string $person): iterable
+            {
+                yield ['id' => '1', 'kept_after_erasure' => $this->reason];
+
+                yield ['id' => '2'];
+            }
+
+            public function erase(int|string $person): PlaceErasure
+            {
+                return new PlaceErasure();
+            }
+        };
+        $context = new context(3);
+        $context->instanceid = 3;
+
+        (new PersonalPlaces(new PersonalData(new ServiceLocator([StoredMessagesPlace::name() => static fn (): PersonalDataPlaceInterface => $messages]))))->export(3, $context);
+
+        [$kept, $next] = $GLOBALS['__middag_test_privacy_data']['3/personaldata/middag.messages/1'];
+        self::assertSame($reason, $kept['kept_after_erasure']);
+        self::assertSame($explanation !== null, array_key_exists('kept_because', $kept));
+        self::assertStringContainsString((string) $explanation, $kept['kept_because'] ?? '');
+        self::assertSame(['id' => '2'], $next);
+    }
+
+    /**
+     * @return iterable<string, array{string, null|string}>
+     */
+    public static function reasons(): iterable
+    {
+        yield 'only sent' => [StoredMessageKept::OnlySent->value, 'you only sent it'];
+
+        yield 'queued' => [StoredMessageKept::Queued->value, 'while it waits to run'];
+
+        yield 'retrying' => [StoredMessageKept::Retrying->value, 'while it is being repeated'];
+
+        yield 'one that a later framework may add' => ['a_later_reason', null];
     }
 
     private function task(int $id, int $attempts, string $component = 'local_plugina', string $class = QueueTask::class): void

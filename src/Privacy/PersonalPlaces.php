@@ -16,7 +16,6 @@ use context;
 use core_privacy\local\request\writer;
 use Middag\Framework\Filesystem\Contract\OpenFileInterface;
 use Middag\Framework\Privacy\PersonalData;
-use Middag\Framework\Privacy\StoredMessageKept;
 use Middag\Framework\Privacy\StoredMessagesPlace;
 use Throwable;
 
@@ -40,6 +39,8 @@ final readonly class PersonalPlaces
 
     /**
      * Moodle has no place to say what an erasure keeps, so the export says it.
+     * By the value of the framework's `StoredMessageKept`, which may gain one in a
+     * MINOR: a reason that is not here is exported with no explanation.
      */
     private const array BECAUSE = [
         'only_sent' => 'This message stays after a request to delete your data: you only sent it, and what it carries may be about another person.',
@@ -119,10 +120,10 @@ final readonly class PersonalPlaces
                 $item[$field] = $this->value($value, $place, $context, $files);
             }
 
-            $kept = StoredMessageKept::tryFrom((string) ($item['kept_after_erasure'] ?? ''));
+            $because = self::BECAUSE[(string) ($item['kept_after_erasure'] ?? '')] ?? null;
 
-            if ($place === StoredMessagesPlace::name() && $kept instanceof StoredMessageKept) {
-                $item['kept_because'] = self::BECAUSE[$kept->value];
+            if ($place === StoredMessagesPlace::name() && $because !== null) {
+                $item['kept_because'] = $because;
             }
 
             $items[] = $item;
