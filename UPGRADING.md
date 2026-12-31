@@ -958,7 +958,8 @@ They go on working, with no promise: they may change in any release.
   integer there now throws a `TypeError`. A class of yours that implements the interface needs the new signature too.
 - `AbstractMoodleEntity::asStdClass()` left: use `toRecord()`.
 - `dropIndex()` on Moodle throws when `$fields` is empty: pass the columns of the index.
-- The minutes of a `Settings\Type\Time` setting have the key `{key}_minutes`, with no plugin name in it: save the setting again.
+- The minutes of a `Settings\Type\Time` setting have the key `{key}_minutes`, with no plugin name in it. The update puts a time
+  that was already saved, the hour included, back to the default: save the setting again after it.
 - The fields `native_select` and `autocomplete` of a Moodle form are lists: a value that is not in the options is refused.
 
 ## From 2.0.0
