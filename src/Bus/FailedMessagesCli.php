@@ -47,7 +47,7 @@ final class FailedMessagesCli
      * @param list<string>         $argv        the script arguments, the script name first
      * @param null|OutputInterface $output      where the command writes; the console of the script by default
      *
-     * @return int the exit code of the command; 2 when the call is wrong, 3 when a removal asked and nobody could answer, or when another run of the recurring command did not end
+     * @return int the exit code of the command; 2 when the call is wrong, 3 when a removal or a repeat needed an answer and nobody could give it, or when another run of the recurring command did not end
      *
      * @throws LogicException outside a CLI script: a web request must not switch the Moodle user
      */
@@ -72,9 +72,10 @@ final class FailedMessagesCli
         $output ??= new ConsoleOutput();
         $input = new ArgvInput($argv);
 
-        if (($argv[1] ?? '') === 'messenger:failed:retry' && \defined('STDIN')) {
+        if (($argv[1] ?? '') === 'messenger:failed:retry' && $input->hasParameterOption('--force', true) && \defined('STDIN')) {
             // With no id, Symfony refuses a retry where nobody can answer. A stream of
-            // answers, also an empty one, lets a script repeat all with `--force`.
+            // answers, also an empty one, lets a script repeat all with `--force`. Without
+            // that option an empty one would be taken as "retry".
             $input->setStream(\STDIN);
         }
 
