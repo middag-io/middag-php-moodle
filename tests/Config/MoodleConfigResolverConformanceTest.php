@@ -73,6 +73,21 @@ final class MoodleConfigResolverConformanceTest extends ConfigResolverConformanc
         return $this->createResolver();
     }
 
+    protected function createResolverWithAFixedGeneralValue(string $key, string $entitySlug, string $general, string $own): ConfigResolverInterface
+    {
+        $GLOBALS['CFG'] = new stdClass();
+        $GLOBALS['CFG']->forced_plugin_settings = ['local_example' => [$key => $general]];
+        $GLOBALS['DB'] = new class {
+            public function get_field(): false
+            {
+                return false;
+            }
+        };
+        $this->seed($key, $entitySlug, $own);
+
+        return $this->createResolver();
+    }
+
     protected function createResolver(): ConfigResolverInterface
     {
         return new MoodleConfigResolver('local_example');
