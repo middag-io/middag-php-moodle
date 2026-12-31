@@ -15,7 +15,6 @@ namespace Middag\Moodle\Form;
 use InvalidArgumentException;
 use Middag\Framework\Form\ConditionEvaluator;
 use Middag\Framework\Form\FieldVisibility;
-use Middag\Framework\Form\Schema\ChoiceDeclaration;
 use Middag\Ui\Condition\Condition;
 use Middag\Ui\Form\FieldDefinition;
 use Middag\Ui\Shared\Enum\FieldType;
@@ -340,10 +339,8 @@ final class ConditionScript
             FieldType::Checkbox, FieldType::Switch => 'flag',
             FieldType::Int => 'integer',
             FieldType::Float, FieldType::Slider => 'number',
-            FieldType::Multiselect => 'list',
             FieldType::Header => 'section',
-            FieldType::EntityPicker => is_array($held ?? $field->default) || count(ChoiceDeclaration::context($field)->saved) > 1 || isset($field->attributes['max_items']) ? 'list' : 'text',
-            default => 'text',
+            default => MformFieldMapper::isList($field, $held) ? 'list' : 'text',
         };
     }
 }

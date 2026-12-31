@@ -48,7 +48,7 @@ final class MformFieldMapper
     private const array DURATION_UNITS = [1, 60, 3600, 86400, 604800];
 
     /** The types that this mapper draws with a list of options. */
-    private const array CHOICES = [FieldType::Select, FieldType::Multiselect, FieldType::Radio, FieldType::EntityPicker, FieldType::Tags];
+    private const array CHOICES = [FieldType::Select, FieldType::NativeSelect, FieldType::Multiselect, FieldType::Radio, FieldType::Autocomplete, FieldType::EntityPicker, FieldType::Tags];
 
     /**
      * What Moodle's autocomplete reads. Anything else would go to the page as
@@ -97,6 +97,22 @@ final class MformFieldMapper
     }
 
     /**
+     * Whether the person chooses more than one in the field.
+     *
+     * @param mixed $current what the form shows in the field
+     */
+    public static function isList(FieldDefinition $def, mixed $current): bool
+    {
+        return match ($def->type) {
+            FieldType::Multiselect, FieldType::Tags => true,
+            FieldType::EntityPicker, FieldType::Autocomplete => is_array($current ?? $def->default)
+                || count(ChoiceDeclaration::context($def)->saved) > 1
+                || isset($def->attributes['max_items']),
+            default => false,
+        };
+    }
+
+    /**
      * Produce a MformElementSpec for the given field definition.
      *
      * Label: a string is written as it is, a translatable label is translated
@@ -110,8 +126,7 @@ final class MformFieldMapper
         $label = $this->label($def);
         $isChoice = in_array($def->type, self::CHOICES, true);
         $saved = $isChoice ? ChoiceDeclaration::context($def)->saved : [];
-        $isList = in_array($def->type, [FieldType::Multiselect, FieldType::Tags], true) || ($def->type === FieldType::EntityPicker
-            && (is_array($current ?? $def->default) || count($saved) > 1 || isset($def->attributes['max_items'])));
+        $isList = self::isList($def, $current);
         $chosen = match (true) {
             $given || $current !== null => $current,
             $saved === [] => $def->default,
@@ -176,7 +191,7 @@ final class MformFieldMapper
                 default: $def->default,
                 rule: $def->constraints->required ? ['required'] : null,
             ),
-            FieldType::Select => new MformElementSpec(
+            FieldType::Select, FieldType::NativeSelect => new MformElementSpec(
                 element: 'select',
                 name: $def->name,
                 label_html: $label,
@@ -262,7 +277,7 @@ final class MformFieldMapper
                 name: $def->name,
                 label_html: $label,
             ),
-            FieldType::EntityPicker => new MformElementSpec(
+            FieldType::EntityPicker, FieldType::Autocomplete => new MformElementSpec(
                 element: 'autocomplete',
                 name: $def->name,
                 label_html: $label,
@@ -291,8 +306,8 @@ final class MformFieldMapper
                 name: $def->name,
                 label_html: $label,
             ),
-            // Field types without a dedicated mform element map to a plain text
-            // input (richtext, otp, slider, native_select, time, autocomplete). Keeps the mapper total over the UI field-type catalog.
+            // Moodle has no element for these, so they are a box of text:
+            // richtext, otp, slider and time. A new type of the catalog is one too.
             default => new MformElementSpec(
                 element: 'text',
                 name: $def->name,
@@ -389,8 +404,13 @@ final class MformFieldMapper
 
         foreach (array_keys($held) as $value) {
             $options[$value] = $found[$value]['label'] ?? (string) $value;
-            // A picker that nobody could ask says nothing about the value.
-            $kept[$value] = $asked ? ($found[$value]['allowed'] ?? false) === false : $def->type !== FieldType::EntityPicker;
+            $kept[$value] = match (true) {
+                // The person writes a tag, so it is never one that cannot be chosen.
+                $def->type === FieldType::Tags => false,
+                $asked => ($found[$value]['allowed'] ?? false) === false,
+                // A picker that nobody could ask says nothing about the value.
+                default => $def->type !== FieldType::EntityPicker,
+            };
         }
 
         return [$options, $kept];

@@ -129,11 +129,14 @@ final class EveryFieldTest extends MoodleSiteTestCase
         $held = [
             'date' => '2027-03-09', 'date_required' => '2027-12-31', 'datetime' => '2027-03-09T14:35-05:00', 'datetime_required' => '2027-07-09T14:35-04:00',
             'duration' => '0', 'duration_required' => '7200', 'tags' => ['a <i>', 'b, c'], 'multiselect' => ['b'], 'text' => 'Ana <3', 'int' => '0',
+            'native_select' => 'b', 'autocomplete' => 'a',
         ];
         $browser = $this->personIn('America/New_York');
         $page = $browser->get(self::PATH . '?' . http_build_query(['held' => $held], '', '&'));
         self::assertSame(200, $page->status, substr($page->body, 0, 400));
         self::assertStringNotContainsString('<i>', $page->body);
+        self::assertSame(1, preg_match('/<select[^>]*name="tags\[\]".*?<\/select>/s', $page->body, $tags), $page->body);
+        self::assertStringNotContainsString(get_string('notavailable'), $tags[0]);
         $values = array_intersect_key($browser->post(self::PATH, MformPageTest::whatABrowserSends($page->body))->json(), $held);
 
         self::assertEqualsCanonicalizing(array_keys($held), array_keys($values));
@@ -211,6 +214,15 @@ final class EveryFieldTest extends MoodleSiteTestCase
             const {elements} = document.querySelector('form[data-middag-conditions]');
             return [elements['date[calendar]'].checkVisibility(), elements['date_required[calendar]'].checkVisibility(), elements['date[year]'].value];
             JS));
+    }
+
+    #[Test]
+    public function aValueThatTheListDoesNotHaveIsRefused(): void
+    {
+        $browser = $this->personIn('UTC');
+        $refused = $browser->post(self::PATH, ['native_select' => 'c', 'autocomplete' => 'c'] + $this->sentUntouched($browser));
+
+        self::assertSame(['autocomplete', 'native_select'], self::refused($refused));
     }
 
     #[Test]
