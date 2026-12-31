@@ -1,5 +1,53 @@
 # Changelog
 
+## [2.0.0-rc.39](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.38...v2.0.0-rc.39) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** middag-io/framework 2.0.0-rc.49 is the lowest version.
+* **bus:** messenger:failed:retry with no terminal repeats nothing without --force.
+* **inertia:** htmlBootstrap() has no $attr, and the closure of the framework receives the page, its JSON and the request.
+* **schema:** $fields of dropIndex() is always needed, and an empty list is a MiddagPersistenceException.
+* **config:** a general value fixed in config.php no longer locks an entity that has its own. UPGRADING.md has a script that lists the settings whose answer changes.
+* email() of the message service has no $courseid; AbstractMoodleEntity::asStdClass() left, use toRecord(); dropIndex() on Moodle throws when no column is given.
+
+### build
+
+* **deps:** ask for the 2.0.0-rc.49 of the framework ([0bd4eb4](https://github.com/middag-io/middag-php-moodle/commit/0bd4eb40cbc6292c09d90b2fffa52473b9d271dd))
+
+
+### Features
+
+* **config:** let the value of an entity win over a general one that config.php fixes ([82e2353](https://github.com/middag-io/middag-php-moodle/commit/82e2353bba661cdcce71db74d48aa16eebfcfb36))
+* **schema:** drop an index by its columns, and accept one that does not exist ([808baa1](https://github.com/middag-io/middag-php-moodle/commit/808baa113158f35eb58fa687c7871a3c1b6c9a8f))
+
+
+### Bug Fixes
+
+* **bus:** repeat no failed message when nobody confirmed it ([63f952c](https://github.com/middag-io/middag-php-moodle/commit/63f952c6f2eab00869f8ab0d6a0e0d562f4daf1d))
+* **form:** say why a body is refused, and count a line break as the server does ([48396bf](https://github.com/middag-io/middag-php-moodle/commit/48396bfe0fe0493f1b0d6310c1c02153b5d9e312))
+* **form:** show the tags of a record by their names, and draw every list as a list ([07ae9e6](https://github.com/middag-io/middag-php-moodle/commit/07ae9e6ba54ae1fa6eb17e2891df7ea9e23f3786))
+* **privacy:** export a stored message whose reason to stay is not known ([612dfa0](https://github.com/middag-io/middag-php-moodle/commit/612dfa029889130b3de211d2965a836ba8f97d8a))
+* **schema:** name the two indexes that Moodle cannot tell apart, and say what to do ([edd2808](https://github.com/middag-io/middag-php-moodle/commit/edd2808e52d4ac1277afaba34163549d92fcc5bc))
+* **schema:** never drop the index over the same columns in another order ([16203ac](https://github.com/middag-io/middag-php-moodle/commit/16203aced157e8334b79eebfac5b6f06aa2bf3cc))
+* **settings:** save the minutes of a time under their own key ([55067b7](https://github.com/middag-io/middag-php-moodle/commit/55067b709be368bcf1d294e511a837e6f99cec23))
+
+
+### Refactoring
+
+* **inertia:** take the unused attribute out of htmlBootstrap() ([262cd59](https://github.com/middag-io/middag-php-moodle/commit/262cd597c27e1efabf7c762771cc46ad6c819549))
+* take out what the first plugin left and nothing uses ([3556128](https://github.com/middag-io/middag-php-moodle/commit/3556128a61b57592d0b76313705be4826ada7294))
+
+
+### Documentation
+
+* **api:** mark eight types as internal, and say what the public surface promises ([6b77c28](https://github.com/middag-io/middag-php-moodle/commit/6b77c2808210ca8e3e6d500d11aee01f851f9745))
+* **api:** say which types are public and which are internal ([fa45a81](https://github.com/middag-io/middag-php-moodle/commit/fa45a818f83d94fdf4d65e39ba005e7fbf3ec49e))
+* say that the update puts a saved time back to the default ([335cb4e](https://github.com/middag-io/middag-php-moodle/commit/335cb4e4d08c786e7b4c93b97f62f9ac271736c0))
+* say which redirect a module uses ([23e9ca0](https://github.com/middag-io/middag-php-moodle/commit/23e9ca05d17687d8f6b9af7f6838284402323a39))
+* **settings:** say the two names of an enum that give a key ([dbd3cf6](https://github.com/middag-io/middag-php-moodle/commit/dbd3cf65cb2caf9d62c1d28c17d9cf221bd605fe))
+
 ## [2.0.0-rc.38](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.37...v2.0.0-rc.38) (2026-12-30)
 
 
