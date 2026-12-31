@@ -452,6 +452,11 @@ jobs:
           catch_workers_output = yes
           php_admin_value[memory_limit] = 512M
           php_admin_value[max_input_vars] = 5000
+          ; Below the limit of nginx, so a large form reaches PHP.
+          php_admin_value[post_max_size] = 512K
+          ; PHP would write its warning of a large form before the status, as no real site does.
+          php_admin_flag[display_startup_errors] = off
+          php_admin_flag[display_errors] = off
           ${opcache_line}
           EOF
           "$fpm" --fpm-config "$WEB_DIR/php-fpm.conf"

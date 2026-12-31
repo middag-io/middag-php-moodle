@@ -116,6 +116,19 @@ final class FailedMessagesCliTest extends QueueTestCase
     }
 
     #[Test]
+    public function aRepeatThatNobodyConfirmsRunsNothing(): void
+    {
+        \define('CLI_SCRIPT', true);
+        $this->failed('kept');
+
+        self::assertSame(3, $this->cli(['messenger:failed:retry', '1'], $output));
+        self::assertStringContainsString('--force', (string) $output);
+        self::assertSame(1, $this->cli(['messenger:failed:retry']), 'all of them, with no id');
+        self::assertSame([], QueuedCommandHandler::$handled);
+        self::assertCount(1, $this->db->rows);
+    }
+
+    #[Test]
     #[TestWith(['messenger:failed:show', MessengerConsoleCommands::FAILED_SHOW])]
     #[TestWith(['messenger:failed:retry', MessengerConsoleCommands::FAILED_RETRY])]
     #[TestWith(['messenger:failed:remove', MessengerConsoleCommands::FAILED_REMOVE])]

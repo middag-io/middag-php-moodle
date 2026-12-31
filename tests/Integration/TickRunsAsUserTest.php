@@ -105,6 +105,12 @@ final class TickRunsAsUserTest extends MoodleSiteTestCase
         // Active again, the CLI retry runs it as that user and restores ours.
         $DB->set_field('user', 'suspended', 0, ['id' => $user->id]);
         $before = (int) $USER->id;
+        $code = FailedMessagesCli::run(FixtureOne::class, ['failed_messages.php', 'messenger:failed:retry', (string) $failed], new BufferedOutput());
+
+        self::assertSame(3, $code, 'nobody can answer here');
+        self::assertSame([], FixtureCommandHandler::runs('local_fixtureone', $marker));
+        self::assertTrue($DB->record_exists('local_fixtureone_failed', ['id' => $failed]));
+
         $code = FailedMessagesCli::run(FixtureOne::class, ['failed_messages.php', 'messenger:failed:retry', (string) $failed, '--force'], new BufferedOutput());
 
         self::assertSame(0, $code);

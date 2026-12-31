@@ -21,13 +21,17 @@ use Middag\Moodle\Form\StandardFormResolver;
 use Middag\Ui\Form\FileValue;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use stored_file;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
+use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
+use Throwable;
 
 /**
  * What the form receives for the file field of Moodle. The same form is sent to
@@ -125,6 +129,22 @@ final class StandardFormResolverTest extends TestCase
         self::assertSame(['_route' => 'save', 'id' => 5], $copy->attributes->all());
         self::assertSame([$body, 'PATCH', '/save?tab=2', '2', '1', 'yes', 'json'], [$copy->getContent(), $copy->getMethod(), $copy->getRequestUri(), $copy->query->get('tab'), $copy->cookies->get('c'), $copy->headers->get('X-One'), $copy->getContentTypeFormat()]);
         self::assertSame('424242', $request->getPayload()->get('paper'), 'the request of the page does not change');
+    }
+
+    /**
+     * @param class-string<Throwable> $refusal
+     */
+    #[Test]
+    #[TestWith(['application/xml', '<order/>', UnsupportedMediaTypeHttpException::class])]
+    #[TestWith(['application/json', '{"a":', JsonException::class])]
+    public function theFrameworkSaysWhyABodyIsRefused(string $type, string $body, string $refusal): void
+    {
+        $form = $this->form();
+        $request = Request::create('/', 'POST', server: ['CONTENT_TYPE' => $type], content: $body);
+
+        $this->expectException($refusal);
+
+        iterator_to_array($this->resolver($form)->resolve($request, new ArgumentMetadata('form', $form::class, false, false, null)));
     }
 
     #[Test]

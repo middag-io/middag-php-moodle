@@ -609,7 +609,7 @@ foreach ([
 // XmldbSchemaAdapter. Constructors accept the same positional args; builder
 // methods are no-ops (the adapter only assembles them for database_manager).
 if (!class_exists('xmldb_table', false)) {
-    eval('class xmldb_table { public array $fields = []; public function __construct(public string $name = "") {} public function setComment($comment) {} public function add_field(...$args) { $this->fields[$args[0]] = [$args[1] ?? null, $args[2] ?? null]; } public function add_key(...$args) {} public function add_index(...$args) {} }');
+    eval('class xmldb_table { public array $fields = []; public function __construct(public string $name = "") {} public function setComment($comment) {} public function add_field(...$args) { $this->fields[$args[0]] = [$args[1] ?? null, $args[2] ?? null]; } public array $keys = []; public function add_key(...$args) { $this->keys[] = $args; } public function add_index(...$args) {} }');
 }
 if (!class_exists('xmldb_field', false)) {
     eval('class xmldb_field { public function __construct(public string $name = "", ...$args) {} }');

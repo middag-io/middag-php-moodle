@@ -79,7 +79,7 @@ final class MoodleInertiaBootstrap
         return new InertiaConfiguration(
             bundlePath: $CFG->dirroot . self::componentWebBase($component) . '/amd/build/inertia_app.min.js',
             urlGenerator: static fn (string $route, array $params): string => $router->generateUrl($route, $params, UrlGeneratorInterface::ABSOLUTE_PATH),
-            htmlBootstrap: static fn (array $page, string $json, string $attr): Response => self::htmlBootstrap($amdModule, $page, $json, $attr),
+            htmlBootstrap: static fn (array $page, string $json): Response => self::htmlBootstrap($amdModule, $page, $json),
         );
     }
 
@@ -96,19 +96,18 @@ final class MoodleInertiaBootstrap
      * `InertiaFactory::getAppId()`, which the framework sets from
      * `InertiaConfiguration::$appId`.
      *
-     * The first three parameters are the ones the framework passes to an
+     * `$page` and `$json` are the first two that the framework passes to an
      * `htmlBootstrap` closure, so a plugin's closure forwards them as given:
-     * `static fn (array $page, string $json, string $attr): Response =>
-     * MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', $page, $json, $attr)`.
+     * `static fn (array $page, string $json): Response =>
+     * MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', $page, $json)`.
      *
      * @param string               $amdModule the AMD entry point, `{component}/{module}`, such as `local_example/inertia_app`
      * @param array<string, mixed> $page      the Inertia page payload (component, props, url, version)
      * @param string               $json      the page payload encoded with `JSON_HEX_TAG`, `JSON_HEX_APOS`, `JSON_HEX_QUOT` and `JSON_HEX_AMP`, written as is inside the page data element
-     * @param string               $attr      the same JSON escaped for an HTML attribute; not used by this page, kept for the framework's closure signature
      *
      * @api
      */
-    public static function htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response
+    public static function htmlBootstrap(string $amdModule, array $page, string $json): Response
     {
         global $CFG, $PAGE;
         self::setUpPage($PAGE);

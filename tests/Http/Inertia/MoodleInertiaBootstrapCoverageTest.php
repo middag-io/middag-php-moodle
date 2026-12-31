@@ -136,7 +136,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $bootstrap = MoodleInertiaBootstrap::configuration($this->makeRouter(), 'local_example')->htmlBootstrap;
         self::assertInstanceOf(Closure::class, $bootstrap);
 
-        $response = $bootstrap(['component' => 'Dashboard'], '{"component":"Dashboard"}', 'data-x="1"');
+        $response = $bootstrap(['component' => 'Dashboard'], '{"component":"Dashboard"}');
 
         self::assertInstanceOf(Response::class, $response);
         $html = (string) $response->getContent();
@@ -154,7 +154,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $GLOBALS['__middag_test_qualified_me'] = 'https://moodle.test/local/example/index.php/help';
 
         try {
-            MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Help'], '{}', '');
+            MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Help'], '{}');
         } finally {
             unset($GLOBALS['__middag_test_qualified_me']);
         }
@@ -172,7 +172,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $page->set_url('https://moodle.test/course/view.php?id=2');
         $GLOBALS['PAGE'] = $page;
 
-        MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Help'], '{}', '');
+        MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Help'], '{}');
 
         self::assertSame($context, $page->context());
         self::assertSame('https://moodle.test/course/view.php?id=2', (string) $page->url);
@@ -185,7 +185,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
 
         $this->shipStylesheets('local/example');
 
-        $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Home'], $json, 'ignored-attr');
+        $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', ['component' => 'Home'], $json);
 
         self::assertInstanceOf(Response::class, $response);
         $body = $response->getContent();
@@ -212,7 +212,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     {
         InertiaFactory::setAppId('middag-app');
 
-        $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}', '');
+        $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}');
         $body = $response->getContent();
 
         self::assertStringContainsString('<div id="middag-app" class="middag-root" data-middag-scope="local_example"></div>', $body);
@@ -224,7 +224,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
     {
         $this->shipStylesheets('mod/unidade');
 
-        $response = MoodleInertiaBootstrap::htmlBootstrap('mod_unidade/inertia_app', [], '{}', '');
+        $response = MoodleInertiaBootstrap::htmlBootstrap('mod_unidade/inertia_app', [], '{}');
 
         self::assertStringContainsString('data-middag-scope="mod_unidade"', (string) $response->getContent());
     }
@@ -236,7 +236,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         // base comes from the component directory relative to dirroot verbatim.
         $this->shipStylesheets('mod/unidade');
 
-        MoodleInertiaBootstrap::htmlBootstrap('mod_unidade/inertia_app', [], '{}', '');
+        MoodleInertiaBootstrap::htmlBootstrap('mod_unidade/inertia_app', [], '{}');
 
         self::assertSame(
             ['/mod/unidade/styles/middag-app.css', '/mod/unidade/styles/isolation.css'],
@@ -257,7 +257,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $GLOBALS['CFG']->dirroot = $this->tmpRoot;
         $GLOBALS['__middag_test_component_dir'] = $this->tmpRoot . '/local/example';
 
-        $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}', '');
+        $response = MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}');
 
         self::assertSame([], $GLOBALS['PAGE']->requires->css);
         // The rest of the bootstrap is unaffected — only the <link>s are skipped.
@@ -277,7 +277,7 @@ final class MoodleInertiaBootstrapCoverageTest extends TestCase
         $GLOBALS['CFG']->dirroot = $this->tmpRoot;
         $GLOBALS['__middag_test_component_dir'] = $this->tmpRoot . '/local/example';
 
-        MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}', '');
+        MoodleInertiaBootstrap::htmlBootstrap('local_example/inertia_app', [], '{}');
 
         self::assertSame(['/local/example/styles/isolation.css'], $GLOBALS['PAGE']->requires->css);
     }
