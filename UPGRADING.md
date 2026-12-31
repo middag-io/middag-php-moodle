@@ -957,10 +957,49 @@ They go on working, with no promise: they may change in any release.
   To find the calls, search the plugin for `email(` on that service. Take the fifth argument out when it is the course: an
   integer there now throws a `TypeError`. A class of yours that implements the interface needs the new signature too.
 - `AbstractMoodleEntity::asStdClass()` left: use `toRecord()`.
-- `dropIndex()` on Moodle throws when `$fields` is empty: pass the columns of the index.
+- `dropIndex()` on Moodle throws when `$fields` is empty: pass the columns of the index, in their order. An index that does
+  not exist is no longer an error.
 - The minutes of a `Settings\Type\Time` setting have the key `{key}_minutes`, with no plugin name in it. The update puts a time
   that was already saved, the hour included, back to the default: save the setting again after it.
 - The fields `native_select` and `autocomplete` of a Moodle form are lists: a value that is not in the options is refused.
+- **A general value fixed in `config.php` no longer locks an entity that has its own.** The closest value wins: `{key}_{entity}`
+  fixed in `config.php`, then saved on the screen, and only then `{key}`. To force an entity, fix `{key}_{entity}` in
+  `config.php`. The answer changes with no error, so [list who is affected](#settings-whose-answer-changes) before the update.
+- `MoodleInertiaBootstrap::htmlBootstrap()` has no `$attr`: take the last argument out, and the third one of your closure.
+- `messenger:failed:retry` with no terminal and no `--force` repeats nothing, and ends with 3, or with 1 when it has no id: a
+  script passes `--force`.
+- A body that a page cannot read has another status: 415 for another format, such as XML, and 413 for a form over the
+  `post_max_size` of PHP.
+- `middag-io/framework` 2.0.0-rc.49 is the lowest: update the two together. Its
+  [`UPGRADING.md`](https://github.com/middag-io/middag-php-framework/blob/main/UPGRADING.md) has the rest.
+
+#### Settings whose answer changes
+
+Save this script at the root of Moodle, beside `config.php`, and run it **with the version that is installed today**:
+
+```php
+<?php
+
+define('CLI_SCRIPT', true);
+
+require __DIR__ . '/config.php';
+
+foreach ($CFG->forced_plugin_settings ?? [] as $plugin => $forced) {
+    foreach ($DB->get_records_menu('config_plugins', ['plugin' => $plugin], 'name', 'name, value') as $name => $own) {
+        for ($end = strrpos($name, '_'); $end; $end = strrpos(substr($name, 0, $end), '_')) {
+            $general = substr($name, 0, $end);
+
+            if (isset($forced[$general]) && (string) ($forced[$name] ?? '') === '' && (string) $own !== (string) $forced[$general]) {
+                echo $plugin, ': ', $name, ' wins over ', $general, in_array('', [(string) $own, (string) $forced[$general]], true) ? ', only where the setting accepts a blank' : '', PHP_EOL;
+            }
+        }
+    }
+}
+```
+
+It says the names and never the values, and removes nothing. It may name too much: `payment_key_mode` looks like the entity
+`mode` of `payment_key`. To keep the general value for an entity, remove its own value on the screen, or fix
+`{key}_{entity}` in `config.php`.
 
 ## From 2.0.0
 

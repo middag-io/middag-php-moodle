@@ -1042,16 +1042,16 @@ parameter names included:
   framework's default. A composition root calls it to start from the adapter's
   configuration and builds a new `InertiaConfiguration` from its fields to set
   another one, such as its own `appId`.
-- `MoodleInertiaBootstrap::htmlBootstrap(string $amdModule, array $page, string $json, string $attr): Response`
+- `MoodleInertiaBootstrap::htmlBootstrap(string $amdModule, array $page, string $json): Response`
   renders the first visit of an Inertia page inside Moodle's page layout: it
   calls `init()` of `$amdModule` (`{component}/{module}`), adds the
   `styles/middag-app.css` and `styles/isolation.css` of that component when
   they exist, sets the system context and the request URL on a page that has
   neither, and writes the mount point and the page data element with the app
-  id of `InertiaFactory::getAppId()`. The last three parameters are the ones
-  the framework passes to an `htmlBootstrap` closure; a plugin that serves a
+  id of `InertiaFactory::getAppId()`. The last two parameters are the first
+  two that the framework passes to an `htmlBootstrap` closure; a plugin that serves a
   page from another of its AMD entry points forwards them from its own
-  closure. `$attr` is not used.
+  closure.
 
 The rest of the Inertia integration (the shared props provider, the mount
 markup, the page setup) stays internal. The `bc-report` job skips internal
