@@ -20,19 +20,17 @@ use ReflectionEnum;
 /**
  * Typed access to admin settings via canonical config keys (MDL-011).
  *
- * Accepts a string-backed enum whose class name follows the convention
- * `{slug}_config` — the slug is extracted automatically to resolve the
- * canonical key via the {@see SettingsNamingPolicy} (pass a custom policy to
- * read/write keys under a different prefix than the library's neutral
- * default). PascalCase
- * spellings (e.g. `FrameworkConfig`) are normalised to snake_case before
- * the slug is derived; an enum whose name cannot be mapped onto
- * `{slug}_config` is rejected instead of silently resolving a dead key.
+ * Takes a string-backed enum named `{slug}_config`, as Moodle names a class, or
+ * `{Slug}Config`: `core_config` and `CoreConfig` give the same key. The slug
+ * and the value of the case make it, through the {@see SettingsNamingPolicy}
+ * (pass one of your own to use the prefix of the plugin in place of the neutral
+ * one of the library). An enum with a name that gives no slug is refused, so no
+ * wrong key is read in silence.
  *
  * Usage:
- *   settings_support::get(core_config::debugmode)          // read
- *   settings_support::set(core_config::debugmode, '2')     // write
- *   settings_support::get(shop_config::sendnotice)   // cross-extension
+ *   SettingsSupport::get('local_example', core_config::debugmode)
+ *   SettingsSupport::set('local_example', core_config::debugmode, '2')
+ *   SettingsSupport::get('local_example', ShopConfig::sendnotice)
  *
  * @api
  */
@@ -100,9 +98,7 @@ class SettingsSupport
     /**
      * Extract setting name and extension slug from a backed enum.
      *
-     * Convention: enum class `{slug}_config` → extension slug is `{slug}`.
-     * PascalCase spellings are normalised (`FrameworkConfig` → `framework_config`)
-     * before the suffix check.
+     * `{slug}_config` and `{Slug}Config` both give `{slug}`.
      *
      * @return array{0: string, 1: string} [name, extension]
      *
