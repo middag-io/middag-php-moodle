@@ -899,7 +899,8 @@ The component and the area are mandatory constructor arguments; without them,
 or for an area that is not defined, it throws `MoodleConfigurationException`
 and never falls back to memory. The TTL is per item, stored with the value.
 `clear()` purges the area, or bumps the version when the adapter has a
-versioned namespace. Wrap it in `Psr16Cache` for a PSR-16 view. `configure()`
+versioned namespace. A clearing that the store of Moodle did not do answers
+`false`, with the cause in the log; MDL-028 has what is not seen. Wrap it in `Psr16Cache` for a PSR-16 view. `configure()`
 binds no cache adapter, because the adapter needs the plugin's own component and
 MUC area: the composition root defines `cache.app` as `MoodleMucAdapter(component, area)`
 after the bootstrap configuration and declares the area in its own `db/caches.php`.

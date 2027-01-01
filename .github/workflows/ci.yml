@@ -281,6 +281,16 @@ jobs:
         ports:
           - 1025
           - 8025
+      # The Redis store of Moodle, for the tests of the cache.
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
       db:
         image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
         env:
@@ -302,6 +312,7 @@ jobs:
           MAPPED_PORT: ${{ job.services.db.ports['5432'] }}
           SMTP_PORT: ${{ job.services.mail.ports['1025'] }}
           MAIL_API_PORT: ${{ job.services.mail.ports['8025'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
         run: |
           {
             echo "DB_PORT=${MAPPED_PORT}"
@@ -310,6 +321,7 @@ jobs:
             echo "PHP_ERROR_LOG=${RUNNER_TEMP}/php-error.log"
             echo "SMTP_PORT=${SMTP_PORT}"
             echo "MIDDAG_MAIL_SINK=http://127.0.0.1:${MAIL_API_PORT}"
+            echo "MIDDAG_REDIS=127.0.0.1:${REDIS_PORT}"
           } >> "$GITHUB_ENV"
 
       - name: Check out this library
@@ -331,7 +343,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: curl, exif, gd, iconv, intl, mbstring, pgsql, soap, sodium, xml, xmlreader, zip
+          extensions: curl, exif, gd, iconv, intl, mbstring, pgsql, redis, soap, sodium, xml, xmlreader, zip
           # The JIT is off for the suite's CLI too, as in the php-fpm pool
           # (see "Start php-fpm and nginx"): setup-php turns it on, and with it
           # on PHP crashed under Moodle on 8.3 and 8.4. Never retried.

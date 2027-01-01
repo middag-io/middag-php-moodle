@@ -31,11 +31,11 @@ return [
     ],
     'the clearing does not reach the area' => [
         'by' => ['k02'],
-        [$pool, "'' === \$namespace && (bool) \$this->area()->purge()", 'true'],
+        [$pool, "        \$this->purge();\n\n        return true;", '        return true;'],
     ],
     'an entry that is cleared stays in the area' => [
         'by' => ['k15'],
-        [$pool, "        foreach (\$ids as \$id) {\n            \$area->delete(\$this->key((string) \$id));\n        }\n", ''],
+        [$pool, 'if ($area->delete($id) || false === $area->get($id)) {', 'if (true) {'],
     ],
     'every entry has the same key' => [
         'by' => ['k09', 'k12', 'k21', 'k25'],
