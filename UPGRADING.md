@@ -931,6 +931,18 @@ What to do:
   text is in English until the language file of your plugin has the strings `middag_form_emptied_title` and
   `middag_form_emptied_text`.
 
+### 2.0.0-rc.40
+
+- `deleteItem()` and `deleteItems()` of `MoodleMucAdapter` answer `false` when the store of Moodle kept the entry, as the
+  file store does in a folder that the process cannot write. They answered `true`. The log has the key. The other entries are
+  cleared and the cache goes on. A process that goes on, such as a worker, tries that one again after 30 seconds, at its next
+  write or clearing in the cache. A short request does not, and the old value may be read until it expires.
+- `clear()` of an adapter with no namespace answers `false` when Moodle did not purge the area, or nothing says whether it did,
+  with the cause in the log. It answered `true`. The cache is not asked for 30 seconds then.
+- Three failures are still not seen: see the last amendment of
+  [MDL-028](docs/decisions/MDL-028-host-infrastructure-adapters.md). The purge of the administration does not change.
+- `middag-io/framework` 2.0.0-rc.52 is the lowest: update the two together.
+
 ### 2.0.0-rc.39
 
 #### Eight types are internal

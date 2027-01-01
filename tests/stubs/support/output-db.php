@@ -47,7 +47,8 @@ if (!class_exists('core_table\output\html_table', false)) {
 // downstream, every "make() returned null" guard). Each loader operation throws
 // when its own flag is set (covers the per-method catch branches) and otherwise
 // reads/writes the __middag_test_cache_store backing array. __middag_test_cache_simple_keys makes
-// get/set/delete validate keys like a simpleKeys area.
+// get/set/delete validate keys like a simpleKeys area. What is in __middag_test_cache_refuses
+// (delete, set, purge) changes nothing, with the answer that Moodle gives.
 
 if (!class_exists('core_cache\cache', false)) {
     eval(<<<'PHP'
@@ -101,6 +102,9 @@ if (!class_exists('core_cache\cache', false)) {
                 if (!empty($GLOBALS['__middag_test_cache_set_throws'])) {
                     throw new \Exception('cache set failed');
                 }
+                if (\in_array('set', $GLOBALS['__middag_test_cache_refuses'] ?? [], true)) {
+                    return false;
+                }
                 $GLOBALS['__middag_test_cache_store'][$key] = $value;
 
                 return $GLOBALS['__middag_test_cache_set_result'] ?? true;
@@ -120,6 +124,9 @@ if (!class_exists('core_cache\cache', false)) {
                 self::assertSimpleKey($key);
                 if (!empty($GLOBALS['__middag_test_cache_delete_throws'])) {
                     throw new \Exception('cache delete failed');
+                }
+                if (!\array_key_exists($key, $GLOBALS['__middag_test_cache_store'] ?? []) || \in_array('delete', $GLOBALS['__middag_test_cache_refuses'] ?? [], true)) {
+                    return $GLOBALS['__middag_test_cache_delete_result'] ?? false;
                 }
                 unset($GLOBALS['__middag_test_cache_store'][$key]);
 
@@ -166,7 +173,9 @@ if (!class_exists('core_cache\cache', false)) {
                 if (!empty($GLOBALS['__middag_test_cache_purge_throws'])) {
                     throw new \Exception('cache purge failed');
                 }
-                $GLOBALS['__middag_test_cache_store'] = [];
+                if (!\in_array('purge', $GLOBALS['__middag_test_cache_refuses'] ?? [], true)) {
+                    $GLOBALS['__middag_test_cache_store'] = [];
+                }
 
                 return true;
             }

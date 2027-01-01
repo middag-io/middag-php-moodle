@@ -41,11 +41,26 @@ use Throwable;
  * - With an empty namespace `clear()` purges the whole area; with a namespace
  *   the adapter uses versioning, because other namespaces may share the area
  *   and a purge would clear them.
+ * - Moodle does not say that a clearing failed, so the adapter looks. An entry
+ *   that the store kept answers false, is told to the log and stops no other.
+ *   An area that the store did not purge is a failure of the cache: nothing in
+ *   it was free, and a reading of the source is better than an old value.
+ *
+ * MDL-028 has the three failures that it does not see.
  *
  * @api
  */
 final class MoodleMucAdapter extends AbstractAdapter
 {
+    /**
+     * The entry that a purge has to take out. The name of no entry of a pool has
+     * parentheses, so the hash of none is this one.
+     */
+    private const string PROBE = 'doClear()';
+
+    /** @var list<int|string> the keys of this call that the store kept */
+    private array $kept = [];
+
     /**
      * Resolved MUC area (a `core_cache\cache` loader), built on first use.
      *
@@ -130,11 +145,17 @@ final class MoodleMucAdapter extends AbstractAdapter
         return parent::deleteItem($key);
     }
 
+    /**
+     * False when the store kept one of them: the others are cleared, and its old
+     * value is still read, here and in the other processes.
+     */
     public function deleteItems(array $keys): bool
     {
         $this->open();
+        $this->kept = [];
+        $deleted = parent::deleteItems($keys);
 
-        return parent::deleteItems($keys);
+        return !$this->toldOfWhatWasKept() && $deleted;
     }
 
     public function clear(string $prefix = ''): bool
@@ -177,15 +198,31 @@ final class MoodleMucAdapter extends AbstractAdapter
         // constructor); only an unnamespaced pool owns the whole area. A prefix
         // on a pool without namespace cannot be honoured, so it deletes nothing
         // and reports false, like Symfony's MemcachedAdapter.
-        return '' === $namespace && (bool) $this->area()->purge();
+        if ('' !== $namespace) {
+            return false;
+        }
+
+        $this->purge();
+
+        return true;
     }
 
     protected function doDelete(array $ids): bool
     {
         $area = $this->area();
 
-        foreach ($ids as $id) {
-            $area->delete($this->key((string) $id));
+        foreach ($ids as $key => $id) {
+            $id = $this->key((string) $id);
+
+            // Moodle answers false also for an entry that is not there.
+            if ($area->delete($id) || false === $area->get($id)) {
+                continue;
+            }
+
+            // Another process may have saved a new value since: it is lost, and is only computed again.
+            if (!$area->set($id, self::expired())) {
+                $this->kept[] = $key;
+            }
         }
 
         return true;
@@ -231,6 +268,61 @@ final class MoodleMucAdapter extends AbstractAdapter
         return [$stored['v']];
     }
 
+    /**
+     * With no exception: the guard of the framework would pause the whole pool for it.
+     */
+    private function toldOfWhatWasKept(): bool
+    {
+        foreach ($this->kept as $key) {
+            CacheItem::log($this->logger, 'Failed to delete key "{key}": the store of Moodle kept the entry, and did not take another one in its place.', ['key' => $key, 'cache-adapter' => self::class]);
+        }
+
+        return [] !== $this->kept;
+    }
+
+    /**
+     * Moodle answers true to every purge. So an entry is saved before, and the
+     * purge has to take it out.
+     *
+     * @throws MiddagInfrastructureException when the store did not purge the area, or nothing says whether it did
+     */
+    private function purge(): void
+    {
+        $area = $this->area();
+        $probe = $this->key(self::PROBE);
+        $value = self::expired(bin2hex(random_bytes(8)));
+        $failure = null;
+
+        try {
+            $saved = $area->set($probe, $value);
+        } catch (Throwable $failure) {
+            // The purge is still worth a try.
+            $saved = false;
+        }
+
+        $purged = $area->purge();
+
+        if ($saved && $purged && $area->get($probe) !== $value) {
+            return;
+        }
+
+        $area->delete($probe);
+
+        $message = $saved ? 'The store of the MUC area "%s/%s" kept its entries.' : 'The store of the MUC area "%s/%s" took no entry, so nothing says whether it was purged.';
+
+        throw new MiddagInfrastructureException(sprintf($message, $this->component, $this->areaName) . ($failure instanceof Throwable ? ' ' . $failure->getMessage() : ''), 0, $failure);
+    }
+
+    /**
+     * An entry that counts as absent: its end was in 1970.
+     *
+     * @return array{e: int, v: null|string}
+     */
+    private static function expired(?string $value = null): array
+    {
+        return ['e' => 1, 'v' => $value];
+    }
+
     private function key(string $id): string
     {
         return hash('sha256', $id);
@@ -261,6 +353,8 @@ final class MoodleMucAdapter extends AbstractAdapter
     }
 
     /**
+     * @return cache
+     *
      * @throws MiddagInfrastructureException when Moodle cannot open the cache
      * @throws MoodleConfigurationException  when the site does not declare the area
      */

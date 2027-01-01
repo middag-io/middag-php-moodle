@@ -16,6 +16,7 @@ use cache;
 use Closure;
 use Middag\Framework\Cache\Conformance\CacheAdapterConformanceTestCase;
 use Middag\Moodle\Cache\MoodleMucAdapter;
+use Middag\Moodle\Tests\Integration\Fixture\HoldsTheFilesOfACache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use ReflectionProperty;
 use RuntimeException;
@@ -30,11 +31,14 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 #[CoversClass(MoodleMucAdapter::class)]
 final class MoodleMucAdapterPortTest extends CacheAdapterConformanceTestCase
 {
+    use HoldsTheFilesOfACache;
+
     /** @var list<MoodleMucAdapter> */
     private array $adapters = [];
 
     protected function tearDown(): void
     {
+        $this->letTheFilesGo();
         cache::make('local_fixtureone', 'app')->purge();
         parent::tearDown();
     }
@@ -69,6 +73,16 @@ final class MoodleMucAdapterPortTest extends CacheAdapterConformanceTestCase
                 $area->setValue($adapter, $real);
             }
         };
+    }
+
+    /**
+     * The file store of Moodle keeps the file of this entry.
+     */
+    protected function refuseToClear(string $key): Closure
+    {
+        $this->holdTheFileOf($this->adapters[array_key_last($this->adapters)], $key);
+
+        return $this->letTheFilesGo(...);
     }
 
     protected function createMisconfigured(): Closure

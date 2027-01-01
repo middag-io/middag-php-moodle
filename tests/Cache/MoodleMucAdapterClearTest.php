@@ -12,10 +12,14 @@ declare(strict_types=1);
 
 namespace Middag\Moodle\Tests\Cache;
 
+use Middag\Framework\Exception\MiddagInfrastructureException;
 use Middag\Moodle\Cache\MoodleMucAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Stringable;
 
 /**
  * An empty namespace purges the area; a namespace uses versioning and leaves
@@ -34,7 +38,7 @@ final class MoodleMucAdapterClearTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws']);
+        unset($GLOBALS['__middag_test_cache_store'], $GLOBALS['__middag_test_cache_simple_keys'], $GLOBALS['__middag_test_cache_make_throws'], $GLOBALS['__middag_test_cache_refuses'], $GLOBALS['__middag_test_cache_set_throws']);
     }
 
     #[Test]
@@ -73,5 +77,85 @@ final class MoodleMucAdapterClearTest extends TestCase
 
         self::assertTrue($adapter->hasItem('k'));
         self::assertSame('v', $adapter->getItem('k')->get());
+    }
+
+    /**
+     * @param list<string> $refuses what the store does not do
+     */
+    #[Test]
+    #[DataProvider('storesThatKeepTheArea')]
+    public function aPurgeThatTookNothingOutAnswersFalseWithTheCause(array $refuses, string $cause): void
+    {
+        $adapter = new MoodleMucAdapter('local_example', 'items');
+        $adapter->save($adapter->getItem('k')->set('v'));
+        $before = $GLOBALS['__middag_test_cache_store'];
+        $adapter->setLogger($log = $this->log());
+        $GLOBALS['__middag_test_cache_refuses'] = $refuses;
+
+        self::assertFalse($adapter->clear());
+
+        self::assertSame($before, $GLOBALS['__middag_test_cache_store'], 'nothing of the check is left');
+        self::assertCount(1, $log->lines);
+        self::assertStringContainsString($cause, $log->lines[0][0]);
+        self::assertInstanceOf(MiddagInfrastructureException::class, $log->lines[0][1]['exception']);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function storesThatKeepTheArea(): iterable
+    {
+        yield 'it kept them' => [['purge'], 'kept its entries'];
+
+        yield 'it takes no entry' => [['purge', 'set'], 'took no entry'];
+    }
+
+    #[Test]
+    public function aStoreThatFailsOnTheCheckIsStillPurged(): void
+    {
+        $adapter = new MoodleMucAdapter('local_example', 'items');
+        $adapter->save($adapter->getItem('k')->set('v'));
+        $adapter->setLogger($log = $this->log());
+        $GLOBALS['__middag_test_cache_set_throws'] = true;
+
+        self::assertFalse($adapter->clear(), 'nothing says that it was purged');
+
+        self::assertSame([], $GLOBALS['__middag_test_cache_store']);
+        self::assertStringContainsString('cache set failed', $log->lines[0][0]);
+    }
+
+    #[Test]
+    public function anEntryThatTheStoreDoesNotDeleteIsReplacedByOneThatEnded(): void
+    {
+        $adapter = new MoodleMucAdapter('local_example', 'items');
+        $adapter->save($adapter->getItem('k')->set('v'));
+        $adapter->setLogger($log = $this->log());
+        $GLOBALS['__middag_test_cache_refuses'] = ['delete'];
+
+        self::assertTrue($adapter->deleteItem('k'));
+        self::assertFalse($adapter->hasItem('k'));
+        self::assertSame([], $log->lines);
+    }
+
+    #[Test]
+    public function anEntryThatIsNotThereLeavesNothingBehind(): void
+    {
+        $adapter = new MoodleMucAdapter('local_example', 'items');
+
+        self::assertTrue($adapter->deleteItem('never_saved'));
+        self::assertSame([], $GLOBALS['__middag_test_cache_store']);
+    }
+
+    private function log(): AbstractLogger
+    {
+        return new class extends AbstractLogger {
+            /** @var list<array{string, array<string, mixed>}> */
+            public array $lines = [];
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->lines[] = [(string) $message, $context];
+            }
+        };
     }
 }

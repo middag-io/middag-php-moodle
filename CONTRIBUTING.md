@@ -82,7 +82,9 @@ MIDDAG_MOODLE_ROOT=/path/to/moodle composer test:integration
 `MIDDAG_MOODLE_ROOT` is the Moodle dirroot that holds `config.php`. The
 bootstrap fails, never skips, when the site or a fixture plugin is missing.
 The tests work on the site itself and remove the users, roles and cache
-items they write; use a throwaway site. On PHP 8.4, run with
+items they write; use a throwaway site. `MIDDAG_REDIS` (`host:port`)
+names a Redis server of the tests only, for the cache in the Redis store of
+Moodle. Run the suite as a user other than root, which no permission stops. On PHP 8.4, run with
 `-d opcache.jit=disable`, as CI does.
 
 ### The public cases (real Moodle)
