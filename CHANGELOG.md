@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.0-rc.40](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.39...v2.0.0-rc.40) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cache:** say when Moodle gave another store in place of one that is not ready ([94a3fc1](https://github.com/middag-io/middag-php-moodle/commit/94a3fc1873aef5d789483e554ef6c9a1622b1c9d))
+* **cache:** say when the store of Moodle kept what was cleared ([eee66e6](https://github.com/middag-io/middag-php-moodle/commit/eee66e61fb66b987c534bb7e32a8e158afaf0add))
+* **cache:** say when the store of Moodle kept what was cleared ([d8ceda0](https://github.com/middag-io/middag-php-moodle/commit/d8ceda0539484aa401575f4c8693b7b213234178))
+
 ## [2.0.0-rc.39](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.38...v2.0.0-rc.39) (2026-12-31)
 
 
