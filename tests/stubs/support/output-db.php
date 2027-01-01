@@ -62,7 +62,7 @@ if (!class_exists('core_cache\cache', false)) {
                     throw $GLOBALS['__middag_test_cache_make_throws'] instanceof \Throwable ? $GLOBALS['__middag_test_cache_make_throws'] : new \Exception('cache make failed');
                 }
 
-                return new self();
+                return empty($GLOBALS['__middag_test_cache_off']) ? new self() : new disabled_cache();
             }
 
             public static function make_from_params($mode, $component, $area, array $identifiers = [], array $options = [])
@@ -123,6 +123,10 @@ if (!class_exists('core_cache\cache', false)) {
             {
                 self::assertSimpleKey($key);
                 if (!empty($GLOBALS['__middag_test_cache_delete_throws'])) {
+                    // A number is how many times it throws.
+                    if (\is_int($GLOBALS['__middag_test_cache_delete_throws'])) {
+                        --$GLOBALS['__middag_test_cache_delete_throws'];
+                    }
                     throw new \Exception('cache delete failed');
                 }
                 if (!\array_key_exists($key, $GLOBALS['__middag_test_cache_store'] ?? []) || \in_array('delete', $GLOBALS['__middag_test_cache_refuses'] ?? [], true)) {
@@ -187,6 +191,35 @@ if (!class_exists('core_cache\cache', false)) {
 // $GLOBALS['__middag_test_cache_declared'] is true.
 if (!class_exists('core_cache\config', false)) {
     eval('namespace core_cache; class config { public static function instance(): self { return new self(); } public function get_definition_by_id($id) { return ($GLOBALS["__middag_test_cache_declared"] ?? false) ? ["component" => $id] : false; } }');
+}
+
+// core_cache\factory says which stores the site has for an area and which ones it opened:
+// $GLOBALS['__middag_test_cache_stores'] is ['configured' => [name => class], 'opened' => [name], 'off' => bool].
+if (!class_exists('core_cache\factory', false)) {
+    eval(<<<'PHP'
+        namespace core_cache;
+
+        class factory
+        {
+            public static function instance(): self { return empty($GLOBALS['__middag_test_cache_stores']['another']) ? new self() : new class extends factory {}; }
+            public function is_initialising(): bool { return $GLOBALS['__middag_test_cache_stores']['initialising'] ?? false; }
+            public function stores_disabled(): bool { return $GLOBALS['__middag_test_cache_stores']['off'] ?? false; }
+            public function create_definition($component, $area) { return new class { public function get_mode() { return 1; } }; }
+            public function create_config_instance() { return $this; }
+            public function get_stores_for_definition($definition): array { return \array_map(static fn (string $class): array => ['class' => $class], $GLOBALS['__middag_test_cache_stores']['configured'] ?? []); }
+            public function get_store_instances_in_use($definition): array
+            {
+                return \array_map(static fn (string $name): object => new class($name) { public function __construct(private string $name) {} public function my_name(): string { return $this->name; } }, $GLOBALS['__middag_test_cache_stores']['opened'] ?? []);
+            }
+        }
+
+        class disabled_cache extends cache
+        {
+            public function set($key, $value) { return false; }
+            public function get($key) { return false; }
+            public function delete($key) { return false; }
+        }
+        PHP);
 }
 
 if (!class_exists('core_cache\store', false)) {

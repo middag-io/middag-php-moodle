@@ -934,12 +934,17 @@ What to do:
 ### 2.0.0-rc.40
 
 - `deleteItem()` and `deleteItems()` of `MoodleMucAdapter` answer `false` when the store of Moodle kept the entry, as the
-  file store does in a folder that the process cannot write. They answered `true`. The log has the key. The other entries are
-  cleared and the cache goes on. A process that goes on, such as a worker, tries that one again after 30 seconds, at its next
+  file store does in a folder that the process cannot write. They answered `true`. The log has the key. When the store
+  kept that one entry, the others are cleared and the cache goes on. When it takes no write at all, as a Redis server that
+  only reads, the whole cache waits 30 seconds, and no other entry is cleared until then. A process that goes on, such as a worker, tries that one again after 30 seconds, at its next
   write or clearing in the cache. A short request does not, and the old value may be read until it expires.
 - `clear()` of an adapter with no namespace answers `false` when Moodle did not purge the area, or nothing says whether it did,
   with the cause in the log. It answered `true`. The cache is not asked for 30 seconds then.
-- Three failures are still not seen: see the last amendment of
+- All of them answer `false` also when the store of the area is not ready, such as a Redis server that is down, and Moodle
+  gave its file store in its place without saying it. They answered `true`, and the old values came back with the server. The
+  log has the store, once in each request. The cache goes on with what Moodle gave.
+- While Moodle has its cache turned off, as in an install, a clearing answers `true`: nothing is there.
+- Some failures are still not seen: see the last amendment of
   [MDL-028](docs/decisions/MDL-028-host-infrastructure-adapters.md). The purge of the administration does not change.
 - `middag-io/framework` 2.0.0-rc.52 is the lowest: update the two together.
 
