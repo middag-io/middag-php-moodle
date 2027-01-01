@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0-rc.41](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.40...v2.0.0-rc.41) (2027-01-01)
+
+
+### Features
+
+* **form:** the page reads the pattern of a condition with the v flag, as the server does ([fdc984b](https://github.com/middag-io/middag-php-moodle/commit/fdc984bc1a0b6e5cb50d5a5a410c3bd1dec88be7))
+
 ## [2.0.0-rc.40](https://github.com/middag-io/middag-php-moodle/compare/v2.0.0-rc.39...v2.0.0-rc.40) (2027-01-01)
 
 
