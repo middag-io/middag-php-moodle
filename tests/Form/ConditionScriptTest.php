@@ -37,6 +37,18 @@ use Symfony\Component\Process\Process;
 #[CoversClass(ConditionScript::class)]
 final class ConditionScriptTest extends TestCase
 {
+    /** As a browser before Chrome 112, Firefox 116 and Safari 17. */
+    private const string WITHOUT_THE_V_FLAG = <<<'JS'
+        const Native = RegExp;
+        globalThis.RegExp = function (pattern, flags = '') {
+            if (flags.includes('v')) {
+                throw new SyntaxError('Invalid flags');
+            }
+            return new Native(pattern, flags);
+        };
+
+        JS;
+
     /**
      * @param list<array{0: array<string, mixed>, 1: array<string, mixed>, 2: bool}> $steps
      */
@@ -44,12 +56,17 @@ final class ConditionScriptTest extends TestCase
     #[DataProvider('cases')]
     public function theScriptAnswersThePublicCases(array $steps): void
     {
-        $code = ConditionScript::HOLDS . "\nconst steps = JSON.parse(process.argv[1]);\n"
-            . 'console.log(JSON.stringify(steps.map(([condition, values]) => holds(condition, values))));';
-        $node = new Process(['node', '-e', $code, json_encode(array_map(static fn (array $step): array => [$step[0], (object) $step[1]], $steps), JSON_THROW_ON_ERROR)]);
-        $node->mustRun();
+        self::assertSame(array_column($steps, 2), self::answers($steps));
+    }
 
-        self::assertSame(array_column($steps, 2), json_decode($node->getOutput(), true, 512, JSON_THROW_ON_ERROR));
+    /**
+     * @param list<array{0: array<string, mixed>, 1: array<string, mixed>, 2: bool}> $steps
+     */
+    #[Test]
+    #[DataProvider('cases')]
+    public function aBrowserWithoutTheVFlagAnswersTheSame(array $steps): void
+    {
+        self::assertSame(array_column($steps, 2), self::answers($steps, self::WITHOUT_THE_V_FLAG));
     }
 
     /**
@@ -78,7 +95,50 @@ final class ConditionScriptTest extends TestCase
             }
         }
 
-        self::assertGreaterThanOrEqual(6, $found, 'the package has the cases of the conditions');
+        self::assertGreaterThanOrEqual(9, $found, 'the package has the cases of the conditions');
+    }
+
+    /**
+     * What the `v` flag and the `u` flag read apart is not read by the second one.
+     */
+    #[Test]
+    #[TestWith(['[\w&&\d]', '&'])]
+    #[TestWith(['[\w&&\d]', '5'])]
+    #[TestWith(['[!--b]', '#'])]
+    #[TestWith(['a[^x&&y]', 'a&'])]
+    #[TestWith(['[\]&&\d]', '5'])]
+    public function anOperationBetweenSetsNeverHoldsWithoutTheVFlag(string $pattern, string $value): void
+    {
+        self::assertSame([false], self::answers([self::pattern($pattern, $value)], self::WITHOUT_THE_V_FLAG));
+    }
+
+    #[Test]
+    #[TestWith(['a&&b--c', 'a&&b--c'])]
+    #[TestWith(['\[&&\]', '[&&]'])]
+    #[TestWith(['[a]--[b]', 'a--b'])]
+    #[TestWith(['^[\&\&\!\#\%\,\:\;\<\=\>\@\`\~]{12}$', '&!#%,:;<=>@`'])]
+    #[TestWith(['^[\\\&]{2}$', '\&'])]
+    public function twoSignsOutOfAClassAreTextInEveryBrowser(string $pattern, string $value): void
+    {
+        $steps = [self::pattern($pattern, $value)];
+
+        self::assertSame([[true], [true]], [self::answers($steps), self::answers($steps, self::WITHOUT_THE_V_FLAG)]);
+    }
+
+    /**
+     * The server refuses these when the field is built, so a form has none of
+     * them. This only says what the script does with one that comes from elsewhere.
+     */
+    #[Test]
+    public function whatOnlyTheVFlagReadsNeverHoldsWithoutIt(): void
+    {
+        $steps = [self::pattern('^[\q{abc}]$', 'abc'), self::pattern('^\p{RGI_Emoji}$', "\u{1F44D}\u{1F3FD}"), self::pattern('^[[a-z]]$', 'a')];
+
+        self::assertSame([true, true, true], self::answers($steps));
+        self::assertSame([false, false, false], self::answers($steps, self::WITHOUT_THE_V_FLAG));
+        // It is of the engine, and not of the flag.
+        $steps = [self::pattern('(?i:a)b', 'Ab')];
+        self::assertSame(self::answers($steps), self::answers($steps, self::WITHOUT_THE_V_FLAG));
     }
 
     #[Test]
@@ -165,6 +225,29 @@ final class ConditionScriptTest extends TestCase
 
         self::assertStringNotContainsString('<!--', $script);
         self::assertStringNotContainsString('script>', $script);
+    }
+
+    /**
+     * @param list<array{0: array<string, mixed>, 1: array<string, mixed>, 2?: bool}> $steps
+     *
+     * @return list<bool>
+     */
+    private static function answers(array $steps, string $before = ''): array
+    {
+        $code = $before . ConditionScript::HOLDS . "\nconst steps = JSON.parse(process.argv[1]);\n"
+            . 'console.log(JSON.stringify(steps.map(([condition, values]) => holds(condition, values))));';
+        $node = new Process(['node', '-e', $code, json_encode(array_map(static fn (array $step): array => [$step[0], (object) $step[1]], $steps), JSON_THROW_ON_ERROR)]);
+        $node->mustRun();
+
+        return json_decode($node->getOutput(), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    private static function pattern(string $pattern, string $value): array
+    {
+        return [ConditionScript::condition(new Condition('f', ConditionOperator::Matches, $pattern)), ['f' => $value]];
     }
 
     /**

@@ -59,6 +59,24 @@ final class ConditionScript
                 ? value.length > 0
                 : ![undefined, null, false, 0, '', '0'].includes(value);
             const isMissing = value === undefined || value === null;
+            const matches = () => {
+                const test = (pattern, flag, text) => {
+                    try {
+                        return new RegExp(pattern, flag).test(text);
+                    } catch (error) {
+                        return null;
+                    }
+                };
+                if (test('', 'v', '')) {
+                    return test(wanted, 'v', value) === true;
+                }
+                // A browser before the flag `v`. With `u`, an operation between sets
+                // (`&&` or `--` inside a class) is text, so it is not read at all.
+                const isOfSets = /\[[^\]]*(?:&&|--)/.test(wanted.replace(/\\[^]/g, 'x'));
+                // And only `v` takes these with an escape, inside a class.
+                const plain = wanted.replace(/\\([^])/g, (all, one) => ('&!#%,:;<=>@`~'.includes(one) ? one : all));
+                return !isOfSets && test(plain, 'u', value) === true;
+            };
 
             switch (condition.operator) {
                 case 'equals': return String(value) === String(wanted);
@@ -73,12 +91,7 @@ final class ConditionScript
                 case 'falsy': return !isTruthy;
                 case 'exists': return !isMissing;
                 case 'empty': return isMissing || value === '' || (Array.isArray(value) && value.length === 0);
-                case 'matches':
-                    try {
-                        return typeof value === 'string' && typeof wanted === 'string' && new RegExp(wanted).test(value);
-                    } catch (error) {
-                        return false;
-                    }
+                case 'matches': return typeof value === 'string' && typeof wanted === 'string' && matches();
                 default: return false;
             }
         };
